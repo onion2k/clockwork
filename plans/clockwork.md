@@ -1,6 +1,6 @@
 # Clockwork: the first ten levels, playable
 
-State: building, part 2 of 9.
+State: building, part 3 of 9.
 
 ## Context
 
@@ -76,13 +76,14 @@ An answer counts only if every part in it is needed.
       `INSTALL.md`. In a commit of its own, move artshape-render from v0.22.2 to
       v0.56.0: the approved look needs `GameGroup.surface`, from v0.55.0.
       _Check:_ `npm run check` green, and this file in `plans/clockwork.md`.
-- [ ] **2. The train.** `src/level.ts` (the `Level` type, and a reader that
+- [x] **2. The train.** `src/level.ts` (the `Level` type, and a reader that
       refuses a bad one by name) and `src/train.ts`: `fits(level, placed, part)`
       giving a reason or null, and `speeds(level, placed)` giving a fraction per
       axle, or locked. `plans/rough/solver.mjs` is the shape to follow, not to
       copy in. _Check:_ unit tests, one for each rule above that fails without
-      it. One is known: in level 5, a 3 on the lower tier at 0,4 is refused,
-      because it would hit the dial's axle.
+      it. One is known: in level 5, a 3 on the lower tier at 0,4
+      is refused, because it leaves the plate's room; with room, it would hit
+      the dial's axle.
 - [ ] **3. The solver and the levels.** `src/solve.ts` (every answer up to a
       number of parts), `src/levels.ts` (the table above), and
       `scripts/levels.ts`, run by `npm run levels`, which writes

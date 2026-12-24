@@ -92,6 +92,11 @@ it.
 - `src/debug.ts` is `window.game`, the test API. `src/invariants.ts` lists
   the rules that must always hold. `src/autopilot.ts` plays the game by
   itself, for the gates.
+- `src/level.ts` is what a level is, and the reader that refuses a bad one by
+  name. `src/train.ts` is the rules of a gear train: what fits, what turns and
+  how fast, and whether that solves the level. Every rule about wheels is in
+  those two, and the solver, the game and the page ask them. Speeds are exact
+  fractions, never floats. The stub does not use them.
 - Content (the floor, the hole, the balls) lives in `arena.ts`. The save
   lives in `progress.ts`. Chance comes from `random.ts`, handed in.
 - `src/physics.ts` is the game's side of artshape-physics, and nothing else
