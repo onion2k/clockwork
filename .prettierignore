@@ -1,0 +1,13 @@
+dist
+node_modules
+package-lock.json
+.claude
+test-results
+playwright-report
+
+# saves as the game wrote them, byte for byte
+test/saves/
+
+# the sketches a plan was made from, kept as they were
+plans/look/
+plans/rough/
