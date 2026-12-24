@@ -6,7 +6,7 @@ import { LEVELS } from '../src/levels';
 import type { Level, Size } from '../src/level';
 import { follow, TEETH } from '../src/phase';
 import { MODULE, toothOutline } from '../src/teeth';
-import { meshes, type Part } from '../src/train';
+import { meshes, wheelsOf, type Part } from '../src/train';
 import { holeAt, UNIT } from '../src/view';
 
 const SPRING: Part = { hole: 0, tier: 0, size: 1 };
@@ -65,7 +65,7 @@ function overlap(level: Level, driver: Part, driven: Part, out = 0): number {
 /** Every pair that meshes in any answer to any level, once for each way two sizes can meet along a line. */
 const pairs = new Map<string, { level: Level; a: Part; b: Part }>();
 for (const level of LEVELS)
-  for (const answer of answers(level, 6)) {
+  for (const answer of answers(level, 6).map(wheelsOf)) {
     const wheels = [SPRING, ...answer];
     for (const a of wheels)
       for (const b of wheels)

@@ -15,6 +15,7 @@ const raw = (change: Record<string, unknown> = {}) => ({
   dials: [{ hole: 1, want: { n: 1, d: 6 } }],
   middle: [2, 2],
   tray: { kind: 'parts', sizes: [1, 2, 3] },
+  chains: 0,
   ...change,
 });
 
@@ -45,6 +46,22 @@ describe('a fraction', () => {
 describe('reading a level', () => {
   it('reads a good one as it is written', () => {
     expect(readLevel(raw())).toEqual(raw());
+  });
+
+  it('has no chain where it says nothing of one, and keeps the one it says', () => {
+    expect(readLevel(raw({ chains: undefined })).chains).toBe(0);
+    expect(readLevel(raw({ chains: 1 })).chains).toBe(1);
+  });
+
+  it('reads again as itself', () => {
+    for (const chains of [undefined, 0, 1]) {
+      const once = readLevel(raw({ chains }));
+      expect(readLevel(once)).toEqual(once);
+    }
+  });
+
+  it('refuses chains other than 0 or 1', () => {
+    for (const chains of [2, -1, 0.5, '1', true, null]) refused(raw({ chains }), /it has chains other than 0 or 1/);
   });
 
   it('takes a hole whose size 1 reaches right to the edge of the room', () => {

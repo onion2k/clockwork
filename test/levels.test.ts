@@ -6,6 +6,7 @@ import {
   faults,
   loopAgainst,
   luck,
+  named,
   work,
   type Answers,
   type Figures,
@@ -15,7 +16,7 @@ import {
 import { fraction, readLevel, type Level } from '../src/level';
 import { seeded } from '../src/random';
 import { answers } from '../src/solve';
-import { fits, solved, type Part } from '../src/train';
+import { fits, solved, wheelsOf, type Piece } from '../src/train';
 
 // Loaded inside each test and not at the top: a level the reader refuses would otherwise stop this file from loading,
 // which fails no test, and the mutation gate would count it as let through.
@@ -76,7 +77,7 @@ describe('the levels', () => {
     for (const level of LEVELS) {
       expect(file[level.id]).toEqual(answers(level));
       for (const answer of file[level.id]) {
-        const placed: Part[] = [];
+        const placed: Piece[] = [];
         for (const part of answer) {
           expect(fits(level, placed, part), level.id).toBe(null);
           placed.push(part);
@@ -97,6 +98,7 @@ const level = (change: Partial<Level> = {}): Level => ({
   dials: [{ hole: 1, want: fraction(-1, 2) }],
   middle: [1.5, 0],
   tray: { kind: 'parts', sizes: [2] },
+  chains: 0,
   ...change,
 });
 
@@ -208,5 +210,85 @@ describe('the gate', () => {
       'gone: in the files, and no such level',
       'other: in the files, and no such level',
     ]);
+  });
+});
+
+/** A dial five above the spring, too far for any one wheel to mesh with it, and a chain to reach it. */
+const reach = (change: Partial<Level> = {}): Level =>
+  level({
+    holes: [
+      [0, 0],
+      [0, 5],
+    ],
+    dials: [{ hole: 1, want: fraction(1, 1) }],
+    middle: [0, 2.5],
+    tray: { kind: 'parts', sizes: [1] },
+    chains: 1,
+    ...change,
+  });
+
+const link = { tier: 0, from: 0, to: 1 } as const;
+const one = { hole: 1, tier: 0, size: 1 } as const;
+
+describe('a chain in the gate', () => {
+  it('is put on by luck once its wheels are there', () => {
+    // the one wheel goes on either tier; on the lower the chain then goes on, and on the upper it cannot
+    expect(luck(reach(), 1000)).toBeCloseTo(0.5, 1);
+    expect(luck(reach({ chains: 0 }), 100)).toBe(0);
+    // with a wheel for each tier the chain is put on in the end, whichever goes first
+    expect(luck(reach({ tray: { kind: 'parts', sizes: [1, 1] } }), 100)).toBe(1);
+  });
+
+  it('does not count against a budget when luck places it', () => {
+    // any size may be had, and two of them fit on either tier; the chain goes on the one lower wheel it solves with
+    expect(luck(reach({ tray: { kind: 'budget', par: 1, cap: 1 } }), 2000)).toBeCloseTo(0.25, 1);
+  });
+
+  it('takes wheels out of what luck can place where its runs are', () => {
+    // a free hole beside the lower chain: a wheel there is what the chain must miss, and the dial is beyond both
+    const busy = reach({
+      holes: [
+        [0, 0],
+        [0, 5],
+        [2, 2],
+      ],
+      tray: { kind: 'parts', sizes: [1, 1] },
+    });
+    const figure = luck(busy, 2000);
+    expect(figure).toBeGreaterThan(0.2);
+    expect(figure).toBeLessThan(0.9);
+  });
+
+  it('is in the answers the gate works', () => {
+    const figures = work(reach());
+    expect(figures.answers).toEqual([[one, link]]);
+    expect(wheelsOf(figures.answers[0])).toEqual([one]);
+  });
+
+  it('is not counted against par', () => {
+    const budget = (par: number) => reach({ tray: { kind: 'budget', par, cap: 4 } });
+    const judge = (l: Level) => faults([l], [work(l)]);
+    expect(judge(budget(1))).toEqual(['one: par 1 is not at least one over the best, 1']);
+    expect(judge(budget(2))).toEqual([]);
+  });
+
+  it('is held in the file like any part of an answer', () => {
+    const levels = [reach()];
+    const figures = levels.map(work);
+    const random = { one: figures[0].random };
+    expect(changes(levels, figures, { one: [[one, link]] }, random)).toEqual([]);
+    for (const other of [
+      { ...link, tier: 1 as const },
+      { ...link, from: 1 },
+      { ...link, to: 2 },
+    ])
+      expect(changes(levels, figures, { one: [[one, other]] }, random)).toEqual([
+        'one: answers 1 -> 1, and not the same ones',
+      ]);
+  });
+
+  it('is named by the holes it joins', () => {
+    expect(named(reach(), one)).toBe('a 1 at 0,5 lower');
+    expect(named(reach(), { ...link, tier: 1 })).toBe('a chain from 0,0 to 0,5 upper');
   });
 });

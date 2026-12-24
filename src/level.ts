@@ -47,6 +47,8 @@ export interface Level {
   /** Where the plate's room is centred. */
   readonly middle: Point;
   readonly tray: Tray;
+  /** How many chains the tray has, beside its wheels. */
+  readonly chains: 0 | 1;
 }
 
 // The room is here rather than with the other rules in train.ts, which hands it on, because the reader needs it and
@@ -125,9 +127,16 @@ function readTray(raw: unknown, refuse: Refuse): Tray {
   return { kind, par, cap };
 }
 
+/** A level written before there were chains says nothing of them, and has none. */
+function readChains(raw: unknown, refuse: Refuse): 0 | 1 {
+  if (raw === undefined) return 0;
+  if (raw !== 0 && raw !== 1) refuse('it has chains other than 0 or 1');
+  return raw;
+}
+
 /** A level from data that has not been looked at yet; throws, naming the level, where it will not do. */
 export function readLevel(raw: unknown): Level {
-  const { id, name, holes: rawHoles, dials, middle, tray } = fields(raw);
+  const { id, name, holes: rawHoles, dials, middle, tray, chains } = fields(raw);
   if (typeof id !== 'string' || id === '') throw new Error('a level with no id: it has no id');
   const refuse: Refuse = (why) => {
     throw new Error(`level ${id}: ${why}`);
@@ -147,5 +156,6 @@ export function readLevel(raw: unknown): Level {
     dials: readDials(dials, holes.length, refuse),
     middle: centre,
     tray: readTray(tray, refuse),
+    chains: readChains(chains, refuse),
   };
 }

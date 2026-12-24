@@ -1,9 +1,10 @@
 /**
- * The rules of a train of wheels: what fits on a plate, what turns and how
- * fast, and whether that solves the level. Lengths are in wheel sizes, so a
- * wheel of size n has a radius of n. Holes and sizes are whole numbers, so
- * distances are compared squared, and speeds are fractions: nothing here is
- * ever nearly equal.
+ * The rules of a train of wheels and chains: what fits on a plate, what turns
+ * and how fast, and whether that solves the level. Lengths are in wheel sizes,
+ * so a wheel of size n has a radius of n. Holes and sizes are whole numbers, so
+ * distances between holes are compared squared, and speeds are fractions:
+ * nothing about wheels is ever nearly equal. The runs of a chain are the one
+ * thing that is not whole, and `runs` says why that does no harm.
  *
  * A solver calls these many thousands of times, and the page while a part is
  * dragged.
@@ -24,8 +25,38 @@ export interface Part {
   readonly size: Size;
 }
 
+/** Joins the wheels in two holes on one tier, so that they turn the same way. `from` is the lower-numbered hole. */
+export interface Chain {
+  readonly tier: Tier;
+  readonly from: number;
+  readonly to: number;
+}
+
+/** Anything that goes on a plate. */
+export type Piece = Part | Chain;
+
+export const isChain = (piece: Piece): piece is Chain => 'from' in piece;
+
+/** The wheels among these, in their order, in a list of their own. */
+export function wheelsOf(pieces: readonly Piece[]): Part[] {
+  return pieces.filter((p): p is Part => !isChain(p));
+}
+
+export function chainsOf(pieces: readonly Piece[]): Chain[] {
+  return pieces.filter(isChain);
+}
+
 export type Refusal =
-  'no hole' | 'the spring' | 'taken' | 'off the plate' | 'hits a wheel' | 'covers an axle' | 'axle blocked';
+  | 'no hole'
+  | 'the spring'
+  | 'taken'
+  | 'off the plate'
+  | 'hits a wheel'
+  | 'covers an axle'
+  | 'axle blocked'
+  | 'no wheels'
+  | 'in the teeth'
+  | 'in the way';
 
 /** The spring's own wheel. It is fixed, so it is never among the parts placed. */
 const SPRING: Part = { hole: 0, tier: 0, size: 1 };
@@ -60,14 +91,102 @@ function reaches(level: Level, wheels: readonly Part[], hole: number, tier: Tier
   );
 }
 
-/** Why `part` cannot go on, with `placed` already there; null where it can. */
-export function fits(level: Level, placed: readonly Part[], part: Part): Refusal | null {
+/** One straight run of a chain, from its `from` end to its `to` end: [ax, ay, bx, by]. */
+export type Run = readonly [ax: number, ay: number, bx: number, by: number];
+
+/**
+ * The two straight runs of a chain round wheels of these sizes: the outer tangents of the two circles.
+ *
+ * These take square roots, which speeds could not bear, since two that should agree might not. A run is only ever
+ * asked whether something is nearer it than the gap, and that could go wrong only where a plate stands within
+ * rounding of the line. Some whole numbers do stand exactly on it, but with two holes under 2 apart, or wheels that
+ * no one room holds. On plates that can be made the nearest is 0.0000083 off, which a test looks for.
+ */
+export function runs(level: Level, chain: Chain, fromSize: Size, toSize: Size): readonly [Run, Run] {
+  const [ax, ay] = level.holes[chain.from];
+  const [bx, by] = level.holes[chain.to];
+  const long = Math.hypot(bx - ax, by - ay);
+  const ux = (bx - ax) / long;
+  const uy = (by - ay) / long;
+  // how far the normal to a run leans along the line of the holes: not at all where the wheels are one size
+  const lean = (fromSize - toSize) / long;
+  const square = Math.sqrt(1 - lean * lean);
+  const run = (side: 1 | -1): Run => {
+    const nx = lean * ux - side * square * uy;
+    const ny = lean * uy + side * square * ux;
+    return [ax + fromSize * nx, ay + fromSize * ny, bx + toSize * nx, by + toSize * ny];
+  };
+  return [run(1), run(-1)];
+}
+
+/** How far a point is from a run: from the length of it, and not from the line it lies on. */
+function away([px, py]: readonly [number, number], [ax, ay, bx, by]: Run): number {
+  const dx = bx - ax;
+  const dy = by - ay;
+  const along = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy)));
+  return Math.hypot(px - ax - along * dx, py - ay - along * dy);
+}
+
+/** Whether either run of a chain comes within the gap of a circle of this radius at this hole; 0 is an axle. */
+function crosses(level: Level, lanes: readonly Run[], hole: number, reach: number): boolean {
+  return lanes.some((run) => away(level.holes[hole], run) < reach + GAP);
+}
+
+/** The wheel in this hole on this tier, where there is one. */
+const wheelAt = (wheels: readonly Part[], hole: number, tier: Tier) =>
+  wheels.find((w) => w.hole === hole && w.tier === tier);
+
+/** Why `chain` cannot go on, with `placed` already there; null where it can. */
+function chainFits(level: Level, placed: readonly Piece[], chain: Chain): Refusal | null {
+  const { tier, from, to } = chain;
+  const there = (hole: number) => Number.isInteger(hole) && hole >= 0 && hole < level.holes.length;
+  if (![0, 1].includes(tier) || !there(from) || !there(to) || from >= to) return 'no hole';
+  const wheels = [SPRING, ...wheelsOf(placed)];
+  const a = wheelAt(wheels, from, tier);
+  const b = wheelAt(wheels, to, tier);
+  if (!a || !b) return 'no wheels';
+  if (chainsOf(placed).some((c) => c.tier === tier && [c.from, c.to].some((h) => h === from || h === to)))
+    return 'taken';
+  if (wheels.some((w) => meshes(level, w, a) || meshes(level, w, b))) return 'in the teeth';
+  const lanes = runs(level, chain, a.size, b.size);
+  const others = wheels.filter((w) => w.tier === tier && w !== a && w !== b);
+  if (others.some((w) => crosses(level, lanes, w.hole, w.size))) return 'in the way';
+  // the axles of the two joined holes need no leaving out: a run passes each at its wheel's size
+  if (level.holes.some((_, k) => reaches(level, wheels, k, tier) && crosses(level, lanes, k, 0))) return 'in the way';
+  return null;
+}
+
+/**
+ * What a chain already on has against a wheel. It is what `chainFits` would have had against the chain had the wheel
+ * been there first, so that the order the two go on in is no matter. A chain short of a wheel says nothing: it has
+ * no runs, and comes off with the wheel.
+ */
+function againstChains(level: Level, placed: readonly Piece[], part: Part): Refusal | null {
+  const wheels = [SPRING, ...wheelsOf(placed)];
+  for (const chain of chainsOf(placed)) {
+    const a = wheelAt(wheels, chain.from, chain.tier);
+    const b = wheelAt(wheels, chain.to, chain.tier);
+    if (!a || !b) continue;
+    if (meshes(level, part, a) || meshes(level, part, b)) return 'in the teeth';
+    // the wheel is in the way on its own tier, and its axle on every tier under it
+    if (chain.tier > part.tier) continue;
+    const reach = chain.tier === part.tier ? part.size : 0;
+    if (crosses(level, runs(level, chain, a.size, b.size), part.hole, reach)) return 'in the way';
+  }
+  return null;
+}
+
+/** Why `piece` cannot go on, with `placed` already there; null where it can. */
+export function fits(level: Level, placed: readonly Piece[], piece: Piece): Refusal | null {
+  if (isChain(piece)) return chainFits(level, placed, piece);
+  const part = piece;
   const { hole, tier, size } = part;
   if (!Number.isInteger(hole) || hole < 0 || hole >= level.holes.length) return 'no hole';
   if (hole === SPRING.hole) return 'the spring';
-  if (placed.some((p) => p.hole === hole && p.tier === tier)) return 'taken';
+  const on = wheelsOf(placed);
+  if (wheelAt(on, hole, tier)) return 'taken';
   if (!inRoom(level.middle, level.holes[hole], size)) return 'off the plate';
-  const wheels = [SPRING, ...placed];
+  const wheels = [SPRING, ...on];
   if (wheels.some((w) => w.tier === tier && !meshes(level, part, w) && within(level, hole, w.hole, size + w.size)))
     return 'hits a wheel';
   for (let k = 0; k < level.holes.length; k++)
@@ -75,12 +194,23 @@ export function fits(level: Level, placed: readonly Part[], part: Part): Refusal
   // Every axle stands in the lower tier, so a new one may not come up through a wheel there. Only an upper part can
   // be refused by this: a lower one that near a lower wheel has already been found to hit it.
   if (wheels.some((w) => w.tier === 0 && w.hole !== hole && within(level, hole, w.hole, w.size))) return 'axle blocked';
-  return null;
+  return againstChains(level, placed, part);
+}
+
+/** Whether one chain is round these two wheels. */
+function chained(chains: readonly Chain[], a: Part, b: Part): boolean {
+  return (
+    a.tier === b.tier &&
+    chains.some(
+      (c) => c.tier === a.tier && ((c.from === a.hole && c.to === b.hole) || (c.from === b.hole && c.to === a.hole)),
+    )
+  );
 }
 
 /** The speed of the axle in every hole, null where it stands still; 'locked' where two routes disagree. */
-export function speeds(level: Level, placed: readonly Part[]): readonly (Fraction | null)[] | 'locked' {
-  const wheels = [SPRING, ...placed];
+export function speeds(level: Level, placed: readonly Piece[]): readonly (Fraction | null)[] | 'locked' {
+  const wheels = [SPRING, ...wheelsOf(placed)];
+  const chains = chainsOf(placed);
   const turning: (Fraction | null)[] = level.holes.map(() => null);
   turning[SPRING.hole] = fraction(1, 1);
   // Outward from the spring, so that a clash among wheels it never reaches locks nothing. The list grows while it
@@ -91,8 +221,10 @@ export function speeds(level: Level, placed: readonly Part[]): readonly (Fractio
     for (const driver of wheels) {
       if (driver.hole !== hole) continue;
       for (const driven of wheels) {
-        if (!meshes(level, driver, driven)) continue;
-        const speed = fraction(-from.n * driver.size, from.d * driven.size);
+        const meshed = meshes(level, driver, driven);
+        if (!meshed && !chained(chains, driver, driven)) continue;
+        // teeth turn a wheel the other way, and a chain the same way
+        const speed = fraction((meshed ? -from.n : from.n) * driver.size, from.d * driven.size);
         const already = turning[driven.hole];
         if (!already) {
           turning[driven.hole] = speed;
@@ -105,7 +237,7 @@ export function speeds(level: Level, placed: readonly Part[]): readonly (Fractio
 }
 
 /** Every dial at its speed, and nothing locked. Wheels that turn nothing are no matter. */
-export function solved(level: Level, placed: readonly Part[]): boolean {
+export function solved(level: Level, placed: readonly Piece[]): boolean {
   const turning = speeds(level, placed);
   if (turning === 'locked') return false;
   return level.dials.every(({ hole, want }) => {

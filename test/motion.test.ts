@@ -5,7 +5,7 @@ import { Motion, SPRING_SPEED } from '../src/motion';
 import { follow, TEETH } from '../src/phase';
 import { seeded } from '../src/random';
 import { answers } from '../src/solve';
-import { fits, meshes, speeds, type Part } from '../src/train';
+import { fits, meshes, speeds, wheelsOf, type Part } from '../src/train';
 import { DT, on, small } from './helpers';
 
 const TURN = Math.PI * 2;
@@ -125,7 +125,7 @@ describe('a wheel on the plate', () => {
 
   it('put into a running train jumps no more than half a tooth, and those in it not at all', () => {
     for (const [i, l] of LEVELS.entries())
-      for (const answer of answers(l, 4).slice(0, 3))
+      for (const answer of answers(l, 4).slice(0, 3).map(wheelsOf))
         for (let seed = 1; seed <= 6; seed++) {
           const random = seeded(seed * 100 + i);
           const order = [...answer].sort(() => random() - 0.5);
@@ -242,7 +242,7 @@ describe('a wheel on the plate', () => {
   it('still lines up with every other after an hour', () => {
     const l = level('nothing-obvious');
     const motion = new Motion(l);
-    const placed = [...answers(l)[0]];
+    const placed = wheelsOf(answers(l)[0]);
     motion.set(placed);
     for (let f = 0; f < 60 * 3600; f++) motion.step(DT);
     expect(worst(motion, l, placed)).toBeLessThan(0.001);
@@ -295,7 +295,7 @@ describe('a dial', () => {
 
   it('has a hand that never jumps when the plate changes', () => {
     const motion = new Motion(level('two-hands'));
-    const answer = answers(level('two-hands'))[0];
+    const answer = wheelsOf(answers(level('two-hands'))[0]);
     const random = seeded(3);
     let placed: Part[] = [];
     for (let op = 0; op < 60; op++) {

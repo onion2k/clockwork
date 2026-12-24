@@ -4,12 +4,12 @@ import { steps, type Step } from '../src/hint';
 import { readLevel, type Level, type Size } from '../src/level';
 import { LEVELS } from '../src/levels';
 import { answers as solve } from '../src/solve';
-import { fits, solved, type Part, type Tier } from '../src/train';
+import { fits, solved, wheelsOf, type Part, type Tier } from '../src/train';
 import { checkInvariants } from '../src/invariants';
 import { newGame, on } from './helpers';
 
 const level = (id: string) => LEVELS.find((l) => l.id === id)!;
-const ANSWERS = new Map(LEVELS.map((l) => [l.id, solve(l)]));
+const ANSWERS = new Map(LEVELS.map((l) => [l.id, solve(l).map(wheelsOf)]));
 
 function room(l: Level, placed: readonly Part[], part: Part): boolean {
   const { tray } = l;

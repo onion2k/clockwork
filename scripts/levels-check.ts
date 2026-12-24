@@ -4,12 +4,13 @@
  *   npm run levels              every level worked through, and held to the files
  *   npm run levels -- --update  src/answers.json and scripts/levels-baseline.json written again
  *
- * A line is printed for each level: how many answers it has, the parts in the
+ * A line is printed for each level: how many answers it has, the wheels in the
  * best of them, and how often placing parts at random solves it.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { format } from 'prettier';
 import { LEVELS } from '../src/levels';
+import { wheelsOf } from '../src/train';
 import { changes, faults, percent, work, type Answers, type Randoms } from './levels';
 
 const ANSWERS = 'src/answers.json';
@@ -35,7 +36,7 @@ async function main() {
   const figures = LEVELS.map(work);
   LEVELS.forEach((level, i) => {
     const { answers, random } = figures[i];
-    const best = answers.at(0)?.length ?? '-';
+    const best = answers.length ? wheelsOf(answers[0]).length : '-';
     console.log(
       `${String(i + 1).padStart(2)} ${level.id.padEnd(18)} answers ${String(answers.length).padStart(3)}  best ${best}  random ${percent(random)}`,
     );
