@@ -364,6 +364,54 @@ test.describe('by mouse', () => {
     expect(problems).toEqual([]);
   });
 
+  test('which tier a wheel goes to is said and lit while it is in the hand, and a tap to the other offered', async ({
+    page,
+  }) => {
+    // two minutes were lost on this level to a 2 that went below, unseen to, with the answer above it
+    const problems = watch(page);
+    await start(page, { paused: true });
+    await open(page, 'up-and-over');
+    const line = page.locator('#line');
+    const carry = async (size: Kind, to: At) => {
+      const from = await inTray(page, size);
+      await page.mouse.move(from.x, from.y);
+      await page.mouse.down();
+      await page.mouse.move(to.x, to.y, { steps: 4 });
+      await step(page, 1);
+    };
+    const lit = async () => (await hand(page)).links.map((p) => [p.hole, p.tier]);
+    const [low, high] = [await where(page, 3), await where(page, 4)];
+    await carry(1, low);
+    await expect(line).toHaveText('Goes underneath');
+    expect(await lit(), 'the spring').toEqual([[0, 0]]);
+    await page.mouse.up();
+    await step(page, 1);
+    await expect(line).toHaveText('Tap it to move it up');
+    await step(page, 150);
+    await expect(line).toHaveText('Still');
+    // the tap does what it says, and then there is room below for the other
+    await page.mouse.click(low.x, low.y);
+    expect((await state(page)).placed).toEqual([{ hole: 3, tier: 1, size: 1 }]);
+    await carry(1, low);
+    await expect(line).toHaveText('Goes underneath');
+    await page.mouse.up();
+    await step(page, 1);
+    await expect(line, 'there is nowhere else for it').toHaveText('Still');
+    await carry(2, high);
+    await expect(line).toHaveText('Goes on top');
+    expect(await lit(), 'the dial and the wheel on top').toEqual([
+      [1, 1],
+      [3, 1],
+    ]);
+    await page.mouse.up();
+    await step(page, 1);
+    expect((await state(page)).solved).toBe(true);
+    await expect(line).toHaveText('Solved');
+    expect(await lit()).toEqual([]);
+    await sound(page);
+    expect(problems).toEqual([]);
+  });
+
   test('a level with a stack is solved by dragging', async ({ page }) => {
     const problems = watch(page);
     await start(page, { paused: true });

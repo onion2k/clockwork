@@ -124,12 +124,17 @@ export class Game {
   /** Why the last thing that was refused was, and when. */
   private why: Refused | null = null;
   private whyAt = 0;
+  /** The wheel just let go, as a tap would have it on the other tier, and when it was let go. */
+  private offer: Part | null = null;
+  private offerAt = 0;
   /** When the plate that is on was solved: long ago, for one opened that way. */
   private solvedAt = -Infinity;
   private readonly history: (readonly Piece[])[] = [];
   private reduced = false;
   readonly levels: readonly Level[];
   readonly answers: Answers;
+  /** The first level that asks for the upper tier, and all after it. */
+  private readonly upstairs: ReadonlySet<Level>;
 
   constructor(
     readonly progress: Progress,
@@ -145,6 +150,8 @@ export class Game {
       const best = this.fewest(id);
       if (record !== undefined && best !== undefined && record < best) records[id] = best;
     }
+    const first = this.levels.findIndex(({ id }) => this.answers[id]?.some((a) => a.some((p) => p.tier === 1)));
+    this.upstairs = new Set(this.levels.slice(first < 0 ? this.levels.length : first));
     this.level =
       this.levels.find((l) => l.id === progress.save.at) ??
       this.levels.find((l) => records[l.id] === undefined) ??
@@ -159,9 +166,32 @@ export class Game {
     return this.t - this.whyAt < SAID_FOR - HAIR ? this.why : null;
   }
 
-  /** Something else has been pressed: nothing more is said of what was refused. */
+  /** Something else has been pressed: nothing more is said of what was refused, or of what could be tapped. */
   hush() {
-    this.why = null;
+    this.why = this.offer = null;
+  }
+
+  /** Whether a player has come to the two tiers yet: before that nothing is said of them. */
+  get tiered(): boolean {
+    return this.upstairs.has(this.level);
+  }
+
+  /**
+   * The wheel just let go as a tap would have it, on the other tier, where it would go there: until it has been said
+   * for long enough, or the plate has changed.
+   */
+  get offered(): Part | null {
+    return this.t - this.offerAt < SAID_FOR - HAIR ? this.offer : null;
+  }
+
+  /** A wheel has been let go in this hole on this tier: whether it would go on the other is worked out, to be said. */
+  letGo(place: Place) {
+    const there = this.placed.find(at(place));
+    if (!there || !this.tiered) return;
+    const other: Part = { hole: there.hole, tier: there.tier ? 0 : 1, size: there.size };
+    if (this.refusal(without(this.placed, there), other)) return;
+    this.offer = other;
+    this.offerAt = this.t;
   }
 
   /** How long it has stood solved, in seconds: always, where it was before it was opened, and -1 where it is not. */
@@ -267,14 +297,16 @@ export class Game {
     const { from } = held;
     if (from && over !== null && (isPlace(from) ? over === from.hole : typeof over !== 'number' && same(over, from))) {
       this.putBack();
+      if (isPlace(from)) this.letGo(from);
       return null;
     }
     let why: Refused | null = null,
-      next = this.placed;
+      next = this.placed,
+      put: Piece | null = null;
     if (over !== null) {
       const piece = this.landed(held, over);
       if (typeof piece === 'string') why = piece;
-      else next = [...next, piece];
+      else next = [...next, (put = piece)];
     }
     const before = this.before;
     this.held = this.before = null;
@@ -282,6 +314,7 @@ export class Game {
     // from the tray and onto nothing, nothing has happened
     if (before) this.commit(next, before.placed, before.solved);
     else if (next !== this.placed) this.commit(next);
+    if (put && !isChain(put)) this.letGo(put);
     return why;
   }
 
@@ -308,9 +341,9 @@ export class Game {
   }
 
   /**
-   * The tier a wheel not on the plate would take in this hole: of those it fits, the one where it would mesh with
-   * something, the level's own included, and the lowest where that is both or neither; a hint being shown for this size
-   * in this hole says instead. Where it fits on neither, why.
+   * The tier a wheel not on the plate would take in this hole: of those it fits, the one where it would mesh with the
+   * most wheels, the level's own included, and the lower where that is as many; a hint being shown for this size in this
+   * hole says instead. Where it fits on neither, why.
    */
   landing(size: Size, hole: number): Tier | Refused {
     // a step being hinted says which tier, so that one who does what it shows is not taken elsewhere
@@ -323,9 +356,13 @@ export class Game {
     const why = parts.map((p) => this.refusal(this.placed, p));
     const open = parts.filter((_, i) => !why[i]);
     if (!open.length) return why[0] === 'taken' ? why[1]! : why[0]!;
-    const wheels = allWheels(this.level, this.placed);
-    const meshing = open.filter((p) => wheels.some((w) => meshes(this.level, p, w)));
-    return (meshing.length === 1 ? meshing : open)[0].tier;
+    if (open.length === 2 && this.links(upper).length > this.links(lower).length) return 1;
+    return open[0].tier;
+  }
+
+  /** The wheels on the plate, the level's own among them, that this one would turn or be turned by if it were there. */
+  links(part: Part): Part[] {
+    return allWheels(this.level, this.placed).filter((w) => meshes(this.level, part, w));
   }
 
   /** The fewest wheels any answer to a level has, which is what a record is held to: a chain is not counted. */
@@ -529,6 +566,7 @@ export class Game {
 
   private lay(next: readonly Piece[]) {
     this.placed = next;
+    this.offer = null;
     this.spent = wheelsOf(next).length;
   }
 

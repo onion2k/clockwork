@@ -90,6 +90,10 @@ it.
   A wheel drawn over a hole goes in that hole when it is let go, and a chain
   round the two wheels it is drawn round: what is seen is what is done,
   wherever the pointer is and however it slips. The fuzzer holds it.
+  A wheel goes to the tier where it meets the most (`landing`), and while it is
+  over a hole the tier is said (`going`) and those it meets are lit (`links`).
+  One let go that a tap would take to the other tier is `offered` it. None of it
+  is said before the first level whose answers use the upper tier (`tiered`).
 - `src/main.ts` wires it. It hands pointers to the hands, presses and keys to
   the game, the scene a picture and the page its words each frame, and turns
   events into sound. There is no game logic here.
@@ -219,7 +223,8 @@ For anything new on the plate, check what it does:
   their holes, above or below; their own wheels not lifted, and pressed, saying
   so; two dials at once, one right and one wrong
 - **the other tier:** under a wheel, over one, and alone on its axle; read
-  and reached when something covers it
+  and reached when something covers it; said before a wheel is let go, and
+  offered after only where a tap would do it
 - **a locked train:** placed into one, lifted out of one, and what is said
 - **a chain:** round the spring's wheel, a dial's, or the one and the other with
   nothing else on; on either tier, and two wheels with

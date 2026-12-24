@@ -87,6 +87,9 @@ export interface HandState {
   heldChain: { x: number; y: number; on: Chain | null } | null;
   /** The hole the wheel in the hand is drawn over, which it goes in if it is let go. */
   over: number | null;
+  /** The tier it goes to there, and the wheels it would meet, which are lit. */
+  going: Tier | null;
+  links: Part[];
   rings: number[];
   armed: Kind | null;
   peek: { hole: number; amount: number } | null;
@@ -258,11 +261,13 @@ export function createApi(host: DebugHost): GameApi {
     where: (target) => host.where(target),
     onChain: () => host.onChain(),
     hand() {
-      const { held, heldChain, over, rings, armed, peek, said } = host.hand();
+      const { held, heldChain, over, going, links, rings, armed, peek, said } = host.hand();
       return {
         held: held && { ...held },
         heldChain: heldChain && { ...heldChain },
         over,
+        going,
+        links: links.map((p) => ({ ...p })),
         rings: [...rings],
         armed,
         peek: peek && { ...peek },

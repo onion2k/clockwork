@@ -44,6 +44,8 @@ export interface Picture {
   readonly dials: readonly { readonly hole: number; readonly hand: number; readonly frame: number }[];
   /** The wheel in the hand: where its middle is on the plate, and the tier it would go to if let go. */
   readonly held: { readonly size: Size; readonly x: number; readonly y: number; readonly tier: Tier } | null;
+  /** The wheels that one would turn, or be turned by, if let go: those with a light round them. */
+  readonly links: readonly Part[];
   /** The chain in the hand: where it is on the plate, and the two wheels it would go round if let go. */
   readonly heldChain: { readonly x: number; readonly y: number; readonly on: DrawnChain | null } | null;
   /** The holes what is in the hand would go in. */
@@ -72,6 +74,8 @@ const MOST_CUPS = 16;
 const SIZES: readonly Size[] = [1, 2, 3, 4];
 
 const BED_Z = -4.4;
+/** How far outside its teeth the light round a wheel stands, where a size is `UNIT` of the same. */
+const MEETS_OUT = 0.5;
 /** How much bigger the wheel that has been tapped in the tray is drawn, and how much nearer the eye. */
 const ARMED_SCALE = 1.2,
   ARMED_NEAR = 6;
@@ -110,9 +114,12 @@ export class PlateScene {
   /** One pool to a size and a metal: brass is the lower tier's and the tray's, steel the upper's. */
   private readonly brass = this.wheels.map((m) => new Pool(m, FINISH.brass, MOST_HOLES + 2));
   private readonly steel = this.wheels.map((m) => new Pool(m, FINISH.steel, MOST_HOLES + 1));
-  private readonly lines = SIZES.map((s) => new Pool(shape.wheelLine(s), FINISH.faint, 2));
+  private readonly outlines = SIZES.map(shape.wheelLine);
+  private readonly lines = this.outlines.map((m) => new Pool(m, FINISH.faint, 2));
   /** The light on a wheel as it goes through a train that has come right. */
-  private readonly gleams = SIZES.map((s) => new Pool(shape.wheelLine(s), FINISH.lit, MOST_HOLES + 1));
+  private readonly gleams = this.outlines.map((m) => new Pool(m, FINISH.lit, MOST_HOLES + 1));
+  /** The light round a wheel that the one in the hand would meet. */
+  private readonly meets = this.outlines.map((m) => new Pool(m, FINISH.pale, MOST_HOLES));
   private readonly lowAxles = new Pool(shape.axle(TIER_Z[0] + THICK / 2 + 1.6), FINISH.axle, MOST_HOLES);
   private readonly highAxles = new Pool(shape.axle(TIER_Z[1] + THICK / 2 + 1.6), FINISH.axle, MOST_HOLES);
   private readonly setting = new Pool(shape.setting(), FINISH.gold, 1);
@@ -134,6 +141,7 @@ export class PlateScene {
     ...this.steel,
     ...this.lines,
     ...this.gleams,
+    ...this.meets,
     this.lowAxles,
     this.highAxles,
     this.setting,
@@ -303,6 +311,13 @@ export class PlateScene {
     }
 
     if (picture.solvedFor >= 0) this.arrive(picture);
+    for (const { hole, tier, size } of picture.links) {
+      const [x, y] = holeAt(level, hole);
+      const turned = wheels.find((w) => w.hole === hole && w.tier === tier)?.angle ?? picture.spring;
+      // a little outside the teeth, so that it is seen against the plate and not lost on the metal
+      const out = 1 + MEETS_OUT / (size * UNIT);
+      this.meets[size - 1].add(x, y, TIER_Z[tier] + THICK / 2 + 0.2, turned + picture.shake / size, out);
+    }
 
     for (const hole of picture.rings) {
       const [x, y] = holeAt(level, hole);

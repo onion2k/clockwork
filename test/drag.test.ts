@@ -281,6 +281,52 @@ describe('letting go where it is seen to go', () => {
     expect(other.game.held).toBe(null);
   });
 
+  it('shows the tier it goes to, and every wheel it would turn there, for as long as it is over a hole', () => {
+    // the level this was asked for on: the 2 goes above, where it meets a 1 and the dial's 2, and not below with one
+    const { game, hands } = rig('up-and-over');
+    game.place(on(3, 0, 1));
+    game.place(on(3, 1, 1));
+    expect([hands.going, hands.links]).toEqual([null, []]);
+    hands.down(1, ...cell(game, 2), false);
+    hands.move(1, ...px(PLATE.x, TRAY.y + 60));
+    expect([hands.going, hands.links], 'over no hole').toEqual([null, []]);
+    hands.move(1, ...hole(game, 4));
+    expect(hands.going).toBe(1);
+    expect(hands.links).toMatchObject([on(1, 1, 2), on(3, 1, 1)]);
+    hands.move(1, ...px(PLATE.x, TRAY.y + 60));
+    expect([hands.going, hands.links], 'away from it again').toEqual([null, []]);
+    hands.move(1, ...hole(game, 4));
+    hands.up(1, ...hole(game, 4));
+    expect([hands.going, hands.links], 'let go').toEqual([null, []]);
+    expect(game.placed).toContainEqual(on(4, 1, 2));
+    expect(game.solved).toBe(true);
+    // taken off, it is over the hole it came from, and shown as it was there
+    hands.down(1, ...hole(game, 4, TIER_Z[1]), false);
+    hands.move(1, hole(game, 4, TIER_Z[1])[0] + 8, hole(game, 4, TIER_Z[1])[1]);
+    expect([hands.going, hands.links.length]).toEqual([1, 2]);
+    hands.cancel();
+    expect([hands.going, hands.links]).toEqual([null, []]);
+    sound(game);
+  });
+
+  it('offers the other tier of one let go or put on by a tap, and the tap takes it there', () => {
+    const { game, hands } = rig('up-and-over');
+    drag(hands, cell(game, 1), hole(game, 3), false);
+    expect(game.placed).toEqual([on(3, 0, 1)]);
+    expect(game.offered).toEqual(on(3, 1, 1));
+    tap(hands, hole(game, 3), false);
+    expect(game.placed).toEqual([on(3, 1, 1)]);
+    expect(game.offered).toBe(null);
+    tap(hands, cell(game, 1), false);
+    tap(hands, hole(game, 2), false);
+    expect(game.placed).toContainEqual(on(2, 0, 1));
+    expect(game.offered).toEqual(on(2, 1, 1));
+    // where it does not go on there is nothing to offer
+    tap(hands, cell(game, 2), false);
+    tap(hands, hole(game, 0), false);
+    expect(game.offered).toBe(null);
+  });
+
   it('goes where it was last seen, where nobody heard where it was let go', () => {
     const { game, hands } = rig();
     hands.down(1, ...cell(game, 2), false);

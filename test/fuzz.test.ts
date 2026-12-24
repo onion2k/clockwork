@@ -40,7 +40,15 @@ describe('the fuzzer', () => {
       'reload mid-drag',
     ])
       expect(r.done[action], action).toBeGreaterThan(0);
-    for (const came of ['taken', 'dropped', 'armed', 'peeked', 'put back', 'let go over a hole'])
+    for (const came of [
+      'taken',
+      'dropped',
+      'armed',
+      'peeked',
+      'put back',
+      'let go over a hole',
+      'offered the other tier',
+    ])
       expect(r.happened[came], came).toBeGreaterThan(0);
     for (const came of ['chain taken', 'chain dropped', 'chain armed', 'let go round two wheels'])
       expect(r.happened[came], came).toBeGreaterThan(0);

@@ -1,12 +1,12 @@
 /** The game without its picture: what may be done to the plate, what is told of it, and what is undone. */
 import { describe, expect, it } from 'vitest';
-import { Game, UNDO_LIMIT } from '../src/game';
-import { readLevel } from '../src/level';
+import { Game, SAID_FOR, UNDO_LIMIT } from '../src/game';
+import { readLevel, type Size } from '../src/level';
 import { LEVELS } from '../src/levels';
 import { Progress, type Save, type SaveStore } from '../src/progress';
 import { wheelsOf } from '../src/train';
 import { DT, chain, newGame, on, play, small } from './helpers';
-import { level, PLATES, PLATE_CONTENT } from './plates';
+import { contentOf, level, PLATES, PLATE_CONTENT } from './plates';
 
 /** Everything of the game that a refusal has to leave alone. */
 const whole = (g: Game, store: { json: string | null }, told: string[]) =>
@@ -791,6 +791,25 @@ describe('where a wheel would land', () => {
     expect(game.landing(1, 2)).toBe(1);
   });
 
+  it('is the tier where it meshes with the most, and the lower where that is as many', () => {
+    const { game } = newGame();
+    game.open('your-own-way');
+    // below, the dial's 3; above, a 1 on either side
+    game.place(on(2, 1, 1));
+    expect(game.landing(1, 3), 'one each').toBe(0);
+    game.place(on(4, 1, 1));
+    expect(game.landing(1, 3), 'one below and two above').toBe(1);
+    game.place(on(2, 0, 1));
+    expect(game.landing(1, 3), 'two each').toBe(0);
+    expect(game.links(on(3, 0, 1))).toMatchObject([on(1, 0, 3), on(2, 0, 1)]);
+    expect(game.links(on(3, 1, 1))).toMatchObject([on(2, 1, 1), on(4, 1, 1)]);
+    // a wheel in the hand is not on the plate, and the spring is one that is met
+    game.takeOff(4, 1);
+    expect(game.links(on(3, 1, 1))).toMatchObject([on(2, 1, 1)]);
+    game.drop(4);
+    expect(game.links(on(2, 0, 1))).toMatchObject([on(0, 0, 1)]);
+  });
+
   it('is the lowest where neither tier meshes, or both do', () => {
     const { game } = newGame();
     game.open('your-own-way');
@@ -824,6 +843,106 @@ describe('where a wheel would land', () => {
     expect(game.landing(4, 2)).not.toBe('taken');
     game.place(on(2, 1, 1));
     expect(game.landing(1, 2)).toBe('taken');
+  });
+});
+
+describe('the other tier, offered of a wheel let go', () => {
+  /** A bare plate with a hole that has room for a 1 on either tier. */
+  const bare = () => {
+    const made = newGame();
+    made.game.open('your-own-way');
+    return made;
+  };
+  const drop = (game: Game, size: Size, hole: number) => {
+    expect(game.take(size)).toBe(null);
+    expect(game.drop(hole)).toBe(null);
+  };
+
+  it('is the wheel as a tap would have it, up from the lower tier and down from the upper', () => {
+    const { game } = bare();
+    expect(game.offered).toBe(null);
+    drop(game, 1, 4);
+    expect(game.placed).toEqual([on(4, 0, 1)]);
+    expect(game.offered).toEqual(on(4, 1, 1));
+    expect(game.move({ hole: 4, tier: 0 }, { hole: 4, tier: 1 })).toBe(null);
+    expect(game.offered, 'it has been taken').toBe(null);
+    game.place(on(3, 1, 1));
+    game.lift(4, 1);
+    drop(game, 1, 4);
+    expect(game.placed).toContainEqual(on(4, 1, 1));
+    expect(game.offered).toEqual(on(4, 0, 1));
+  });
+
+  it('is not made where the wheel does not go on the other', () => {
+    const { game } = bare();
+    game.place(on(4, 0, 1));
+    drop(game, 1, 4);
+    expect(game.placed).toContainEqual(on(4, 1, 1));
+    expect(game.offered).toBe(null);
+    // nor of one that did not go on at all
+    game.take(1);
+    expect(game.drop(4)).toBe('taken');
+    expect(game.offered).toBe(null);
+  });
+
+  it('is made of one put back in the hole it came from, which may be to have it on the other tier', () => {
+    const { game } = bare();
+    game.place(on(4, 0, 1));
+    expect(game.offered, 'nobody let that go').toBe(null);
+    game.takeOff(4, 0);
+    expect(game.drop(4)).toBe(null);
+    expect(game.offered).toEqual(on(4, 1, 1));
+  });
+
+  it('is there for two and a half seconds, and gone with the next thing done', () => {
+    const { game } = bare();
+    drop(game, 1, 4);
+    play(game, SAID_FOR * 60 - 1);
+    expect(game.offered).not.toBe(null);
+    play(game, 1);
+    expect(game.offered).toBe(null);
+    const gone: Record<string, () => unknown> = {
+      pressed: () => game.hush(),
+      undone: () => game.undo(),
+      cleared: () => game.restart(),
+      'taken up': () => game.takeOff(4, 0),
+      'another put on': () => game.place(on(2, 0, 1)),
+      'another level': () => game.open('two-hands'),
+      hinted: () => game.hint(),
+    };
+    for (const [what, go] of Object.entries(gone)) {
+      game.open('your-own-way');
+      game.restart();
+      drop(game, 1, 4);
+      expect(game.offered, what).not.toBe(null);
+      go();
+      expect(game.offered, what).toBe(null);
+    }
+  });
+
+  it('is not made of a chain, nor before the first level that asks for the upper tier', () => {
+    const { game } = newGame();
+    // the two before it have answers of the lower tier alone
+    const tiered = game.levels.map(({ id }) => (game.open(id), game.tiered));
+    expect(tiered.slice(0, 3)).toEqual([false, false, true]);
+    expect(tiered.slice(3).every(Boolean), 'and every one after').toBe(true);
+    game.open('first-turn');
+    drop(game, 2, 1);
+    expect(game.offered).toBe(null);
+    game.open('a-long-reach');
+    game.take('chain');
+    expect(game.drop(chain(0, 1))).toBe(null);
+    expect(game.offered).toBe(null);
+  });
+
+  it('is of no level where none asks for the upper tier, and of the first where that does', () => {
+    const tiered = (...ids: string[]) => newGame(null, contentOf(ids.map(level))).game.tiered;
+    expect(tiered('first-turn', 'turn-back')).toBe(false);
+    expect(tiered('turn-back')).toBe(false);
+    expect(tiered('two-on-one', 'first-turn')).toBe(true);
+    // one answer that does is enough, whatever the others do
+    const answers = { 'first-turn': [[on(1, 0, 2)], [on(1, 1, 2)]] };
+    expect(newGame(null, { levels: [level('first-turn')], answers }).game.tiered).toBe(true);
   });
 });
 

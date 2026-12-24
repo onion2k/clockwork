@@ -81,6 +81,8 @@ export const FINISH = {
   dark: { albedo: [0.006, 0.005, 0.004], roughness: 1, surface: {} },
   /** What is drawn to be read and not to be a thing: it gives light of its own. */
   lit: { albedo: [1, 0.46, 0.08], roughness: 1, surface: { metal: 0, glow: 1.1 } },
+  /** Told from the gold of a train come right and the blue of a hint, and seen on brass as well as on steel. */
+  pale: { albedo: [1, 0.8, 0.45], roughness: 1, surface: { metal: 0, glow: 2.2 } },
   faint: { albedo: [0.4, 0.75, 0.9], roughness: 1, surface: { metal: 0, glow: 0.7 } },
 } satisfies Record<string, Finish>;
 

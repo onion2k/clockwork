@@ -114,6 +114,14 @@ export function checkInvariants(game: Game): string[] {
       }
   }
 
+  const { offered } = game;
+  if (offered) {
+    const tapped = placed.find((p) => p.hole === offered.hole && p.size === offered.size && p.tier !== offered.tier);
+    const why = tapped && fits(level, without(game.placed, tapped), offered);
+    if (!tapped) out.push(`offered ${name(offered)}, and there is none to tap`);
+    else if (why) out.push(`offered ${name(offered)}, which does not go there: ${why}`);
+  }
+
   if (game.undoDepth > UNDO_LIMIT) out.push(`the undo list is ${game.undoDepth} long, over ${UNDO_LIMIT}`);
 
   const { save } = progress;

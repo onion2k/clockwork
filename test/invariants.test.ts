@@ -73,6 +73,27 @@ describe('what must always hold', () => {
     expect(said(game)).toMatch(/does not fit/);
   });
 
+  it('reports a tap offered of a wheel that is not there, or that would not go', () => {
+    const { game } = newGame();
+    game.open('your-own-way');
+    const offer = () => {
+      game.restart();
+      game.take(1);
+      game.drop(4);
+      expect(game.offered).toEqual(on(4, 1, 1));
+      expect(checkInvariants(game)).toEqual([]);
+    };
+    // none at all, one in another hole, one of another size, and one that is there already
+    for (const placed of [[], [on(3, 0, 1)], [on(4, 0, 2)], [on(4, 1, 1)]]) {
+      offer();
+      force(game, 'placed', placed);
+      expect(said(game)).toMatch(/offered a 1 at hole 4 tier 1, and there is none to tap/);
+    }
+    offer();
+    force(game, 'placed', [...game.placed, on(4, 1, 1)]);
+    expect(said(game)).toMatch(/offered a 1 at hole 4 tier 1, which does not go there: taken/);
+  });
+
   it('reports a tray overdrawn and a cap passed', () => {
     const game = turning();
     const three = [on(1, 0, 1), on(1, 1, 1), on(2, 0, 1)] as Part[];

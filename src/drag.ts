@@ -17,7 +17,7 @@
 import type { Game, HeldWheel, Kind, Refused } from './game';
 import type { Point, Size } from './level';
 import { planTray, type TrayPlan } from './tray';
-import { allWheels, chainsOf, fixed, runs, same, type Chain, type Tier } from './train';
+import { allWheels, chainsOf, fixed, runs, same, type Chain, type Part, type Tier } from './train';
 import { DIAL_Z, HELD_Z, PLATE, TIER_Z, TRAY, UNIT, eyeFor, holeAt, inFront, pointAt, seenAt, type Eye } from './view';
 
 /** How far a pointer may move, in pixels, and still be a tap or a hold. */
@@ -71,6 +71,8 @@ interface Press {
   peeked: boolean;
 }
 
+const NONE: readonly Part[] = [];
+
 interface Held {
   size: Size;
   x: number;
@@ -107,6 +109,7 @@ export class Hands {
     on: null,
   };
   private snapped = false;
+  private met: readonly Part[] = NONE;
   private readonly lifted = { hole: 0, amount: 0 };
   /**
    * The pointers that are down, which is a handful at most. Only one that comes down alone starts a press, so after
@@ -147,6 +150,15 @@ export class Hands {
   /** The hole the wheel in the hand is drawn over, and goes in if it is let go; null where it is over none. */
   get over(): number | null {
     return this.held && this.snapped ? this.press!.aim : null;
+  }
+
+  /** The tier it goes to there; and the wheels it would turn there, or be turned by. */
+  get going(): Tier | null {
+    return this.over === null ? null : this.carried.tier;
+  }
+
+  get links(): readonly Part[] {
+    return this.over === null ? NONE : this.met;
   }
 
   /** The stack being looked into. */
@@ -364,6 +376,7 @@ export class Hands {
       held.x = p.x;
       held.y = p.y;
       held.tier = tier;
+      this.met = this.game.links({ hole: press.aim!, tier, size });
     } else {
       [held.x, held.y] = pointAt(this.eye, x / this.width, y / this.height, HELD_Z);
       held.tier = from?.tier ?? 0;
@@ -402,7 +415,11 @@ export class Hands {
       }
       const size = this.armed;
       const tier = game.landing(size, hole);
-      this.said = typeof tier === 'string' ? game.refuse(tier) : game.place({ hole, tier, size });
+      if (typeof tier === 'string') this.said = game.refuse(tier);
+      else {
+        this.said = game.place({ hole, tier, size });
+        game.letGo({ hole, tier });
+      }
       // a budget stays armed while it has room, since any size may be taken again
       if (!this.said && (game.level.tray.kind !== 'budget' || game.left(size) <= 0)) this.disarm();
     } else if (on?.kind === 'chain') {

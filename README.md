@@ -18,9 +18,11 @@ https://onion2k.github.io/clockwork/, on a phone or a desktop with WebGPU, or
 with `npm run dev`:
 
 - **Put a wheel on:** drag it from the tray to a hole, or tap its size and then
-  a hole. Dragging a wheel back to the tray takes it off. A tap on a wheel
-  moves it to the other tier, and holding a stack lifts the upper wheel to show
-  what is under it.
+  a hole. It goes to the tier where it meets the most wheels; while it is over a
+  hole those are lit, and the line says whether it goes on top or underneath.
+  Dragging a wheel off the plate takes it off. A tap on a wheel moves it to the
+  other tier, and holding a stack lifts the upper wheel to show what is under
+  it.
 - **Put a chain on:** drag it from the tray to between two wheels, or tap it and
   then between them, or on one and then the other. It shows which two it would
   go round. Drag it off by either run, and tap a run to move it to the other
@@ -28,8 +30,9 @@ with `npm run dev`:
 - **Above the plate:** the list of levels, the level's number and name, and a
   hint, which shows one thing to put on or take off.
 - **Under it:** a line that says what is wrong with each dial, that the train
-  is locked, why a thing would not go on, or that it is solved; _Next_ once it
-  is; undo, and clear the plate.
+  is locked, which tier a wheel goes to and that a tap would move it, why a
+  thing would not go on, or that it is solved; _Next_ once it is; undo, and
+  clear the plate.
 - **In the list:** a gold mark for a level solved, a ruby for one solved with
   fewer wheels than its par, and the sound, on or off.
 - **Keys:** Ctrl or Cmd and Z undoes, `h` asks for a hint, `m` mutes, Escape

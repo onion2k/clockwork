@@ -218,7 +218,8 @@ export function fuzz(seed: number, frames: number): FuzzResult {
         ? [random() < 0.5 ? -5 : screen.width + 5, at.y]
         : [slip(at.x, screen.width), slip(at.y, screen.height)];
       fingers.splice(fingers.indexOf(at), 1);
-      const { over } = hands,
+      const { over, going } = hands,
+        links = [...hands.links],
         size = game.held?.size,
         round = hands.heldChain?.on;
       const wrong = finger(what, [at.id, x, y], () => {
@@ -238,8 +239,14 @@ export function fuzz(seed: number, frames: number): FuzzResult {
       }
       if (over === null) return;
       count(happened, 'let go over a hole');
-      if (!wheelsOf(game.placed).some((p) => p.hole === over && p.size === size))
-        return `a ${size} let go where it was drawn over hole ${over} did not go in it: ${JSON.stringify(game.placed)}`;
+      // and on the tier it was shown to go to, with the wheels lit that it now meets
+      const there = wheelsOf(game.placed).find((p) => p.hole === over && p.tier === going && p.size === size);
+      if (!there)
+        return `a ${size} let go where it was drawn over hole ${over}, tier ${going}, did not go in it: ${JSON.stringify(game.placed)}`;
+      const met = game.links(there);
+      if (met.length !== links.length || !met.every((p) => links.some((q) => same(p, q))))
+        return `a ${size} let go over hole ${over} meets ${JSON.stringify(met)}, and was shown to meet ${JSON.stringify(links)}`;
+      if (game.offered) count(happened, 'offered the other tier');
     };
     const handled: [number, () => string | void][] = [
       [

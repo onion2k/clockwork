@@ -152,6 +152,36 @@ test.describe('on a phone', () => {
   });
 });
 
+test.describe('a wheel in the hand, and those it would meet', () => {
+  for (const [tier, plate] of [
+    ['on top', [0, 1]],
+    ['underneath', [0]],
+  ] as const)
+    test(tier, async ({ page }) => {
+      const problems = watch(page);
+      await start(page, { paused: true });
+      await bare(page);
+      const { from, to } = await page.evaluate((tiers) => {
+        const g = window.game!;
+        g.open('up-and-over');
+        g.restart();
+        for (const tier of tiers) g.place({ hole: 3, tier, size: 1 });
+        g.step(90);
+        return { from: g.inTray(2)!, to: g.where(4)! };
+      }, plate);
+      await page.mouse.move(from.x, from.y);
+      await page.mouse.down();
+      await page.mouse.move(to.x, to.y, { steps: 4 });
+      const hand = await page.evaluate(() => {
+        window.game!.step(1);
+        return window.game!.hand();
+      });
+      expect(hand.links).toHaveLength(tier === 'on top' ? 2 : 1);
+      await expect(page.locator('#view')).toHaveScreenshot(`meets-${tier.replace(' ', '-')}.png`, TOLERANCE);
+      expect(problems).toEqual([]);
+    });
+});
+
 /** The page with the plate under it, as it is met: the buttons, the words and the list. */
 test.describe('the page round the plate', () => {
   const part = (hole: number, tier: 0 | 1, size: 1 | 2 | 3 | 4) => ({ hole, tier, size });

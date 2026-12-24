@@ -184,7 +184,7 @@ async function main() {
   const present = () => {
     round.number = game.levels.indexOf(game.level) + 1;
     round.name = game.level.name;
-    round.line = words(game);
+    round.line = words(game, hands.going);
     round.canUndo = game.undoDepth > 0;
     round.canClear = game.spent > 0;
     round.canHint = !game.solved;
@@ -337,6 +337,7 @@ async function main() {
     spring: 0,
     dials: game.motion.dials,
     held: null,
+    links: [],
     heldChain: null,
     rings: [],
     hint: null,
@@ -367,6 +368,7 @@ async function main() {
     picture.hint = hint && !isChain(hint) ? hint : null;
     picture.hintChain = hint && isChain(hint) ? drawChain(hinted, hint) : null;
     picture.held = hands.held;
+    picture.links = hands.links;
     const held = hands.heldChain;
     picture.heldChain = held && slack;
     if (held) {
