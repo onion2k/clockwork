@@ -273,8 +273,13 @@ Said so that a green `npm run check` is not read as more than it holds.
 Commit only when asked, through `/commit`: a sentence summary in the house
 voice, a body saying what changed and why, two commits when a refactor and
 a feature land together. The pre-commit hook runs `check:quick`. The
-remote is `github.com/onion2k/clockwork`, not made yet; there is no release
-notes file and no tag yet.
+remote is `github.com/onion2k/clockwork`, which is public. A push to `main`
+runs `check:quick` there and puts the game on GitHub Pages, at
+https://onion2k.github.io/clockwork/ (`.github/workflows/pages.yml`); the
+gates that need a GPU are run here first, since nothing there runs them. The
+commits carry GitHub's private address, set in this repository's own git
+config: a new clone sets it again before it commits. There is no release notes
+file and no tag yet.
 
 - **Merge style:** a merge commit.
 - **Where a change is made:** read from the remote each time, never

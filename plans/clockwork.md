@@ -130,10 +130,11 @@ An answer counts only if every part in it is needed.
       right it eases back round the hand. Beating par earns a mark. Sounds: a
       click to place, a tick while running, a clunk when locked. _Check:_ a smoke
       test plays all ten from the answers.
-- [ ] **8. Where the phone gets it (Chris to say).** WebGPU needs https, so
-      the dev server over Wi-Fi will not do. GitHub Pages is recommended, as for
-      chess and coinpush, but that makes it public. _Check:_ it runs on Chris's
-      phone, with the frame time read there and written down.
+- [ ] **8. Where the phone gets it.** WebGPU needs https, so the dev server
+      over Wi-Fi will not do. Settled on 2026-12-24: GitHub Pages, public, at
+      https://onion2k.github.io/clockwork/, put there by every push to `main`.
+      _Check:_ it runs on Chris's phone, with the frame time read there and
+      written down.
 - [ ] **9. Chris plays it.** All ten, on the phone, before anything is
       explained. Did 7 to 10 make you stop and think? Did you ever try wheels at
       random? Was a stack ever hard to read? The answers go under this box, and

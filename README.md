@@ -10,8 +10,9 @@ the wheel that gives the right speed is often not the one that fits. Two
 wheels on one axle turn together, on two tiers, and that is where most of
 the answers are.
 
-There are ten levels, all open from the start. `npm run dev` plays them, on a
-phone or a desktop:
+There are ten levels, all open from the start. Play them at
+https://onion2k.github.io/clockwork/, on a phone or a desktop with WebGPU, or
+with `npm run dev`:
 
 - **Put a wheel on:** drag it from the tray to a hole, or tap its size and then
   a hole. Dragging a wheel back to the tray takes it off. A tap on a wheel
