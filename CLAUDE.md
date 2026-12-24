@@ -60,6 +60,7 @@ none of them is unit-tested.
 ## Commands
 
     npm run dev            the game at http://localhost:5210
+    npm run record         the same, with each session written to sessions/ as it is played
     npm run check:quick    formatting, types, lint, unit tests (the pre-commit hook; ~10 s)
     npm run check          all of it: check:quick, fuzz, determinism, leaks, levels, bench, mutate, smoke with perf and look (a minute or two on a quiet machine; longer with no mutation report yet)
     npm test               unit tests (Vitest, test/)
@@ -243,6 +244,14 @@ the screen) are for tests that press and measure the real page, and
 tests get a game without a page from `newGame()` in `test/helpers.ts`, and
 `memoryStore` in `src/progress.ts` stands in for a save. A new rule or kind of thing gains its reading here before a test
 reaches into the game's insides.
+
+A complaint about how it plays is best answered from a recording. `npm run
+record` puts `scripts/recorder.ts` on the page, which reads the game through
+this API, and `scripts/sessions.ts` writes what it sends to
+`sessions/<when>.jsonl`: each pointer event, key and press, the focus and the
+frames that came late, with what was in the hand, over which hole, and on the
+plate. It stays on this machine: git leaves it out, and the page that is built
+has none of it.
 
 Seen or measured, it is in headless Playwright (`start()` in
 `smoke/game.ts`), never the in-app pane, which pauses when hidden. Time is
