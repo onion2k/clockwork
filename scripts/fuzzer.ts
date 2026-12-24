@@ -2,7 +2,8 @@
  * The game played by a monkey: the real game, without the picture, driven at
  * random through everything a player can make happen — opening levels,
  * putting wheels on, much of it where they will not go, lifting, moving,
- * undoing, restarting, asking for a hint and doing what it says, saving and
+ * undoing, restarting, asking for a hint and doing what it says, by the call
+ * and by hand, saving and
  * loading — and checked after each thing for anything that must always hold
  * and does not (`invariants.ts`), and for anything thrown.
  *
@@ -24,6 +25,7 @@
  */
 import { Hands } from '../src/drag';
 import { Game, type GameEvents, type Place } from '../src/game';
+import type { Step } from '../src/hint';
 import type { Size } from '../src/level';
 import { checkInvariants } from '../src/invariants';
 import { Progress, memoryStore } from '../src/progress';
@@ -236,6 +238,20 @@ export function fuzz(seed: number, frames: number): FuzzResult {
       ],
     ];
 
+    /**
+     * A step a hint shows, done: a wheel to lift is lifted, and a wheel to add is let go over its hole by hand, where
+     * it must land on the tier the hint showed.
+     */
+    const followStep = ({ do: what, part }: Step): string | void => {
+      const { hole, tier, size } = part;
+      const why = what === 'lift' ? game.lift(hole, tier) : (game.take(size) ?? game.drop(hole));
+      if (why) return `the hint to ${what} ${JSON.stringify(part)} was refused: ${why}`;
+      if (what === 'lift') return;
+      count(done, 'hint by hand');
+      if (!game.placed.some((p) => p.hole === hole && p.tier === tier && p.size === size))
+        return `the hint to add ${JSON.stringify(part)} landed elsewhere: ${JSON.stringify(game.placed)}`;
+    };
+
     /** Everything a player can make happen, each as often as it is weighted. */
     const actions: [number, () => string | void][] = [
       [
@@ -305,14 +321,15 @@ export function fuzz(seed: number, frames: number): FuzzResult {
           did('hint', JSON.stringify(step));
           if (!step) return game.solved ? undefined : 'no hint, and not solved';
           if (!first || random() < 0.3) return;
-          const why = step.do === 'add' ? game.place(step.part) : game.lift(step.part.hole, step.part.tier);
-          if (why) return `the hint to ${step.do} ${JSON.stringify(step.part)} was refused: ${why}`;
+          return followStep(step);
         },
       ],
       [
         1,
         () => {
-          // saved, and loaded again into a new game as a reload would: the plate, the level and what is solved
+          // saved, and loaded again into a new game as a reload would: the plate, the level and what is solved.
+          // With a wheel in the hand the save has it still and the plate has not: that reload is the finger's own.
+          if (game.held) return;
           game.persist();
           const was = JSON.stringify([game.level.id, game.placed, game.progress.save.solved]);
           store = memoryStore(store.json);

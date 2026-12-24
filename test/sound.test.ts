@@ -1,13 +1,17 @@
 /**
  * The game's door to artshape-sound, held to what it hands the package and
- * what it hands back. The package is replaced here by one that writes down
- * what it was asked, because a real Audio needs a browser's AudioContext and
- * the sound itself is the package's own to hold, and is heard in the smoke
- * tests. What is held is that the right sounds are loaded and played, that
- * the song is stepped by the game's time and nothing else, and that the
- * setting goes in and comes out unchanged.
+ * what it hands back. The package's player of sounds is replaced here by one
+ * that writes down what it was asked, because a real Audio needs a browser's
+ * AudioContext. The patches are the game's own, and how loud each is is read
+ * off the samples the package's synth makes of it, since nothing here can
+ * listen.
  */
+import { peak, rms } from 'artshape-sound/loudness';
+import { checkPatch } from 'artshape-sound/patch';
+import { bank } from 'artshape-sound/patches';
+import { render } from 'artshape-sound/synth';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { seeded } from '../src/random';
 
 const asked = vi.hoisted(() => ({ calls: [] as unknown[][] }));
 
@@ -24,8 +28,8 @@ vi.mock('artshape-sound/audio', () => ({
     load(name: string) {
       asked.calls.push(['load', name]);
     }
-    play(name: string) {
-      asked.calls.push(['play', name]);
+    play(name: string, options?: { pitch?: number }) {
+      asked.calls.push(options ? ['play', name, options.pitch] : ['play', name]);
     }
     resume() {
       asked.calls.push(['resume']);
@@ -37,31 +41,31 @@ vi.mock('artshape-sound/audio', () => ({
     }
   },
 }));
-vi.mock('artshape-sound/player', () => ({
-  Player: class {
-    beat = 0;
-    constructor(_audio: unknown, song: { bpm: number }) {
-      asked.calls.push(['player', song.bpm]);
-    }
-    step(dt: number) {
-      asked.calls.push(['step', dt]);
-      this.beat += dt;
-    }
-  },
-}));
 
-const { GameSound, LazySound } = await import('../src/sound');
+const { GameSound, LazySound, PATCHES, TOOTH } = await import('../src/sound');
 const context = {} as BaseAudioContext;
+const played = () => asked.calls.filter((c) => c[0] === 'play').map((c) => c.slice(1));
+const made = () => {
+  const sound = new GameSound({ context });
+  asked.calls.length = 0;
+  return sound;
+};
 
 beforeEach(() => {
   asked.calls.length = 0;
 });
 
 describe('the game sound', () => {
-  it('loads the bank and the drop patches, and a player on the calm song', () => {
+  it('loads its own six sounds and no music', () => {
     new GameSound({ context });
-    expect(asked.calls.filter((c) => c[0] === 'load').map((c) => c[1])).toEqual(['bank', 'drop']);
-    expect(asked.calls.filter((c) => c[0] === 'player')).toEqual([['player', 90]]);
+    expect(asked.calls.filter((c) => c[0] === 'load').map((c) => c[1])).toEqual([
+      'place',
+      'lift',
+      'tick',
+      'locked',
+      'refused',
+      'solved',
+    ]);
   });
 
   it('hands the package the context, the chance, the volume and the mute it was given', () => {
@@ -70,26 +74,28 @@ describe('the game sound', () => {
     expect(asked.calls[0]).toEqual(['audio', { context, random, volume: 0.3, muted: true }]);
   });
 
-  it('plays the bank patch for a solve and the drop patch for a part placed', () => {
-    const sound = new GameSound({ context });
-    asked.calls.length = 0;
-    sound.solved();
-    sound.placed();
-    expect(asked.calls).toEqual([
-      ['play', 'bank'],
-      ['play', 'drop'],
-    ]);
+  it.each([
+    ['placed', 'place'],
+    ['lifted', 'lift'],
+    ['locked', 'locked'],
+    ['refused', 'refused'],
+    ['solved', 'solved'],
+  ] as const)('plays for %s the sound "%s"', (event, name) => {
+    const sound = made();
+    sound[event]();
+    expect(played()).toEqual([[name]]);
   });
 
-  it('steps the song by the time it is given, and reads its beat back', () => {
-    const sound = new GameSound({ context });
-    sound.step(1 / 60);
-    sound.step(1 / 60);
-    expect(asked.calls.filter((c) => c[0] === 'step')).toEqual([
-      ['step', 1 / 60],
-      ['step', 1 / 60],
-    ]);
-    expect(sound.beat).toBeCloseTo(2 / 60, 12);
+  it('plays one of each between two frames, however many wheels came off at once', () => {
+    const sound = made();
+    sound.lifted();
+    sound.lifted();
+    sound.placed();
+    sound.lifted();
+    expect(played()).toEqual([['lift'], ['place']]);
+    sound.turn(0);
+    sound.lifted();
+    expect(played()).toEqual([['lift'], ['place'], ['lift']]);
   });
 
   it('resumes the context, mutes and unmutes, and keeps the volume across it', () => {
@@ -111,6 +117,97 @@ describe('the game sound', () => {
   });
 });
 
+describe('the tick of the spring', () => {
+  // the spring turns clockwise, so its angle goes down
+  const turned = (sound: InstanceType<typeof GameSound>, teeth: number) => sound.turn(-teeth * TOOTH);
+
+  it('comes once as each tooth goes by, at two pitches by turns', () => {
+    const sound = made();
+    for (let f = 0; f < 400; f++) turned(sound, f / 100);
+    const ticks = played();
+    expect(ticks).toHaveLength(3);
+    expect(ticks.map((t) => t[0])).toEqual(['tick', 'tick', 'tick']);
+    expect(ticks[0][1]).not.toBe(ticks[1][1]);
+    expect(ticks[2][1]).toBe(ticks[0][1]);
+    expect(sound.ticks).toBe(3);
+  });
+
+  it('comes about 2.3 times a second at the spring’s speed', () => {
+    const sound = made();
+    for (let f = 0; f <= 600; f++) sound.turn((-0.9 * f) / 60);
+    expect(sound.ticks).toBe(Math.floor((0.9 * 10) / TOOTH));
+  });
+
+  it('is not heard when the spring stands, as it does in a locked train', () => {
+    const sound = made();
+    turned(sound, 0.5);
+    for (let f = 0; f < 100; f++) turned(sound, 0.5);
+    expect(played()).toEqual([]);
+  });
+
+  it('takes a tooth to be a sixteenth of a turn', () => {
+    expect(TOOTH).toBeCloseTo(Math.PI / 8, 12);
+  });
+
+  it('is not heard the first time it is told, however far round the spring is', () => {
+    const sound = made();
+    turned(sound, 1.5);
+    expect(played()).toEqual([]);
+  });
+
+  it('is not heard the first time it is told, nor where time has leapt', () => {
+    const sound = made();
+    turned(sound, 7.5);
+    expect(played()).toEqual([]);
+    turned(sound, 12.5);
+    turned(sound, 0);
+    turned(sound, -1.5);
+    expect(played()).toEqual([]);
+    // and goes on from where it has got to
+    turned(sound, -2.5);
+    expect(played(), 'going back').toEqual([]);
+    turned(sound, -1.5);
+    expect(played()).toHaveLength(1);
+  });
+});
+
+describe('how loud the sounds are', () => {
+  const readings = () =>
+    Object.fromEntries(
+      Object.entries(PATCHES).map(([name, patch]) => {
+        const samples = render(patch, 48_000, seeded(1));
+        return [name, { peak: peak(samples), rms: rms(samples), seconds: samples.length / 48_000 }];
+      }),
+    );
+
+  it('are all sound patches, and what each reads is told', () => {
+    for (const [name, patch] of Object.entries(PATCHES)) expect(checkPatch(patch), name).toBe(null);
+    console.log(
+      Object.entries(readings())
+        .map(([name, r]) => `${name}: peak ${r.peak.toFixed(3)} rms ${r.rms.toFixed(4)} ${r.seconds.toFixed(3)} s`)
+        .join('\n'),
+    );
+  });
+
+  it('are quiet beside each other: the tick much the quietest, the chime the loudest', () => {
+    const { tick, place, lift, locked, refused, solved } = readings();
+    for (const other of [place, lift, locked, refused, solved]) expect(tick.peak).toBeLessThan(other.peak / 2);
+    for (const other of [place, lift, locked, refused]) expect(other.peak).toBeLessThan(solved.peak);
+    expect(lift.peak, 'a lift is softer than a place').toBeLessThan(place.peak);
+  });
+
+  it('are short, but for the clunk and the chime', () => {
+    const read = readings();
+    expect(read.tick.seconds).toBeLessThan(0.03);
+    for (const name of ['place', 'lift', 'refused']) expect(read[name].seconds, name).toBeLessThan(0.15);
+  });
+
+  it('keeps the chime it had, and lifts a little higher than it places', () => {
+    expect(PATCHES.solved).toEqual(bank);
+    expect(PATCHES.lift.frequency).toBeGreaterThan(PATCHES.place.frequency);
+  });
+});
+
 describe('the sound made on the first gesture', () => {
   const lazy = (volume = 1, muted = false) => {
     const made: { volume: number; muted: boolean }[] = [];
@@ -124,6 +221,15 @@ describe('the sound made on the first gesture', () => {
     });
     return { sound, made };
   };
+  const everything = (sound: InstanceType<typeof LazySound>) => {
+    sound.solved();
+    sound.placed();
+    sound.lifted();
+    sound.locked();
+    sound.refused();
+    sound.turn(0);
+    sound.turn(-TOOTH);
+  };
 
   it('makes nothing until it is woken, and says so', () => {
     const { sound, made } = lazy();
@@ -132,14 +238,12 @@ describe('the sound made on the first gesture', () => {
     expect(asked.calls).toEqual([]);
   });
 
-  it('is silent, and steps and plays nothing, before it is woken', () => {
+  it('is silent, and plays and ticks nothing, before it is woken', () => {
     const { sound } = lazy();
-    sound.solved();
-    sound.placed();
-    sound.step(1 / 60);
+    everything(sound);
     expect(asked.calls).toEqual([]);
     expect(sound.voices).toBe(0);
-    expect(sound.beat).toBe(0);
+    expect(sound.ticks).toBe(0);
   });
 
   it('answers the save before it is woken, and a mute made meanwhile', () => {
@@ -175,22 +279,23 @@ describe('the sound made on the first gesture', () => {
     expect(asked.calls.filter((c) => c[0] === 'resume')).toHaveLength(1);
   });
 
-  it('plays, steps and mutes through the sound once it is woken', () => {
+  it('plays, ticks and mutes through the sound once it is woken', () => {
     const { sound } = lazy();
     sound.wake();
     asked.calls.length = 0;
-    sound.solved();
-    sound.placed();
-    sound.step(1 / 60);
+    everything(sound);
     sound.mute(true);
-    expect(asked.calls).toEqual([
-      ['play', 'bank'],
-      ['play', 'drop'],
-      ['step', 1 / 60],
+    expect(asked.calls.map((c) => c.slice(0, 2))).toEqual([
+      ['play', 'solved'],
+      ['play', 'place'],
+      ['play', 'lift'],
+      ['play', 'locked'],
+      ['play', 'refused'],
+      ['play', 'tick'],
       ['mute', true],
     ]);
     expect(sound.muted).toBe(true);
     expect(sound.voices).toBe(3);
-    expect(sound.beat).toBeCloseTo(1 / 60, 12);
+    expect(sound.ticks).toBe(1);
   });
 });

@@ -1,4 +1,4 @@
-// The logic is mutated and not the page: main.ts is the page, matrix.ts,
+// The logic is mutated and not the page: main.ts and page.ts are the page, matrix.ts,
 // picture.ts, cogs.ts, finishes.ts and lighting.ts its picture and debug.ts
 // the test API, and none of them is held by a unit test. The rest is
 // stepped headless, frame-cost.ts among them: it is the perf gate's measuring
@@ -11,6 +11,7 @@ export default {
   mutate: [
     'src/**/*.ts',
     '!src/main.ts',
+    '!src/page.ts',
     '!src/matrix.ts',
     '!src/picture.ts',
     '!src/cogs.ts',

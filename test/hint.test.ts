@@ -5,7 +5,8 @@ import { readLevel, type Level, type Size } from '../src/level';
 import { LEVELS } from '../src/levels';
 import { answers as solve } from '../src/solve';
 import { fits, solved, type Part, type Tier } from '../src/train';
-import { on } from './helpers';
+import { checkInvariants } from '../src/invariants';
+import { newGame, on } from './helpers';
 
 const level = (id: string) => LEVELS.find((l) => l.id === id)!;
 const ANSWERS = new Map(LEVELS.map((l) => [l.id, solve(l)]));
@@ -190,5 +191,24 @@ describe('steps', () => {
     expect(steps(l, [a, b, d], [short, long])[0]).toEqual({ do: 'add', part: on(2, 1, 1) });
     // even, the first
     expect(steps(l, [], [[c], [d]])[0]).toEqual({ do: 'add', part: c });
+  });
+});
+
+describe('doing only what the hints say', () => {
+  it('solves every level from an empty plate, each wheel dropped by hand on its hole', () => {
+    for (const l of LEVELS) {
+      const { game } = newGame();
+      game.open(l.id);
+      for (let n = 0; !game.solved; n++) {
+        expect(n, `${l.id}: still not solved`).toBeLessThan(12);
+        const step = game.hint()!;
+        expect(step.do, l.id).toBe('add');
+        const { hole, tier, size } = step.part;
+        expect(game.take(size), l.id).toBe(null);
+        expect(game.drop(hole), l.id).toBe(null);
+        expect(game.placed.at(-1), `${l.id}: it went elsewhere`).toEqual({ hole, tier, size });
+      }
+      expect(checkInvariants(game)).toEqual([]);
+    }
   });
 });

@@ -1,12 +1,10 @@
 /**
- * The page: the plate drawn, the pointers handed to the hands, and the sound.
- * Everything that happens to the plate happens in `game.ts`; this turns what
- * it says into sound, hands the scene a picture of it each frame, and draws
- * that on the game path of artshape-render. It makes the sound's context on
- * the first gesture. There is no game logic here.
- *
- * There are no buttons yet: wheels are moved by touch or mouse, and the rest
- * is worked through `window.game`.
+ * The page: the plate drawn, the pointers handed to the hands, the buttons
+ * and keys to the game, and the sound. Everything that happens to the plate
+ * happens in `game.ts`; this turns what it says into sound and words, hands
+ * the scene a picture of it each frame, and draws that on the game path of
+ * artshape-render. It makes the sound's context on the first gesture. There
+ * is no game logic here.
  */
 import { FULL_ECONOMY, GameRenderer } from 'artshape-render/game/renderer';
 import { createContext } from 'artshape-render/gpu/context';
@@ -17,6 +15,7 @@ import { frameCost } from './frame-cost';
 import { Game, type GameEvents } from './game';
 import type { Size } from './level';
 import { light } from './lighting';
+import { Page, type PageState } from './page';
 import { PlateScene, type Picture } from './picture';
 import { Progress } from './progress';
 import { seeded } from './random';
@@ -24,7 +23,8 @@ import { Ladder } from './rungs';
 import { GameSound, LazySound } from './sound';
 import type { Tier } from './train';
 import { planTray } from './tray';
-import { TRAY, eyeFor, holeAt, seenAt, type Eye } from './view';
+import { PLATE, TRAY, across, between, eyeFor, holeAt, seenAt, type Eye } from './view';
+import { words } from './words';
 
 /** What the renderer is sized for: two lamps, and next to no effects or particles. */
 const LIGHT_CAPACITY = 2,
@@ -89,9 +89,21 @@ async function main() {
       sound.placed();
       log('sound place');
     },
-    lifted: (part) => log(`lifted ${part.hole} ${part.tier} ${part.size}`),
-    refused: (why) => log(`refused ${why}`),
-    locked: () => log('locked'),
+    lifted(part) {
+      log(`lifted ${part.hole} ${part.tier} ${part.size}`);
+      sound.lifted();
+      log('sound lift');
+    },
+    refused(why) {
+      log(`refused ${why}`);
+      sound.refused();
+      log('sound refuse');
+    },
+    locked() {
+      log('locked');
+      sound.locked();
+      log('sound lock');
+    },
     freed: () => log('freed'),
     solved(id, spent, best) {
       log(`solved ${id} ${spent}${best ? ' best' : ''}`);
@@ -119,8 +131,80 @@ async function main() {
     sound.mute(on);
     progress.setMuted(on);
   };
+
+  // ---- the pointers ----
+
+  /** The pointers this page has told the hands are down. */
+  const down = new Set<number>();
+  /** Where on the canvas a pointer is, in CSS pixels. */
+  const at = (e: PointerEvent): [number, number] => {
+    const box = canvas.getBoundingClientRect();
+    return [e.clientX - box.left, e.clientY - box.top];
+  };
+  const cancel = () => {
+    down.clear();
+    hands.cancel();
+  };
+  // ---- the buttons, the words and the list round the plate ----
+
+  const openList = () => {
+    // nothing is dragged under the list
+    cancel();
+    game.hush();
+    page.list(game.marks(), game.level.id);
+  };
+  const page = new Page({
+    levels: openList,
+    hint: () => game.hint(),
+    undo: () => game.undo(),
+    clear: () => game.restart(),
+    next: () => {
+      if (!game.next()) openList();
+    },
+    choose: (id) => game.open(id),
+    mute: () => {
+      game.hush();
+      setMuted(!sound.muted);
+    },
+  });
+  // one of these too, written into each frame
+  const round: PageState = {
+    number: 1,
+    name: '',
+    line: '',
+    canUndo: false,
+    canClear: false,
+    canHint: true,
+    next: false,
+    muted: sound.muted,
+  };
+  const present = () => {
+    round.number = game.levels.indexOf(game.level) + 1;
+    round.name = game.level.name;
+    round.line = words(game);
+    round.canUndo = game.undoDepth > 0;
+    round.canClear = game.spent > 0;
+    round.canHint = !game.solved;
+    round.next = game.onward;
+    round.muted = sound.muted;
+    page.show(round);
+  };
+  present();
+
   addEventListener('keydown', (e) => {
-    if (!e.repeat && e.key.toLowerCase() === 'm') setMuted(!sound.muted);
+    const key = e.key.toLowerCase();
+    const command = e.ctrlKey || e.metaKey;
+    if (key === 'm' && !command && !e.altKey) {
+      if (!e.repeat) setMuted(!sound.muted);
+      return;
+    }
+    if (page.listing) return;
+    if (key === 'z' && command && !e.shiftKey && !e.altKey) {
+      e.preventDefault();
+      game.undo();
+    } else if (command || e.altKey || e.repeat) return;
+    else if (key === 'h') game.hint();
+    else if (key === 'escape') cancel();
   });
 
   // ---- the camera ----
@@ -138,7 +222,11 @@ async function main() {
     canvas.width = width;
     canvas.height = height;
     renderer.resize(width, height);
-    eye = eyeFor(width, height);
+    const [top, bottom] = page.keepClear(),
+      tall = canvas.clientHeight;
+    eye = eyeFor(width, height, top / tall, bottom / tall);
+    const gap = between(eye);
+    page.placeLine(gap.middle, gap.height * tall);
     Object.assign(renderer.camera, {
       position: eye.position,
       target: eye.target,
@@ -154,19 +242,8 @@ async function main() {
   addEventListener('resize', resize);
   resize();
 
-  // ---- the pointers ----
+  // ---- the pointers, read ----
 
-  /** The pointers this page has told the hands are down. */
-  const down = new Set<number>();
-  /** Where on the canvas a pointer is, in CSS pixels. */
-  const at = (e: PointerEvent): [number, number] => {
-    const box = canvas.getBoundingClientRect();
-    return [e.clientX - box.left, e.clientY - box.top];
-  };
-  const cancel = () => {
-    down.clear();
-    hands.cancel();
-  };
   canvas.addEventListener('pointerdown', (e) => {
     e.preventDefault();
     if (e.pointerType === 'mouse' && e.button !== 0) return;
@@ -289,10 +366,11 @@ async function main() {
     frames++;
     game.step(dt);
     hands.step(dt);
-    // after the game, so that a game that is not stepping has no music
-    sound.step(dt);
+    // after the game, so that a game that is not stepping has no tick
+    sound.turn(game.motion.spring);
   }
   const draw = (dt: number) => {
+    present();
     render(ctx.context.getCurrentTexture().createView(), dt);
   };
 
@@ -303,6 +381,7 @@ async function main() {
   await renderer.prepare();
   draw(0);
   boot.classList.add('gone');
+  page.appear();
 
   // ---- the test API, and the frame loop ----
 
@@ -337,6 +416,19 @@ async function main() {
       const box = canvas.getBoundingClientRect();
       return { x: box.left + u * box.width, y: box.top + v * box.height };
     },
+    extent() {
+      const box = canvas.getBoundingClientRect();
+      const piece = (of: typeof PLATE | typeof TRAY) => {
+        const { left, top, right, bottom } = across(eye, of);
+        return {
+          left: box.left + left * box.width,
+          top: box.top + top * box.height,
+          right: box.left + right * box.width,
+          bottom: box.top + bottom * box.height,
+        };
+      };
+      return { plate: piece(PLATE), tray: piece(TRAY) };
+    },
     measureFrame,
     wake,
     sound: () => ({
@@ -344,7 +436,7 @@ async function main() {
       voices: sound.voices,
       muted: sound.muted,
       volume: sound.volume,
-      beat: sound.beat,
+      ticks: sound.ticks,
     }),
     mute: setMuted,
     rung: () => ladder.rung,

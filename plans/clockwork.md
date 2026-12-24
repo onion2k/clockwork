@@ -1,6 +1,6 @@
 # Clockwork: the first ten levels, playable
 
-State: building, part 7 of 9.
+State: building, part 8 of 9.
 
 ## Context
 
@@ -122,7 +122,7 @@ An answer counts only if every part in it is needed.
       show what is under it, and dragging it off returns it. _Check:_ smoke tests
       that solve levels 5 and 7 by touch alone at 390x844, every target at least
       44 px.
-- [ ] **7. The page.** The level list with all ten open, hint, undo and
+- [x] **7. The page.** The level list with all ten open, hint, undo and
       restart, and under the plate one line for a wrong dial: _Still_,
       _Backwards_, _Too slow_, _Too fast_ or _Locked_. No numbers beyond the
       level's own. The dial's gold frame moves at the wanted speed from wherever

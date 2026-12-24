@@ -6,8 +6,7 @@ right speed, the right way round. TypeScript, Vite, and WebGPU through
 from [artshape-sound](https://github.com/onion2k/artshape-sound). The README
 says what the game is; this file says how it is made. The house rules in
 `~/.claude/CLAUDE.md` apply too. `plans/clockwork.md` is what is being built,
-part by part: there is nothing on the page to press yet, and the game is
-worked through `window.game`.
+part by part.
 
 ## The factory
 
@@ -62,7 +61,7 @@ none of them is unit-tested.
 
     npm run dev            the game at http://localhost:5210
     npm run check:quick    formatting, types, lint, unit tests (the pre-commit hook; ~10 s)
-    npm run check          all of it: check:quick, fuzz, determinism, leaks, levels, bench, mutate, smoke with perf and look (~40 s; longer with no mutation report yet)
+    npm run check          all of it: check:quick, fuzz, determinism, leaks, levels, bench, mutate, smoke with perf and look (a minute or two on a quiet machine; longer with no mutation report yet)
     npm test               unit tests (Vitest, test/)
     npm run fuzz           the game played at random; -- --seed N plays one failure again
     npm run determinism | leaks | levels | bench | perf | look | smoke | mutate
@@ -70,6 +69,8 @@ none of them is unit-tested.
                            mutate:judge -- src/a.ts judges one file
 
 A unit test is allowed thirty seconds, and `vitest.config.ts` says why.
+
+`smoke` runs every test but `perf` three at a time, and then `perf` alone.
 
 `--update` on `levels` or `bench`, `npm run perf:update`, `mutate:update`
 and `look:update` write a baseline again. Only through `/gate-moved`, only
@@ -85,8 +86,14 @@ it.
   through `GameEvents`, and knows nothing of the renderer or the page.
 - `src/drag.ts` is the hands: what a pointer does to the game, and what the
   picture shows of it. It knows nothing of the page.
-- `src/main.ts` is the page. It hands pointers to the hands and the scene a
-  picture each frame, and turns events into sound. There is no game logic here.
+- `src/main.ts` wires it. It hands pointers to the hands, presses and keys to
+  the game, the scene a picture and the page its words each frame, and turns
+  events into sound. There is no game logic here.
+- `src/page.ts` is the buttons, the name, the line of words and the list of
+  levels, over the markup and style in `index.html`. It is given what to show
+  and tells what was pressed, holds no rule of the game, and writes only what
+  has changed. `src/words.ts` is what the line says, in its order, and the
+  Roman figures; every line it can give is made at load.
 - `src/level.ts` is what a level is, and the reader that refuses a bad one by
   name. `src/train.ts` is the rules of a gear train: what fits, what turns and
   how fast, and whether that solves the level. Every rule about wheels is in
@@ -102,7 +109,9 @@ levels` works them through, and `-- --update` writes `src/answers.json`.
   `lighting.ts` the lamps, and `teeth.ts` the outline of a wheel. `view.ts` is
   the eye, how high things stand, and what a point of the screen is on the
   plate; `tray.ts` is where things lie in the tray. The finger is read by those two and the picture drawn
-  by them, so the two cannot disagree.
+  by them, so the two cannot disagree. Where the buttons stand over and under
+  the plate (a screen narrower than 4:5), the eye is told how much of the
+  screen to keep clear, and stands back only where it must.
 - `src/rungs.ts` is what a slower machine gives up, and when: judged by how
   long the GPU takes and not by the frames shown, which a phone saving its
   battery halves whatever they cost.
@@ -117,7 +126,9 @@ levels` works them through, and `-- --update` writes `src/answers.json`.
   that imports it, behind `GameSound`. The page holds a `LazySound`: the
   sound is made on the first key or click (or the API's `wake()`), and until
   then it keeps the save's mute and volume and is silent. The page makes the
-  `AudioContext` when it wakes it, and works the mute (`m`).
+  `AudioContext` when it wakes it, and works the mute (`m` and the list's
+  button). The sounds are the game's own patches, held in level to each other
+  by `test/sound.test.ts`; there is no music.
 
 ## Skills
 
@@ -193,7 +204,12 @@ For anything new on the plate, check what it does:
 - **the tray:** an exact one, a budget at par and at its cap, and one with
   parts to spare; nothing lost or doubled when a drag is broken off
 - **hints:** asked for from an empty plate, a wrong one, a locked one and a
-  solved one; the answers written again when a rule or a level changes
+  solved one; a wheel put in by hand where an `add` shows lands on its tier;
+  the answers written again when a rule or a level changes
+- **the page:** what the line says of it, and in which order; pressed in the
+  middle of a drag; pressed from the keyboard, and not while the list is open;
+  nothing under 44 px, off the screen or over the plate or the tray at
+  320x568, 390x844, 844x390, 768x1024 and 1280x800
 - **a finger:** covers what it is on, comes with a second one, leaves the
   screen; a target under 44 px
 - **a wheel in the hand:** reload, hidden page, undo, hint or another level;
@@ -201,8 +217,9 @@ For anything new on the plate, check what it does:
 - **the save:** a level half done, a level that has gone or changed, a field
   missing or of the wrong kind, no storage at all
 - **sound:** before the first gesture (no context made; what is told is
-  silent, nothing queued; a mute made then is kept), paused (no music), muted
-  (`m` or `mute()`, kept in the save)
+  silent, nothing queued; a mute made then is kept), paused (no tick), muted
+  (`m`, the list's button or `mute()`, kept in the save); many at once (one of
+  each sound to a frame)
 - **motion:** reduced motion asked for (no shudder, no easing)
 - **phone:** narrow screen, and a slower GPU: which rung it steps down to
 
@@ -215,7 +232,9 @@ plays it with `step(frames)`, and reads it back with `state`, `levels`,
 `answers`, `events`, `invariants`, `save` and `where(hole)`. `mute` and `wake`
 (the first gesture) work the sound. `measureFrame` and `bootMs` are the perf
 gate's; `slow(ms)` tells the ladder of a slow frame, and `rung` says where it
-stands. `hand` and `inTray` are for tests that press the real page. Unit
+stands. `hand`, `inTray` and `extent` (the boxes the plate and tray fill on
+the screen) are for tests that press and measure the real page, and
+`state().shown` is the step a hint is showing. Unit
 tests get a game without a page from `newGame()` in `test/helpers.ts`, and
 `memoryStore` in `src/progress.ts` stands in for a save. A new rule or kind of thing gains its reading here before a test
 reaches into the game's insides.
@@ -234,6 +253,12 @@ Said so that a green `npm run check` is not read as more than it holds.
   seen to draw, and nothing says which a given phone ends on; `look`'s
   phone-width picture is drawn on this Mac.
 - **Moving pictures.** `look` is still scenes; motion is seen by a person.
+- **The sounds.** Nobody has listened to them. Their peaks and rms are held
+  to each other, and that each is asked for at its moment; not how they sound.
+- **Playing by keyboard.** Every button can be worked from it, and the plate
+  cannot: a wheel is moved by a pointer alone.
+- **A notch.** Safe-area insets are taken into the layout, and no gate has a
+  screen with one.
 - **Structure and dependencies.** Nothing reads the imports for coupling,
   and nothing audits what is pinned or its licence; `package-lock.json` and
   a person do.

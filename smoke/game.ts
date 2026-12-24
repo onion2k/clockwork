@@ -4,7 +4,7 @@
  * for errors. Everything else a test does goes through `window.game`, the
  * game's test API (`src/debug.ts`), whose types these tests compile against.
  */
-import { expect, type Page } from '@playwright/test';
+import { expect, type CDPSession, type Page } from '@playwright/test';
 import type { GameApi } from '../src/debug';
 import type { Save } from '../src/progress';
 
@@ -48,7 +48,39 @@ export async function ready(page: Page) {
   try {
     await expect.poll(() => page.evaluate(() => window.game?.ready ?? false), { timeout: 60_000 }).toBe(true);
     await expect(page.locator('#boot')).toHaveClass(/gone/);
+    // and faded right away: a picture taken in the middle of the fade is dim, and a busy machine takes it then
+    await expect(page.locator('#boot')).toHaveCSS('opacity', '0');
   } catch {
     throw new Error(`the game did not boot: ${await page.locator('#bootMsg').textContent()}`);
   }
+}
+
+export interface At {
+  x: number;
+  y: number;
+}
+/** How far above a finger the wheel it carries is drawn, which is where the finger goes under the hole. */
+export const LIFT = 72;
+
+/** Real fingers, through the browser's own protocol. */
+export async function fingers(page: Page) {
+  const cdp: CDPSession = await page.context().newCDPSession(page);
+  const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', ...points: (At & { id?: number })[]) =>
+    cdp.send('Input.dispatchTouchEvent', {
+      type,
+      touchPoints: points.map(({ x, y, id }) => ({ x, y, id: id ?? 1 })),
+    });
+  return {
+    send,
+    async tap(at: At) {
+      await send('touchStart', at);
+      await send('touchEnd');
+    },
+    async drag(from: At, to: At) {
+      await send('touchStart', from);
+      await send('touchMove', { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 });
+      await send('touchMove', to);
+      await send('touchEnd');
+    },
+  };
 }

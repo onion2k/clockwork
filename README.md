@@ -10,16 +10,23 @@ the wheel that gives the right speed is often not the one that fits. Two
 wheels on one axle turn together, on two tiers, and that is where most of
 the answers are.
 
-`npm run dev` shows the plate, drawn as it was agreed: brass below, steel
-above, a ruby on the spring, enamel dials, the tray under it, and whatever
-train was left on it, turning. It is played by touch or mouse: drag a wheel
-from the tray to a hole, or tap a size and then a hole. A tap moves a wheel on
-the plate to the other tier, holding a stack lifts the upper wheel to show
-what is under it, and dragging a wheel to the tray takes it off. There are no
-buttons or words yet: levels are opened, and hint and undo asked for, through
-`window.game` in the console: `game.open('four-holes')`, `game.hint()`,
-`game.undo()`. The level list, the buttons and words, and the game's own
-sounds are the plan's part 7.
+There are ten levels, all open from the start. `npm run dev` plays them, on a
+phone or a desktop:
+
+- **Put a wheel on:** drag it from the tray to a hole, or tap its size and then
+  a hole. Dragging a wheel back to the tray takes it off. A tap on a wheel
+  moves it to the other tier, and holding a stack lifts the upper wheel to show
+  what is under it.
+- **Above the plate:** the list of levels, the level's number and name, and a
+  hint, which shows one wheel to put on or take off.
+- **Under it:** a line that says what is wrong with each dial, that the train
+  is locked, why a wheel would not go on, or that it is solved; _Next_ once it
+  is; undo, and clear the plate.
+- **In the list:** a gold mark for a level solved, a ruby for one solved with
+  fewer wheels than its par, and the sound, on or off.
+- **Keys:** Ctrl or Cmd and Z undoes, `h` asks for a hint, `m` mutes, Escape
+  puts back what is being dragged. Every button can be reached and pressed
+  from the keyboard; wheels are moved by touch or mouse only.
 
 The plan is in `plans/clockwork.md`: its parts are ticked as they land.
 `plans/look/` is the approved look, as a page that was rendered, and
@@ -86,13 +93,15 @@ gates hold, and the edge cases a new thing has to meet. `.claude/settings.json` 
     src/hint.ts        the way from any plate to an answer
     src/motion.ts      how far round everything is
     src/drag.ts        the hands: what a finger or a mouse does
-    src/main.ts        the page: the pointers, the picture each frame, the sound
+    src/main.ts        the wiring: pointers, presses, keys, the picture each frame, the sound
     src/picture.ts     the plate as it is drawn (cogs, finishes, lighting, view, tray)
     src/debug.ts       window.game, the test API
     src/invariants.ts  what must always hold
     src/autopilot.ts   the answers played by themselves, for the gates
     src/progress.ts    the save, and where it is kept
-    src/sound.ts       the game's side of artshape-sound
+    src/page.ts        the buttons, the words' line and the list of levels
+    src/words.ts       what the line says
+    src/sound.ts       the game's side of artshape-sound, and its six sounds
     scripts/           the gates, each with its baseline beside it
     test/              unit tests, and a corpus of every save shape
     smoke/             Playwright: boots, plays through, looks right

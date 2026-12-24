@@ -9,6 +9,9 @@
  *   npm run perf               the figures, held to smoke/perf-baseline.json and the budget
  *   npm run perf:update        the baseline written again, after a change meant to move it
  *
+ * In `npm run smoke` it is run alone, after every other test is done: those run three at a time, and a frame timed
+ * beside them would read the others' work.
+ *
  * The boot and the frame are this machine's, headless on its own GPU, and
  * both wobble from run to run; the tolerances were set by running it several
  * times first. The frame is the least of many samples, and one that reads
@@ -54,7 +57,7 @@ function bundleBytes(): number {
   return bytes;
 }
 
-test('boots, draws and downloads within budget, and as it did before', async ({ page }, info) => {
+test('boots, draws and downloads within budget, and as it did before', { tag: '@perf' }, async ({ page }, info) => {
   test.setTimeout(180_000);
   const problems = watch(page);
   const baseline = written();

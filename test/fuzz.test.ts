@@ -6,7 +6,19 @@ describe('the fuzzer', () => {
   it('plays a seed through without breaking a rule, and does everything a player can', () => {
     const r = fuzz(4, 20_000);
     expect(r.failure, JSON.stringify(r.failure)).toBe(null);
-    for (const action of ['open', 'place', 'answer', 'lift', 'move', 'undo', 'restart', 'hint', 'reload', 'follow'])
+    for (const action of [
+      'open',
+      'place',
+      'answer',
+      'lift',
+      'move',
+      'undo',
+      'restart',
+      'hint',
+      'hint by hand',
+      'reload',
+      'follow',
+    ])
       expect(r.done[action], action).toBeGreaterThan(0);
     for (const event of ['opened', 'placed', 'lifted', 'refused', 'locked', 'freed', 'solved'])
       expect(r.happened[event], event).toBeGreaterThan(0);

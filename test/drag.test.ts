@@ -752,3 +752,24 @@ describe('where a hole is on the screen', () => {
     }
   });
 });
+
+describe('what the game says of a hand', () => {
+  it('forgets why the last thing did not go on at the next press', () => {
+    const { game, hands } = rig();
+    game.place(on(0, 0, 1));
+    expect(game.said).toBe('the spring');
+    hands.down(1, 5, 5, true);
+    expect(game.said).toBe(null);
+  });
+
+  it('tells the game why a wheel tapped onto a hole did not go on', () => {
+    const { game, hands, told } = rig();
+    game.place(on(2, 0, 2));
+    game.place(on(2, 1, 1));
+    tap(hands, cell(game, 3));
+    tap(hands, hole(game, 2));
+    expect(hands.said).not.toBe(null);
+    expect(game.said).toBe(hands.said);
+    expect(told).toContain(`refused ${hands.said}`);
+  });
+});

@@ -816,3 +816,170 @@ describe('where a wheel would land', () => {
     expect(game.landing(1, 2)).toBe('taken');
   });
 });
+
+describe('a step being hinted', () => {
+  // locked: with two 2s stacked on hole 2, the hint has the 3 go above on hole 1, and left to itself it goes below
+  const hinting = () => {
+    const made = newGame();
+    made.game.open('locked');
+    made.game.place(on(2, 0, 2));
+    made.game.place(on(2, 1, 2));
+    return made;
+  };
+
+  it('takes a wheel of its size into its hole on its tier, where landing would give another', () => {
+    const { game } = hinting();
+    expect(game.landing(3, 1), 'before it is asked for').toBe(0);
+    expect(game.hint()).toEqual({ do: 'add', part: on(1, 1, 3) });
+    expect(game.landing(3, 1)).toBe(1);
+    game.take(3);
+    expect(game.drop(1)).toBe(null);
+    expect(game.placed).toContainEqual(on(1, 1, 3));
+  });
+
+  it('is over a hole and of a size: another of either lands as it always did', () => {
+    const { game } = hinting();
+    const sizes = [game.landing(2, 1), game.landing(3, 3)];
+    game.hint();
+    expect([game.landing(2, 1), game.landing(3, 3)]).toEqual(sizes);
+  });
+
+  it('does nothing for a wheel that is to be lifted', () => {
+    const { game } = hinting();
+    game.shown = { do: 'lift', part: on(1, 1, 3) };
+    expect(game.landing(3, 1)).toBe(0);
+  });
+
+  it('is not held to where it no longer fits', () => {
+    const { game } = newGame();
+    game.open('locked');
+    // a wheel already where the hint's would go
+    expect(game.place(on(1, 1, 2))).toBe(null);
+    game.shown = { do: 'add', part: on(1, 1, 3) };
+    expect(game.landing(3, 1)).toBe(0);
+  });
+});
+
+describe('why the last thing did not go on', () => {
+  it('is kept for two and a half seconds of the game', () => {
+    const { game } = newGame();
+    expect(game.said).toBe(null);
+    game.place(on(0, 0, 1));
+    expect(game.said).toBe('the spring');
+    play(game, 149);
+    expect(game.said).toBe('the spring');
+    play(game, 1);
+    expect(game.said).toBe(null);
+  });
+
+  it('is kept as long for a refusal made late in the game', () => {
+    const { game } = newGame();
+    play(game, 600);
+    game.place(on(0, 0, 1));
+    play(game, 149);
+    expect(game.said).toBe('the spring');
+    play(game, 1);
+    expect(game.said).toBe(null);
+  });
+
+  it('is told of by refuse, as any refusal is', () => {
+    const { game, told } = newGame();
+    expect(game.refuse('taken')).toBe('taken');
+    expect(game.said).toBe('taken');
+    expect(told).toEqual(['refused taken']);
+  });
+
+  it.each([
+    ['hush', (g: Game) => g.hush()],
+    ['undo', (g: Game) => g.undo()],
+    ['restart', (g: Game) => g.restart()],
+    ['hint', (g: Game) => g.hint()],
+    ['open', (g: Game) => g.open('turn-back')],
+  ])('is forgotten at the next press: %s', (_, press) => {
+    const { game } = newGame();
+    game.place(on(0, 0, 1));
+    press(game);
+    expect(game.said).toBe(null);
+  });
+});
+
+describe('going on to the next level', () => {
+  it('is offered 1.2 seconds after a level is solved, and gone as soon as it is not', () => {
+    const { game } = newGame();
+    expect(game.onward).toBe(false);
+    play(game, 200);
+    game.place(on(1, 0, 2));
+    play(game, 71);
+    expect(game.onward).toBe(false);
+    play(game, 1);
+    expect(game.onward).toBe(true);
+    game.takeOff(1, 0);
+    expect(game.onward).toBe(false);
+    game.putBack();
+    expect(game.onward, 'it was solved all along').toBe(true);
+    game.lift(1, 0);
+    expect(game.onward).toBe(false);
+  });
+
+  it('starts counting again when it is solved again', () => {
+    const { game } = newGame();
+    game.place(on(1, 0, 2));
+    play(game, 100);
+    game.undo();
+    game.place(on(1, 0, 2));
+    expect(game.onward).toBe(false);
+  });
+
+  it('is offered at once on a level opened already solved, and on one come back to', () => {
+    const save = { at: 'first-turn', plates: { 'first-turn': [[1, 0, 2]] } };
+    const { game } = newGame(JSON.stringify(save));
+    expect(game.onward).toBe(true);
+    game.open('turn-back');
+    expect(game.onward).toBe(false);
+    game.open('first-turn');
+    expect(game.onward).toBe(true);
+  });
+
+  it('stays offered while a solved plate is changed and solved still', () => {
+    const { game } = newGame();
+    game.open('your-own-way');
+    for (const part of game.answers['your-own-way']![0]) game.place(part);
+    play(game, 80);
+    // one wheel to spare, wherever one will go and leave it solved
+    const spare = [1, 2, 3, 4].flatMap((hole) => [on(hole, 0, 1), on(hole, 1, 1)]);
+    expect(spare.some((p) => game.place(p) === null)).toBe(true);
+    expect(game.solved).toBe(true);
+    expect(game.onward).toBe(true);
+  });
+
+  it('is offered at once on coming back to a level only just solved', () => {
+    const { game } = newGame();
+    game.place(on(1, 0, 2));
+    game.open('turn-back');
+    game.open('first-turn');
+    expect(game.onward).toBe(true);
+  });
+
+  it('opens the level after, and says where there is none', () => {
+    const { game } = newGame();
+    expect(game.next()).toBe(true);
+    expect(game.level.id).toBe('turn-back');
+    game.open('nothing-obvious');
+    expect(game.next()).toBe(false);
+    expect(game.level.id).toBe('nothing-obvious');
+  });
+});
+
+describe('the marks in the list', () => {
+  it('give each level, whether it is solved, and on a budget whether under par', () => {
+    const solved = { 'first-turn': 1, 'your-own-way': 3, 'two-hands': 4 };
+    const { game } = newGame(JSON.stringify({ solved }));
+    const marks = game.marks();
+    expect(marks.map((m) => m.id)).toEqual(LEVELS.map((l) => l.id));
+    expect(marks[0]).toEqual({ id: 'first-turn', name: 'First turn', solved: true, under: null });
+    expect(marks[1]).toEqual({ id: 'turn-back', name: 'Turn back', solved: false, under: null });
+    expect(marks[6]).toMatchObject({ solved: true, under: true });
+    expect(marks[7]).toMatchObject({ solved: true, under: false });
+    expect(newGame().game.marks()[6]).toMatchObject({ solved: false, under: false });
+  });
+});

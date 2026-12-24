@@ -13,26 +13,40 @@
 <style>
   :root {
     color-scheme: dark;
-    --ink: #f1eee6;
-    --dim: #a39f94;
+    --gold: #e2bb78;
+    --line: #c9a05a66;
+    --ink: #efe6d3;
+    --dim: #a3977f;
+    --dark: #0b0a0a;
+    --ruby: #c3152c;
+    --edge: max(18px, env(safe-area-inset-left), env(safe-area-inset-right));
   }
   * {
     box-sizing: border-box;
+  }
+  [hidden] {
+    display: none !important;
   }
   html,
   body {
     margin: 0;
     height: 100%;
-    background: #0b0a10;
+    background: #050506;
     overflow: hidden;
   }
   body {
     font:
-      14px/1.5 ui-rounded,
-      'SF Pro Rounded',
-      system-ui,
-      sans-serif;
+      17px/1.3 'Iowan Old Style',
+      'Palatino Linotype',
+      Palatino,
+      'Book Antiqua',
+      'Noto Serif',
+      Georgia,
+      serif;
     color: var(--ink);
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+    -webkit-user-select: none;
   }
   #stage {
     position: fixed;
@@ -44,17 +58,245 @@
     height: 100%;
     /* a press is the game's: it does not scroll, zoom, select or call up a menu */
     touch-action: none;
-    user-select: none;
-    -webkit-user-select: none;
     -webkit-touch-callout: none;
-    -webkit-tap-highlight-color: transparent;
+  }
+  /* the page's own things keep to the plate's width, whichever way round the screen is; none shows until the game can */
+  #ui {
+    position: fixed;
+    inset: 0;
+    margin: 0 auto;
+    width: min(100vw, 60vh);
+    pointer-events: none;
+  }
+  #ui:not(.on) {
+    visibility: hidden;
+  }
+  button {
+    font: inherit;
+    color: var(--gold);
+    background: #0b0a0acc;
+    border: 1px solid var(--line);
+    padding: 0;
+    cursor: pointer;
+    pointer-events: auto;
+    touch-action: manipulation;
+  }
+  button:active {
+    background: #2a2118;
+  }
+  button:focus-visible {
+    outline: 2px solid var(--gold);
+    outline-offset: 3px;
+  }
+  button:disabled {
+    opacity: 0.35;
+    cursor: default;
+  }
+  .round {
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    flex: none;
+  }
+  svg {
+    width: 22px;
+    height: 22px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  header,
+  footer {
+    position: absolute;
+    left: var(--edge);
+    right: var(--edge);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  header {
+    top: calc(env(safe-area-inset-top) + 18px);
+  }
+  footer {
+    bottom: calc(env(safe-area-inset-bottom) + 18px);
+  }
+  h1 {
+    margin: 0;
+    font-size: min(19px, 5.4vw);
+    font-weight: 400;
+    text-align: center;
+    letter-spacing: 0.01em;
+    white-space: nowrap;
+  }
+  h1 span {
+    display: block;
+    color: var(--gold);
+    font-size: 13px;
+    letter-spacing: 0.12em;
+  }
+  /* between the plate and the tray, which the page is told of: one line, no taller than the gap */
+  #line {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: var(--line-y, 66.5%);
+    transform: translateY(-50%);
+    margin: 0;
+    text-align: center;
+    white-space: nowrap;
+    font-size: min(16px, calc(var(--line-gap, 24px) / 1.25), 3.9vw);
+    line-height: 1.2;
+    color: var(--ink);
+    text-shadow: 0 1px 3px #000;
+  }
+  #next {
+    height: 48px;
+    padding: 0 26px;
+    border-radius: 24px;
+    color: #1c1408;
+    background: var(--gold);
+    border-color: var(--gold);
+  }
+  #levels {
+    position: fixed;
+    inset: 0;
+    width: auto;
+    height: auto;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: #080706;
+    color: inherit;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  #levels .in {
+    width: min(100%, 420px);
+    min-height: 100%;
+    margin: 0 auto;
+    padding: calc(env(safe-area-inset-top) + 18px) var(--edge) calc(env(safe-area-inset-bottom) + 18px);
+    display: flex;
+    flex-direction: column;
+  }
+  #levels .top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  #levels h2 {
+    margin: 0;
+    font-size: 19px;
+    font-weight: 400;
+  }
+  ol {
+    list-style: none;
+    margin: 14px 0 0;
+    padding: 0;
+    border-top: 1px solid var(--line);
+  }
+  li button {
+    display: grid;
+    grid-template-columns: 52px 1fr auto;
+    align-items: center;
+    width: 100%;
+    min-height: 58px;
+    text-align: left;
+    background: none;
+    border: 0;
+    border-bottom: 1px solid #c9a05a2e;
+    color: var(--ink);
+    font-size: 18px;
+  }
+  li button:active {
+    background: #1b1610;
+  }
+  li .n {
+    color: var(--gold);
+    font-size: 15px;
+    letter-spacing: 0.08em;
+  }
+  li button[aria-current] {
+    background: linear-gradient(90deg, #c9a05a22, transparent);
+  }
+  .marks {
+    display: flex;
+    gap: 9px;
+    padding-right: 6px;
+  }
+  .mark {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    border: 1px solid #c9a05a88;
+    box-shadow: inset 0 1px 3px #000;
+  }
+  .mark.on {
+    border-color: #f3d79b;
+    background: radial-gradient(circle at 35% 30%, #fbe7b8, #c9953f 55%, #7a5320);
+    box-shadow: none;
+  }
+  .mark.par.on {
+    border-color: #e2bb78;
+    background: radial-gradient(circle at 35% 30%, #ff8d8d, var(--ruby) 45%, #5c0512);
+  }
+  .key {
+    display: flex;
+    justify-content: center;
+    gap: 22px;
+    margin: 18px 0 0;
+    color: var(--dim);
+    font-size: 14px;
+  }
+  .key span {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .struck {
+    display: none;
+  }
+  [aria-pressed='false'] .struck {
+    display: inline;
+  }
+  /* room to either side of the plate: the page's own things stand beside it, and nothing over it */
+  @media (min-aspect-ratio: 4/5) {
+    #ui {
+      width: min(100vw, 60vh + 260px);
+    }
+    h1 {
+      position: absolute;
+      left: 0;
+      top: 60px;
+      width: 116px;
+      font-size: 19px;
+      text-align: left;
+      white-space: normal;
+    }
+    #next {
+      position: absolute;
+      right: 0;
+      bottom: 64px;
+    }
+  }
+  /* a screen on its side is short, and Next stands higher so as not to reach the end of a long line */
+  @media (min-aspect-ratio: 4/5) and (max-height: 480px) {
+    #next {
+      bottom: 130px;
+    }
   }
   #boot {
     position: fixed;
     inset: 0;
     display: grid;
     place-items: center;
-    background: #0b0a10;
+    background: #050506;
     transition: opacity 0.4s;
   }
   #boot.gone {
@@ -69,6 +311,51 @@
   }
 </style>
 <div id="stage"><canvas id="view" aria-label="The plate and the tray: drag or tap wheels onto the holes"></canvas></div>
+<div id="ui">
+  <header>
+    <button class="round" id="open" aria-label="Levels">
+      <svg viewBox="0 0 24 24"><path d="M5 7h14M5 12h14M5 17h14" /></svg>
+    </button>
+    <h1><span></span></h1>
+    <button class="round" id="hint" aria-label="Hint">
+      <svg viewBox="0 0 24 24">
+        <path
+          d="M9 17.5h6M10 20.5h4M12 3.5a6 6 0 0 0-3.4 10.9c.6.5.9 1 .9 1.7v1.4h5v-1.4c0-.7.3-1.2.9-1.7A6 6 0 0 0 12 3.5Z"
+        />
+      </svg>
+    </button>
+  </header>
+  <p id="line" role="status"></p>
+  <footer>
+    <button class="round" id="undo" aria-label="Undo">
+      <svg viewBox="0 0 24 24"><path d="M8.5 5 4.5 9l4 4M5 9h9a5 5 0 0 1 0 10h-3" /></svg>
+    </button>
+    <button id="next" hidden>Next</button>
+    <button class="round" id="clear" aria-label="Clear the plate">
+      <svg viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2.2-5.1M19 4v4h-4" /></svg>
+    </button>
+  </footer>
+</div>
+<dialog id="levels" aria-labelledby="levelsTitle">
+  <div class="in">
+    <div class="top">
+      <button class="round" id="sound" aria-label="Sound">
+        <svg viewBox="0 0 24 24">
+          <path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5ZM15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11" />
+          <path class="struck" d="M4 4l16 16" />
+        </svg>
+      </button>
+      <h2 id="levelsTitle">Levels</h2>
+      <button class="round" id="close" aria-label="Close">
+        <svg viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11" /></svg>
+      </button>
+    </div>
+    <ol></ol>
+    <p class="key">
+      <span><i class="mark on"></i>Solved</span><span><i class="mark par on"></i>Under par</span>
+    </p>
+  </div>
+</dialog>
 <div id="boot">
   <p id="bootMsg">winding up…</p>
 </div>

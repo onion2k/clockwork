@@ -45,6 +45,16 @@ export interface GameState {
   spring: number;
   wheels: (Part & { angle: number })[];
   dials: { hole: number; hand: number; frame: number }[];
+  /** The step a hint is showing, or null. */
+  shown: Step | null;
+}
+
+/** A piece's box on the screen, in CSS pixels. */
+export interface Box {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
 }
 
 export interface LevelState {
@@ -58,12 +68,12 @@ export interface LevelState {
 export interface SoundState {
   /** Whether the context has been made: it is, on the first gesture or `wake`, and not before. */
   awake: boolean;
-  /** How many sounds are playing now, the music's notes among them. */
+  /** How many sounds are playing now. */
   voices: number;
   muted: boolean;
   volume: number;
-  /** Where the music is, in beats from its start: it moves with the game's time and stops when the game does. */
-  beat: number;
+  /** How many ticks of the spring there have been: they come with the game's time and stop when it does. */
+  ticks: number;
 }
 
 /** What the hands have going on, as they stand: see `drag.ts`. */
@@ -117,6 +127,8 @@ export interface GameApi {
   /** Where the middle of a hole is on the screen, in CSS pixels; null for a hole that is not there. */
   where(hole: number): { x: number; y: number } | null;
   hand(): HandState;
+  /** The boxes the plate and the tray fill on the screen. */
+  extent(): { plate: Box; tray: Box };
   /** The middle of this size's cell in the tray on the screen, in CSS pixels; null where there is none. */
   inTray(size: Size): { x: number; y: number } | null;
   /**
@@ -144,6 +156,7 @@ export interface DebugHost {
   frame(): number;
   where(hole: number): { x: number; y: number } | null;
   hand(): Hands;
+  extent(): { plate: Box; tray: Box };
   inTray(size: Size): { x: number; y: number } | null;
   measureFrame(warm?: number): Promise<number>;
   sound(): SoundState;
@@ -188,6 +201,7 @@ export function createApi(host: DebugHost): GameApi {
         spring: motion.spring,
         wheels: game.placed.map((p) => ({ ...copy(p), angle: motion.angle(p.hole, p.tier) })),
         dials: motion.dials.map(({ hole, hand, frame }) => ({ hole, hand, frame })),
+        shown: game.shown && { do: game.shown.do, part: copy(game.shown.part) },
       };
     },
     levels: () =>
@@ -219,6 +233,7 @@ export function createApi(host: DebugHost): GameApi {
       return { held: held && { ...held }, rings: [...rings], armed, peek: peek && { ...peek }, said };
     },
     inTray: (size) => host.inTray(size),
+    extent: () => host.extent(),
     measureFrame: (warm) => host.measureFrame(warm),
     rung: () => ({ ...host.rung() }),
     slow: (ms) => host.slow(ms),

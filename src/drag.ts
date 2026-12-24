@@ -112,6 +112,7 @@ export class Hands {
       return;
     }
     this.said = null;
+    this.game.hush();
     const on = this.under(x, y);
     this.press = {
       id,
@@ -269,7 +270,7 @@ export class Hands {
       }
       const size = this.armed;
       const tier = game.landing(size, hole);
-      this.said = typeof tier === 'string' ? tier : game.place({ hole, tier, size });
+      this.said = typeof tier === 'string' ? game.refuse(tier) : game.place({ hole, tier, size });
       // a budget stays armed while it has room, since any size may be taken again
       if (!this.said && (game.level.tray.kind !== 'budget' || game.left(size) <= 0)) this.armed = null;
     } else if (on) {

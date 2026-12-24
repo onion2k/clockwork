@@ -1,0 +1,167 @@
+/** The line under the plate: which words, in which order, and nothing but words. */
+import { describe, expect, it } from 'vitest';
+import type { Refused } from '../src/game';
+import type { Step } from '../src/hint';
+import { readLevel, type Level } from '../src/level';
+import { LEVELS } from '../src/levels';
+import type { Reading } from '../src/motion';
+import { roman, words, type Telling } from '../src/words';
+import { on } from './helpers';
+
+const level = (id: string) => LEVELS.find((l) => l.id === id)!;
+const exact = level('first-turn');
+const budget = level('your-own-way');
+
+interface Given {
+  level?: Level;
+  said?: Refused | null;
+  shown?: Step | null;
+  solved?: boolean;
+  spent?: number;
+  locked?: boolean;
+  readings?: Reading[];
+}
+const say = ({ level: l = exact, readings = ['still'], said = null, shown = null, ...rest }: Given = {}) =>
+  words({
+    level: l,
+    said,
+    shown,
+    solved: false,
+    spent: 0,
+    locked: false,
+    reading: (i) => readings[i],
+    ...rest,
+  } satisfies Telling);
+
+/** A level with two dials at these two holes. */
+const two = (a: [number, number], b: [number, number]) =>
+  readLevel({
+    id: 'two',
+    name: 'Two',
+    holes: [[0, 0], a, b],
+    dials: [
+      { hole: 1, want: { n: 1, d: 1 } },
+      { hole: 2, want: { n: 1, d: 1 } },
+    ],
+    middle: [2, 2],
+    tray: { kind: 'budget', par: 4, cap: 8 },
+  });
+
+const ADD: Step = { do: 'add', part: on(1, 0, 2) };
+const LIFT: Step = { do: 'lift', part: on(1, 0, 2) };
+
+describe('why the last thing did not go on', () => {
+  it.each([
+    ['taken', 'There is a wheel there already'],
+    ['hits a wheel', 'It would run into another wheel'],
+    ['off the plate', 'It is too big to go there'],
+    ['covers an axle', 'It would cover an axle'],
+    ['axle blocked', 'Another wheel covers that hole'],
+    ['the spring', 'Nothing goes on the spring'],
+    ['none left', 'There are none of those left'],
+  ] as const)('says for %s: %s', (said, line) => {
+    expect(say({ said })).toBe(line);
+  });
+
+  it('says of a budget that is full that the plate takes no more, since no size is left', () => {
+    expect(say({ level: budget, said: 'none left' })).toBe('The plate takes no more wheels');
+  });
+
+  it('says of another refusal on a budget what it says anywhere', () => {
+    expect(say({ level: budget, said: 'taken' })).toBe('There is a wheel there already');
+  });
+
+  it('has nothing to say for the rest, and goes on to what is next', () => {
+    expect(say({ said: 'no hole' })).toBe('Still');
+    expect(say({ said: 'nothing there', locked: true })).toBe('Locked');
+  });
+
+  it('comes before a hint, a solving, a lock and the dials', () => {
+    expect(say({ said: 'taken', shown: ADD, solved: true, locked: true })).toBe('There is a wheel there already');
+  });
+});
+
+describe('the rest, in their order', () => {
+  it('says where a hint would have a wheel go, or which to take off, before all but a refusal', () => {
+    expect(say({ shown: ADD, solved: true, locked: true })).toBe('This one goes here');
+    expect(say({ shown: LIFT, locked: true })).toBe('Take this one off');
+  });
+
+  it('says solved, and on a budget under par that it was', () => {
+    expect(say({ solved: true, spent: 1, locked: true, readings: ['right'] })).toBe('Solved');
+    expect(say({ level: budget, solved: true, spent: 3 })).toBe('Solved, under par');
+    expect(say({ level: budget, solved: true, spent: 4 })).toBe('Solved');
+    expect(say({ level: budget, solved: true, spent: 5 })).toBe('Solved');
+  });
+
+  it('says locked before anything of the dials', () => {
+    expect(say({ locked: true, readings: ['locked'] })).toBe('Locked');
+  });
+
+  it.each([
+    ['still', 'Still'],
+    ['backwards', 'Backwards'],
+    ['slow', 'Too slow'],
+    ['fast', 'Too fast'],
+    ['right', ''],
+    ['locked', ''],
+  ] as const)('says of one dial that is %s: "%s"', (reading, line) => {
+    expect(say({ readings: [reading] })).toBe(line);
+  });
+});
+
+describe('two dials', () => {
+  const across = two([0, 4], [4, 4]);
+
+  it('names each wrong one by left and right, the left one first whichever comes first in the level', () => {
+    expect(say({ level: across, readings: ['slow', 'right'] })).toBe('Left dial: too slow');
+    expect(say({ level: across, readings: ['right', 'fast'] })).toBe('Right dial: too fast');
+    expect(say({ level: across, readings: ['backwards', 'still'] })).toBe('Left dial: backwards, right dial: still');
+    expect(say({ level: two([4, 4], [0, 4]), readings: ['slow', 'fast'] })).toBe(
+      'Left dial: too fast, right dial: too slow',
+    );
+  });
+
+  it('names them upper and lower where they are further apart that way', () => {
+    // two hands: the dials at 2,3 and 2,7
+    const hands = level('two-hands');
+    expect(say({ level: hands, readings: ['still', 'backwards'] })).toBe('Upper dial: backwards, lower dial: still');
+    expect(say({ level: hands, readings: ['right', 'slow'] })).toBe('Upper dial: too slow');
+    expect(say({ level: hands, readings: ['fast', 'right'] })).toBe('Lower dial: too fast');
+    expect(say({ level: two([1, 4], [2, 0]), readings: ['slow', 'slow'] })).toBe(
+      'Upper dial: too slow, lower dial: too slow',
+    );
+  });
+
+  it('names the upper one first whichever comes first in the level', () => {
+    expect(say({ level: two([2, 4], [2, 0]), readings: ['slow', 'fast'] })).toBe(
+      'Upper dial: too slow, lower dial: too fast',
+    );
+  });
+
+  it('takes left and right where the two are as far apart each way', () => {
+    expect(say({ level: two([4, 0], [0, 4]), readings: ['still', 'right'] })).toBe('Right dial: still');
+  });
+
+  it('says nothing where both are right', () => {
+    expect(say({ level: across, readings: ['right', 'right'] })).toBe('');
+  });
+});
+
+describe('the level’s number', () => {
+  it('is in Roman figures', () => {
+    expect([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 14].map(roman)).toEqual([
+      'I',
+      'II',
+      'III',
+      'IV',
+      'V',
+      'VI',
+      'VII',
+      'VIII',
+      'IX',
+      'X',
+      'XIV',
+    ]);
+  });
+});

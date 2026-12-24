@@ -56,6 +56,20 @@ export interface GameEvents {
 /** How many steps back can be taken: enough to undo any amount of trying, and a list that cannot grow for ever. */
 export const UNDO_LIMIT = 200;
 
+/** How long why the last thing did not go on is said, and how long after a level is solved the next is offered. */
+export const SAID_FOR = 2.5,
+  NEXT_AFTER = 1.2;
+/** A hair of slack, so that a time added up in sixtieths has arrived when it should. */
+const HAIR = 1e-9;
+
+/** What the list of levels shows of one. `under` is whether it has been solved under par: null where it has none. */
+export interface Mark {
+  readonly id: string;
+  readonly name: string;
+  readonly solved: boolean;
+  readonly under: boolean | null;
+}
+
 const SPRING: Part = { hole: 0, tier: 0, size: 1 };
 const same = (a: Part, b: Part) => a.hole === b.hole && a.tier === b.tier && a.size === b.size;
 const at = (a: Place) => (p: Part) => p.hole === a.hole && p.tier === a.tier;
@@ -77,6 +91,11 @@ export class Game {
   /** The step a hint is showing, until the plate changes. */
   shown: Step | null = null;
   private asked = 0;
+  /** Why the last thing that was refused was, and when. */
+  private why: Refused | null = null;
+  private whyAt = 0;
+  /** When the plate that is on was solved: long ago, for one opened that way. */
+  private solvedAt = -Infinity;
   private readonly history: (readonly Part[])[] = [];
   private reduced = false;
   readonly levels: readonly Level[];
@@ -108,6 +127,36 @@ export class Game {
   /** How many wheels are on the plate. */
   get spent() {
     return this.placed.length;
+  }
+
+  /** Why the last thing did not go on, until it has been said for long enough or something else is pressed. */
+  get said(): Refused | null {
+    return this.t - this.whyAt < SAID_FOR - HAIR ? this.why : null;
+  }
+
+  /** Something else has been pressed: nothing more is said of what was refused. */
+  hush() {
+    this.why = null;
+  }
+
+  /** Whether the next level is offered: once this one has stood solved for a moment. */
+  get onward(): boolean {
+    return this.solved && this.t - this.solvedAt >= NEXT_AFTER - HAIR;
+  }
+
+  /** The level after this one opened; false, and nothing changed, on the last. */
+  next(): boolean {
+    const after = this.levels.indexOf(this.level) + 1;
+    return after < this.levels.length && this.open(this.levels[after].id);
+  }
+
+  marks(): Mark[] {
+    const records: Partial<Record<string, number>> = this.progress.save.solved;
+    return this.levels.map(({ id, name, tray }) => {
+      const record = records[id];
+      const under = tray.kind === 'budget' ? record !== undefined && record < tray.par : null;
+      return { id, name, solved: record !== undefined, under };
+    });
   }
 
   get undoDepth() {
@@ -203,9 +252,14 @@ export class Game {
 
   /**
    * The tier a wheel not on the plate would take in this hole: of those it fits, the one where it would mesh with
-   * something, the spring included, and the lowest where that is both or neither. Where it fits on neither, why.
+   * something, the spring included, and the lowest where that is both or neither; a hint being shown for this size
+   * in this hole says instead. Where it fits on neither, why.
    */
   landing(size: Size, hole: number): Tier | Refused {
+    // a step being hinted says which tier, so that one who does what it shows is not taken elsewhere
+    const step = this.shown;
+    if (step?.do === 'add' && step.part.hole === hole && step.part.size === size)
+      if (!this.refusal(this.placed, step.part)) return step.part.tier;
     const lower: Part = { hole, tier: 0, size },
       upper: Part = { hole, tier: 1, size };
     const parts = [lower, upper];
@@ -221,6 +275,7 @@ export class Game {
     const level = this.levels.find((l) => l.id === id);
     if (!level) return false;
     this.putBack();
+    this.hush();
     if (level !== this.level) {
       this.level = level;
       this.motion = new Motion(level);
@@ -230,6 +285,7 @@ export class Game {
       this.shown = null;
       this.restore();
     } else this.progress.save.at = id;
+    if (this.solved) this.solvedAt = -Infinity;
     this.persist();
     this.events.opened?.(id);
     return true;
@@ -269,6 +325,7 @@ export class Game {
   /** One step back, however the plate was got to. */
   undo(): boolean {
     this.putBack();
+    this.hush();
     const was = this.history.pop();
     if (!was) return false;
     this.change(was);
@@ -278,6 +335,7 @@ export class Game {
   /** The plate cleared. */
   restart(): boolean {
     this.putBack();
+    this.hush();
     if (!this.placed.length) return false;
     this.commit([]);
     return true;
@@ -290,6 +348,7 @@ export class Game {
   /** The next step to show: the first, then the one after for each ask, and round again. Null when solved. */
   hint(): Step | null {
     this.putBack();
+    this.hush();
     const way = this.solved ? [] : steps(this.level, this.placed, this.answers[this.level.id] ?? []);
     this.shown = way.length ? way[this.asked++ % way.length] : null;
     return this.shown;
@@ -298,6 +357,14 @@ export class Game {
   step(dt: number) {
     this.t += dt;
     this.motion.step(dt);
+  }
+
+  /** Something that could not be done, told and kept to be said. */
+  refuse(why: Refused): Refused {
+    this.why = why;
+    this.whyAt = this.t;
+    this.events.refused?.(why);
+    return why;
   }
 
   /** The save written now. */
@@ -319,11 +386,6 @@ export class Game {
     return held < most ? null : 'none left';
   }
 
-  private refuse(why: Refused): Refused {
-    this.events.refused?.(why);
-    return why;
-  }
-
   /** A change that can be undone, to the plate as it was: which, with a wheel in the hand, is not as it is. */
   private commit(next: readonly Part[], was = this.placed, wasSolved = this.solved) {
     this.history.push(was);
@@ -336,6 +398,7 @@ export class Game {
     const was = this.placed,
       wasLocked = this.locked;
     this.apply(next);
+    if (this.solved && !wasSolved) this.solvedAt = this.t;
     const best = this.solved && this.record();
     this.asked = 0;
     this.shown = null;

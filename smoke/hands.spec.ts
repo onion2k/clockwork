@@ -3,40 +3,10 @@
  * mouse on a desktop's. Nothing is placed through the test API unless the
  * thing under test is what comes after; what is read back is.
  */
-import { expect, test, type CDPSession, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import type { Size } from '../src/level';
 import type { Part } from '../src/train';
-import { start, watch } from './game';
-
-interface At {
-  x: number;
-  y: number;
-}
-/** How far above a finger the wheel it carries is drawn, which is where the finger goes under the hole. */
-const LIFT = 72;
-
-/** Real fingers, through the browser's own protocol. */
-async function fingers(page: Page) {
-  const cdp: CDPSession = await page.context().newCDPSession(page);
-  const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', ...points: (At & { id?: number })[]) =>
-    cdp.send('Input.dispatchTouchEvent', {
-      type,
-      touchPoints: points.map(({ x, y, id }) => ({ x, y, id: id ?? 1 })),
-    });
-  return {
-    send,
-    async tap(at: At) {
-      await send('touchStart', at);
-      await send('touchEnd');
-    },
-    async drag(from: At, to: At) {
-      await send('touchStart', from);
-      await send('touchMove', { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 });
-      await send('touchMove', to);
-      await send('touchEnd');
-    },
-  };
-}
+import { LIFT, fingers, start, watch, type At } from './game';
 
 const where = async (page: Page, hole: number) => (await page.evaluate((h) => window.game!.where(h), hole))!;
 const inTray = async (page: Page, size: Size) => (await page.evaluate((s) => window.game!.inTray(s), size))!;
