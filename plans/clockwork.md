@@ -1,6 +1,6 @@
 # Clockwork: the first ten levels, playable
 
-State: building, part 3 of 9.
+State: building, part 4 of 9.
 
 ## Context
 
@@ -53,8 +53,8 @@ solves it. `x,y` are holes; the spring turns at 1.
 | 4   | Two on one        | 3,3    | 0,0: 1/4             | 0,3             | 1 2 2         | 1.5,1.5      | 1       | 13%    |
 | 5   | Four holes        | 0,0    | 3,4: 1/6             | 3,0 0,4         | 1 2 3         | 2,2          | 1       | 3%     |
 | 6   | Locked            | 0,0    | 0,4: 1/3             | 3,0 3,4         | 2 2 3         | 1,2          | 1       | 6%     |
-| 7   | Your own way      | 6,5    | 2,1: -1/3            | 4,5 2,5 0,5     | par 4, cap 8  | 3,3          | 3       | 30%    |
-| 8   | Two hands         | 6,3    | 2,3: 1 and 2,7: -1/3 | 5,7 4,3 0,7     | par 4, cap 8  | 3,5          | 3       | 14%    |
+| 7   | Your own way      | 6,5    | 2,1: -1/3            | 4,5 2,5 0,5     | par 4, cap 8  | 3,3          | 3       | 34%    |
+| 8   | Two hands         | 6,3    | 2,3: 1 and 2,7: -1/3 | 5,7 4,3 0,7     | par 4, cap 8  | 3,5          | 3       | 16%    |
 | 9   | Fast and slow     | 0,7    | 1,3: 2 and 4,3: -1   | 6,4 2,7 4,7     | 1 1 1 2 2 2 3 | 3,5          | 2       | 2%     |
 | 10  | Nothing obvious   | 5,8    | 2,8: 1/2             | 5,6 2,4 5,4 6,2 | 1 1 2 2 2 3   | 4,5          | 1       | 0%     |
 
@@ -84,7 +84,7 @@ An answer counts only if every part in it is needed.
       it. One is known: in level 5, a 3 on the lower tier at 0,4
       is refused, because it leaves the plate's room; with room, it would hit
       the dial's axle.
-- [ ] **3. The solver and the levels.** `src/solve.ts` (every answer up to a
+- [x] **3. The solver and the levels.** `src/solve.ts` (every answer up to a
       number of parts), `src/levels.ts` (the table above), and
       `scripts/levels.ts`, run by `npm run levels`, which writes
       `src/answers.json` and is part of `check`. It fails if a level has no
@@ -150,8 +150,9 @@ branch, and each waits for Chris's word before it is merged.
 - A wheel lifted while turning, or from the middle of a train: what it drove
   stops, and what is left keeps its place.
 - A closed loop through a 3-4-5: the speeds can agree while the teeth do not
-  line up. Loops of right angles always line up, which is why a size has 16
-  teeth. `npm run levels` names any level where it can happen.
+  line up. No such loop fits in the plate's room as it is, and `npm run
+levels` would name one if the room or the holes ever changed. Loops of
+  right angles always line up, which is why a size has 16 teeth.
 - Budget at the cap: the tray takes no more, and says so by being full.
 - An old save, a save naming a level that has gone, and no storage at all.
 - Reduced motion: the train still turns, since that is the game; the shudder

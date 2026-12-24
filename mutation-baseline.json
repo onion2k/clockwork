@@ -5,10 +5,13 @@
   "src/game.ts": 12,
   "src/invariants.ts": 34,
   "src/level.ts": 4,
+  "src/levels.ts": 0,
+  "src/phase.ts": 6,
   "src/physics.ts": 0,
   "src/progress.ts": 25,
   "src/random.ts": 1,
   "src/sled.ts": 17,
+  "src/solve.ts": 8,
   "src/sound.ts": 0,
   "src/train.ts": 4
 }

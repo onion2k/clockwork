@@ -1,0 +1,194 @@
+/** The ten levels, their answers, and the gate that holds both: each way it can fail is made to happen. */
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import {
+  changes,
+  faults,
+  loopAgainst,
+  luck,
+  work,
+  type Answers,
+  type Figures,
+  type Fits,
+  type Randoms,
+} from '../scripts/levels';
+import { fraction, readLevel, type Level } from '../src/level';
+import { seeded } from '../src/random';
+import { answers } from '../src/solve';
+import { fits, solved, type Part } from '../src/train';
+
+// Loaded inside each test and not at the top: a level the reader refuses would otherwise stop this file from loading,
+// which fails no test, and the mutation gate would count it as let through.
+const load = async () => (await import('../src/levels')).LEVELS;
+
+const file = JSON.parse(readFileSync('src/answers.json', 'utf8')) as Answers;
+
+describe('the ten levels', () => {
+  it('are the table, in order, each a level the reader takes', async () => {
+    const LEVELS = await load();
+    expect(LEVELS.map((l) => l.name)).toEqual([
+      'First turn',
+      'Turn back',
+      'Big in the middle',
+      'Two on one',
+      'Four holes',
+      'Locked',
+      'Your own way',
+      'Two hands',
+      'Fast and slow',
+      'Nothing obvious',
+    ]);
+    expect(LEVELS[0].id).toBe('first-turn');
+    expect(LEVELS[2].id).toBe('big-in-the-middle');
+    for (const level of LEVELS) expect(readLevel(level)).toEqual(level);
+    expect(LEVELS.map((l) => l.tray.kind === 'budget')).toEqual([0, 0, 0, 0, 0, 0, 1, 1, 0, 0].map(Boolean));
+  });
+
+  it("have the table's answers", async () => {
+    const LEVELS = await load();
+    // 7 and 8 were searched to 6 parts only by the rough solver
+    expect(LEVELS.map((l) => answers(l, 6).length)).toEqual([1, 1, 1, 1, 1, 1, 3, 3, 2, 1]);
+    expect(answers(LEVELS[6])[0].length).toBe(3);
+    expect(answers(LEVELS[7])[0].length).toBe(3);
+  });
+
+  it('have every answer in the file, each going on one part at a time and solving its level', async () => {
+    const LEVELS = await load();
+    expect(Object.keys(file)).toEqual(LEVELS.map((l) => l.id));
+    for (const level of LEVELS) {
+      expect(file[level.id]).toEqual(answers(level));
+      for (const answer of file[level.id]) {
+        const placed: Part[] = [];
+        for (const part of answer) {
+          expect(fits(level, placed, part), level.id).toBe(null);
+          placed.push(part);
+        }
+        expect(solved(level, placed), level.id).toBe(true);
+      }
+    }
+  });
+});
+
+const level = (change: Partial<Level> = {}): Level => ({
+  id: 'one',
+  name: 'One',
+  holes: [
+    [0, 0],
+    [3, 0],
+  ],
+  dials: [{ hole: 1, want: fraction(-1, 2) }],
+  middle: [1.5, 0],
+  tray: { kind: 'parts', sizes: [2] },
+  ...change,
+});
+
+describe('solving by luck', () => {
+  it('is certain with a part for each tier, even odds with one, and hopeless with the wrong part', () => {
+    expect(luck(level({ tray: { kind: 'parts', sizes: [2, 2] } }), 100, seeded(1))).toBe(1);
+    // the one 2 meshes on the lower tier and turns nothing on the upper
+    expect(luck(level())).toBeCloseTo(0.5, 1);
+    expect(luck(level({ tray: { kind: 'parts', sizes: [1] } }), 100, seeded(1))).toBe(0);
+  });
+
+  it('is the same every time, and between the two where there is a choice', () => {
+    const choice = level({ tray: { kind: 'parts', sizes: [1, 2] } });
+    const figure = luck(choice);
+    expect(figure).toBeGreaterThan(0.4);
+    expect(figure).toBeLessThan(0.6);
+    expect(luck(choice)).toBe(figure);
+  });
+
+  it('stops at the cap of a budget', async () => {
+    const LEVELS = await load();
+    // the dial needs three wheels here, so with room for two no run of luck gets it
+    const own = LEVELS[6];
+    expect(luck({ ...own, tray: { kind: 'budget', par: 2, cap: 2 } }, 300)).toBe(0);
+    expect(luck(own, 300)).toBeGreaterThan(0);
+  });
+});
+
+/** The rules with the room taken out of them, by centring it on each part's own hole. */
+const anyRoom: Fits = (l, placed, part) => fits({ ...l, middle: l.holes[part.hole] }, placed, part);
+
+/** A rhombus of holes on 3-4-5s, too wide for the room, with the spring far from it. */
+const rhombus = level({
+  id: 'loop',
+  holes: [
+    [40, 40],
+    [0, 0],
+    [3, 4],
+    [6, 0],
+    [3, -4],
+  ],
+  tray: { kind: 'parts', sizes: [2, 2, 3, 3] },
+});
+
+describe('the gate', () => {
+  const judge = (...levels: Level[]) => faults(levels, levels.map(work));
+
+  it('passes the ten levels', async () => {
+    const LEVELS = await load();
+    expect(faults(LEVELS, LEVELS.map(work))).toEqual([]);
+  });
+
+  it('fails a level with no answer', () => {
+    expect(judge(level({ tray: { kind: 'parts', sizes: [1] } }))).toEqual(['one: no answer']);
+  });
+
+  it('fails a par that is not at least one over the best', () => {
+    const budget = (par: number) => level({ tray: { kind: 'budget', par, cap: 4 } });
+    expect(judge(budget(1))).toEqual(['one: par 1 is not at least one over the best, 1']);
+    expect(judge(budget(2))).toEqual([]);
+  });
+
+  it('fails two levels with one id', () => {
+    expect(judge(level(), level())).toEqual(['one: two levels share this id']);
+  });
+
+  it('fails a loop that can be placed and does not line up, naming the wheels', () => {
+    const wheels = loopAgainst(rhombus, anyRoom)!;
+    expect(wheels.map((w) => w.size).sort()).toEqual([2, 2, 3, 3]);
+    expect(new Set(wheels.map((w) => w.tier)).size).toBe(1);
+    expect(faults([rhombus], [work(level())], anyRoom)).toEqual([
+      'loop: the teeth cannot line up with a 2 at 0,0 lower, a 3 at 3,4 lower, a 2 at 6,0 lower, a 3 at 3,-4 lower',
+    ]);
+  });
+
+  it('passes over a loop the tray cannot make, or the room cannot hold', () => {
+    expect(loopAgainst({ ...rhombus, tray: { kind: 'parts', sizes: [2, 3, 3] } }, anyRoom)).toBe(null);
+    expect(loopAgainst(rhombus)).toBe(null);
+  });
+
+  const levels = [level({ tray: { kind: 'parts', sizes: [2, 2] } })];
+  const figures: Figures[] = [{ answers: [[{ hole: 1, tier: 0, size: 2 }]], random: 1 }];
+  const was: Answers = { one: figures[0].answers };
+  const random: Randoms = { one: 1 };
+
+  it('works a level into its answers and its figure', () => {
+    expect(work(levels[0])).toEqual(figures[0]);
+  });
+
+  it('passes what has not moved', () => {
+    expect(changes(levels, figures, was, random)).toEqual([]);
+  });
+
+  it('fails an answer missing from the file, or one that differs', () => {
+    expect(changes(levels, figures, {}, random)).toEqual(['one: answers none -> 1']);
+    expect(changes(levels, figures, { one: [] }, random)).toEqual(['one: answers 0 -> 1']);
+    const other = { one: [[{ hole: 1, tier: 1 as const, size: 2 as const }]] };
+    expect(changes(levels, figures, other, random)).toEqual(['one: answers 1 -> 1, and not the same ones']);
+  });
+
+  it('fails a random figure that has moved, however little', () => {
+    expect(changes(levels, figures, was, { one: 0.5 })).toEqual(['one: random 50% -> 100%']);
+    expect(changes(levels, figures, was, { one: 1 - 1 / 6000 })).toEqual(['one: random 99.98% -> 100%']);
+    expect(changes(levels, figures, was, {})).toEqual(['one: random none -> 100%']);
+  });
+
+  it('fails a level that has gone but is still in the files', () => {
+    expect(changes(levels, figures, { ...was, gone: [] }, { ...random, other: 0 })).toEqual([
+      'gone: in the files, and no such level',
+      'other: in the files, and no such level',
+    ]);
+  });
+});

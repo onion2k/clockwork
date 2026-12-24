@@ -46,6 +46,7 @@ And every gate at n=1, the three properties among them:
     npm run determinism    the same seed played twice, hashed
     npm run leaks          a long game, watching what must stay bounded
     npm run pace:check     how it plays, held to a baseline both ways
+    npm run levels         every level solved, its answers and the odds of luck held exactly
     npm run bench          what the physics costs a frame, held to a baseline
     npm run perf           boot time, a frame's cost and the download, held to a budget and a baseline
     npm run smoke          the real thing in headless Chromium on the GPU

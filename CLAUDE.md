@@ -36,17 +36,18 @@ same game, so every failure can be played again.
 What each holds, and where its figure and its tolerance are kept. A figure
 is not copied here; read it from its file.
 
-| Gate          | Holds                                                 | Figure kept in                   | Tolerance, in                                            |
-| ------------- | ----------------------------------------------------- | -------------------------------- | -------------------------------------------------------- |
-| `perf`        | boot, the least of 24 frames, the gzipped download    | `smoke/perf-baseline.json`       | `smoke/judging.ts`                                       |
-| `perf`        | the same, against the budget                          | `BUDGET` in `smoke/perf.spec.ts` | none: a budget is a limit                                |
-| `bench`       | the physics' frame against the reference arithmetic   | `scripts/bench-baseline.json`    | `TOLERANCE`, `scripts/benching.ts`                       |
-| `pace:check`  | the autopilot's minutes to bank ten balls             | `scripts/pace-baseline.json`     | `TOLERANCE`, `scripts/pace.ts`                           |
-| `leaks`       | bodies, slots, save bytes, heap, over an hour of play | ceilings in `scripts/leaks.ts`   | the ceilings                                             |
-| `look`        | the scenes, to the pixel                              | `smoke/screens/`                 | `TOLERANCE`, `smoke/look.spec.ts`                        |
-| `mutate`      | surviving mutants, per logic file, held exactly       | `mutation-baseline.json`         | none; the score floor is `break` in `stryker.config.mjs` |
-| `fuzz`        | `src/invariants.ts`, over seeds 1-12 by default       | none                             | none                                                     |
-| `determinism` | the same seed played twice, hashed, seeds 1-6         | none                             | none                                                     |
+| Gate          | Holds                                                        | Figure kept in                                     | Tolerance, in                                            |
+| ------------- | ------------------------------------------------------------ | -------------------------------------------------- | -------------------------------------------------------- |
+| `perf`        | boot, the least of 24 frames, the gzipped download           | `smoke/perf-baseline.json`                         | `smoke/judging.ts`                                       |
+| `perf`        | the same, against the budget                                 | `BUDGET` in `smoke/perf.spec.ts`                   | none: a budget is a limit                                |
+| `bench`       | the physics' frame against the reference arithmetic          | `scripts/bench-baseline.json`                      | `TOLERANCE`, `scripts/benching.ts`                       |
+| `pace:check`  | the autopilot's minutes to bank ten balls                    | `scripts/pace-baseline.json`                       | `TOLERANCE`, `scripts/pace.ts`                           |
+| `levels`      | every level solvable, its answers and how often luck does it | `src/answers.json`, `scripts/levels-baseline.json` | none, held exactly                                       |
+| `leaks`       | bodies, slots, save bytes, heap, over an hour of play        | ceilings in `scripts/leaks.ts`                     | the ceilings                                             |
+| `look`        | the scenes, to the pixel                                     | `smoke/screens/`                                   | `TOLERANCE`, `smoke/look.spec.ts`                        |
+| `mutate`      | surviving mutants, per logic file, held exactly              | `mutation-baseline.json`                           | none; the score floor is `break` in `stryker.config.mjs` |
+| `fuzz`        | `src/invariants.ts`, over seeds 1-12 by default              | none                                               | none                                                     |
+| `determinism` | the same seed played twice, hashed, seeds 1-6                | none                                               | none                                                     |
 
 A budget is what the game may cost at all; a baseline is what it cost at
 the last commit, held both ways, so a step toward a budget is noticed as
@@ -66,16 +67,16 @@ none of them is unit-tested.
 
     npm run dev            the game at http://localhost:5210
     npm run check:quick    formatting, types, lint, unit tests (the pre-commit hook; ~10 s)
-    npm run check          all of it: check:quick, fuzz, determinism, leaks, pace, bench, mutate, smoke with perf and look (~25 s; ~80 s with no mutation report yet)
+    npm run check          all of it: check:quick, fuzz, determinism, leaks, pace, levels, bench, mutate, smoke with perf and look (~25 s; ~80 s with no mutation report yet)
     npm test               unit tests (Vitest, test/)
     npm run fuzz           the game played at random; -- --seed N plays one failure again
-    npm run determinism | leaks | pace | bench | perf | look | smoke | mutate
+    npm run determinism | leaks | pace | levels | bench | perf | look | smoke | mutate
                            each gate on its own, as in Gates; check runs leaks:check and
                            pace:check; mutate:judge -- src/a.ts judges one file
 
 A unit test is allowed thirty seconds, and `vitest.config.ts` says why.
 
-`--update` on `pace:check` or `bench`, `npm run perf:update`, `mutate:update`
+`--update` on `pace:check`, `levels` or `bench`, `npm run perf:update`, `mutate:update`
 and `look:update` write a baseline again. Only through `/gate-moved`, only
 for a change meant to move it, and the commit says why. Look at every picture.
 The bench writes its baseline from two readings, and only where they agree:
@@ -97,6 +98,9 @@ it.
   how fast, and whether that solves the level. Every rule about wheels is in
   those two, and the solver, the game and the page ask them. Speeds are exact
   fractions, never floats. The stub does not use them.
+- `src/levels.ts` is the ten levels as data, `src/solve.ts` finds every answer
+  to a level, and `src/phase.ts` says where each wheel's teeth stand. `npm run
+levels` works them through, and `-- --update` writes `src/answers.json`.
 - Content (the floor, the hole, the balls) lives in `arena.ts`. The save
   lives in `progress.ts`. Chance comes from `random.ts`, handed in.
 - `src/physics.ts` is the game's side of artshape-physics, and nothing else
