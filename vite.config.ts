@@ -12,11 +12,17 @@ import { sessions } from './scripts/sessions';
 const at = (pkg: string) => dirname(createRequire(import.meta.url).resolve(`${pkg}/package.json`));
 const packages = ['artshape-render', 'artshape-sound'];
 
+/**
+ * What the gates write as they run. The mutation gate copies the whole project, page and all, and the dev server took
+ * each copy for a change to the game: a player's page was loaded again in the middle of a level.
+ */
+const CHECKS = ['**/.stryker-tmp/**', '**/reports/**'];
+
 export default defineConfig({
   server: {
     port: 5210,
     strictPort: true,
-    watch: { ignored: packages.map((p) => `!**/node_modules/${p}/**`) },
+    watch: { ignored: [...CHECKS, ...packages.map((p) => `!**/node_modules/${p}/**`)] },
     fs: { allow: ['.', ...packages.map(at)] },
   },
   optimizeDeps: { exclude: packages },
