@@ -2,7 +2,8 @@
  * What is said on the line under the plate, and the figures a level is
  * numbered with. There is one line, and the first of these that there is is
  * on it: why the last thing did not go on, what a hint is showing, that it is
- * solved, that it is locked, and what is wrong with the dials. No figures.
+ * solved, that it is locked, what a new player needs told while the plate is
+ * bare, and what is wrong with the dials. No figures.
  *
  * It is asked every frame, so every line it can give is made already.
  */
@@ -97,6 +98,7 @@ export function words(game: Telling): string {
   if (shown) return (isChain(shown.part) ? CHAIN : WHEEL)[shown.do];
   if (game.solved) return level.tray.kind === 'budget' && game.spent < level.tray.par ? 'Solved, under par' : 'Solved';
   if (game.locked) return 'Locked';
+  if (level.tells && game.spent === 0) return level.tells;
   return dials(game);
 }
 

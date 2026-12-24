@@ -105,6 +105,7 @@ gates hold, and the edge cases a new thing has to meet. `.claude/settings.json` 
     src/solve.ts       every answer to a level, written to answers.json
     src/hint.ts        the way from any plate to an answer
     src/motion.ts      how far round everything is
+    src/arrival.ts     when the light of a solved train is on each wheel and dial
     src/chain.ts       how a chain lies round two wheels, and where each link is
     src/drag.ts        the hands: what a finger or a mouse does
     src/main.ts        the wiring: pointers, presses, keys, the picture each frame, the sound

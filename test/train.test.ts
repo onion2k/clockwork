@@ -29,6 +29,7 @@ const plate = (holes: Point[], dials: Dial[] = [], middle: Point = [2, 2]): Leve
   middle,
   tray: { kind: 'parts', sizes: [1] },
   chains: 1,
+  tells: '',
 });
 
 const dial = (hole: number, n: number, d: number): Dial => ({ hole, want: fraction(n, d) });

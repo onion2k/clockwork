@@ -97,7 +97,8 @@ it.
   levels, over the markup and style in `index.html`. It is given what to show
   and tells what was pressed, holds no rule of the game, and writes only what
   has changed. `src/words.ts` is what the line says, in its order, and the
-  Roman figures; every line it can give is made at load.
+  Roman figures; every line it can give is made at load. What a new player
+  needs told is a level's own (`tells`), said while its plate is bare.
 - `src/level.ts` is what a level is, and the reader that refuses a bad one by
   name. `src/train.ts` is the rules of a gear train: what fits, what turns and
   how fast, and whether that solves the level. Every rule about wheels and
@@ -112,7 +113,8 @@ levels` works them through, and `-- --update` writes `src/answers.json`.
 - `src/motion.ts` is how far round everything is: the wheels in their teeth,
   the dials' hands and frames, the shudder. `phase.ts` says where teeth stand,
   and `chain.ts` how a chain lies round two wheels, where each link is, and
-  where its teeth put the second of them.
+  where its teeth put the second of them. `arrival.ts` is when the light that
+  runs through a train that has come right is on each wheel and dial of it.
 - The plate is drawn by `src/picture.ts`, handed a `Picture` of the game each
   frame. `cogs.ts` has the shapes, `finishes.ts` what they are made of,
   `lighting.ts` the lamps, and `teeth.ts` the outline of a wheel. `view.ts` is
@@ -236,7 +238,8 @@ For anything new on the plate, check what it does:
   silent, nothing queued; a mute made then is kept), paused (no tick), muted
   (`m`, the list's button or `mute()`, kept in the save); many at once (one of
   each sound to a frame)
-- **motion:** reduced motion asked for (no shudder, no easing)
+- **motion:** reduced motion asked for (no shudder, no easing, and the light
+  of a solved train there at once and not run)
 - **phone:** narrow screen, and a slower GPU: which rung it steps down to
 
 ## Test API

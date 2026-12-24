@@ -163,9 +163,14 @@ export class Game {
     this.why = null;
   }
 
+  /** How long it has stood solved, in seconds: always, where it was before it was opened, and -1 where it is not. */
+  get solvedFor(): number {
+    return this.solved ? this.t - this.solvedAt : -1;
+  }
+
   /** Whether the next level is offered: once this one has stood solved for a moment. */
   get onward(): boolean {
-    return this.solved && this.t - this.solvedAt >= NEXT_AFTER - HAIR;
+    return this.solvedFor >= NEXT_AFTER - HAIR;
   }
 
   /** The level after this one opened; false, and nothing changed, on the last. */

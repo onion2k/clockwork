@@ -6,6 +6,7 @@
  * artshape-render. It makes the sound's context on the first gesture. There
  * is no game logic here.
  */
+import { arrivals } from './arrival';
 import { FULL_ECONOMY, GameRenderer } from 'artshape-render/game/renderer';
 import { createContext } from 'artshape-render/gpu/context';
 import { createApi } from './debug';
@@ -177,6 +178,7 @@ async function main() {
     canClear: false,
     canHint: true,
     next: false,
+    won: false,
     muted: sound.muted,
   };
   const present = () => {
@@ -187,6 +189,7 @@ async function main() {
     round.canClear = game.spent > 0;
     round.canHint = !game.solved;
     round.next = game.onward;
+    round.won = game.solved;
     round.muted = sound.muted;
     page.show(round);
   };
@@ -282,6 +285,8 @@ async function main() {
     size: 1,
     angle: 0,
   }));
+  /** The plate the light through a solved train was last worked out for. */
+  let lit: readonly Piece[] | null = null;
   const drawn: typeof wheels = [];
   const left = [0, 0, 0, 0];
   // and one chain to each place there can be one: on the plate, in the hand and in a hint
@@ -320,6 +325,8 @@ async function main() {
     peek: null,
     left,
     chainLeft: false,
+    solvedFor: -1,
+    arrivals: [],
     used: 0,
     shake: 0,
   };
@@ -356,6 +363,12 @@ async function main() {
       slack.on = held.on && drawChain(inHand, held.on);
     }
     picture.chainLeft = game.left('chain') > 0;
+    // with less motion asked for the light does not run, and is only there
+    picture.solvedFor = game.solved && game.calm ? Infinity : game.solvedFor;
+    if (game.solved && lit !== game.placed) {
+      lit = game.placed;
+      picture.arrivals = arrivals(game.level, lit);
+    }
     picture.rings = hands.rings;
     picture.armed = hands.armed;
     picture.peek = hands.peek;

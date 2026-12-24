@@ -12,7 +12,13 @@ import { readLevel, type Level, type Point, type Size, type Tray } from './level
 /** A dial's hole, and the speed wanted of it as a top and a bottom. */
 type Want = [hole: number, n: number, d: number];
 
-function level(name: string, holes: Point[], dials: Want[], middle: Point, tray: Tray, chains = 0): Level {
+/** What only some levels have: a chain, and something to tell a new player. */
+interface More {
+  chains?: 1;
+  tells?: string;
+}
+
+function level(name: string, holes: Point[], dials: Want[], middle: Point, tray: Tray, more: More = {}): Level {
   return readLevel({
     id: name.toLowerCase().replaceAll(' ', '-'),
     name,
@@ -20,13 +26,13 @@ function level(name: string, holes: Point[], dials: Want[], middle: Point, tray:
     dials: dials.map(([hole, n, d]) => ({ hole, want: { n, d } })),
     middle,
     tray,
-    chains,
+    ...more,
   });
 }
 
 const parts = (...sizes: Size[]): Tray => ({ kind: 'parts', sizes });
 /** One to a level, where there is one at all. */
-const CHAIN = 1;
+const CHAIN: More = { chains: 1 };
 const budget: Tray = { kind: 'budget', par: 4, cap: 8 };
 
 export const LEVELS: readonly Level[] = [
@@ -39,6 +45,7 @@ export const LEVELS: readonly Level[] = [
     [[1, -1, 2]],
     [1.5, 0],
     parts(2),
+    { tells: 'Drag the wheel onto the dial' },
   ),
   level(
     'Turn back',
@@ -50,6 +57,7 @@ export const LEVELS: readonly Level[] = [
     [[1, 1, 1]],
     [1, 1],
     parts(1, 1),
+    { tells: 'Keep the white hand in the gold frame' },
   ),
   level(
     'Big in the middle',
@@ -61,6 +69,7 @@ export const LEVELS: readonly Level[] = [
     [[1, 1, 1]],
     [3, 2],
     parts(1, 3),
+    { tells: 'Each wheel turns the next the other way' },
   ),
   level(
     'Two on one',
@@ -72,6 +81,7 @@ export const LEVELS: readonly Level[] = [
     [[1, 1, 4]],
     [1.5, 1.5],
     parts(1, 2, 2),
+    { tells: 'A wheel can sit on top of another' },
   ),
   level(
     'Four holes',
@@ -109,6 +119,7 @@ export const LEVELS: readonly Level[] = [
     [[1, -1, 3]],
     [3, 3],
     budget,
+    { tells: 'Any wheels you like, as few as you can' },
   ),
   level(
     'Two hands',
@@ -143,6 +154,7 @@ export const LEVELS: readonly Level[] = [
     ],
     [3, 5],
     parts(1, 1, 1, 2, 2, 2, 3),
+    { tells: 'There is more here than you need' },
   ),
   level(
     'Nothing obvious',
@@ -232,7 +244,7 @@ export const LEVELS: readonly Level[] = [
     [[1, 1, 1]],
     [0, 2.5],
     parts(1),
-    CHAIN,
+    { ...CHAIN, tells: 'First the wheel, then the chain round both' },
   ),
   level(
     'Out of reach',
@@ -258,7 +270,7 @@ export const LEVELS: readonly Level[] = [
     [[1, -1, 4]],
     [2.5, 5],
     parts(1, 2, 2),
-    CHAIN,
+    { ...CHAIN, tells: 'A chain can go on the upper wheels' },
   ),
   level(
     'Two ways at once',

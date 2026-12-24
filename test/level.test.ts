@@ -16,6 +16,7 @@ const raw = (change: Record<string, unknown> = {}) => ({
   middle: [2, 2],
   tray: { kind: 'parts', sizes: [1, 2, 3] },
   chains: 0,
+  tells: '',
   ...change,
 });
 
@@ -58,6 +59,12 @@ describe('reading a level', () => {
       const once = readLevel(raw({ chains }));
       expect(readLevel(once)).toEqual(once);
     }
+  });
+
+  it('has nothing to tell where it says nothing, and refuses what is not words', () => {
+    expect(readLevel(raw({ tells: undefined })).tells).toBe('');
+    expect(readLevel(raw({ tells: 'Turn it' })).tells).toBe('Turn it');
+    for (const tells of [1, null, ['Turn it']]) refused(raw({ tells }), /what it tells is not words/);
   });
 
   it('refuses chains other than 0 or 1', () => {

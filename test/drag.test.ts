@@ -1367,7 +1367,8 @@ describe('a chain in the hand', () => {
       // at the very end of the tray, past the last of what lies in it
       tap(bare.hands, px(TRAY.x + TRAY.w / 2 - 0.5, TRAY.y));
       expect([bare.hands.armed, bare.game.said]).toEqual([null, null]);
-      expect(bare.told.some((t) => t.startsWith('refused'))).toBe(false);
+      // it said why as it was armed, and says nothing more for being put down
+      expect(bare.told.filter((t) => t.startsWith('refused'))).toHaveLength(1);
     });
 
     it('begins again from the first wheel when it is armed again', () => {
@@ -1389,6 +1390,23 @@ describe('a chain in the hand', () => {
       tap(bare.hands, coil(bare.game));
       tap(bare.hands, along(bare.game, chain(1, 2)));
       expect([bare.hands.armed, bare.game.said]).toEqual([null, 'no wheels']);
+    });
+
+    it('says at once why it can go nowhere, when it is tapped in the tray, and nothing where it can', () => {
+      const bare = spread();
+      tap(bare.hands, coil(bare.game));
+      expect([bare.hands.armed, bare.hands.said, bare.game.said]).toEqual(['chain', 'no wheels', 'no wheels']);
+      // put down again, there is nothing to say
+      tap(bare.hands, coil(bare.game));
+      expect([bare.hands.armed, bare.game.said]).toEqual([null, null]);
+      // the two 2s are in each other's teeth, and one of them is in the spring's wheel's way
+      const meshed = spread(on(1, 0, 2), on(2, 0, 2));
+      expect(meshed.game.lanes()).toEqual([]);
+      tap(meshed.hands, coil(meshed.game));
+      expect(meshed.game.said).toBe('in the teeth');
+      const free = spread(...ONES);
+      tap(free.hands, coil(free.game));
+      expect([free.hands.armed, free.hands.said, free.game.said]).toEqual(['chain', null, null]);
     });
 
     it('is nothing to arm once it is on', () => {

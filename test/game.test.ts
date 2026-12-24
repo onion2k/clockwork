@@ -923,6 +923,19 @@ describe('going on to the next level', () => {
     expect(game.onward).toBe(false);
   });
 
+  it('says how long it has stood solved, from the start or from always, and not at all where it is not', () => {
+    const { game } = newGame();
+    expect(game.solvedFor).toBe(-1);
+    game.place(on(1, 0, 2));
+    expect(game.solvedFor).toBe(0);
+    play(game, 30);
+    expect(game.solvedFor).toBeCloseTo(0.5, 9);
+    game.open('turn-back');
+    expect(game.solvedFor).toBe(-1);
+    game.open('first-turn');
+    expect(game.solvedFor, 'solved before it was opened').toBe(Infinity);
+  });
+
   it('starts counting again when it is solved again', () => {
     const { game } = newGame();
     game.place(on(1, 0, 2));

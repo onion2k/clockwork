@@ -507,3 +507,5 @@ export const parBar = (): Mesh =>
 /** What is lit round a hole that the part in the hand would go in, and round a dial. */
 export const ring = (): Mesh => finished(wire(circleOutline(5.6, 72), 0.5, 0, 10), 1, 1, 1);
 export const dialRing = (): Mesh => finished(wire(circleOutline(DIAL + 1.4, 96), 0.5, 0, 10), 1, 1, 1);
+/** The rim of a dial alight, once it is turned as it should be: it lies along the top of the bezel. */
+export const dialLight = (): Mesh => finished(wire(circleOutline(FACE + 0.55, 96), 0.5, 1.05, 10), 1, 1, 1);

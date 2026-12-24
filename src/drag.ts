@@ -380,6 +380,8 @@ export class Hands {
       const again = this.armed === on.size;
       this.disarm();
       if (!again) this.armed = on.size;
+      const why = this.armed === 'chain' ? this.nowhere() : null;
+      if (why) this.said = game.refuse(why);
       return;
     }
     if (this.armed === 'chain') this.tapChain(press.x0, press.y0);
@@ -485,6 +487,13 @@ export class Hands {
   private hinted(lane: Chain): boolean {
     const part = this.game.shown?.part;
     return !!part && same(part, lane);
+  }
+
+  /** Why the chain can go nowhere on the plate as it is, of the first two wheels there are; null where it can. */
+  private nowhere(): Refused | null {
+    const { game } = this;
+    const whys = game.pairs().map((pair) => game.whyNot(pair));
+    return whys.includes(null) ? null : (whys[0] ?? 'no wheels');
   }
 
   /** Why the chain does not go where it is let go: of the two wheels nearest, or that there are no two. */

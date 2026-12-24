@@ -74,6 +74,23 @@ describe('the levels', () => {
     for (const l of LEVELS.slice(14)) expect(answers({ ...l, chains: 0 }), l.id).toEqual([]);
   });
 
+  it('tell how it is played as each thing comes up, in no more than the line holds', async () => {
+    const LEVELS = await load();
+    const tells = LEVELS.filter((l) => l.tells).map((l) => l.id);
+    expect(tells).toEqual([
+      'first-turn',
+      'turn-back',
+      'big-in-the-middle',
+      'two-on-one',
+      'your-own-way',
+      'fast-and-slow',
+      'a-long-reach',
+      'upstairs',
+    ]);
+    // as many letters as the longest thing said of two dials, which the page is measured with
+    for (const { id, tells } of LEVELS) expect(tells.length, id).toBeLessThanOrEqual(44);
+  });
+
   it('are not to be had by luck after the tenth', async () => {
     const LEVELS = await load();
     for (const l of LEVELS.slice(10, 14)) expect(luck(l), l.id).toBeLessThan(0.01);
@@ -115,6 +132,7 @@ const level = (change: Partial<Level> = {}): Level => ({
   middle: [1.5, 0],
   tray: { kind: 'parts', sizes: [2] },
   chains: 0,
+  tells: '',
   ...change,
 });
 

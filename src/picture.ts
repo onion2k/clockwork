@@ -7,6 +7,7 @@
  */
 import type { GameGroup } from 'artshape-render/game/renderer';
 import type { Mesh } from 'artshape-render/mesh/types';
+import { passing, settling } from './arrival';
 import { layLinks, MOST_LINKS, type Loop } from './chain';
 import * as shape from './cogs';
 import { FINISH, type Finish } from './finishes';
@@ -57,6 +58,9 @@ export interface Picture {
   readonly left: readonly number[];
   readonly chainLeft: boolean;
   readonly used: number;
+  /** How long the plate has stood solved, or -1; and when the light through it comes to each hole. */
+  readonly solvedFor: number;
+  readonly arrivals: readonly number[];
   /** How far a locked train is off where it stopped, as an angle of the spring's. */
   readonly shake: number;
 }
@@ -107,6 +111,8 @@ export class PlateScene {
   private readonly brass = this.wheels.map((m) => new Pool(m, FINISH.brass, MOST_HOLES + 2));
   private readonly steel = this.wheels.map((m) => new Pool(m, FINISH.steel, MOST_HOLES + 1));
   private readonly lines = SIZES.map((s) => new Pool(shape.wheelLine(s), FINISH.faint, 2));
+  /** The light on a wheel as it goes through a train that has come right. */
+  private readonly gleams = SIZES.map((s) => new Pool(shape.wheelLine(s), FINISH.lit, MOST_HOLES + 1));
   private readonly lowAxles = new Pool(shape.axle(TIER_Z[0] + THICK / 2 + 1.6), FINISH.axle, MOST_HOLES);
   private readonly highAxles = new Pool(shape.axle(TIER_Z[1] + THICK / 2 + 1.6), FINISH.axle, MOST_HOLES);
   private readonly setting = new Pool(shape.setting(), FINISH.gold, 1);
@@ -115,6 +121,7 @@ export class PlateScene {
   private readonly frames = new Pool(shape.frame(), FINISH.lit, MOST_DIALS);
   private readonly studs = new Pool(shape.stud(), FINISH.brass, MOST_CUPS);
   private readonly rings = new Pool(shape.ring(), FINISH.lit, MOST_HOLES);
+  private readonly dialLights = new Pool(shape.dialLight(), FINISH.lit, MOST_DIALS);
   private readonly dialRings = new Pool(shape.dialRing(), FINISH.lit, MOST_DIALS);
   // there is one chain at the most, and one hint
   private readonly innerLinks = new Pool(shape.innerLink(), FINISH.copper, MOST_LINKS / 2);
@@ -126,6 +133,7 @@ export class PlateScene {
     ...this.brass,
     ...this.steel,
     ...this.lines,
+    ...this.gleams,
     this.lowAxles,
     this.highAxles,
     this.setting,
@@ -135,6 +143,7 @@ export class PlateScene {
     this.studs,
     this.rings,
     this.dialRings,
+    this.dialLights,
     this.innerLinks,
     this.outerLinks,
     this.pins,
@@ -293,6 +302,8 @@ export class PlateScene {
       }
     }
 
+    if (picture.solvedFor >= 0) this.arrive(picture);
+
     for (const hole of picture.rings) {
       const [x, y] = holeAt(level, hole);
       // round the dial where there is one, since that is what is seen of the hole, and else round what stands in it
@@ -308,6 +319,23 @@ export class PlateScene {
       this.lines[hint.size - 1].add(p.x, p.y, TOP_Z, 0, p.k);
     }
     if (held) (held.tier ? this.steel : this.brass)[held.size - 1].add(held.x, held.y, HELD_Z);
+  }
+
+  /** The light through a train that has come right: on each wheel as it goes by, and round a dial once it is there. */
+  private arrive({ level, wheels, spring, solvedFor, arrivals }: Picture) {
+    const on = (hole: number, tier: Tier, size: Size, angle: number) => {
+      if (!passing(solvedFor, arrivals[hole])) return;
+      const [x, y] = holeAt(level, hole);
+      this.gleams[size - 1].add(x, y, TIER_Z[tier] + THICK / 2 + 0.2, angle);
+    };
+    on(0, 0, 1, spring);
+    for (const w of wheels) on(w.hole, w.tier, w.size, w.angle);
+    for (const { hole } of level.dials) {
+      const wide = settling(solvedFor, arrivals[hole]);
+      if (!wide) continue;
+      const [x, y] = holeAt(level, hole);
+      this.dialLights.add(x, y, DIAL_Z, 0, wide);
+    }
   }
 
   /** A chain round its two wheels, at its own height or seen over everything, as itself or as a line. */

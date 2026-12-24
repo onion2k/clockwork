@@ -9,8 +9,9 @@ import { roman, words, type Telling } from '../src/words';
 import { chain, on } from './helpers';
 
 const level = (id: string) => LEVELS.find((l) => l.id === id)!;
-const exact = level('first-turn');
-const budget = level('your-own-way');
+// with nothing to tell, so that what is said of a bare plate is what is read off it
+const exact: Level = { ...level('first-turn'), tells: '' };
+const budget: Level = { ...level('your-own-way'), tells: '' };
 
 interface Given {
   level?: Level;
@@ -81,6 +82,21 @@ describe('why the last thing did not go on', () => {
 
   it('comes before a hint, a solving, a lock and the dials', () => {
     expect(say({ said: 'taken', shown: ADD, solved: true, locked: true })).toBe('There is a wheel there already');
+  });
+});
+
+describe('what a level tells of itself', () => {
+  const told = readLevel({ ...exact, tells: 'Drag the wheel onto the dial' });
+
+  it('is said while its plate has no wheel on it, in place of a dial that is still', () => {
+    expect(say({ level: told })).toBe('Drag the wheel onto the dial');
+    expect(say({ level: told, spent: 1 })).toBe('Still');
+    expect(say()).toBe('Still');
+  });
+
+  it('gives way to a refusal and to a hint', () => {
+    expect(say({ level: told, said: 'the spring' })).toBe('Nothing goes on the spring');
+    expect(say({ level: told, shown: ADD })).toBe('This one goes here');
   });
 });
 

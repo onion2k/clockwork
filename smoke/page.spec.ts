@@ -88,7 +88,7 @@ test.describe('on a phone', () => {
   }) => {
     const problems = watch(page);
     await start(page, { paused: true });
-    await step(page, 1);
+    await set(page, 'four-holes', []);
     await expect(line(page)).toHaveText('Still');
     await set(page, 'locked', [part(1, 0, 3)]);
     await expect(line(page)).toHaveText('Backwards');
@@ -109,13 +109,13 @@ test.describe('on a phone', () => {
     await step(page, 148);
     await expect(line(page)).toHaveText('Nothing goes on the spring');
     await step(page, 2);
-    await expect(line(page)).toHaveText('Still');
+    await expect(line(page)).toHaveText('Drag the wheel onto the dial');
     // the size is armed still, and the next press ends it sooner
     await touch.tap((await page.evaluate(() => window.game!.where(0)))!);
     await expect(line(page)).toHaveText('Nothing goes on the spring');
     await touch.tap({ x: 5, y: 400 });
     await step(page, 1);
-    await expect(line(page)).toHaveText('Still');
+    await expect(line(page)).toHaveText('Drag the wheel onto the dial');
     expect(problems).toEqual([]);
   });
 
@@ -303,6 +303,18 @@ for (const viewport of SCREENS)
     });
   });
 
+test('a new player is told what to do, and the words turn gold when it is done', async ({ page }) => {
+  await start(page, { paused: true });
+  await expect(line(page)).toHaveText('Drag the wheel onto the dial');
+  await expect(line(page)).not.toHaveClass(/won/);
+  await page.evaluate(() => window.game!.place({ hole: 1, tier: 0, size: 2 }));
+  await expect(line(page)).toHaveText('Solved');
+  await expect(line(page)).toHaveClass(/won/);
+  await button(page, 'Undo').click();
+  await expect(line(page)).toHaveText('Drag the wheel onto the dial');
+  await expect(line(page)).not.toHaveClass(/won/);
+});
+
 test('the list opens with the level being played on the screen, however far down it is', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   await start(page, { paused: true });
@@ -311,6 +323,18 @@ test('the list opens with the level being played on the screen, however far down
     await button(page, 'Levels').click();
     await expect(row(page, name)).toBeInViewport({ ratio: 1 });
     await expect(row(page, name)).toBeFocused();
+    // and what closes it and mutes the game with it, over the rows and not under them
+    for (const what of ['Close', 'Sound']) {
+      await expect(button(page, what)).toBeInViewport({ ratio: 1 });
+      const box = (await button(page, what).boundingBox())!;
+      const top = await page.evaluate(
+        ([x, y]) => document.elementFromPoint(x, y)?.closest('button')?.getAttribute('aria-label'),
+        [box.x + box.width / 2, box.y + box.height / 2],
+      );
+      expect(top, `${what}, with ${name} played`).toBe(what);
+    }
+    const under = (await button(page, 'Close').boundingBox())!;
+    expect((await row(page, name).boundingBox())!.y, name).toBeGreaterThanOrEqual(under.y + under.height);
     await button(page, 'Close').click();
   }
 });
