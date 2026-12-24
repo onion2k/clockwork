@@ -1,16 +1,17 @@
 /**
- * The page: the plate drawn, and the sound. Everything that happens to the
- * plate happens in `game.ts`; this turns what it says into sound, hands the
- * scene a picture of it each frame, and draws that on the game path of
- * artshape-render. It makes the sound's context on the first gesture. There
- * is no game logic here.
+ * The page: the plate drawn, the pointers handed to the hands, and the sound.
+ * Everything that happens to the plate happens in `game.ts`; this turns what
+ * it says into sound, hands the scene a picture of it each frame, and draws
+ * that on the game path of artshape-render. It makes the sound's context on
+ * the first gesture. There is no game logic here.
  *
- * There is nothing on the page to press yet: the game is worked through
- * `window.game`.
+ * There are no buttons yet: wheels are moved by touch or mouse, and the rest
+ * is worked through `window.game`.
  */
 import { FULL_ECONOMY, GameRenderer } from 'artshape-render/game/renderer';
 import { createContext } from 'artshape-render/gpu/context';
 import { createApi } from './debug';
+import { Hands } from './drag';
 import { reliefs } from './finishes';
 import { frameCost } from './frame-cost';
 import { Game, type GameEvents } from './game';
@@ -22,7 +23,8 @@ import { seeded } from './random';
 import { Ladder } from './rungs';
 import { GameSound, LazySound } from './sound';
 import type { Tier } from './train';
-import { eyeFor, holeAt, seenAt, type Eye } from './view';
+import { planTray } from './tray';
+import { TRAY, eyeFor, holeAt, seenAt, type Eye } from './view';
 
 /** What the renderer is sized for: two lamps, and next to no effects or particles. */
 const LIGHT_CAPACITY = 2,
@@ -100,11 +102,14 @@ async function main() {
   const game = new Game(progress, events);
   renderer.setStatic(scene.still(game.level));
 
+  const hands = new Hands(game);
+
   const still = matchMedia('(prefers-reduced-motion: reduce)');
-  game.calm = still.matches;
-  still.addEventListener('change', () => {
-    game.calm = still.matches;
-  });
+  const calm = () => {
+    game.calm = hands.calm = still.matches;
+  };
+  calm();
+  still.addEventListener('change', calm);
 
   // a browser starts the context only on a gesture, so the first key or click makes it; until then a sound is silent
   const wake = () => sound.wake();
@@ -143,9 +148,49 @@ async function main() {
       far: 1500,
     });
     renderer.camera.update();
+    // the pointers are read in the screen's own points, which a rung given up does not move
+    hands.look(eye, canvas.clientWidth, canvas.clientHeight);
   };
   addEventListener('resize', resize);
   resize();
+
+  // ---- the pointers ----
+
+  /** The pointers this page has told the hands are down. */
+  const down = new Set<number>();
+  /** Where on the canvas a pointer is, in CSS pixels. */
+  const at = (e: PointerEvent): [number, number] => {
+    const box = canvas.getBoundingClientRect();
+    return [e.clientX - box.left, e.clientY - box.top];
+  };
+  const cancel = () => {
+    down.clear();
+    hands.cancel();
+  };
+  canvas.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    canvas.setPointerCapture(e.pointerId);
+    down.add(e.pointerId);
+    hands.down(e.pointerId, ...at(e), e.pointerType !== 'mouse');
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    if (down.has(e.pointerId)) hands.move(e.pointerId, ...at(e));
+  });
+  canvas.addEventListener('pointerup', (e) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    if (down.delete(e.pointerId)) hands.up(e.pointerId, ...at(e));
+  });
+  canvas.addEventListener('pointercancel', cancel);
+  // the capture goes after every up too, and by then the pointer is no longer down
+  canvas.addEventListener('lostpointercapture', (e) => {
+    if (down.has(e.pointerId)) cancel();
+  });
+  canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+  addEventListener('blur', cancel);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) cancel();
+  });
 
   // ---- the picture of the game ----
 
@@ -166,6 +211,7 @@ async function main() {
     held: null,
     rings: [],
     hint: null,
+    armed: null,
     peek: null,
     left,
     used: 0,
@@ -188,7 +234,12 @@ async function main() {
     picture.spring = motion.spring;
     picture.dials = motion.dials;
     picture.hint = game.shown?.part ?? null;
-    picture.used = game.spent;
+    picture.held = hands.held;
+    picture.rings = hands.rings;
+    picture.armed = hands.armed;
+    picture.peek = hands.peek;
+    // the wheel in the hand is out of the tray
+    picture.used = game.spent + (game.held ? 1 : 0);
     picture.shake = motion.shake;
     scene.write(picture, eye);
     for (let i = 0; i < scene.pools.length; i++) {
@@ -237,6 +288,7 @@ async function main() {
   function simulate(dt: number) {
     frames++;
     game.step(dt);
+    hands.step(dt);
     // after the game, so that a game that is not stepping has no music
     sound.step(dt);
   }
@@ -274,6 +326,14 @@ async function main() {
       if (!game.level.holes[hole]) return null;
       const [x, y] = holeAt(game.level, hole);
       const [u, v] = seenAt(eye, x, y);
+      const box = canvas.getBoundingClientRect();
+      return { x: box.left + u * box.width, y: box.top + v * box.height };
+    },
+    hand: () => hands,
+    inTray(size) {
+      const cell = planTray(game.level).cells.find((c) => c.size === size);
+      if (!cell) return null;
+      const [u, v] = seenAt(eye, cell.x, TRAY.y);
       const box = canvas.getBoundingClientRect();
       return { x: box.left + u * box.width, y: box.top + v * box.height };
     },

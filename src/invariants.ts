@@ -2,7 +2,8 @@
  * What must always be true of the game, however it has been played: the
  * rules that, broken, are a bug whatever the feature was.
  *
- * Every part fits with the others there, and the tray is never overdrawn.
+ * Every part fits with the others there, and no wheel is lost or doubled
+ * between the plate, the hand and the tray.
  * Locked and solved are what the rules say of the plate. Every angle is a
  * number, and on a plate that is not locked every two wheels that mesh are in
  * each other's teeth, turning or not. The undo list is within its limit. The
@@ -35,15 +36,27 @@ export function checkInvariants(game: Game): string[] {
     if (why) out.push(`${name(part)} does not fit: ${why}`);
   });
 
+  // every wheel is on the plate, in the hand or in the tray, and in only one of them
   const { tray } = level;
-  if (tray.kind === 'budget') {
-    if (placed.length > tray.cap) out.push(`${placed.length} wheels, over the cap of ${tray.cap}`);
-  } else
-    for (let size = 1; size <= 4; size++) {
-      const has = tray.sizes.filter((s) => s === size).length,
-        used = placed.filter((p) => p.size === size).length;
-      if (used > has) out.push(`${used} wheels of size ${size}, and the tray has ${has}`);
-    }
+  const { held } = game;
+  for (const size of [1, 2, 3, 4] as const) {
+    const budget = tray.kind === 'budget';
+    const used = placed.filter((p) => budget || p.size === size).length,
+      inHand = held && (budget || held.size === size) ? 1 : 0,
+      has = budget ? tray.cap : tray.sizes.filter((s) => s === size).length,
+      left = game.left(size);
+    const what = budget ? 'wheels' : `wheels of size ${size}`;
+    if (used + inHand > has)
+      out.push(`${used + inHand} ${what}, ${budget ? `over the cap of ${has}` : `and the tray has ${has}`}`);
+    else if (used + inHand + left !== has)
+      out.push(
+        `${used} ${what} on the plate, ${inHand} in the hand and ${left} left, and the ${budget ? 'cap is' : 'tray holds'} ${has}`,
+      );
+    if (budget) break;
+  }
+  const from = held?.from;
+  if (from && placed.some((p) => p.hole === from.hole && p.tier === from.tier))
+    out.push(`the wheel from hole ${from.hole} tier ${from.tier} is in the hand and on the plate`);
 
   const turning = speeds(level, placed);
   if (game.locked !== (turning === 'locked')) out.push(`locked is ${game.locked}, and the plate says otherwise`);
@@ -69,7 +82,15 @@ export function checkInvariants(game: Game): string[] {
   const { save } = progress;
   const plates: Partial<Record<string, SavedPart[]>> = save.plates;
   const records: Partial<Record<string, number>> = save.solved;
-  const saved = (plates[level.id] ?? []).map(([hole, tier, size]) => `${hole} ${tier} ${size}`).join();
+  const kept = (plates[level.id] ?? []).map(([hole, tier, size]) => `${hole} ${tier} ${size}`);
+  // with a wheel off the plate and in the hand, the save still has it where it was
+  if (from) {
+    const i = kept.indexOf(`${from.hole} ${from.tier} ${held.size}`);
+    if (i < 0)
+      out.push(`the save has not the ${held.size} that is in the hand, at hole ${from.hole} tier ${from.tier}`);
+    else kept.splice(i, 1);
+  }
+  const saved = kept.join();
   const table = placed.map((p) => `${p.hole} ${p.tier} ${p.size}`).join();
   if (save.at !== level.id) out.push(`the save is at ${save.at}, with ${level.id} on the table`);
   if (saved !== table) out.push(`the save has [${saved}], and the table [${table}]`);

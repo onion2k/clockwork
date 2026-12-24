@@ -13,6 +13,7 @@
  * The types are shared with the smoke tests, so a test that calls something
  * that is not here does not compile.
  */
+import type { Hands } from './drag';
 import type { Game, Place, Refused } from './game';
 import type { Step } from './hint';
 import { checkInvariants } from './invariants';
@@ -65,6 +66,15 @@ export interface SoundState {
   beat: number;
 }
 
+/** What the hands have going on, as they stand: see `drag.ts`. */
+export interface HandState {
+  held: { size: Size; x: number; y: number; tier: Tier } | null;
+  rings: number[];
+  armed: Size | null;
+  peek: { hole: number; amount: number } | null;
+  said: Refused | null;
+}
+
 export interface GameApi {
   readonly version: 1;
   /** Booted, and the frame loop running. */
@@ -106,6 +116,9 @@ export interface GameApi {
 
   /** Where the middle of a hole is on the screen, in CSS pixels; null for a hole that is not there. */
   where(hole: number): { x: number; y: number } | null;
+  hand(): HandState;
+  /** The middle of this size's cell in the tray on the screen, in CSS pixels; null where there is none. */
+  inTray(size: Size): { x: number; y: number } | null;
   /**
    * What drawing a frame of the scene as it stands costs, in milliseconds, once the GPU has been kept drawing for
    * `warm` of them: a quarter of a second unless told otherwise, which is what one that sat idle while the page
@@ -130,6 +143,8 @@ export interface DebugHost {
   draw(dt: number): void;
   frame(): number;
   where(hole: number): { x: number; y: number } | null;
+  hand(): Hands;
+  inTray(size: Size): { x: number; y: number } | null;
   measureFrame(warm?: number): Promise<number>;
   sound(): SoundState;
   mute(on: boolean): void;
@@ -199,6 +214,11 @@ export function createApi(host: DebugHost): GameApi {
     wake: () => host.wake(),
 
     where: (hole) => host.where(hole),
+    hand() {
+      const { held, rings, armed, peek, said } = host.hand();
+      return { held: held && { ...held }, rings: [...rings], armed, peek: peek && { ...peek }, said };
+    },
+    inTray: (size) => host.inTray(size),
     measureFrame: (warm) => host.measureFrame(warm),
     rung: () => ({ ...host.rung() }),
     slow: (ms) => host.slow(ms),

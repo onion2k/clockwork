@@ -1,7 +1,20 @@
 /** The eye, and what a point of the screen is on the plate. */
 import { describe, expect, it } from 'vitest';
 import { LEVELS } from '../src/levels';
-import { eyeFor, holeAt, inFront, PLATE, pointAt, seenAt, TRAY } from '../src/view';
+import {
+  eyeFor,
+  holeAt,
+  inFront,
+  PLATE,
+  pointAt,
+  seenAt,
+  TRAY,
+  DIAL_Z,
+  HELD_Z,
+  THICK,
+  TIER_Z,
+  TOP_Z,
+} from '../src/view';
 
 const PHONE = eyeFor(390, 844),
   DESKTOP = eyeFor(1280, 800);
@@ -72,5 +85,14 @@ describe('the eye', () => {
     expect(holeAt(level, 1)).toEqual([PLATE.x + 15, PLATE.y]);
     // the fifth's middle is at 2,2, and its dial at 3,4
     expect(holeAt(LEVELS[4], 1)).toEqual([PLATE.x + 10, PLATE.y + 20]);
+  });
+});
+
+describe('how high things stand', () => {
+  it('puts each thing over the last: the tiers, a dial’s face, what is seen over all, and the wheel in the hand', () => {
+    const order = [TIER_Z[0] + THICK / 2, TIER_Z[1] + THICK / 2, DIAL_Z, TOP_Z, HELD_Z];
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+    // the upper tier clears a wheel below it
+    expect(TIER_Z[1] - THICK / 2).toBeGreaterThan(TIER_Z[0] + THICK / 2);
   });
 });

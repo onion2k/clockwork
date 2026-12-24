@@ -42,7 +42,12 @@
     display: block;
     width: 100%;
     height: 100%;
+    /* a press is the game's: it does not scroll, zoom, select or call up a menu */
     touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent;
   }
   #boot {
     position: fixed;
@@ -63,7 +68,7 @@
     color: var(--dim);
   }
 </style>
-<div id="stage"><canvas id="view"></canvas></div>
+<div id="stage"><canvas id="view" aria-label="The plate and the tray: drag or tap wheels onto the holes"></canvas></div>
 <div id="boot">
   <p id="bootMsg">winding up…</p>
 </div>

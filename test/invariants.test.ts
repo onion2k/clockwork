@@ -148,3 +148,70 @@ describe('what must always hold', () => {
     expect(said(game)).toMatch(/record/);
   });
 });
+
+describe('what must hold with a wheel in the hand', () => {
+  it('holds with one from the tray and with one from the plate, in parts and in a budget', () => {
+    const { game } = newGame();
+    game.open('four-holes');
+    game.place(on(2, 0, 2));
+    game.take(1);
+    expect(checkInvariants(game)).toEqual([]);
+    game.takeOff(2, 0);
+    expect(checkInvariants(game)).toEqual([]);
+    game.open('your-own-way');
+    game.place(on(2, 0, 1));
+    game.take(3);
+    expect(checkInvariants(game)).toEqual([]);
+    game.takeOff(2, 0);
+    expect(checkInvariants(game)).toEqual([]);
+  });
+
+  it('reports a wheel lost or doubled', () => {
+    const { game } = newGame();
+    game.open('four-holes');
+    game.take(2);
+    game.left = () => 1;
+    expect(checkInvariants(game).join()).toMatch(/tray holds/);
+    const budget = newGame().game;
+    budget.open('two-hands');
+    budget.take(2);
+    budget.left = () => 8;
+    expect(checkInvariants(budget).join()).toMatch(/cap/);
+  });
+
+  it('reports a held wheel that is on the plate too', () => {
+    const { game } = newGame();
+    game.open('four-holes');
+    game.place(on(2, 0, 2));
+    game.takeOff(2, 0);
+    Object.assign(game, { placed: [on(2, 0, 2)] });
+    expect(checkInvariants(game).join()).toMatch(/in the hand and on the plate/);
+  });
+
+  it('reports a save that is not the plate from before the wheel was taken', () => {
+    const { game } = newGame();
+    game.open('four-holes');
+    game.place(on(2, 0, 2));
+    game.takeOff(2, 0);
+    game.progress.save.plates['four-holes'] = [];
+    expect(checkInvariants(game).join()).toMatch(/save/);
+    const other = newGame().game;
+    other.open('four-holes');
+    other.take(1);
+    other.progress.save.plates['four-holes'] = [[2, 0, 1]];
+    expect(checkInvariants(other).join()).toMatch(/save/);
+  });
+
+  it('counts the one in the hand against the tray, and says it once for a budget', () => {
+    const { game } = newGame();
+    game.open('four-holes');
+    game.take(2);
+    Object.assign(game, { placed: [on(2, 0, 2)] });
+    expect(checkInvariants(game).join('\n')).toContain('2 wheels of size 2, and the tray has 1');
+    const budget = newGame().game;
+    budget.open('two-hands');
+    budget.take(1);
+    Object.assign(budget, { placed: [1, 2, 3, 4].flatMap((h) => [on(h, 0, 1), on(h, 1, 1)]) });
+    expect(checkInvariants(budget).filter((l) => l.includes('cap'))).toEqual(['9 wheels, over the cap of 8']);
+  });
+});

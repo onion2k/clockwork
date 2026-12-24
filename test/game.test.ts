@@ -246,6 +246,9 @@ describe('what a change tells of', () => {
     game.open('first-turn');
     game.place(on(1, 0, 2));
     expect(game.solved).toBe(true);
+    game.takeOff(1, 0);
+    game.putBack();
+    expect(game.placed).toEqual([on(1, 0, 2)]);
   });
 
   it('refuses any size at the cap of a budget', () => {
@@ -440,5 +443,376 @@ describe('time', () => {
     expect(game.motion.calm).toBe(true);
     game.calm = false;
     expect(game.motion.calm).toBe(false);
+  });
+});
+
+/** Everything of a game in hand, to the figures, the angles rounded so that a hair of float is no difference. */
+const everything = (g: Game, store: { json: string | null }) => {
+  const near = (n: number) => Math.round(n * 1e9) / 1e9;
+  return {
+    level: g.level.id,
+    placed: g.placed.map((p) => ({ ...p })),
+    held: g.held,
+    left: [1, 2, 3, 4].map((s) => g.left(s as 1)),
+    locked: g.locked,
+    solved: g.solved,
+    undo: g.undoDepth,
+    shown: g.shown,
+    spring: near(g.motion.spring),
+    shake: near(g.motion.shake),
+    angles: g.placed.map((p) => near(g.motion.angle(p.hole, p.tier))),
+    hands: g.motion.dials.map((d) => near(d.hand)),
+    readings: g.level.dials.map((_, i) => g.reading(i)),
+    save: JSON.stringify(g.progress.save),
+    stored: store.json,
+  };
+};
+
+/** Four holes with its answer on: a 2 and a 1 on the second hole, and a 3 on the first. */
+const stacked = () => {
+  const made = newGame();
+  made.game.open('four-holes');
+  for (const p of [on(2, 0, 2), on(2, 1, 1), on(1, 1, 3)]) expect(made.game.place(p)).toBe(null);
+  play(made.game, 45);
+  made.told.length = 0;
+  return made;
+};
+
+describe('a wheel in the hand, from the tray', () => {
+  it('counts as gone from the tray, and nothing else is touched', () => {
+    const { game, store, told } = newGame();
+    game.open('four-holes');
+    game.hint();
+    const was = everything(game, store);
+    told.length = 0;
+    expect(game.take(2)).toBe(null);
+    expect(game.held).toEqual({ size: 2, from: null });
+    expect(game.left(2)).toBe(0);
+    expect(everything(game, store)).toEqual({ ...was, held: game.held, left: [1, 0, 1, 0] });
+    expect(told).toEqual([]);
+  });
+
+  it('is refused where there is none', () => {
+    const { game, told } = newGame();
+    expect(game.take(1)).toBe('none left');
+    expect(game.take(5 as 4)).toBe('none left');
+    expect(game.held).toBe(null);
+    expect(told.at(-1)).toBe('refused none left');
+  });
+
+  it('counts against the cap of a budget', () => {
+    const { game } = newGame();
+    game.open('your-own-way');
+    game.take(3);
+    expect([1, 2, 3, 4].map((s) => game.left(s as 1))).toEqual([7, 7, 7, 7]);
+  });
+
+  it('goes on where it is dropped, as one thing to undo, and is then saved', () => {
+    const { game, store, told } = newGame();
+    game.take(2);
+    expect(game.drop(1)).toBe(null);
+    expect(game.held).toBe(null);
+    expect(game.placed).toEqual([on(1, 0, 2)]);
+    expect(game.undoDepth).toBe(1);
+    expect((JSON.parse(store.json!) as Save).plates['first-turn']).toEqual([[1, 0, 2]]);
+    expect(told).toEqual([`placed ${JSON.stringify(on(1, 0, 2))}`, 'solved first-turn 1 true']);
+    game.undo();
+    expect(game.placed).toEqual([]);
+  });
+
+  it('goes back where it is dropped on nothing, and nothing has happened', () => {
+    const { game, store, told } = newGame();
+    game.hint();
+    const was = everything(game, store);
+    game.take(2);
+    expect(game.drop(null)).toBe(null);
+    expect(everything(game, store)).toEqual(was);
+    expect(told).toEqual([]);
+  });
+
+  it('goes back where it does not fit, and says why', () => {
+    const { game, store, told } = newGame();
+    const was = everything(game, store);
+    game.take(2);
+    expect(game.drop(0)).toBe('the spring');
+    expect(everything(game, store)).toEqual(was);
+    expect(told).toEqual(['refused the spring']);
+  });
+
+  it('drops nothing where nothing is held', () => {
+    const { game, told } = newGame();
+    expect(game.drop(1)).toBe('nothing there');
+    expect(told).toEqual([]);
+  });
+});
+
+describe('a wheel in the hand, from the plate', () => {
+  it('is off the plate at once, with the save, the undo list and the hint as they were', () => {
+    const { game, store, told } = stacked();
+    game.restart();
+    game.place(on(2, 0, 2));
+    game.hint();
+    told.length = 0;
+    const was = everything(game, store);
+    expect(game.takeOff(2, 0)).toBe(null);
+    expect(game.held).toEqual({ size: 2, from: { hole: 2, tier: 0 } });
+    expect(game.placed).toEqual([]);
+    expect(game.left(2)).toBe(0);
+    expect(game.motion.reading(0)).toBe('still');
+    expect(game.undoDepth).toBe(was.undo);
+    expect(game.shown).toEqual(was.shown);
+    expect(JSON.stringify(game.progress.save)).toBe(was.save);
+    game.persist();
+    expect(store.json).toBe(was.stored);
+    expect(told).toEqual([`lifted ${JSON.stringify(on(2, 0, 2))}`]);
+  });
+
+  it('is refused where there is nothing', () => {
+    const { game, told } = newGame();
+    expect(game.takeOff(1, 0)).toBe('nothing there');
+    expect(game.held).toBe(null);
+    expect(told).toEqual(['refused nothing there']);
+  });
+
+  it('tells of locked and freed as they become so', () => {
+    const { game, told } = newGame();
+    game.open('locked');
+    game.place(on(2, 0, 2));
+    game.place(on(1, 0, 3));
+    told.length = 0;
+    game.takeOff(1, 0);
+    expect(game.locked).toBe(false);
+    expect(told).toContain('freed');
+    game.putBack();
+    expect(game.locked).toBe(true);
+    expect(told.at(-1)).toBe('locked');
+  });
+
+  it('goes on elsewhere as one step to undo', () => {
+    const { game, told } = stacked();
+    const before = [...game.placed];
+    const depth = game.undoDepth;
+    game.takeOff(2, 1);
+    expect(game.drop(1)).toBe(null);
+    expect(game.placed.at(-1)!.hole).toBe(1);
+    expect(game.undoDepth).toBe(depth + 1);
+    expect(told.filter((t) => t.startsWith('placed'))).toHaveLength(1);
+    game.undo();
+    expect(game.placed).toEqual(before);
+  });
+
+  it('is a lift, one step to undo, where it is dropped on nothing or where it does not fit', () => {
+    for (const hole of [null, 0]) {
+      const { game, store, told } = stacked();
+      const before = [...game.placed];
+      const depth = game.undoDepth;
+      game.takeOff(2, 1);
+      expect(game.drop(hole)).toBe(hole === null ? null : 'the spring');
+      expect(game.placed).toEqual(before.filter((p) => !(p.hole === 2 && p.tier === 1)));
+      expect(game.undoDepth).toBe(depth + 1);
+      expect((JSON.parse(store.json!) as Save).plates['four-holes']).toHaveLength(2);
+      expect(told.filter((t) => t.startsWith('placed'))).toEqual([]);
+      game.undo();
+      expect(game.placed).toEqual(before);
+    }
+  });
+
+  it('goes back on the tier it had where it is dropped on the hole it came from, and nothing has happened', () => {
+    const { game, store, told } = stacked();
+    const was = everything(game, store);
+    game.takeOff(2, 0);
+    expect(game.drop(2)).toBe(null);
+    expect(everything(game, store)).toEqual(was);
+    expect(told).toEqual([`lifted ${JSON.stringify(on(2, 0, 2))}`, `placed ${JSON.stringify(on(2, 0, 2))}`]);
+  });
+});
+
+describe('putting it back', () => {
+  it('gives back the whole game as it was, field by field, however long it was held', () => {
+    for (const [hole, tier] of [
+      [2, 0],
+      [2, 1],
+      [1, 1],
+    ] as const) {
+      const a = stacked(),
+        b = stacked();
+      // which wheels are in the train is the motion's own affair, and it decides which of two gives to the other later
+      const inTrain = () => [...(a.game.motion as unknown as { inTrain: boolean[] }).inTrain];
+      const stood = inTrain();
+      a.game.takeOff(hole, tier);
+      play(a.game, 90);
+      play(b.game, 90);
+      a.game.putBack();
+      expect(inTrain()).toEqual(stood);
+      play(a.game, 1);
+      play(b.game, 1);
+      expect(everything(a.game, a.store)).toEqual(everything(b.game, b.store));
+    }
+  });
+
+  it('gives back a locked train as it stood', () => {
+    const { game, store } = newGame();
+    game.open('locked');
+    game.place(on(2, 0, 2));
+    game.place(on(1, 0, 3));
+    play(game, 20);
+    const was = everything(game, store);
+    game.takeOff(2, 0);
+    play(game, 60);
+    game.putBack();
+    expect(everything(game, store)).toEqual(was);
+  });
+
+  it('tells nothing of a solving for a plate that was solved before', () => {
+    const { game, told } = stacked();
+    game.takeOff(2, 1);
+    expect(game.solved).toBe(false);
+    game.putBack();
+    expect(game.solved).toBe(true);
+    expect(told.filter((t) => t.startsWith('solved'))).toEqual([]);
+  });
+
+  it('has the dials where they would be at once, before a step is taken', () => {
+    const a = stacked(),
+      b = stacked();
+    for (const { game } of [a, b]) {
+      game.restart();
+      play(game, 30);
+      game.place(on(2, 0, 2));
+      game.place(on(2, 1, 1));
+      game.place(on(1, 1, 3));
+    }
+    a.game.takeOff(2, 0);
+    play(a.game, 30);
+    play(b.game, 30);
+    a.game.putBack();
+    expect(a.game.motion.dials.map((d) => d.hand)).toEqual(b.game.motion.dials.map((d) => d.hand));
+  });
+
+  it('does nothing with nothing held', () => {
+    const { game, store, told } = stacked();
+    const was = everything(game, store);
+    game.putBack();
+    expect(everything(game, store)).toEqual(was);
+    expect(told).toEqual([]);
+  });
+
+  it('is done first by everything else that changes the plate or the level, and by a hint', () => {
+    const others: [string, (g: Game) => unknown][] = [
+      ['place', (g) => g.place(on(1, 0, 4))],
+      ['lift', (g) => g.lift(1, 0)],
+      ['move', (g) => g.move({ hole: 2, tier: 1 }, { hole: 3, tier: 1 })],
+      ['undo', (g) => g.undo()],
+      ['restart', (g) => g.restart()],
+      ['open', (g) => g.open('first-turn')],
+      ['open the same', (g) => g.open('four-holes')],
+      ['hint', (g) => g.hint()],
+      ['take', (g) => g.take(2)],
+      ['takeOff', (g) => g.takeOff(3, 0)],
+    ];
+    for (const [what, go] of others) {
+      const a = stacked(),
+        b = stacked();
+      a.game.takeOff(2, 1);
+      go(a.game);
+      go(b.game);
+      expect(everything(a.game, a.store), what).toEqual(everything(b.game, b.store));
+    }
+  });
+
+  it('is not needed for a level that is not there', () => {
+    const { game } = stacked();
+    game.takeOff(2, 1);
+    expect(game.open('no-such-level')).toBe(false);
+    expect(game.held).not.toBe(null);
+  });
+});
+
+describe('what a solving in the hand tells', () => {
+  it('is told when the wheel is let go, and not before, and never if it is put back', () => {
+    const { game, told } = newGame();
+    game.open('your-own-way');
+    for (const p of [on(1, 0, 3), on(2, 0, 1)]) game.place(p);
+    told.length = 0;
+    game.take(1);
+    game.drop(3);
+    expect(told.filter((t) => t.startsWith('solved'))).toHaveLength(1);
+  });
+
+  it('is told of a drop that leaves it solved by taking a wheel away, and then recorded', () => {
+    // a 2 at the dial solves it, and a 3 that meshes with both it and the spring locks it
+    const locks = readLevel({
+      id: 'locks',
+      name: 'Locks',
+      holes: [
+        [0, 0],
+        [3, 0],
+        [0, 4],
+      ],
+      dials: [{ hole: 1, want: { n: -1, d: 2 } }],
+      middle: [1, 2],
+      tray: { kind: 'budget', par: 4, cap: 8 },
+    });
+    const { game, told } = newGame(null, { levels: [locks], answers: {} });
+    game.place(on(2, 0, 3));
+    game.place(on(1, 0, 2));
+    expect(game.locked).toBe(true);
+    told.length = 0;
+    game.takeOff(2, 0);
+    expect(game.solved).toBe(true);
+    expect(told.filter((t) => t.startsWith('solved'))).toEqual([]);
+    expect(game.progress.save.solved.locks).toBeUndefined();
+    game.drop(null);
+    expect(told.filter((t) => t.startsWith('solved'))).toEqual(['solved locks 1 true']);
+    expect(game.progress.save.solved.locks).toBe(1);
+  });
+});
+
+describe('where a wheel would land', () => {
+  it('is the tier where it meshes, the spring among what it meshes with', () => {
+    const { game } = newGame();
+    expect(game.landing(2, 1)).toBe(0);
+  });
+
+  it('is the tier where it meshes with a wheel, over the lower', () => {
+    const { game } = newGame();
+    game.open('four-holes');
+    game.place(on(2, 1, 1));
+    // a 3 up at the first hole meshes with the 1 on the upper tier
+    expect(game.landing(3, 1)).toBe(1);
+  });
+
+  it('is the lowest where neither tier meshes, or both do', () => {
+    const { game } = newGame();
+    game.open('two-hands');
+    expect(game.landing(1, 5)).toBe(0);
+    for (const p of [on(4, 0, 1), on(4, 1, 1)]) game.place(p);
+    expect(game.landing(1, 1)).toBe(0);
+  });
+
+  it('counts a mesh with the spring against one with a wheel on the other tier, and takes the lower', () => {
+    const { game } = newGame();
+    game.open('two-on-one');
+    game.place(on(1, 1, 1));
+    expect(game.landing(2, 2)).toBe(0);
+  });
+
+  it('gives the reason of the lower tier where the upper is the one taken', () => {
+    const { game } = newGame();
+    game.open('four-holes');
+    game.place(on(2, 0, 2));
+    game.place(on(1, 1, 1));
+    expect(game.landing(3, 1)).toBe('hits a wheel');
+  });
+
+  it('gives the reason of the tier that is not taken, and taken where both are', () => {
+    const { game } = newGame();
+    game.open('turn-back');
+    expect(game.landing(1, 0)).toBe('the spring');
+    expect(game.landing(1, 9)).toBe('no hole');
+    game.place(on(2, 0, 1));
+    expect(game.landing(4, 2)).not.toBe('taken');
+    game.place(on(2, 1, 1));
+    expect(game.landing(1, 2)).toBe('taken');
   });
 });

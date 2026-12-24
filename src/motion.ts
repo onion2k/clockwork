@@ -44,6 +44,16 @@ const wrap = (value: number, period: number) => value - Math.round(value / perio
 
 const keyOf = (hole: number, tier: Tier) => hole * 2 + tier;
 
+/** Everything that follows from a plate, kept so that it can be put back as though the plate had never changed. */
+export interface Snapshot {
+  readonly spring: number;
+  readonly locked: boolean;
+  readonly lockedFor: number;
+  readonly numbers: readonly (readonly number[])[];
+  readonly inTrain: readonly boolean[];
+  readonly readings: readonly Reading[];
+}
+
 export class Motion {
   /** The spring's angle. */
   spring = 0;
@@ -76,6 +86,37 @@ export class Motion {
     this.handBase = level.dials.map(() => 0);
     this.handSince = level.dials.map(() => 0);
     this.readings = level.dials.map(() => 'still');
+  }
+
+  snapshot(): Snapshot {
+    return {
+      spring: this.spring,
+      locked: this.locked,
+      lockedFor: this.lockedFor,
+      numbers: this.numbers().map((n) => [...n]),
+      inTrain: [...this.inTrain],
+      readings: [...this.readings],
+    };
+  }
+
+  /**
+   * As it was at the snapshot, and on from there: what was turning is where the time since has taken it, and a locked
+   * train, which has stood, is where it stood. The dials' frames go round by themselves and are left.
+   */
+  restore(was: Snapshot): void {
+    if (was.locked) this.spring = was.spring;
+    this.locked = was.locked;
+    this.lockedFor = was.lockedFor;
+    this.numbers().forEach((n, i) => n.splice(0, n.length, ...was.numbers[i]));
+    this.inTrain.splice(0, this.inTrain.length, ...was.inTrain);
+    this.readings.splice(0, this.readings.length, ...was.readings);
+    this.dials.forEach((dial, i) => {
+      dial.hand = this.handBase[i] + this.handSpeed[i] * (this.spring - this.handSince[i]);
+    });
+  }
+
+  private numbers(): number[][] {
+    return [this.size, this.base, this.since, this.speed, this.handBase, this.handSpeed, this.handSince];
   }
 
   /** The angle of the wheel at this hole and tier. */

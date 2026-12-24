@@ -12,11 +12,14 @@ the answers are.
 
 `npm run dev` shows the plate, drawn as it was agreed: brass below, steel
 above, a ruby on the spring, enamel dials, the tray under it, and whatever
-train was left on it, turning. There is nothing to press yet. It is played
-through `window.game` in the console: `game.open('four-holes')`,
-`game.place({ hole: 2, tier: 0, size: 2 })`, `game.hint()`, `game.undo()`.
-Dragging, the level list, the buttons and words, and the game's own sounds
-are the plan's parts 6 and 7.
+train was left on it, turning. It is played by touch or mouse: drag a wheel
+from the tray to a hole, or tap a size and then a hole. A tap moves a wheel on
+the plate to the other tier, holding a stack lifts the upper wheel to show
+what is under it, and dragging a wheel to the tray takes it off. There are no
+buttons or words yet: levels are opened, and hint and undo asked for, through
+`window.game` in the console: `game.open('four-holes')`, `game.hint()`,
+`game.undo()`. The level list, the buttons and words, and the game's own
+sounds are the plan's part 7.
 
 The plan is in `plans/clockwork.md`: its parts are ticked as they land.
 `plans/look/` is the approved look, as a page that was rendered, and
@@ -82,7 +85,8 @@ gates hold, and the edge cases a new thing has to meet. `.claude/settings.json` 
     src/solve.ts       every answer to a level, written to answers.json
     src/hint.ts        the way from any plate to an answer
     src/motion.ts      how far round everything is
-    src/main.ts        the page: the picture each frame, the sound
+    src/drag.ts        the hands: what a finger or a mouse does
+    src/main.ts        the page: the pointers, the picture each frame, the sound
     src/picture.ts     the plate as it is drawn (cogs, finishes, lighting, view, tray)
     src/debug.ts       window.game, the test API
     src/invariants.ts  what must always hold

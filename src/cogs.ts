@@ -15,14 +15,12 @@ import { mergeMeshes, type Mesh } from 'artshape-render/mesh/types';
 import { finished } from './finishes';
 import type { Size } from './level';
 import { toothOutline } from './teeth';
-import { UNIT } from './view';
+import { THICK, TIER_Z, UNIT } from './view';
+
+export { THICK, TIER_Z };
 
 const TAU = Math.PI * 2;
 
-/** How thick a wheel is, and how high the middle of one stands on each tier. */
-export const THICK = 3.4;
-/** The upper tier is high enough for its wheels to pass over the ruby on the spring's. */
-export const TIER_Z = [5.2, 13] as const;
 /** How far out a dial reaches, bezel and all: inside the teeth of the smallest wheel, so that one can be seen under it. */
 export const DIAL = 9.4;
 

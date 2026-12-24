@@ -10,18 +10,27 @@
  * is not touched, it follows the hints to the end: from any plate a player
  * can reach, every step must be allowed and the level must be solved.
  *
+ * A finger of its own works the hands on the same game, on a phone's screen
+ * or a desktop's: pressing, dragging, holding, letting go, coming with a
+ * second finger, leaving the screen and being cancelled, mostly on things
+ * and sometimes on nothing, with a reload in the middle of a drag now and
+ * then.
+ *
  * Only what a player could do. A monkey that did what no player can would
  * find bugs no player will. A new thing a player can do gets an action here.
  *
  * From a seed, so a failure can be played again exactly: `npm run fuzz --
  * --seed N` does, and prints what was done before it went wrong.
  */
+import { Hands } from '../src/drag';
 import { Game, type GameEvents, type Place } from '../src/game';
 import type { Size } from '../src/level';
 import { checkInvariants } from '../src/invariants';
 import { Progress, memoryStore } from '../src/progress';
 import { seeded } from '../src/random';
 import type { Part, Tier } from '../src/train';
+import { planTray } from '../src/tray';
+import { TRAY, eyeFor, holeAt, seenAt } from '../src/view';
 
 const DT = 1 / 60;
 /** How many frames between checks, when nothing has just been done. */
@@ -86,6 +95,21 @@ export function fuzz(seed: number, frames: number): FuzzResult {
     let store = memoryStore();
     let game = new Game(new Progress(store), events);
     let busy = 0;
+    // the finger: where each of its pointers is, on which screen, and what is at work under it
+    const SCREENS = [
+      { width: 390, height: 844, touch: true },
+      { width: 1280, height: 800, touch: false },
+    ];
+    let screen = SCREENS[0];
+    let hands = new Hands(game);
+    const fingers: { id: number; x: number; y: number }[] = [];
+    /** The plate as it was when the wheel in the hand was taken, which is what a reload must give. */
+    let before = '[]';
+    const onScreen = (to: (typeof SCREENS)[number]) => {
+      screen = to;
+      hands.look(eyeFor(to.width, to.height), to.width, to.height);
+    };
+    onScreen(screen);
     const int = (n: number) => Math.floor(random() * n);
     const pick = <T>(from: readonly T[]) => from[int(from.length)];
     const did = (what: string, about = '') => {
@@ -100,6 +124,117 @@ export function fuzz(seed: number, frames: number): FuzzResult {
     };
     const anyPart = (): Part => ({ ...anyPlace(), size: anySize() });
     const there = (): Place => (game.placed.length && random() < 0.85 ? pick(game.placed) : anyPlace());
+
+    /** A point of the screen: mostly a wheel's place in the tray or a hole, give or take a finger's width. */
+    const point = (carried = false): [number, number] => {
+      const { width, height, touch } = screen;
+      if (random() < 0.15) return [random() * width, random() * height];
+      const eye = eyeFor(width, height);
+      const cells = planTray(game.level).cells;
+      const inTray = random() < (carried ? 0.15 : 0.4);
+      const cell = pick(cells);
+      const [wx, wy] = inTray ? [cell.x, TRAY.y] : holeAt(game.level, int(game.level.holes.length));
+      const [u, v] = seenAt(eye, wx, wy);
+      // a carried wheel is over the finger, so the finger goes under where it is wanted
+      const below = carried && !inTray && touch ? 72 : 0;
+      return [u * width + (random() - 0.5) * 16, v * height + below + (random() - 0.5) * 16];
+    };
+    const note = () => {
+      if (game.held) count(happened, 'taken');
+      if (hands.armed) count(happened, 'armed');
+      if (hands.peek) count(happened, 'peeked');
+    };
+    /** Each thing done with the hands is followed by the rules, and the hands are noted. */
+    const finger = (what: string, about: unknown, go: () => void): string | void => {
+      const held = game.held;
+      if (!held) before = JSON.stringify(game.placed);
+      go();
+      did(what, JSON.stringify(about));
+      note();
+      const problems = checkInvariants(game);
+      if (problems.length) return problems.join('; ');
+    };
+    const press = () => {
+      const id = 1;
+      const [x, y] = point();
+      if (!fingers.length && random() < 0.1) onScreen(pick(SCREENS));
+      fingers.length = 0;
+      fingers.push({ id, x, y });
+      return finger('press', [x, y], () => hands.down(id, x, y, screen.touch));
+    };
+    const letGo = (what: string, off: boolean) => {
+      const at = pick(fingers);
+      const [x, y] = off ? [random() < 0.5 ? -5 : screen.width + 5, at.y] : [at.x, at.y];
+      fingers.splice(fingers.indexOf(at), 1);
+      return finger(what, [at.id, x, y], () => {
+        const depth = game.undoDepth;
+        hands.up(at.id, x, y);
+        if (game.undoDepth > depth) count(happened, 'dropped');
+      });
+    };
+    const handled: [number, () => string | void][] = [
+      [
+        8,
+        () => {
+          const at = pick(fingers);
+          [at.x, at.y] = point(true);
+          return finger('drag', at, () => hands.move(at.id, at.x, at.y));
+        },
+      ],
+      [
+        3,
+        () => {
+          // still, for long enough to lift a wheel
+          return finger('hold', null, () => {
+            for (let f = 0; f < 30; f++) {
+              game.step(DT);
+              hands.step(DT);
+            }
+          });
+        },
+      ],
+      [4, () => letGo('letgo', false)],
+      [
+        1,
+        () => {
+          const [x, y] = point();
+          const id = 2;
+          if (!fingers.some((f) => f.id === id)) fingers.push({ id, x, y });
+          return finger('second', [x, y], () => {
+            hands.down(id, x, y, screen.touch);
+            if (game.held) throw new Error('a second finger left a wheel in the hand');
+          });
+        },
+      ],
+      [1, () => letGo('offscreen', true)],
+      [
+        1,
+        () => {
+          fingers.length = 0;
+          return finger('cancel', null, () => {
+            const held = game.held;
+            hands.cancel();
+            if (held) count(happened, 'put back');
+          });
+        },
+      ],
+      [
+        1,
+        () => {
+          if (!game.held) return;
+          // the page closed in the middle of a drag: what comes back is the plate from before it
+          game.persist();
+          store = memoryStore(store.json);
+          game = new Game(new Progress(store), events);
+          hands = new Hands(game);
+          onScreen(screen);
+          fingers.length = 0;
+          const now = JSON.stringify(game.placed);
+          if (now !== before) return `loaded mid-drag as ${now}, and before it was ${before}`;
+          did('reload mid-drag');
+        },
+      ],
+    ];
 
     /** Everything a player can make happen, each as often as it is weighted. */
     const actions: [number, () => string | void][] = [
@@ -182,6 +317,9 @@ export function fuzz(seed: number, frames: number): FuzzResult {
           const was = JSON.stringify([game.level.id, game.placed, game.progress.save.solved]);
           store = memoryStore(store.json);
           game = new Game(new Progress(store), events);
+          hands = new Hands(game);
+          onScreen(screen);
+          fingers.length = 0;
           const now = JSON.stringify([game.level.id, game.placed, game.progress.save.solved]);
           if (now !== was) return `loaded as ${now}, and saved as ${was}`;
           did('reload');
@@ -196,10 +334,14 @@ export function fuzz(seed: number, frames: number): FuzzResult {
         },
       ],
     ];
-    const total = actions.reduce((n, [w]) => n + w, 0);
+    const oneOf = (from: [number, () => string | void][]) => {
+      let at = random() * from.reduce((n, [w]) => n + w, 0);
+      for (const [w, go] of from) if ((at -= w) < 0) return go();
+    };
+    // while a finger is down it is mostly the finger that moves: a button pressed with another is the rarer thing
     const act = () => {
-      let at = random() * total;
-      for (const [w, go] of actions) if ((at -= w) < 0) return go();
+      if (fingers.length) return oneOf(random() < 0.93 ? handled : actions);
+      return random() < 0.35 ? press() : oneOf(actions);
     };
 
     for (frame = 1; frame <= frames; frame++) {
@@ -212,6 +354,7 @@ export function fuzz(seed: number, frames: number): FuzzResult {
         busy = int(20);
       }
       game.step(DT);
+      hands.step(DT);
       if (acted || frame % CHECK_EVERY === 0) {
         const problems = checkInvariants(game);
         if (problems.length) return fail(problems);

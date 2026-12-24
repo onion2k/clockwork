@@ -83,8 +83,10 @@ it.
 - `src/game.ts` is the game without the picture: the level open, its plate,
   place, lift, move, undo, restart, hints and time. It tells what happened
   through `GameEvents`, and knows nothing of the renderer or the page.
-- `src/main.ts` is the page. It hands the scene a picture of the game each
-  frame and turns events into sound. There is no game logic here.
+- `src/drag.ts` is the hands: what a pointer does to the game, and what the
+  picture shows of it. It knows nothing of the page.
+- `src/main.ts` is the page. It hands pointers to the hands and the scene a
+  picture each frame, and turns events into sound. There is no game logic here.
 - `src/level.ts` is what a level is, and the reader that refuses a bad one by
   name. `src/train.ts` is the rules of a gear train: what fits, what turns and
   how fast, and whether that solves the level. Every rule about wheels is in
@@ -98,8 +100,8 @@ levels` works them through, and `-- --update` writes `src/answers.json`.
 - The plate is drawn by `src/picture.ts`, handed a `Picture` of the game each
   frame. `cogs.ts` has the shapes, `finishes.ts` what they are made of,
   `lighting.ts` the lamps, and `teeth.ts` the outline of a wheel. `view.ts` is
-  the eye, and what a point of the screen is on the plate; `tray.ts` is where
-  things lie in the tray. The finger is read by those two and the picture drawn
+  the eye, how high things stand, and what a point of the screen is on the
+  plate; `tray.ts` is where things lie in the tray. The finger is read by those two and the picture drawn
   by them, so the two cannot disagree.
 - `src/rungs.ts` is what a slower machine gives up, and when: judged by how
   long the GPU takes and not by the frames shown, which a phone saving its
@@ -126,6 +128,8 @@ In `.claude/skills`, and they come with every game copied from here:
 
 What to copy the shape of, when building something new:
 
+- **For a finger:** the wheel in the hand. The game keeps it (`held`), the
+  hands say what the finger does (`drag.ts`), the fuzzer has a finger.
 - **On the plate:** a wheel. Its rules are `train.ts`, `game.ts` places it,
   `motion.ts` turns it, `picture.ts` draws it, `invariants.ts` holds it,
   `debug.ts` reads it, and `smoke/look.spec.ts` pictures it.
@@ -192,6 +196,8 @@ For anything new on the plate, check what it does:
   solved one; the answers written again when a rule or a level changes
 - **a finger:** covers what it is on, comes with a second one, leaves the
   screen; a target under 44 px
+- **a wheel in the hand:** reload, hidden page, undo, hint or another level;
+  the save and the undo list wait for it to be let go
 - **the save:** a level half done, a level that has gone or changed, a field
   missing or of the wrong kind, no storage at all
 - **sound:** before the first gesture (no context made; what is told is
@@ -209,9 +215,9 @@ plays it with `step(frames)`, and reads it back with `state`, `levels`,
 `answers`, `events`, `invariants`, `save` and `where(hole)`. `mute` and `wake`
 (the first gesture) work the sound. `measureFrame` and `bootMs` are the perf
 gate's; `slow(ms)` tells the ladder of a slow frame, and `rung` says where it
-stands. Unit tests get a game without a page from `newGame()` in
-`test/helpers.ts`, and `memoryStore` in `src/progress.ts` stands in for a
-save. A new rule or kind of thing gains its reading here before a test
+stands. `hand` and `inTray` are for tests that press the real page. Unit
+tests get a game without a page from `newGame()` in `test/helpers.ts`, and
+`memoryStore` in `src/progress.ts` stands in for a save. A new rule or kind of thing gains its reading here before a test
 reaches into the game's insides.
 
 Seen or measured, it is in headless Playwright (`start()` in

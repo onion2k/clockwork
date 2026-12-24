@@ -1,7 +1,8 @@
 {
   "src/autopilot.ts": 40,
+  "src/drag.ts": 18,
   "src/frame-cost.ts": 14,
-  "src/game.ts": 14,
+  "src/game.ts": 15,
   "src/hint.ts": 7,
   "src/invariants.ts": 13,
   "src/level.ts": 4,
@@ -9,12 +10,12 @@
   "src/motion.ts": 16,
   "src/phase.ts": 6,
   "src/progress.ts": 5,
-  "src/random.ts": 1,
+  "src/random.ts": 0,
   "src/rungs.ts": 1,
   "src/solve.ts": 8,
   "src/sound.ts": 0,
   "src/teeth.ts": 5,
   "src/train.ts": 4,
   "src/tray.ts": 2,
-  "src/view.ts": 2
+  "src/view.ts": 3
 }

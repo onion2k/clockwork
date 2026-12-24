@@ -35,7 +35,7 @@ export interface TrayPlan {
 }
 
 /** Room for four wheels side by side, which is every size there is. */
-const CELL_W = 21,
+export const CELL_W = 21,
   WHEEL_Y = TRAY.y + 4,
   CUP_Y = TRAY.y - 11.6;
 

@@ -13,7 +13,7 @@ import type { Level, Point, Size } from './level';
 import { place } from './matrix';
 import type { Part, Tier } from './train';
 import { planTray, type TrayPlan } from './tray';
-import { holeAt, inFront, PLATE, TRAY, UNIT, type Eye } from './view';
+import { DIAL_Z, HELD_Z, holeAt, inFront, PLATE, THICK, TIER_Z, TOP_Z, TRAY, UNIT, type Eye } from './view';
 
 /** A wheel on the plate, and how far round it is. */
 export interface DrawnWheel extends Part {
@@ -33,6 +33,8 @@ export interface Picture {
   /** The holes the wheel in the hand would go in. */
   readonly rings: readonly number[];
   readonly hint: Part | null;
+  /** The size in the tray that has been tapped, and so stands up out of it. */
+  readonly armed: Size | null;
   /** A stack being looked into, and how far its upper wheel has been lifted aside, 0 to 1. */
   readonly peek: { readonly hole: number; readonly amount: number } | null;
   /** How many of each size are left in the tray, 1 to 4; and how many wheels are on the plate. */
@@ -48,13 +50,10 @@ export const MOST_HOLES = 9,
 const MOST_CUPS = 16;
 const SIZES: readonly Size[] = [1, 2, 3, 4];
 
-const { TIER_Z, THICK } = shape;
-/** Where a dial's enamel lies: over the upper tier, clear of a hub. */
-const DIAL_Z = TIER_Z[1] + THICK / 2 + 1.5;
-/** Higher than anything on the plate: where what must be seen over it all is drawn. */
-const TOP_Z = DIAL_Z + 3,
-  HELD_Z = TOP_Z + 4;
 const BED_Z = -4.4;
+/** How much bigger the wheel that has been tapped in the tray is drawn, and how much nearer the eye. */
+const ARMED_SCALE = 1.2,
+  ARMED_NEAR = 6;
 
 /** Placements of one mesh in one finish, and how many of them are live. */
 export class Pool {
@@ -206,8 +205,18 @@ export class PlateScene {
     const tray = this.plan(level);
     for (const { size, x, y, r } of tray.cells)
       if (picture.left[size - 1] > 0) {
-        const scale = r / (size * UNIT);
-        this.brass[size - 1].add(x, y, BED_Z + THICK * scale * 0.5, 0.35 * size, scale);
+        const up = picture.armed === size;
+        const scale = (r / (size * UNIT)) * (up ? ARMED_SCALE : 1);
+        const z = BED_Z + THICK * scale * 0.5;
+        // toward the eye and not straight up, so that it stays where the finger tapped it
+        const near = up ? ARMED_NEAR / Math.hypot(eye.position[0] - x, eye.position[1] - y, eye.position[2] - z) : 0;
+        this.brass[size - 1].add(
+          x + (eye.position[0] - x) * near,
+          y + (eye.position[1] - y) * near,
+          z + (eye.position[2] - z) * near,
+          0.35 * size,
+          scale,
+        );
       }
     if (tray.par) for (let i = 0; i < Math.min(picture.used, tray.cups.length); i++) this.stud(tray.cups[i]);
     else {

@@ -1,6 +1,6 @@
 # Clockwork: the first ten levels, playable
 
-State: building, part 6 of 9.
+State: building, part 7 of 9.
 
 ## Context
 
@@ -115,7 +115,7 @@ An answer counts only if every part in it is needed.
       and 1280x800; Chris sees both.
       Settled by Chris on 2026-12-24: the dial is smaller than in the look that
       was agreed, so that a wheel of 1 under it can be seen.
-- [ ] **6. The hands.** `src/drag.ts`: drag a part from the tray, drawn
+- [x] **6. The hands.** `src/drag.ts`: drag a part from the tray, drawn
       clear of the finger, or tap a part and then a ring. It lands on the tier
       where it meshes; if that is both or neither, the lowest it fits. A tap
       moves a placed wheel to the other tier, a hold lifts the upper wheel to

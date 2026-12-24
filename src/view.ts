@@ -12,6 +12,17 @@ import type { Level, Point } from './level';
 
 /** A wheel's size, in the world's units. */
 export const UNIT = 10;
+/**
+ * How high things stand: each tier's wheels, and how thick a wheel is; a dial's enamel, which lies over the upper
+ * tier, clear of a hub; what must be seen over it all; and the wheel in the hand, over that. They are here and not
+ * with the shapes because the finger is read by them as much as the picture is drawn by them.
+ */
+// the upper tier is high enough for its wheels to pass over the ruby on the spring's
+export const TIER_Z = [5.2, 13] as const,
+  THICK = 3.4;
+export const DIAL_Z = TIER_Z[1] + THICK / 2 + 1.5,
+  TOP_Z = DIAL_Z + 3,
+  HELD_Z = TOP_Z + 4;
 /** The two pieces everything stands on: their middles, and how wide and tall they are. */
 export const PLATE = { x: 0, y: 24, w: 92, h: 116 } as const,
   TRAY = { x: 0, y: -62, w: 92, h: 40 } as const;

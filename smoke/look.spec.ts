@@ -80,4 +80,32 @@ test.describe('on a phone', () => {
     await expect(page.locator('#view')).toHaveScreenshot('plate-phone.png', TOLERANCE);
     expect(problems).toEqual([]);
   });
+
+  test('a wheel in the hand over the plate, and the holes it would go in', async ({ page }) => {
+    const problems = watch(page);
+    await start(page, { paused: true });
+    // the last level with two wheels of its answer on, and a third carried to where it goes
+    const { from, to } = await page.evaluate(() => {
+      const g = window.game!;
+      g.open('nothing-obvious');
+      g.restart();
+      g.place({ hole: 2, tier: 0, size: 1 });
+      g.place({ hole: 1, tier: 1, size: 2 });
+      g.step(90);
+      return { from: g.inTray(2)!, to: g.where(3)! };
+    });
+    const touch = await page.context().newCDPSession(page);
+    const send = (type: 'touchStart' | 'touchMove', at: { x: number; y: number }) =>
+      touch.send('Input.dispatchTouchEvent', { type, touchPoints: [at] });
+    await send('touchStart', from);
+    await send('touchMove', { x: to.x, y: to.y + 72 });
+    const hand = await page.evaluate(() => {
+      window.game!.step(1);
+      return window.game!.hand();
+    });
+    expect(hand.held?.size).toBe(2);
+    expect(hand.rings).toContain(3);
+    await expect(page.locator('#view')).toHaveScreenshot('held-phone.png', TOLERANCE);
+    expect(problems).toEqual([]);
+  });
 });
