@@ -30,7 +30,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { Game } from '../src/game';
 import { Progress, memoryStore } from '../src/progress';
-import type { Tier } from '../src/train';
+import { wheelsOf, type Tier } from '../src/train';
 import { AGREE, TOLERANCE, agreed, bestRatio, did, judge, type Seen } from './benching';
 
 const BASELINE = 'scripts/bench-baseline.json';
@@ -75,12 +75,14 @@ const SCENARIOS: Scenario[] = [
       const full = (id: string) => answers[id]![0].length;
       const game = at(levels.reduce((most, l) => (full(l.id) > full(most.id) ? l : most)).id);
       for (const part of game.answers[game.level.id]?.[0] ?? []) game.place(part);
+      // sorted from any chain once, so that what is timed is the game and not the asking
+      const wheels = wheelsOf(game.placed);
       let hand = game.motion.dials[0].hand;
       return () => {
         game.step(DT);
         // what the page reads each frame
         let sum = game.motion.spring + game.motion.shake;
-        for (const { hole, tier } of game.placed) sum += game.motion.angle(hole, tier);
+        for (const { hole, tier } of wheels) sum += game.motion.angle(hole, tier);
         const now = game.motion.dials[0].hand;
         const turned = now !== hand && Number.isFinite(sum);
         hand = now;

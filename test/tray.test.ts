@@ -1,10 +1,13 @@
 /** How the tray is laid out. */
 import { describe, expect, it } from 'vitest';
 import { LEVELS } from '../src/levels';
+import type { Level } from '../src/level';
 import { planTray } from '../src/tray';
 import { eyeFor, seenAt, TRAY } from '../src/view';
 
 const named = (id: string) => LEVELS.find((l) => l.id === id)!;
+/** As much as a tray can have: every size, a full row of cups, and a chain. No level has it yet. */
+const FULLEST: Level = { ...named('two-hands'), id: 'fullest', chains: 1 };
 
 describe('the tray', () => {
   it('has a place for each size there is, smallest first, and a cup for each wheel', () => {
@@ -45,19 +48,44 @@ describe('the tray', () => {
     expect(Math.max(...cups.map((c) => Math.abs(c.x - TRAY.x)))).toBeLessThan(TRAY.w / 2 - 6);
   });
 
+  it('has a place for the chain after the wheels, with a cup of its own, and only where the level has one', () => {
+    expect(planTray(named('fast-and-slow')).chain).toBe(null);
+    const { cells, cups, chain } = planTray(named('three-times'));
+    expect(cells.map((c) => c.size)).toEqual([1, 2, 3]);
+    expect(chain!.x).toBeGreaterThan(cells[2].x);
+    expect(chain!.y).toBe(cells[2].y);
+    const own = cups.filter((c) => c.size === 'chain');
+    expect(own).toHaveLength(1);
+    expect(own[0].x).toBeCloseTo(chain!.x, 9);
+  });
+
+  it('draws what lies in it smaller where that has to stand closer, wheels and chain alike', () => {
+    const four = planTray(named('three-times')),
+      five = planTray(FULLEST);
+    expect(five.cellW).toBeLessThan(four.cellW);
+    const share = five.cellW / four.cellW;
+    for (const i of [0, 1, 2]) expect(five.cells[i].r / four.cells[i].r).toBeCloseTo(share, 9);
+    expect(five.chain!.scale / four.chain!.scale).toBeCloseTo(share, 9);
+  });
+
   it('puts the bar past the last cup where par is the cap', () => {
     const { cups, par } = planTray({ ...named('two-hands'), tray: { kind: 'budget', par: 3, cap: 3 } });
     expect(par!.x).toBeGreaterThan(cups[2].x + 1.6);
   });
 
   it('keeps everything inside the tray and off everything else, in every level', () => {
-    for (const level of LEVELS) {
-      const { cells, cups } = planTray(level);
+    for (const level of [...LEVELS, FULLEST]) {
+      const { cells, cups, chain } = planTray(level);
       const wide = TRAY.w / 2 - 4.5,
         tall = TRAY.h / 2 - 4.5;
       for (const { x, y, r } of cells) {
         expect(Math.abs(x - TRAY.x) + r, level.id).toBeLessThan(wide);
         expect(Math.abs(y - TRAY.y) + r, level.id).toBeLessThan(tall);
+      }
+      // the chain lies in a loop of a 1 and a half either side of its middle
+      if (chain) {
+        expect(Math.abs(chain.x - TRAY.x) + 13 * chain.scale, level.id).toBeLessThan(wide);
+        expect(Math.abs(chain.y - TRAY.y) + 11.5 * chain.scale, level.id).toBeLessThan(tall);
       }
       for (const [i, { x, y }] of cups.entries()) {
         expect(Math.abs(x - TRAY.x) + 1.6, level.id).toBeLessThan(wide);
@@ -68,11 +96,14 @@ describe('the tray', () => {
   });
 
   it('gives a finger 44 pixels to each wheel on a phone', () => {
-    const { cells } = planTray(named('two-hands')),
-      eye = eyeFor(390, 844);
-    for (let i = 1; i < cells.length; i++)
-      expect(
-        (seenAt(eye, cells[i].x, cells[i].y)[0] - seenAt(eye, cells[i - 1].x, cells[i - 1].y)[0]) * 390,
-      ).toBeGreaterThan(44);
+    const eye = eyeFor(390, 844);
+    for (const level of [...LEVELS, FULLEST]) {
+      const { cells, chain, cellW } = planTray(level);
+      const xs = [...cells, ...(chain ? [chain] : [])].map(({ x, y }) => seenAt(eye, x, y)[0] * 390);
+      for (let i = 1; i < xs.length; i++) expect(xs[i] - xs[i - 1], level.id).toBeGreaterThan(44);
+      // and no two of them share a place
+      const at = [...cells, ...(chain ? [chain] : [])].map((c) => c.x);
+      for (let i = 1; i < at.length; i++) expect(at[i] - at[i - 1], level.id).toBeCloseTo(cellW, 9);
+    }
   });
 });

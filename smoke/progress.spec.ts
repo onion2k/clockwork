@@ -9,7 +9,8 @@
  * stage the game's invariants are checked.
  */
 import { expect, test, type Page } from '@playwright/test';
-import type { Part } from '../src/train';
+import type { Save } from '../src/progress';
+import type { Piece } from '../src/train';
 import { start, watch } from './game';
 
 /** Play `frames` frames, and check nothing that must hold has broken. */
@@ -21,7 +22,7 @@ async function play(page: Page, frames: number, stage: string) {
   expect(broken, `invariants after ${stage}`).toEqual([]);
 }
 
-const place = (page: Page, part: Part) => page.evaluate((p) => window.game!.place(p), part);
+const place = (page: Page, part: Piece) => page.evaluate((p) => window.game!.place(p), part);
 const state = (page: Page) => page.evaluate(() => window.game!.state());
 const events = (page: Page) => page.evaluate(() => window.game!.events());
 
@@ -59,6 +60,22 @@ test('the first level solved, and the locked one locked, freed and solved', asyn
   const told = await events(page);
   for (const what of ['opened locked', 'locked', 'freed', 'solved locked 3 best', 'sound solve'])
     expect(told).toContain(what);
+
+  // the chain: put on, turning, off with a wheel it is on, back by one undo, and in the save
+  await page.evaluate(() => window.game!.open('upstairs'));
+  await play(page, 30, 'opening a level with a chain');
+  for (const part of (await page.evaluate(() => window.game!.answers()))[0]) expect(await place(page, part)).toBe(null);
+  await play(page, 90, 'solving with a chain');
+  expect((await state(page)).solved).toBe(true);
+  expect(await events(page)).toContain('solved upstairs 3 best');
+  await page.evaluate(() => window.game!.lift(1, 1));
+  await play(page, 30, 'the chain off with its wheel');
+  expect((await state(page)).chain).toBe(null);
+  await page.evaluate(() => window.game!.undo());
+  await play(page, 30, 'the chain back');
+  expect((await state(page)).chain).toEqual({ tier: 1, from: 1, to: 3 });
+  const saved = JSON.parse(await page.evaluate(() => window.game!.save())) as Save;
+  expect(saved.plates.upstairs).toContainEqual(['chain', 1, 1, 3]);
   await info.attach('solved', { body: await page.screenshot(), contentType: 'image/png' });
   expect(problems).toEqual([]);
 });

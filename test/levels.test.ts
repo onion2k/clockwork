@@ -42,7 +42,17 @@ describe('the levels', () => {
       'The long way',
       'Crossing',
       'Three quarters',
+      'A long reach',
+      'Out of reach',
+      'Upstairs',
+      'Two ways at once',
+      'Round the dial',
+      'Down and back',
+      'Three for one',
+      'Three times',
     ]);
+    // the chain comes after all that is done with wheels alone
+    expect(LEVELS.map((l) => l.chains)).toEqual(LEVELS.map((_, i) => (i < 14 ? 0 : 1)));
     expect(LEVELS[0].id).toBe('first-turn');
     expect(LEVELS[2].id).toBe('big-in-the-middle');
     for (const level of LEVELS) expect(readLevel(level)).toEqual(level);
@@ -54,15 +64,21 @@ describe('the levels', () => {
   it("have the tables' answers", async () => {
     const LEVELS = await load();
     // 7 and 8 were searched to 6 parts only by the rough solver
-    expect(LEVELS.map((l) => answers(l, 6).length)).toEqual([1, 1, 1, 1, 1, 1, 3, 3, 2, 1, 1, 1, 1, 1]);
+    expect(LEVELS.map((l) => answers(l, 6).length)).toEqual([
+      1, 1, 1, 1, 1, 1, 3, 3, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+    ]);
     expect(answers(LEVELS[6])[0].length).toBe(3);
     expect(answers(LEVELS[7])[0].length).toBe(3);
-    expect(LEVELS.slice(10).map((l) => answers(l)[0].length)).toEqual([5, 5, 6, 6]);
+    // by wheels, which is what a record counts
+    expect(LEVELS.slice(10).map((l) => wheelsOf(answers(l)[0]).length)).toEqual([5, 5, 6, 6, 1, 3, 3, 4, 4, 5, 5, 5]);
+    for (const l of LEVELS.slice(14)) expect(answers({ ...l, chains: 0 }), l.id).toEqual([]);
   });
 
   it('are not to be had by luck after the tenth', async () => {
     const LEVELS = await load();
-    for (const l of LEVELS.slice(10)) expect(luck(l), l.id).toBeLessThan(0.01);
+    for (const l of LEVELS.slice(10, 14)) expect(luck(l), l.id).toBeLessThan(0.01);
+    // the first three with a chain are there to show what it does, and have little else on them
+    for (const l of LEVELS.slice(17)) expect(luck(l), l.id).toBeLessThan(0.02);
   });
 
   it('has a shorter train for the long way, out of wheels its tray has not got', async () => {

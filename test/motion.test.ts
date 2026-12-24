@@ -1,12 +1,14 @@
 /** How far round everything is: the wheels in their teeth, the hands, and the frames that go round after them. */
 import { describe, expect, it } from 'vitest';
+import { followChain } from '../src/chain';
 import { LEVELS } from '../src/levels';
 import { Motion, SPRING_SPEED } from '../src/motion';
 import { follow, TEETH } from '../src/phase';
 import { seeded } from '../src/random';
 import { answers } from '../src/solve';
 import { fits, meshes, speeds, wheelsOf, type Part } from '../src/train';
-import { DT, on, small } from './helpers';
+import { holeAt } from '../src/view';
+import { DT, chain, on, small } from './helpers';
 
 const TURN = Math.PI * 2;
 const pitch = (size: number) => TURN / (TEETH * size);
@@ -467,5 +469,63 @@ describe('a locked train', () => {
       calm.step(DT);
       expect(calm.shake).toBe(0);
     }
+  });
+});
+
+describe('two wheels on a chain', () => {
+  const at = level('upstairs');
+  const wheels = [on(1, 1, 2), on(3, 0, 2), on(3, 1, 1)];
+  const link = chain(1, 3, 1);
+  /** How far out of the chain the wheel at its far end is, in teeth. */
+  const out = (motion: Motion) => {
+    const to = followChain(holeAt(at, 1), 2, motion.angle(1, 1), holeAt(at, 3), 1);
+    return Math.abs(wrap(to - motion.angle(3, 1), pitch(1))) / pitch(1);
+  };
+
+  it('turn the same way, by their sizes', () => {
+    const motion = new Motion(at);
+    motion.set([...wheels, link]);
+    const was = [motion.angle(3, 1), motion.angle(1, 1), motion.dials[0].hand];
+    for (let f = 0; f < 60; f++) motion.step(DT);
+    // the spring turns the 2 back at half its speed, and with it the 1 above, which turns the dial's 2 at half that
+    expect(motion.angle(3, 1) - was[0]).toBeCloseTo(0.45, 12);
+    expect(motion.angle(1, 1) - was[1]).toBeCloseTo(0.225, 12);
+    expect(motion.dials[0].hand - was[2]).toBeCloseTo(0.225, 12);
+    expect(motion.reading(0)).toBe('right');
+  });
+
+  it('have their teeth in it from the moment it goes on, and after an hour, neither jumping more than half a tooth', () => {
+    for (const before of [0, 7, 31, 100]) {
+      const motion = new Motion(at);
+      motion.set(wheels);
+      for (let f = 0; f < before; f++) motion.step(DT);
+      const was = [motion.angle(3, 1), motion.angle(1, 1)];
+      motion.set([...wheels, link]);
+      expect(motion.angle(3, 1), 'the one that was turning').toBe(was[0]);
+      expect(Math.abs(motion.angle(1, 1) - was[1])).toBeLessThanOrEqual(pitch(2) / 2 + 1e-9);
+      expect(out(motion)).toBeLessThan(1e-6);
+      for (let f = 0; f < 216_000; f++) motion.step(DT);
+      expect(out(motion)).toBeLessThan(1e-6);
+    }
+  });
+
+  it('have their teeth in it when nothing turns them, and stand', () => {
+    const motion = new Motion(at);
+    motion.set([wheels[0], wheels[2], link]);
+    expect(out(motion)).toBeLessThan(1e-6);
+    const was = motion.angle(1, 1);
+    for (let f = 0; f < 60; f++) motion.step(DT);
+    expect(motion.angle(1, 1)).toBe(was);
+  });
+
+  it('leave the far one standing where it stopped when the chain comes off', () => {
+    const motion = new Motion(at);
+    motion.set([...wheels, link]);
+    for (let f = 0; f < 45; f++) motion.step(DT);
+    const was = motion.angle(1, 1);
+    motion.set(wheels);
+    for (let f = 0; f < 45; f++) motion.step(DT);
+    expect(motion.angle(1, 1)).toBe(was);
+    expect(motion.reading(0)).toBe('still');
   });
 });

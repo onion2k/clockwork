@@ -1,10 +1,10 @@
 /**
  * The game played by a monkey: the real game, without the picture, driven at
  * random through everything a player can make happen — opening levels,
- * putting wheels on, much of it where they will not go, lifting, moving,
- * undoing, restarting, asking for a hint and doing what it says, by the call
- * and by hand, saving and
- * loading — and checked after each thing for anything that must always hold
+ * putting wheels on, and a chain round two of them, much of it where they
+ * will not go, lifting, moving, undoing, restarting, asking for a hint and
+ * doing what it says, by the call and by hand, saving and loading — and
+ * checked after each thing for anything that must always hold
  * and does not (`invariants.ts`), and for anything thrown.
  *
  * Now and then, on a game loaded from the save, so that the one being played
@@ -30,9 +30,9 @@ import type { Size } from '../src/level';
 import { checkInvariants } from '../src/invariants';
 import { Progress, memoryStore } from '../src/progress';
 import { seeded } from '../src/random';
-import { fits, speeds, type Part, type Tier } from '../src/train';
+import { chainsOf, fits, isChain, runs, same, speeds, wheelsOf, type Chain, type Part, type Tier } from '../src/train';
 import { planTray } from '../src/tray';
-import { TRAY, eyeFor, holeAt, seenAt } from '../src/view';
+import { PLATE, TIER_Z, TRAY, UNIT, eyeFor, holeAt, seenAt } from '../src/view';
 
 const DT = 1 / 60;
 /** How many frames between checks, when nothing has just been done. */
@@ -60,12 +60,13 @@ export interface FuzzResult {
 /** Follows the hints on a copy of the game, and says what went wrong, if anything. */
 export function follow(game: Game): string | null {
   const longest = Math.max(0, ...(game.answers[game.level.id] ?? []).map((a) => a.length));
-  const most = game.spent + longest;
+  const most = game.placed.length + longest;
   for (let n = 0; !game.solved; n++) {
     if (n >= most) return `not solved after ${most} hints' steps on ${game.level.id}`;
     const step = game.hint();
     if (!step) return `no hint on ${game.level.id}, which is not solved`;
-    const why = step.do === 'add' ? game.place(step.part) : game.lift(step.part.hole, step.part.tier);
+    const { part } = step;
+    const why = step.do === 'add' ? game.place(part) : isChain(part) ? game.unchain() : game.lift(part.hole, part.tier);
     if (why) return `the hint to ${step.do} ${JSON.stringify(step.part)} on ${game.level.id} was refused: ${why}`;
   }
   return null;
@@ -125,18 +126,46 @@ export function fuzz(seed: number, frames: number): FuzzResult {
       return tray.kind === 'parts' && random() < 0.8 ? pick(tray.sizes) : ((1 + int(4)) as Size);
     };
     const anyPart = (): Part => ({ ...anyPlace(), size: anySize() });
-    const there = (): Place => (game.placed.length && random() < 0.85 ? pick(game.placed) : anyPlace());
+    const there = (): Place => (game.spent && random() < 0.85 ? pick(wheelsOf(game.placed)) : anyPlace());
+    // mostly round two wheels there are, and mostly two that would have it, since it seldom goes round two others
+    const anyChain = (): Chain => {
+      const holes = game.level.holes.length + 1;
+      const some = random() < 0.6 ? game.lanes() : game.pairs();
+      return some.length && random() < 0.9 ? pick(some) : { tier: int(2) as Tier, from: int(holes), to: int(holes) };
+    };
+    /** The middle of a run of the chain on the plate, or of the line between two wheels it could go round. */
+    const byChain = (carried: boolean): [number, number, number] | null => {
+      const [on] = chainsOf(game.placed) as [Chain?];
+      const size = (hole: number, tier: Tier) =>
+        wheelsOf(game.placed).find((p) => p.hole === hole && p.tier === tier)?.size ?? 1;
+      if (on && !carried) {
+        const [ax, ay, bx, by] = pick(runs(game.level, on, size(on.from, on.tier), size(on.to, on.tier)));
+        const { middle } = game.level;
+        return [
+          PLATE.x + ((ax + bx) / 2 - middle[0]) * UNIT,
+          PLATE.y + ((ay + by) / 2 - middle[1]) * UNIT,
+          TIER_Z[on.tier],
+        ];
+      }
+      const pairs = game.pairs();
+      if (!pairs.length) return null;
+      const { tier, from, to } = pick(pairs);
+      const [[ax, ay], [bx, by]] = [holeAt(game.level, from), holeAt(game.level, to)];
+      return [(ax + bx) / 2, (ay + by) / 2, TIER_Z[tier]];
+    };
 
     /** A point of the screen: mostly a wheel's place in the tray or a hole, give or take a finger's width. */
     const point = (carried = false): [number, number] => {
       const { width, height, touch } = screen;
       if (random() < 0.15) return [random() * width, random() * height];
       const eye = eyeFor(width, height);
-      const cells = planTray(game.level).cells;
+      const { cells, chain } = planTray(game.level);
       const inTray = random() < (carried ? 0.15 : 0.4);
-      const cell = pick(cells);
-      const [wx, wy] = inTray ? [cell.x, TRAY.y] : holeAt(game.level, int(game.level.holes.length));
-      const [u, v] = seenAt(eye, wx, wy);
+      const cell = pick(chain ? [...cells, chain] : cells);
+      // a chain is taken by a run of it, and carried to between two wheels
+      const chained = chain && !inTray && (hands.heldChain || random() < 0.4) ? byChain(carried) : null;
+      const [x, y] = inTray ? [cell.x, TRAY.y] : holeAt(game.level, int(game.level.holes.length));
+      const [u, v] = chained ? seenAt(eye, ...chained) : seenAt(eye, x, y);
       // a carried wheel is drawn above the finger: some put the finger on the hole, some the wheel, and some between
       const below = carried && !inTray && touch ? random() * 36 : 0;
       // and as often as not lets it go as soon as it is seen to go over the hole, which is well short of the middle
@@ -144,8 +173,8 @@ export function fuzz(seed: number, frames: number): FuzzResult {
       return [u * width + (random() - 0.5) * loose, v * height + below + (random() - 0.5) * loose];
     };
     const note = () => {
-      if (game.held) count(happened, 'taken');
-      if (hands.armed) count(happened, 'armed');
+      if (game.held) count(happened, game.held.size === 'chain' ? 'chain taken' : 'taken');
+      if (hands.armed) count(happened, hands.armed === 'chain' ? 'chain armed' : 'armed');
       if (hands.peek) count(happened, 'peeked');
     };
     /** Each thing done with the hands is followed by the rules, and the hands are noted. */
@@ -175,16 +204,24 @@ export function fuzz(seed: number, frames: number): FuzzResult {
         : [slip(at.x, screen.width), slip(at.y, screen.height)];
       fingers.splice(fingers.indexOf(at), 1);
       const { over } = hands,
-        size = game.held?.size;
+        size = game.held?.size,
+        round = hands.heldChain?.on;
       const wrong = finger(what, [at.id, x, y], () => {
         const depth = game.undoDepth;
         hands.up(at.id, x, y);
-        if (game.undoDepth > depth) count(happened, 'dropped');
+        if (game.undoDepth > depth) count(happened, size === 'chain' ? 'chain dropped' : 'dropped');
       });
-      // what is drawn over a hole goes in it, once the finger that has it is the one that is up
-      if (wrong || off || over === null || game.held) return wrong;
+      // what is drawn over a hole goes in it, and a chain round the wheels it is drawn round, once the finger that has
+      // it is the one that is up
+      if (wrong || off || game.held) return wrong;
+      if (round) {
+        count(happened, 'let go round two wheels');
+        if (!game.placed.some((p) => same(p, round)))
+          return `a chain let go where it was drawn round ${JSON.stringify(round)} is not there: ${JSON.stringify(game.placed)}`;
+      }
+      if (over === null) return;
       count(happened, 'let go over a hole');
-      if (!game.placed.some((p) => p.hole === over && p.size === size))
+      if (!wheelsOf(game.placed).some((p) => p.hole === over && p.size === size))
         return `a ${size} let go where it was drawn over hole ${over} did not go in it: ${JSON.stringify(game.placed)}`;
     };
     const handled: [number, () => string | void][] = [
@@ -252,16 +289,21 @@ export function fuzz(seed: number, frames: number): FuzzResult {
     ];
 
     /**
-     * A step a hint shows, done: a wheel to lift is lifted, and a wheel to add is let go over its hole by hand, where
-     * it must land on the tier the hint showed.
+     * A step a hint shows, done: a piece to lift is lifted, and one to add is let go by hand, a wheel over its hole,
+     * where it must land on the tier the hint showed, and a chain round its wheels.
      */
     const followStep = ({ do: what, part }: Step): string | void => {
-      const { hole, tier, size } = part;
-      const why = what === 'lift' ? game.lift(hole, tier) : (game.take(size) ?? game.drop(hole));
+      const why = isChain(part)
+        ? what === 'lift'
+          ? game.unchain()
+          : (game.take('chain') ?? game.drop(part))
+        : what === 'lift'
+          ? game.lift(part.hole, part.tier)
+          : (game.take(part.size) ?? game.drop(part.hole));
       if (why) return `the hint to ${what} ${JSON.stringify(part)} was refused: ${why}`;
       if (what === 'lift') return;
-      count(done, 'hint by hand');
-      if (!game.placed.some((p) => p.hole === hole && p.tier === tier && p.size === size))
+      count(done, isChain(part) ? 'chain hint by hand' : 'hint by hand');
+      if (!game.placed.some((p) => same(p, part)))
         return `the hint to add ${JSON.stringify(part)} landed elsewhere: ${JSON.stringify(game.placed)}`;
     };
 
@@ -324,6 +366,33 @@ export function fuzz(seed: number, frames: number): FuzzResult {
             to = anyPlace();
           game.move(from, to);
           did('move', JSON.stringify([from, to]));
+        },
+      ],
+      [
+        // on a level that has one, as often as a wheel; on another, now and then, where it must be refused
+        8,
+        () => {
+          if (!game.level.chains && random() < 0.9) return;
+          const chain = anyChain();
+          game.place(chain);
+          did('chain', JSON.stringify(chain));
+        },
+      ],
+      [
+        3,
+        () => {
+          if (!game.level.chains) return;
+          const to = anyChain();
+          game.moveChain(to);
+          did('move chain', JSON.stringify(to));
+        },
+      ],
+      [
+        1,
+        () => {
+          if (!game.level.chains) return;
+          game.unchain();
+          did('unchain');
         },
       ],
       [

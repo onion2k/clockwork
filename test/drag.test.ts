@@ -5,10 +5,10 @@ import type { Game } from '../src/game';
 import { checkInvariants } from '../src/invariants';
 import { readLevel, type Size } from '../src/level';
 import { LEVELS } from '../src/levels';
-import { CELL_W, planTray } from '../src/tray';
-
+import { chainsOf, isChain, runs, same, wheelsOf, type Chain, type Piece } from '../src/train';
+import { planTray } from '../src/tray';
 import { DIAL_Z, HELD_Z, PLATE, TIER_Z, TRAY, UNIT, eyeFor, holeAt, inFront, pointAt, seenAt } from '../src/view';
-import { newGame, on, play } from './helpers';
+import { chain, newGame, on, play } from './helpers';
 
 const W = 390,
   H = 844;
@@ -149,7 +149,7 @@ describe('a drag from the tray', () => {
       [0.49, 0.49],
     ]) {
       const { game: g, hands } = rig();
-      tap(hands, px(c.x + dx * CELL_W, TRAY.y + dy * TRAY.h));
+      tap(hands, px(c.x + dx * planTray(game.level).cellW, TRAY.y + dy * TRAY.h));
       expect(hands.armed).toBe(c.size);
       expect(g.held).toBe(null);
     }
@@ -255,6 +255,14 @@ describe('letting go where it is seen to go', () => {
     other.hands.up(1, ...near(other.game, 1, 1.19));
     expect(other.game.placed).toEqual([]);
     expect(other.game.held).toBe(null);
+  });
+
+  it('goes where it is let go, where that is further from where it was last seen than a slip', () => {
+    const { game, hands } = rig();
+    hands.down(1, ...cell(game, 1), true);
+    hands.move(1, W / 2, H * 0.6);
+    hands.up(1, ...over(game, 2));
+    expect(game.placed.map((p) => !isChain(p) && p.hole)).toEqual([2]);
   });
 
   it('does not go to a hole from as far as it is kept over one, and is let go of beyond that', () => {
@@ -616,13 +624,14 @@ describe('every hole of every level', () => {
     for (const level of LEVELS) {
       const { game, hands } = rig(level.id);
       for (const part of game.answers[level.id]![0]) game.place(part);
-      game.lift(game.placed[0].hole, game.placed[0].tier);
+      const [first] = wheelsOf(game.placed);
+      game.lift(first.hole, first.tier);
       const plate = JSON.stringify(game.placed);
       const sources: At[] = [
         ...planTray(level)
           .cells.filter((c) => game.left(c.size) > 0)
           .map((c) => cell(game, c.size)),
-        ...game.placed.map((p): At => hole(game, p.hole, TIER_Z[p.tier])),
+        ...wheelsOf(game.placed).map((p): At => hole(game, p.hole, TIER_Z[p.tier])),
       ];
       for (const from of sources) {
         const accepts: number[] = [];
@@ -915,7 +924,7 @@ describe('where a hole is on the screen', () => {
       tap(hands, cell(game, 1));
       const [x, y] = holeAt(game.level, dial);
       tap(hands, px(x, y + 9, DIAL_Z));
-      expect(game.placed.map((p) => p.hole)).toEqual([dial]);
+      expect(wheelsOf(game.placed).map((p) => p.hole)).toEqual([dial]);
     }
   });
 });
@@ -938,5 +947,472 @@ describe('what the game says of a hand', () => {
     expect(hands.said).not.toBe(null);
     expect(game.said).toBe(hands.said);
     expect(told).toContain(`refused ${hands.said}`);
+  });
+});
+
+/** Holes far enough apart for a chain between any two of them, and wheels of 1 for them all. */
+const SPREAD = readLevel({
+  id: 'spread',
+  name: 'Spread',
+  holes: [
+    [0, 0],
+    [0, 4],
+    [4, 4],
+    [4, 0],
+  ],
+  dials: [{ hole: 1, want: { n: 3, d: 1 } }],
+  middle: [2, 2],
+  tray: { kind: 'budget', par: 7, cap: 7 },
+  chains: 1,
+});
+
+describe('a chain in the hand', () => {
+  const spread = (...pieces: Piece[]) => {
+    const made = newGame(null, { levels: [SPREAD], answers: {} });
+    for (const p of pieces) expect(made.game.place(p)).toBe(null);
+    const hands = new Hands(made.game);
+    hands.look(eye, W, H);
+    return { ...made, hands };
+  };
+  const coil = (g: Game): At => px(planTray(g.level).chain!.x, TRAY.y);
+  /** Part of the way from one of a chain's holes to the other, and for a finger, under it by half the lift. */
+  const along = (g: Game, { from, to }: Chain, t = 0.5, touch = true): At => {
+    const [ax, ay] = holeAt(g.level, from),
+      [bx, by] = holeAt(g.level, to);
+    const [x, y] = px(ax + (bx - ax) * t, ay + (by - ay) * t);
+    return [x, y + (touch ? LIFT / 2 : 0)];
+  };
+  /** The middle of one of the two runs of the chain that is on. */
+  const run = (g: Game, side: 0 | 1 = 0): At => {
+    const [c] = chainsOf(g.placed);
+    const size = (hole: number) => wheelsOf(g.placed).find((p) => p.hole === hole && p.tier === c.tier)?.size ?? 1;
+    const [ax, ay, bx, by] = runs(g.level, c, size(c.from), size(c.to))[side];
+    const [mx, my] = g.level.middle;
+    return px(PLATE.x + ((ax + bx) / 2 - mx) * UNIT, PLATE.y + ((ay + by) / 2 - my) * UNIT, TIER_Z[c.tier]);
+  };
+  const ONES = [on(1, 0, 1), on(2, 0, 1), on(3, 0, 1)];
+
+  it('lights the wheels it would go round, is loose until it is near two, and goes round the two it is seen on', () => {
+    const { game, hands } = spread(...ONES);
+    const [x, y] = coil(game);
+    hands.down(1, x, y, true);
+    hands.move(1, x, y - 20);
+    expect(game.held).toEqual({ size: 'chain', from: null });
+    expect([...hands.rings].sort()).toEqual([0, 1, 2, 3]);
+    expect([hands.held, hands.over]).toEqual([null, null]);
+    const [wx, wy] = pointAt(eye, x / W, (y - 20 - LIFT) / H, HELD_Z);
+    expect(hands.heldChain).toEqual({ x: wx, y: wy, on: null });
+    hands.move(1, ...along(game, chain(1, 2)));
+    expect(hands.heldChain!.on).toEqual(chain(1, 2));
+    sound(game);
+    hands.up(1, ...along(game, chain(1, 2)));
+    expect(game.placed).toEqual([...ONES, chain(1, 2)]);
+    expect([hands.said, hands.heldChain, hands.rings]).toEqual([null, null, []]);
+    sound(game);
+  });
+
+  it('goes round the two whose line it is nearest, for a mouse where the mouse is', () => {
+    for (const c of [chain(0, 1), chain(0, 3), chain(1, 2), chain(2, 3)])
+      for (const t of [0.35, 0.5, 0.65]) {
+        const { game, hands } = spread(...ONES);
+        drag(hands, coil(game), along(game, c, t, false), false);
+        expect(chainsOf(game.placed), `${JSON.stringify(c)} at ${t}`).toEqual([c]);
+      }
+  });
+
+  it('stays round two until another is clearly the nearer, and off them all goes loose', () => {
+    const { game, hands } = spread(...ONES);
+    hands.down(1, ...coil(game), false);
+    const [cx, cy] = [holeAt(game.level, 1), holeAt(game.level, 2)].reduce(([ax, ay], [bx, by]) => [
+      (ax + bx) / 2,
+      (ay + by) / 2,
+    ]);
+    // as high as the wheels stand, which is where the chain is
+    const above = (sizes: number): At => px(cx, cy + sizes * UNIT, TIER_Z[0]);
+    // the chain is a size either side of the line, so it is had to 1.2 sizes beyond that and kept to 1.4
+    for (const [sizes, is] of [
+      [2.3, null],
+      [2.1, chain(1, 2)],
+      [2.3, chain(1, 2)],
+      [2.5, null],
+      [2.3, null],
+    ] as const) {
+      hands.move(1, ...above(sizes));
+      expect(hands.heldChain!.on, `at ${sizes}`).toEqual(is);
+    }
+  });
+
+  /** A place in the level's own sizes, as high as the lower tier, which is where the hands look for a chain. */
+  const spot = (g: Game, x: number, y: number): At =>
+    px(PLATE.x + (x - g.level.middle[0]) * UNIT, PLATE.y + (y - g.level.middle[1]) * UNIT, TIER_Z[0]);
+
+  it('stays round two through a slip toward another two, and goes to those once they are clearly the nearer', () => {
+    const { game, hands } = spread(on(1, 0, 1), on(2, 0, 1));
+    hands.down(1, ...coil(game), false);
+    // by the corner where the two pairs meet: so far from the one going up to it, and from the one going along
+    for (const [up, across, is] of [
+      [0, 2, chain(0, 1)],
+      [0.6, 0.5, chain(0, 1)],
+      [0.8, 0.5, chain(1, 2)],
+      [0.5, 0.6, chain(1, 2)],
+      [0.5, 0.8, chain(0, 1)],
+    ] as const) {
+      hands.move(1, ...spot(game, up, 4 - across));
+      expect(hands.heldChain!.on, `${up} from one and ${across} from the other`).toEqual(is);
+    }
+  });
+
+  it('is had from as far beyond the loop as another, whatever the sizes of the two wheels', () => {
+    // a big wheel at one end and a small one at the other, each way about, over a wheel that is not the chain's
+    for (const [from, to] of [
+      [2, 1],
+      [1, 2],
+    ] as const) {
+      const { game, hands } = spread(on(2, 0, from === 1 ? 2 : 1), on(2, 1, from), on(3, 1, to));
+      hands.down(1, ...coil(game), false);
+      for (const t of [0.1, 0.9]) {
+        const half = from + (to - from) * t;
+        // past it, the wheel underneath may have the chain instead, with the spring's
+        for (const beyond of [1.1, 1.5]) {
+          hands.move(1, ...spot(game, 4 + half + beyond, 4 - 4 * t));
+          const { on: round } = hands.heldChain!;
+          const what = `${from} to ${to}, ${t} along, ${beyond} beyond`;
+          expect(round !== null && same(round, chain(2, 3, 1)), what).toBe(beyond === 1.1);
+        }
+      }
+      hands.cancel();
+    }
+  });
+
+  it('is left where it was last seen by a slip as it is let go', () => {
+    const { game, hands } = spread(...ONES);
+    hands.down(1, ...coil(game), false);
+    const [ax, ay] = holeAt(game.level, 1);
+    const above = (sizes: number): At => px(ax + 2 * UNIT, ay + sizes * UNIT, TIER_Z[0]);
+    hands.move(1, ...above(0));
+    hands.move(1, ...above(2.39));
+    expect(hands.heldChain!.on).toEqual(chain(1, 2));
+    hands.up(1, ...above(2.41));
+    expect(chainsOf(game.placed)).toEqual([chain(1, 2)]);
+  });
+
+  it('goes back to the tray from the open, the tray and off the screen, and nothing is said', () => {
+    for (const to of [px(PLATE.x, PLATE.y + 52), 'tray', [-3, 300] as At] as const) {
+      const { game, hands, told } = spread(on(1, 0, 1));
+      drag(hands, coil(game), to === 'tray' ? px(TRAY.x - 20, TRAY.y) : to, false);
+      expect([game.held, game.placed, game.said]).toEqual([null, [on(1, 0, 1)], null]);
+      expect(told.some((t) => t.startsWith('refused'))).toBe(false);
+      expect(game.left('chain')).toBe(1);
+    }
+  });
+
+  it('says why where the two it is let go over will not have it, and where there are no two', () => {
+    // the two 2s are in each other's teeth, so that a chain goes round neither
+    const { game, hands, told } = spread(on(1, 0, 2), on(2, 0, 2));
+    drag(hands, coil(game), along(game, chain(1, 2)));
+    expect(game.said).toBe('in the teeth');
+    expect(told.at(-1)).toBe('refused in the teeth');
+    expect([game.held, chainsOf(game.placed)]).toEqual([null, []]);
+    const bare = spread();
+    drag(bare.hands, coil(bare.game), along(bare.game, chain(1, 2)));
+    expect(bare.game.said).toBe('no wheels');
+  });
+
+  it('says it of the two it is nearest, where others in reach will not have it either', () => {
+    const level = readLevel({
+      ...SPREAD,
+      id: 'both',
+      // the spring's wheel is in the teeth of the next, and a dial stands in the way of the two in the row above
+      holes: [
+        [0, 4],
+        [2, 4],
+        [-1, 7],
+        [5, 7],
+        [2, 8],
+      ],
+      dials: [{ hole: 4, want: { n: 1, d: 1 } }],
+      middle: [2, 6],
+    });
+    for (const [y, why] of [
+      [4.9, 'in the teeth'],
+      [6.9, 'in the way'],
+    ] as const) {
+      const { game } = newGame(null, { levels: [level], answers: {} });
+      for (const p of [on(1, 0, 1), on(2, 0, 1), on(3, 0, 1)]) expect(game.place(p)).toBe(null);
+      const hands = new Hands(game);
+      hands.look(eye, W, H);
+      drag(hands, coil(game), spot(game, 1, y), false);
+      expect(game.said, `at ${y}`).toBe(why);
+    }
+  });
+
+  it('is only put down in the tray, and is refused just over it, where there are no two wheels at all', () => {
+    const edge = TRAY.y + TRAY.h / 2;
+    for (const [y, why] of [
+      [TRAY.y, null],
+      [edge - 1, null],
+      [edge + 1, 'no wheels'],
+    ] as const) {
+      const { game, hands, told } = spread();
+      drag(hands, coil(game), px(TRAY.x - 20, y), false);
+      expect([hands.said, game.said, game.left('chain')], `at ${y}`).toEqual([why, why, 1]);
+      expect(told.filter((t) => t.startsWith('refused'))).toHaveLength(why ? 1 : 0);
+    }
+  });
+
+  it('goes on the lower tier of two alike, and on the upper where a hint shows it there', () => {
+    const both = [on(1, 0, 1), on(1, 1, 1), on(2, 0, 1), on(2, 1, 1)];
+    const { game, hands } = spread(...both);
+    drag(hands, coil(game), along(game, chain(1, 2)));
+    expect(chainsOf(game.placed)).toEqual([chain(1, 2)]);
+
+    const made = newGame(null, { levels: [SPREAD], answers: { spread: [[...both, chain(1, 2, 1)]] } });
+    for (const p of both) made.game.place(p);
+    const other = new Hands(made.game);
+    other.look(eye, W, H);
+    expect(made.game.hint()).toEqual({ do: 'add', part: chain(1, 2, 1) });
+    drag(other, coil(made.game), along(made.game, chain(1, 2)));
+    expect(chainsOf(made.game.placed)).toEqual([chain(1, 2, 1)]);
+    made.game.unchain();
+    made.game.hint();
+    tap(other, coil(made.game));
+    tap(other, along(made.game, chain(1, 2), 0.5, false));
+    expect(chainsOf(made.game.placed)).toEqual([chain(1, 2, 1)]);
+    made.game.unchain();
+    made.game.hint();
+    tap(other, coil(made.game));
+    for (const h of [1, 2]) tap(other, hole(made.game, h));
+    expect(chainsOf(made.game.placed)).toEqual([chain(1, 2, 1)]);
+  });
+
+  it('is put back by a second finger, and by a hand that is cancelled', () => {
+    for (const end of [(h: Hands) => h.down(2, 10, 10, true), (h: Hands) => h.cancel()]) {
+      const { game, hands } = spread(...ONES, chain(1, 2));
+      const was = game.placed;
+      hands.down(1, ...run(game), true);
+      hands.move(1, W / 2, 20);
+      expect(game.held).toEqual({ size: 'chain', from: chain(1, 2) });
+      end(hands);
+      expect([game.held, hands.heldChain]).toEqual([null, null]);
+      expect(game.placed).toBe(was);
+    }
+  });
+
+  describe('that is on the plate', () => {
+    it('is taken by either run, and moved to another two as one thing to undo', () => {
+      for (const side of [0, 1] as const) {
+        const { game, hands } = spread(...ONES, chain(1, 2));
+        const was = [...game.placed],
+          depth = game.undoDepth;
+        drag(hands, run(game, side), along(game, chain(0, 3)));
+        expect(chainsOf(game.placed), `run ${side}`).toEqual([chain(0, 3)]);
+        expect(game.undoDepth).toBe(depth + 1);
+        game.undo();
+        expect(game.placed).toEqual(was);
+      }
+    });
+
+    it('goes back to the tray when it is dragged there, and stays where it is when it is hardly moved', () => {
+      const { game, hands } = spread(...ONES, chain(1, 2));
+      const was = game.placed,
+        [x, y] = run(game);
+      drag(hands, [x, y], [x + 12, y]);
+      expect(game.placed).toBe(was);
+      drag(hands, run(game), px(TRAY.x - 20, TRAY.y));
+      expect([game.placed, game.left('chain'), game.said]).toEqual([ONES, 1, null]);
+    });
+
+    it('goes to the other tier when a run is tapped, and says why it cannot', () => {
+      const { game, hands } = spread(...ONES, on(1, 1, 1), on(2, 1, 1), chain(1, 2));
+      tap(hands, run(game));
+      expect(chainsOf(game.placed)).toEqual([chain(1, 2, 1)]);
+      tap(hands, run(game, 1));
+      expect(chainsOf(game.placed)).toEqual([chain(1, 2)]);
+      game.lift(2, 1);
+      tap(hands, run(game));
+      expect(chainsOf(game.placed)).toEqual([chain(1, 2)]);
+      expect(game.said).toBe('no wheels');
+    });
+
+    it('leaves its wheels to be taken by their middles, and takes the chain off with one', () => {
+      const { game, hands } = spread(...ONES, chain(1, 2));
+      hands.down(1, ...hole(game, 1, TIER_Z[0]), true);
+      hands.move(1, W / 2, 20);
+      expect(game.held).toEqual({ size: 1, from: { hole: 1, tier: 0 } });
+      expect(game.placed).toEqual(ONES.slice(1));
+      hands.cancel();
+      expect(game.placed).toEqual([...ONES, chain(1, 2)]);
+    });
+
+    it('is not taken by a press on the open plate, on either tier', () => {
+      for (const tier of [0, 1] as const) {
+        const { game, hands } = spread(on(1, tier, 1), on(2, tier, 1), chain(1, 2, tier));
+        const was = game.placed;
+        hands.down(1, ...spot(game, 2, 2), true);
+        hands.move(1, W / 2, 20);
+        expect([game.held, game.placed], `tier ${tier}`).toEqual([null, was]);
+        hands.cancel();
+        tap(hands, spot(game, 2, 2));
+        expect([game.placed, game.said], `tier ${tier}`).toEqual([was, null]);
+      }
+    });
+
+    it('is taken where it passes over a lower wheel, unless the wheel’s middle is the nearer', () => {
+      const level = readLevel({
+        ...SPREAD,
+        id: 'over',
+        holes: [
+          [0, 0],
+          [-2, 4],
+          [4, 4],
+          [1, 5],
+        ],
+        middle: [1, 2],
+      });
+      const { game } = newGame(null, { levels: [level], answers: {} });
+      // the 1 is under the upper run, which passes over its middle
+      for (const p of [on(1, 1, 1), on(2, 1, 1), on(3, 0, 1), chain(1, 2, 1)]) expect(game.place(p)).toBe(null);
+      const hands = new Hands(game);
+      hands.look(eye, W, H);
+      const held = (dy: number) => {
+        const [x, y] = holeAt(level, 3);
+        hands.down(1, ...px(x, y + dy, TIER_Z[1]), false);
+        hands.move(1, 5, 5);
+        const { size } = game.held!;
+        hands.cancel();
+        return size;
+      };
+      expect(held(0.5)).toBe('chain');
+      expect(held(-5)).toBe(1);
+    });
+  });
+
+  describe('that is armed', () => {
+    it('goes round the two that a tap is between', () => {
+      const { game, hands } = spread(...ONES);
+      tap(hands, coil(game));
+      expect(hands.armed).toBe('chain');
+      expect([...hands.rings].sort()).toEqual([0, 1, 2, 3]);
+      tap(hands, along(game, chain(2, 3), 0.5, false));
+      expect(chainsOf(game.placed)).toEqual([chain(2, 3)]);
+      expect([hands.armed, hands.rings]).toEqual([null, []]);
+    });
+
+    it('goes round a wheel tapped and the only other it could, at once', () => {
+      const { game, hands } = spread(on(2, 0, 1));
+      tap(hands, coil(game));
+      tap(hands, hole(game, 2));
+      expect(chainsOf(game.placed)).toEqual([chain(0, 2)]);
+    });
+
+    it('waits for the second of two wheels tapped where there are several, lighting those', () => {
+      const { game, hands } = spread(...ONES);
+      const all = game.lanes();
+      tap(hands, coil(game));
+      tap(hands, hole(game, 1));
+      expect(chainsOf(game.placed)).toEqual([]);
+      expect(hands.armed).toBe('chain');
+      expect([...hands.rings].sort()).toEqual(
+        [0, 2, 3].filter((h) => all.some((c) => c.from + c.to === h + 1 && (c.from === 1 || c.to === 1))),
+      );
+      tap(hands, hole(game, 2));
+      expect(chainsOf(game.placed)).toEqual([chain(1, 2)]);
+      expect([hands.armed, hands.rings]).toEqual([null, []]);
+    });
+
+    it('lights only the wheels it could go on to from the first, whichever that is, and goes round the two', () => {
+      const level = readLevel({
+        ...SPREAD,
+        id: 'row',
+        // three in a row, so that it goes from an end to the middle and not past it, and the spring under them
+        holes: [
+          [3, 0],
+          [0, 4],
+          [3, 4],
+          [6, 4],
+        ],
+        middle: [3, 2],
+      });
+      const onTo = [
+        [1, 2, 3],
+        [0, 2],
+        [0, 1, 3],
+        [0, 2],
+      ];
+      for (const [first, seconds] of onTo.entries())
+        for (const second of seconds) {
+          const { game } = newGame(null, { levels: [level], answers: {} });
+          for (const p of ONES) expect(game.place(p)).toBe(null);
+          const hands = new Hands(game);
+          hands.look(eye, W, H);
+          tap(hands, coil(game));
+          tap(hands, hole(game, first));
+          expect([...hands.rings].sort(), `from ${first}`).toEqual(seconds);
+          expect(chainsOf(game.placed)).toEqual([]);
+          tap(hands, hole(game, second));
+          expect(chainsOf(game.placed)).toEqual([chain(Math.min(first, second), Math.max(first, second))]);
+        }
+    });
+
+    it('is only put down by a tap on two that will not have it, where it could go elsewhere, and in the tray', () => {
+      // the two 2s are in each other's teeth, and the spring's wheel and the 1 are free
+      const { game, hands, told } = spread(on(1, 0, 2), on(2, 0, 2), on(3, 0, 1));
+      expect(game.lanes()).toEqual([chain(0, 3)]);
+      tap(hands, coil(game));
+      tap(hands, spot(game, 2, 4));
+      expect([hands.armed, game.said, chainsOf(game.placed)]).toEqual([null, null, []]);
+      expect(told.some((t) => t.startsWith('refused'))).toBe(false);
+      const bare = spread();
+      tap(bare.hands, coil(bare.game));
+      // at the very end of the tray, past the last of what lies in it
+      tap(bare.hands, px(TRAY.x + TRAY.w / 2 - 0.5, TRAY.y));
+      expect([bare.hands.armed, bare.game.said]).toEqual([null, null]);
+      expect(bare.told.some((t) => t.startsWith('refused'))).toBe(false);
+    });
+
+    it('begins again from the first wheel when it is armed again', () => {
+      const { game, hands } = spread(...ONES);
+      tap(hands, coil(game));
+      tap(hands, hole(game, 1));
+      tap(hands, coil(game));
+      expect([hands.armed, hands.rings]).toEqual([null, []]);
+      tap(hands, coil(game));
+      expect([...hands.rings].sort()).toEqual([0, 1, 2, 3]);
+    });
+
+    it('is put down by a tap away from it all, and says why where there is nowhere for it at all', () => {
+      const { game, hands } = spread(...ONES);
+      tap(hands, coil(game));
+      tap(hands, px(PLATE.x, PLATE.y + 52));
+      expect([hands.armed, game.said, chainsOf(game.placed)]).toEqual([null, null, []]);
+      const bare = spread();
+      tap(bare.hands, coil(bare.game));
+      tap(bare.hands, along(bare.game, chain(1, 2)));
+      expect([bare.hands.armed, bare.game.said]).toEqual([null, 'no wheels']);
+    });
+
+    it('is nothing to arm once it is on', () => {
+      const { game, hands } = spread(...ONES, chain(1, 2));
+      tap(hands, coil(game));
+      expect(hands.armed).toBe(null);
+      expect(game.placed.filter(isChain)).toHaveLength(1);
+    });
+  });
+
+  it('can be put everywhere it would go on every level, by a finger, with its answer’s wheels on', () => {
+    let some = 0;
+    for (const level of LEVELS.filter((l) => l.chains))
+      for (const touch of [true, false]) {
+        const { game, hands } = rig(level.id);
+        for (const p of wheelsOf(game.answers[level.id]![0])) expect(game.place(p)).toBe(null);
+        for (const lane of game.lanes()) {
+          drag(hands, coil(game), along(game, lane, 0.5, touch), touch);
+          expect(chainsOf(game.placed), `${level.id} ${JSON.stringify(lane)}`).toEqual([lane]);
+          sound(game);
+          game.unchain();
+          some++;
+        }
+      }
+    expect(some).toBeGreaterThanOrEqual(16);
   });
 });

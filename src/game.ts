@@ -1,7 +1,8 @@
 /**
  * The game itself, without the picture or the page: the level that is open,
- * the wheels on its plate, what may be done to them, and time, which turns
- * them. There is no chance in it: the same things done give the same game.
+ * the wheels on its plate and the chain round two of them, what may be done
+ * to them, and time, which turns them. There is no chance in it: the same
+ * things done give the same game.
  *
  * What happens is told to `events`, for whoever shows it: the browser turns
  * it into sound and a picture; the fuzzer and the tests leave it out, or
@@ -13,13 +14,27 @@ import { steps, type Step } from './hint';
 import type { Level, Size } from './level';
 import { LEVELS } from './levels';
 import { Motion, type Reading, type Snapshot } from './motion';
-import type { Progress, SavedPart } from './progress';
-import { fits, meshes, solved, type Part, type Refusal, type Tier } from './train';
+import { asSaved, fromSaved, type Progress, type SavedPiece } from './progress';
+import {
+  chainsOf,
+  fits,
+  isChain,
+  meshes,
+  same,
+  solved,
+  wheelsOf,
+  without,
+  type Chain,
+  type Part,
+  type Piece,
+  type Refusal,
+  type Tier,
+} from './train';
 
 export type Refused = Refusal | 'none left' | 'nothing there';
 
 /** Every answer to every level, by its id. */
-export type Answers = Readonly<Partial<Record<string, readonly (readonly Part[])[]>>>;
+export type Answers = Readonly<Partial<Record<string, readonly (readonly Piece[])[]>>>;
 
 export interface Content {
   readonly levels: readonly Level[];
@@ -35,17 +50,26 @@ export interface Place {
   readonly tier: Tier;
 }
 
+/** What lies in the tray: wheels by their size, and a chain. */
+export type Kind = Size | 'chain';
+
 /** A wheel in the hand, and where on the plate it came from: null for the tray. */
-export interface Held {
+export interface HeldWheel {
   readonly size: Size;
   readonly from: Place | null;
 }
+/** The chain in the hand, and the wheels it came off. */
+export interface HeldChain {
+  readonly size: 'chain';
+  readonly from: Chain | null;
+}
+export type Held = HeldWheel | HeldChain;
 
 /** What happens, for whoever shows it. Every one may be left out. */
 export interface GameEvents {
   opened?(id: string): void;
-  placed?(part: Part): void;
-  lifted?(part: Part): void;
+  placed?(piece: Piece): void;
+  lifted?(piece: Piece): void;
   refused?(why: Refused): void;
   locked?(): void;
   freed?(): void;
@@ -71,23 +95,28 @@ export interface Mark {
 }
 
 const SPRING: Part = { hole: 0, tier: 0, size: 1 };
-const same = (a: Part, b: Part) => a.hole === b.hole && a.tier === b.tier && a.size === b.size;
-const at = (a: Place) => (p: Part) => p.hole === a.hole && p.tier === a.tier;
-const asSaved = ({ hole, tier, size }: Part): SavedPart => [hole, tier, size];
+const at =
+  (a: Place) =>
+  (p: Piece): p is Part =>
+    !isChain(p) && p.hole === a.hole && p.tier === a.tier;
+
+const isPlace = (from: Place | Chain): from is Place => 'hole' in from;
 
 export class Game {
   level: Level;
-  /** The wheels on the plate, in the order they went on. */
-  placed: readonly Part[] = [];
+  /** What is on the plate, in the order it went on, so that a chain always comes after its wheels. */
+  placed: readonly Piece[] = [];
+  /** How many of it are wheels, which is what is spent: a chain is not counted. */
+  spent = 0;
   /** Game time, in seconds. */
   t = 0;
   locked = false;
   solved = false;
   motion: Motion;
-  /** The wheel in the hand, which is off the plate and out of the tray until it is let go. */
+  /** What is in the hand, which is off the plate and out of the tray until it is let go. */
   held: Held | null = null;
-  /** The plate as it was before the held wheel was taken off it. */
-  private before: { placed: readonly Part[]; motion: Snapshot; solved: boolean } | null = null;
+  /** The plate as it was before what is held was taken off it. */
+  private before: { placed: readonly Piece[]; motion: Snapshot; solved: boolean } | null = null;
   /** The step a hint is showing, until the plate changes. */
   shown: Step | null = null;
   private asked = 0;
@@ -96,7 +125,7 @@ export class Game {
   private whyAt = 0;
   /** When the plate that is on was solved: long ago, for one opened that way. */
   private solvedAt = -Infinity;
-  private readonly history: (readonly Part[])[] = [];
+  private readonly history: (readonly Piece[])[] = [];
   private reduced = false;
   readonly levels: readonly Level[];
   readonly answers: Answers;
@@ -112,7 +141,7 @@ export class Game {
     const records: Partial<Record<string, number>> = progress.save.solved;
     for (const { id } of this.levels) {
       const record = records[id];
-      const best = this.answers[id]?.[0]?.length;
+      const best = this.fewest(id);
       if (record !== undefined && best !== undefined && record < best) records[id] = best;
     }
     this.level =
@@ -122,11 +151,6 @@ export class Game {
     this.motion = new Motion(this.level);
     // nothing is written yet: loading alone never writes
     this.restore();
-  }
-
-  /** How many wheels are on the plate. */
-  get spent() {
-    return this.placed.length;
   }
 
   /** Why the last thing did not go on, until it has been said for long enough or something else is pressed. */
@@ -174,18 +198,22 @@ export class Game {
   }
 
   /**
-   * How many of this size the tray still has; in a budget, what is left of the cap, whatever the size. The wheel in
-   * the hand is gone from it.
+   * How many of this the tray still has; in a budget, for a wheel, what is left of the cap, whatever its size. What
+   * is in the hand is gone from it. A chain comes back to it as soon as a wheel it was on is taken up.
    */
-  left(size: Size): number {
-    const { tray } = this.level;
-    if (tray.kind === 'budget') return tray.cap - this.placed.length - (this.held ? 1 : 0);
-    const inHand = this.held?.size === size ? 1 : 0;
-    return tray.sizes.filter((s) => s === size).length - this.placed.filter((p) => p.size === size).length - inHand;
+  left(kind: Kind): number {
+    const { tray, chains } = this.level;
+    const inHand = this.held?.size;
+    if (kind === 'chain') return chains - (this.placed.length - this.spent) - (inHand === 'chain' ? 1 : 0);
+    if (tray.kind === 'budget') return tray.cap - this.spent - (inHand && inHand !== 'chain' ? 1 : 0);
+    let left = inHand === kind ? -1 : 0;
+    for (const size of tray.sizes) if (size === kind) left++;
+    for (const p of this.placed) if (!isChain(p) && p.size === kind) left--;
+    return left;
   }
 
-  /** A wheel taken into the hand from the tray; null, or why not. */
-  take(size: Size): Refused | null {
+  /** A wheel, or the chain, taken into the hand from the tray; null, or why not. */
+  take(size: Kind): Refused | null {
     this.putBack();
     if (!(this.left(size) > 0)) return this.refuse('none left');
     this.held = { size, from: null };
@@ -200,32 +228,47 @@ export class Game {
     this.putBack();
     const there = this.placed.find(at({ hole, tier }));
     if (!there) return this.refuse('nothing there');
-    const was = this.locked;
-    this.before = { placed: this.placed, motion: this.motion.snapshot(), solved: this.solved };
-    this.held = { size: there.size, from: { hole, tier } };
-    this.table(this.placed.filter((p) => p !== there));
-    this.events.lifted?.(there);
-    this.tellTrain(was);
+    this.takeUp(there, { size: there.size, from: { hole, tier } });
     return null;
   }
 
+  /** The chain taken into the hand off its wheels, as a wheel is off its hole. */
+  takeChain(): Refused | null {
+    this.putBack();
+    const [there] = chainsOf(this.placed) as [Chain?];
+    if (!there) return this.refuse('nothing there');
+    this.takeUp(there, { size: 'chain', from: there });
+    return null;
+  }
+
+  private takeUp(there: Piece, held: Held) {
+    const was = this.locked;
+    this.before = { placed: this.placed, motion: this.motion.snapshot(), solved: this.solved };
+    this.held = held;
+    this.table(without(this.placed, there));
+    this.events.lifted?.(there);
+    this.tellTrain(was);
+  }
+
   /**
-   * The held wheel let go over a hole, or over none. It goes on where it fits; else it goes to the tray, which for
-   * one that came off the plate is a lift. Over the very hole it came from it goes back as it was.
+   * What is held let go: a wheel over a hole, a chain round two wheels, or either over nothing. It goes on where it
+   * fits; else it goes to the tray, which for one that came off the plate is a lift. Over the very place it came from
+   * it goes back as it was.
    */
-  drop(hole: number | null): Refused | null {
+  drop(over: number | Chain | null): Refused | null {
     const held = this.held;
     if (!held) return 'nothing there';
-    if (held.from && hole === held.from.hole) {
+    const { from } = held;
+    if (from && over !== null && (isPlace(from) ? over === from.hole : typeof over !== 'number' && same(over, from))) {
       this.putBack();
       return null;
     }
     let why: Refused | null = null,
       next = this.placed;
-    if (hole !== null) {
-      const tier = this.landing(held.size, hole);
-      if (typeof tier === 'string') why = tier;
-      else next = [...next, { hole, tier, size: held.size }];
+    if (over !== null) {
+      const piece = this.landed(held, over);
+      if (typeof piece === 'string') why = piece;
+      else next = [...next, piece];
     }
     const before = this.before;
     this.held = this.before = null;
@@ -236,17 +279,25 @@ export class Game {
     return why;
   }
 
-  /** The held wheel back where it came from, as though it had never been taken. */
+  /** The piece that what is held would be, let go there; or why it does not go. */
+  private landed(held: Held, over: number | Chain): Piece | Refused {
+    if (held.size === 'chain') return typeof over === 'number' ? 'no wheels' : (this.whyNot(over) ?? over);
+    if (typeof over !== 'number') return 'no hole';
+    const tier = this.landing(held.size, over);
+    return typeof tier === 'string' ? tier : { hole: over, tier, size: held.size };
+  }
+
+  /** What is held back where it came from, as though it had never been taken. */
   putBack() {
     const { held, before } = this;
     this.held = this.before = null;
     if (!held?.from || !before) return;
     const was = this.locked;
-    this.placed = before.placed;
+    this.lay(before.placed);
     this.motion.restore(before.motion);
     this.locked = this.motion.locked;
     this.solved = before.solved;
-    this.events.placed?.({ ...held.from, size: held.size });
+    this.events.placed?.(held.size === 'chain' ? held.from : { ...held.from, size: held.size });
     this.tellTrain(was);
   }
 
@@ -258,7 +309,7 @@ export class Game {
   landing(size: Size, hole: number): Tier | Refused {
     // a step being hinted says which tier, so that one who does what it shows is not taken elsewhere
     const step = this.shown;
-    if (step?.do === 'add' && step.part.hole === hole && step.part.size === size)
+    if (step?.do === 'add' && !isChain(step.part) && step.part.hole === hole && step.part.size === size)
       if (!this.refusal(this.placed, step.part)) return step.part.tier;
     const lower: Part = { hole, tier: 0, size },
       upper: Part = { hole, tier: 1, size };
@@ -266,8 +317,38 @@ export class Game {
     const why = parts.map((p) => this.refusal(this.placed, p));
     const open = parts.filter((_, i) => !why[i]);
     if (!open.length) return why[0] === 'taken' ? why[1]! : why[0]!;
-    const meshing = open.filter((p) => [SPRING, ...this.placed].some((w) => meshes(this.level, p, w)));
+    const wheels = [SPRING, ...wheelsOf(this.placed)];
+    const meshing = open.filter((p) => wheels.some((w) => meshes(this.level, p, w)));
     return (meshing.length === 1 ? meshing : open)[0].tier;
+  }
+
+  /** The fewest wheels any answer to a level has, which is what a record is held to: a chain is not counted. */
+  fewest(id: string): number | undefined {
+    const best = this.answers[id]?.[0];
+    return best && wheelsOf(best).length;
+  }
+
+  /**
+   * Every two wheels on one tier, the spring's among them, whether or not a chain would go round them; of the same
+   * two holes, the lower tier's first.
+   */
+  pairs(): Chain[] {
+    const wheels = [SPRING, ...wheelsOf(this.placed)].sort((a, b) => a.hole - b.hole || a.tier - b.tier);
+    return wheels.flatMap((a) =>
+      wheels
+        .filter((b) => b.hole > a.hole && b.tier === a.tier)
+        .map((b) => ({ tier: a.tier, from: a.hole, to: b.hole })),
+    );
+  }
+
+  /** Those of them that would have the chain in the hand, or the tray's. */
+  lanes(): Chain[] {
+    return this.pairs().filter((chain) => !this.whyNot(chain));
+  }
+
+  /** Why the chain does not go there; null where it does. */
+  whyNot(chain: Chain): Refused | null {
+    return this.refusal(this.placed, chain);
   }
 
   /** The level with this id, with its plate as it was left; false, and nothing changed, where there is none. */
@@ -291,8 +372,8 @@ export class Game {
     return true;
   }
 
-  /** A wheel put on the plate; null, or why not. */
-  place(part: Part): Refused | null {
+  /** A wheel, or the chain, put on the plate; null, or why not. */
+  place(part: Piece): Refused | null {
     this.putBack();
     const why = this.refusal(this.placed, part);
     if (why) return this.refuse(why);
@@ -304,17 +385,39 @@ export class Game {
     this.putBack();
     const there = this.placed.find(at({ hole, tier }));
     if (!there) return this.refuse('nothing there');
-    this.commit(this.placed.filter((p) => p !== there));
+    this.commit(without(this.placed, there));
     return null;
   }
 
-  /** A wheel from one place to another, as one thing to undo. */
+  /** The chain taken off the plate. */
+  unchain(): Refused | null {
+    this.putBack();
+    const [there] = chainsOf(this.placed) as [Chain?];
+    if (!there) return this.refuse('nothing there');
+    this.commit(without(this.placed, there));
+    return null;
+  }
+
+  /** The chain from its two wheels to another two, as one thing to undo. */
+  moveChain(to: Chain): Refused | null {
+    this.putBack();
+    const [there] = chainsOf(this.placed) as [Chain?];
+    if (!there) return this.refuse('nothing there');
+    if (same(there, to)) return null;
+    const rest = without(this.placed, there);
+    const why = this.refusal(rest, to);
+    if (why) return this.refuse(why);
+    this.commit([...rest, to]);
+    return null;
+  }
+
+  /** A wheel from one place to another, as one thing to undo; a chain on it comes off. */
   move(from: Place, to: Place): Refused | null {
     this.putBack();
     const there = this.placed.find(at(from));
     if (!there) return this.refuse('nothing there');
     if (from.hole === to.hole && from.tier === to.tier) return null;
-    const rest = this.placed.filter((p) => p !== there);
+    const rest = without(this.placed, there);
     const part = { hole: to.hole, tier: to.tier, size: there.size };
     const why = this.refusal(rest, part);
     if (why) return this.refuse(why);
@@ -373,7 +476,11 @@ export class Game {
   }
 
   /** Why this cannot go on a plate holding `placed`; null where it can. */
-  private refusal(placed: readonly Part[], part: Part): Refused | null {
+  private refusal(placed: readonly Piece[], piece: Piece): Refused | null {
+    if (isChain(piece))
+      // a level with no chain has none left, whatever wheels there are for one
+      return chainsOf(placed).length < this.level.chains ? fits(this.level, placed, piece) : 'none left';
+    const part = piece;
     // what comes from outside the types: a tier or a size there is no such thing as
     const { tier, size }: { tier: number; size: number } = part;
     if (tier !== 0 && tier !== 1) return 'no hole';
@@ -381,20 +488,20 @@ export class Game {
     const why = fits(this.level, placed, part);
     if (why) return why;
     const { tray } = this.level;
-    const held = placed.filter((p) => tray.kind === 'budget' || p.size === part.size).length;
+    const held = wheelsOf(placed).filter((p) => tray.kind === 'budget' || p.size === part.size).length;
     const most = tray.kind === 'budget' ? tray.cap : tray.sizes.filter((s) => s === part.size).length;
     return held < most ? null : 'none left';
   }
 
   /** A change that can be undone, to the plate as it was: which, with a wheel in the hand, is not as it is. */
-  private commit(next: readonly Part[], was = this.placed, wasSolved = this.solved) {
+  private commit(next: readonly Piece[], was = this.placed, wasSolved = this.solved) {
     this.history.push(was);
     if (this.history.length > UNDO_LIMIT) this.history.shift();
     this.change(next, wasSolved);
   }
 
   /** The plate becomes `next`: everything that follows from it is worked out, saved and told. */
-  private change(next: readonly Part[], wasSolved = this.solved) {
+  private change(next: readonly Piece[], wasSolved = this.solved) {
     const was = this.placed,
       wasLocked = this.locked;
     this.apply(next);
@@ -414,16 +521,21 @@ export class Game {
     if (!this.locked && wasLocked) this.events.freed?.();
   }
 
-  /** The plate set, and everything that follows from it; the save is not touched. */
-  private table(next: readonly Part[]) {
+  private lay(next: readonly Piece[]) {
     this.placed = next;
+    this.spent = wheelsOf(next).length;
+  }
+
+  /** The plate set, and everything that follows from it; the save is not touched. */
+  private table(next: readonly Piece[]) {
+    this.lay(next);
     this.motion.set(next);
     this.locked = this.motion.locked;
     this.solved = solved(this.level, next);
   }
 
   /** The plate set and the save's copy of it, in memory. */
-  private apply(next: readonly Part[]) {
+  private apply(next: readonly Piece[]) {
     this.table(next);
     const { save } = this.progress;
     save.at = this.level.id;
@@ -442,11 +554,11 @@ export class Game {
 
   /** The plate as the save left it, part by part through the rules: what no longer goes on is left out. */
   private restore() {
-    const plate: Part[] = [];
-    const plates: Partial<Record<string, SavedPart[]>> = this.progress.save.plates;
-    for (const [hole, tier, size] of plates[this.level.id] ?? []) {
-      const part = { hole, tier, size };
-      if (!this.refusal(plate, part)) plate.push(part);
+    const plate: Piece[] = [];
+    const plates: Partial<Record<string, SavedPiece[]>> = this.progress.save.plates;
+    for (const saved of plates[this.level.id] ?? []) {
+      const piece = fromSaved(saved);
+      if (!this.refusal(plate, piece)) plate.push(piece);
     }
     this.apply(plate);
     if (this.solved) this.record();

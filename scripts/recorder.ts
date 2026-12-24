@@ -41,13 +41,14 @@ export class Lines {
 
 /** What is in the hand, and where the last thing done left the plate. */
 function hand(game: GameApi) {
-  const { held, over, armed, said, peek } = game.hand();
-  return { held: held && [held.size, held.tier], over, armed, said, peek: peek?.hole ?? null };
+  const { held, heldChain, over, armed, said, peek } = game.hand();
+  const chain = heldChain && { on: heldChain.on };
+  return { held: held && [held.size, held.tier], chain, over, armed, said, peek: peek?.hole ?? null };
 }
 function plate(game: GameApi) {
-  const { level, placed, locked, solved } = game.state();
+  const { level, placed, chain, locked, solved } = game.state();
   const line = document.querySelector('#line')?.textContent;
-  return { level, placed: placed.map((p) => [p.hole, p.tier, p.size]), locked, solved, line };
+  return { level, placed: placed.map((p) => [p.hole, p.tier, p.size]), chain, locked, solved, line };
 }
 
 const under = (e: Event, what: string) => (e.target instanceof Element ? e.target.closest(what) : null);

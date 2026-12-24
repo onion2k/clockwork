@@ -7,6 +7,7 @@
  */
 import type { GameGroup } from 'artshape-render/game/renderer';
 import type { Mesh } from 'artshape-render/mesh/types';
+import { layLinks, MOST_LINKS, type Loop } from './chain';
 import * as shape from './cogs';
 import { FINISH, type Finish } from './finishes';
 import type { Level, Point, Size } from './level';
@@ -20,25 +21,41 @@ export interface DrawnWheel extends Part {
   readonly angle: number;
 }
 
+/** A chain round two wheels: their holes and sizes, and how far round the first of them is. */
+export interface DrawnChain {
+  readonly tier: Tier;
+  readonly from: number;
+  readonly to: number;
+  readonly sizeFrom: Size;
+  readonly sizeTo: Size;
+  readonly angle: number;
+}
+
 /** Everything that changes from frame to frame, as the scene is told it. */
 export interface Picture {
   readonly level: Level;
   /** The wheels on the plate, the spring's left out. */
   readonly wheels: readonly DrawnWheel[];
+  /** The chain on the plate, if there is one. */
+  readonly chain: DrawnChain | null;
   readonly spring: number;
   /** Each dial's hand, and the frame that goes round at the speed the hand should. */
   readonly dials: readonly { readonly hole: number; readonly hand: number; readonly frame: number }[];
   /** The wheel in the hand: where its middle is on the plate, and the tier it would go to if let go. */
   readonly held: { readonly size: Size; readonly x: number; readonly y: number; readonly tier: Tier } | null;
-  /** The holes the wheel in the hand would go in. */
+  /** The chain in the hand: where it is on the plate, and the two wheels it would go round if let go. */
+  readonly heldChain: { readonly x: number; readonly y: number; readonly on: DrawnChain | null } | null;
+  /** The holes what is in the hand would go in. */
   readonly rings: readonly number[];
   readonly hint: Part | null;
-  /** The size in the tray that has been tapped, and so stands up out of it. */
-  readonly armed: Size | null;
+  readonly hintChain: DrawnChain | null;
+  /** What in the tray has been tapped, and so stands up out of it. */
+  readonly armed: Size | 'chain' | null;
   /** A stack being looked into, and how far its upper wheel has been lifted aside, 0 to 1. */
   readonly peek: { readonly hole: number; readonly amount: number } | null;
   /** How many of each size are left in the tray, 1 to 4; and how many wheels are on the plate. */
   readonly left: readonly number[];
+  readonly chainLeft: boolean;
   readonly used: number;
   /** How far a locked train is off where it stopped, as an angle of the spring's. */
   readonly shake: number;
@@ -54,6 +71,13 @@ const BED_Z = -4.4;
 /** How much bigger the wheel that has been tapped in the tray is drawn, and how much nearer the eye. */
 const ARMED_SCALE = 1.2,
   ARMED_NEAR = 6;
+
+/**
+ * The chain as it lies in the tray, and in a hand that is over no wheels: a short loop, so that its links can be drawn
+ * large enough to be seen for links.
+ */
+const SLACK: Loop = { a: [-1.5, 0], sizeA: 1, b: [1.5, 0], sizeB: 1, angle: 0.1 };
+const SLACK_HELD = 1;
 
 /** Placements of one mesh in one finish, and how many of them are live. */
 export class Pool {
@@ -92,6 +116,11 @@ export class PlateScene {
   private readonly studs = new Pool(shape.stud(), FINISH.brass, MOST_CUPS);
   private readonly rings = new Pool(shape.ring(), FINISH.lit, MOST_HOLES);
   private readonly dialRings = new Pool(shape.dialRing(), FINISH.lit, MOST_DIALS);
+  // there is one chain at the most, and one hint
+  private readonly innerLinks = new Pool(shape.innerLink(), FINISH.copper, MOST_LINKS / 2);
+  private readonly outerLinks = new Pool(shape.outerLink(), FINISH.copper, MOST_LINKS / 2);
+  private readonly pins = new Pool(shape.pins(), FINISH.gold, MOST_LINKS / 2);
+  private readonly linkLines = new Pool(shape.linkLine(), FINISH.faint, MOST_LINKS);
   /** What moves, in the order the renderer is given it. */
   readonly pools: readonly Pool[] = [
     ...this.brass,
@@ -106,7 +135,30 @@ export class PlateScene {
     this.studs,
     this.rings,
     this.dialRings,
+    this.innerLinks,
+    this.outerLinks,
+    this.pins,
+    this.linkLines,
   ];
+
+  // where the links being laid go: written before each loop, since nothing is made in a frame, a function included
+  private readonly laying = { x: 0, y: 0, z: 0, scale: 1, top: 0, ex: 0, ey: 0, ez: 1, lines: false };
+  private readonly link = (lx: number, ly: number, along: number, inner: boolean) => {
+    const { x, y, z, scale, top, ex, ey, ez, lines } = this.laying;
+    // as `inFront` has it, for a loop that is to be seen over everything
+    const k = (top - z) / (ez - z),
+      px = x + lx * scale,
+      py = y + ly * scale;
+    const sx = px + (ex - px) * k,
+      sy = py + (ey - py) * k,
+      size = scale * (1 - k);
+    if (lines) this.linkLines.add(sx, sy, top, along, size);
+    else if (inner) this.innerLinks.add(sx, sy, top, along, size);
+    else {
+      this.outerLinks.add(sx, sy, top, along, size);
+      this.pins.add(sx, sy, top, along, size);
+    }
+  };
 
   private tray: TrayPlan | null = null;
   private trayOf: Level | null = null;
@@ -196,6 +248,15 @@ export class PlateScene {
       } else (w.tier ? this.steel : this.brass)[w.size - 1].add(x, y, TIER_Z[w.tier], angle);
     }
 
+    const { chain, heldChain, hintChain, shake } = picture;
+    // with its wheel lifted aside to be looked under, a chain is a line as the wheel is
+    const aside =
+      !!chain && !!peek && peek.amount > 0 && chain.tier === 1 && [chain.from, chain.to].includes(peek.hole);
+    if (chain) this.chain(level, chain, eye, shake, aside);
+    if (hintChain) this.chain(level, hintChain, eye, 0, true, TOP_Z);
+    if (heldChain?.on) this.chain(level, heldChain.on, eye, shake, false, HELD_Z);
+    else if (heldChain) this.slack(heldChain.x, heldChain.y, HELD_Z, SLACK_HELD);
+
     for (const d of picture.dials) {
       const [x, y] = holeAt(level, d.hole);
       this.frames.add(x, y, DIAL_Z + 0.95, d.frame);
@@ -218,18 +279,27 @@ export class PlateScene {
           scale,
         );
       }
+    if (tray.chain && picture.chainLeft) {
+      const { x, y, scale } = tray.chain;
+      const up = picture.armed === 'chain';
+      this.slack(x, y, BED_Z + THICK * scale * 0.5 + (up ? ARMED_NEAR : 0), scale * (up ? ARMED_SCALE : 1));
+    }
     if (tray.par) for (let i = 0; i < Math.min(picture.used, tray.cups.length); i++) this.stud(tray.cups[i]);
     else {
       const seen = [0, 0, 0, 0];
-      for (const cup of tray.cups) if (cup.size && seen[cup.size - 1]++ < picture.left[cup.size - 1]) this.stud(cup);
+      for (const cup of tray.cups) {
+        if (cup.size === 'chain' ? picture.chainLeft : cup.size && seen[cup.size - 1]++ < picture.left[cup.size - 1])
+          this.stud(cup);
+      }
     }
 
     for (const hole of picture.rings) {
       const [x, y] = holeAt(level, hole);
       // round the dial where there is one, since that is what is seen of the hole, and else round what stands in it
-      const dial = isDial(hole),
-        stood = wheels.some((w) => w.hole === hole);
-      const p = inFront(eye, x, y, dial ? DIAL_Z : stood ? TIER_Z[0] + THICK / 2 : 0, TOP_Z);
+      const dial = isDial(hole);
+      let top = dial ? DIAL_Z : 0;
+      if (!dial) for (const w of wheels) if (w.hole === hole) top = Math.max(top, TIER_Z[w.tier] + THICK / 2);
+      const p = inFront(eye, x, y, top, TOP_Z);
       (dial ? this.dialRings : this.rings).add(p.x, p.y, TOP_Z, 0, p.k);
     }
     if (hint) {
@@ -238,6 +308,45 @@ export class PlateScene {
       this.lines[hint.size - 1].add(p.x, p.y, TOP_Z, 0, p.k);
     }
     if (held) (held.tier ? this.steel : this.brass)[held.size - 1].add(held.x, held.y, HELD_Z);
+  }
+
+  /** A chain round its two wheels, at its own height or seen over everything, as itself or as a line. */
+  private chain(
+    level: Level,
+    chain: DrawnChain,
+    eye: Eye,
+    shake: number,
+    lines = false,
+    top: number = TIER_Z[chain.tier],
+  ) {
+    const { laying } = this;
+    laying.x = laying.y = 0;
+    laying.z = TIER_Z[chain.tier];
+    laying.top = top;
+    laying.scale = 1;
+    laying.lines = lines;
+    [laying.ex, laying.ey, laying.ez] = eye.position;
+    layLinks(
+      {
+        a: holeAt(level, chain.from),
+        sizeA: chain.sizeFrom,
+        b: holeAt(level, chain.to),
+        sizeB: chain.sizeTo,
+        angle: chain.angle + shake / chain.sizeFrom,
+      },
+      this.link,
+    );
+  }
+
+  /** The chain when it is round nothing. */
+  private slack(x: number, y: number, z: number, scale: number) {
+    const { laying } = this;
+    laying.x = x;
+    laying.y = y;
+    laying.z = laying.top = z;
+    laying.scale = scale;
+    laying.lines = false;
+    layLinks(SLACK, this.link);
   }
 
   private stud({ x, y }: { x: number; y: number }) {

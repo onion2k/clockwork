@@ -9,8 +9,10 @@
  * this way they cannot.
  */
 import type { Level } from './level';
+import { followChain } from './chain';
 import { follow, TEETH } from './phase';
-import { meshes, speeds, type Part, type Tier } from './train';
+import { chained, chainsOf, meshes, speeds, wheelsOf, type Chain, type Part, type Piece, type Tier } from './train';
+import { holeAt } from './view';
 
 /** How fast the spring turns, in radians a second: clockwise, which is down, angles being counter-clockwise. */
 export const SPRING_SPEED = -0.9;
@@ -139,9 +141,13 @@ export class Motion {
     return at < 0 ? 0 : (SHAKE / 2) * Math.sin((at / TWITCH) * TURN);
   }
 
-  /** The plate is now `placed`: every wheel is put into the teeth of those it meshes with, and turns if they do. */
-  set(placed: readonly Part[]): void {
-    const turning = speeds(this.level, placed);
+  /**
+   * The plate is now `pieces`: every wheel is put into the teeth of those it meshes with, and of the chain it is on,
+   * and turns if they do.
+   */
+  set(pieces: readonly Piece[]): void {
+    const turning = speeds(this.level, pieces);
+    const placed = wheelsOf(pieces);
     this.locked = turning === 'locked';
     if (!this.locked) this.lockedFor = 0;
 
@@ -165,7 +171,7 @@ export class Motion {
         this.inTrain[k] = false;
       }
 
-    this.align(placed, fresh);
+    this.align(placed, chainsOf(pieces), fresh);
     if (turning !== 'locked')
       for (const { hole, tier } of placed) {
         const speed = turning[hole];
@@ -223,11 +229,12 @@ export class Motion {
    * anything turns it, since two that stood in each other would be seen to.
    *
    * It is a walk outward from the spring, from each wheel to the ones it
-   * meshes with, and each is turned to the tooth nearest where it stands,
-   * which for one already there is no turn at all. Where nothing more meshes
-   * the walk begins again from a wheel that keeps its angle. What was turning
-   * is always taken before what was not, and what was on the plate before
-   * what has just gone on, so that it is the newcomer that gives.
+   * meshes with or is chained to, and each is turned to the tooth nearest
+   * where it stands, which for one already there is no turn at all. Where
+   * nothing more is joined the walk begins again from a wheel that keeps its
+   * angle. What was turning is always taken before what was not, and what was
+   * on the plate before what has just gone on, so that it is the newcomer
+   * that gives.
    *
    * Two cannot be met by that. A wheel that closes a ring through two stacks
    * can mesh two wheels whose teeth it cannot both meet, and the one it
@@ -237,7 +244,7 @@ export class Motion {
    * A ring of an odd number that nothing turns is a third thing: it meets one
    * way and no other, so the whole group is then turned to that.
    */
-  private align(placed: readonly Part[], fresh: ReadonlySet<number>): void {
+  private align(placed: readonly Part[], chains: readonly Chain[], fresh: ReadonlySet<number>): void {
     const rank = ({ hole, tier }: Part) => {
       const k = keyOf(hole, tier);
       return this.inTrain[k] ? 0 : fresh.has(k) ? 2 : 1;
@@ -247,7 +254,7 @@ export class Motion {
     // where in the settled the group being walked begins
     let begun = 0;
     // the settled are in the order they were reached, so the first that meshes is the one nearest the spring
-    const driverOf = (part: Part) => settled.find((d) => meshes(this.level, d, part));
+    const driverOf = (part: Part) => settled.find((d) => meshes(this.level, d, part) || chained(chains, d, part));
     while (rest.length) {
       const reached = rest.findIndex(driverOf);
       const [part] = rest.splice(Math.max(reached, 0), 1);
@@ -292,9 +299,13 @@ export class Motion {
     return part.hole === SPRING.hole ? this.spring : this.angle(part.hole, part.tier);
   }
 
-  /** The least turn that puts `driven`'s teeth in `driver`'s gaps: never more than half a tooth. */
+  /** The least turn that puts `driven`'s teeth in `driver`'s gaps, or on its chain: never more than half a tooth. */
   private turnInto(driver: Part, driven: Part): number {
-    const to = follow(this.level, driver, this.angleOf(driver), driven);
+    const { level } = this;
+    const at = this.angleOf(driver);
+    const to = meshes(level, driver, driven)
+      ? follow(level, driver, at, driven)
+      : followChain(holeAt(level, driver.hole), driver.size, at, holeAt(level, driven.hole), driven.size);
     return wrap(to - this.angleOf(driven), TURN / (TEETH * driven.size));
   }
 }

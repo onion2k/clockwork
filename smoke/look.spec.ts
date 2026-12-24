@@ -91,6 +91,37 @@ test.describe('on a phone', () => {
     expect(problems).toEqual([]);
   });
 
+  test('a chain round two wheels of an upper tier, turning', async ({ page }) => {
+    const problems = watch(page);
+    await scene(page, 'round-the-dial');
+    await expect(page.locator('#view')).toHaveScreenshot('chain-phone.png', TOLERANCE);
+    expect(problems).toEqual([]);
+  });
+
+  test('a chain in the hand, round the two wheels it would go on', async ({ page }) => {
+    const problems = watch(page);
+    await scene(page, 'down-and-back');
+    const { from, to } = await page.evaluate(() => {
+      const g = window.game!;
+      g.unchain();
+      g.step(1);
+      return { from: g.inTray('chain')!, to: g.where({ tier: 1, from: 1, to: 3 })! };
+    });
+    const touch = await page.context().newCDPSession(page);
+    for (const [type, at] of [
+      ['touchStart', from],
+      ['touchMove', to],
+    ] as const)
+      await touch.send('Input.dispatchTouchEvent', { type, touchPoints: [at] });
+    const hand = await page.evaluate(() => {
+      window.game!.step(1);
+      return window.game!.hand();
+    });
+    expect(hand.heldChain?.on).toEqual({ tier: 1, from: 1, to: 3 });
+    await expect(page.locator('#view')).toHaveScreenshot('held-chain-phone.png', TOLERANCE);
+    expect(problems).toEqual([]);
+  });
+
   test('a wheel in the hand over the plate, and the holes it would go in', async ({ page }) => {
     const problems = watch(page);
     await start(page, { paused: true });

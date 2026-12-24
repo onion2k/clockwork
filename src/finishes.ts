@@ -41,6 +41,8 @@ const spun = (slope: number, cavity: number): GroupSurface => ({
 export const FINISH = {
   brass: { albedo: [0.86, 0.52, 0.17], roughness: 0.3, surface: spun(0.42, 0.35) },
   steel: { albedo: [0.66, 0.7, 0.76], roughness: 0.27, surface: spun(0.28, 0.25) },
+  /** A chain: copper, so that it is told from the wheels of either tier, and seen in the shadow of one. */
+  copper: { albedo: [0.72, 0.24, 0.1], roughness: 0.26, surface: { metal: 1 } },
   axle: { albedo: [0.66, 0.7, 0.76], roughness: 0.16, surface: { metal: 1 } },
   gold: { albedo: GOLD_COLOUR, roughness: 0.24, surface: { metal: 1 } },
   plate: {

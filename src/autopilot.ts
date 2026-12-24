@@ -14,7 +14,7 @@
 import type { Game } from './game';
 import type { Size } from './level';
 import type { Random } from './random';
-import { fits, type Part, type Tier } from './train';
+import { fits, same, type Part, type Piece, type Tier } from './train';
 
 /** Between one thing done and the next, in seconds; and how long a solved train is watched. */
 const EACH = 0.5,
@@ -75,7 +75,7 @@ export class Autopilot {
   }
 
   /** Every wheel that could go on now and is not in the answer. */
-  private wrongParts(answer: readonly Part[]): Part[] {
+  private wrongParts(answer: readonly Piece[]): Part[] {
     const { game } = this;
     const out: Part[] = [];
     for (let hole = 1; hole < game.level.holes.length; hole++)
@@ -83,7 +83,7 @@ export class Autopilot {
         for (const size of [1, 2, 3, 4] as Size[]) {
           const part = { hole, tier, size };
           if (game.left(size) <= 0 || fits(game.level, game.placed, part)) continue;
-          if (!answer.some((a) => a.hole === hole && a.tier === tier && a.size === size)) out.push(part);
+          if (!answer.some((a) => same(a, part))) out.push(part);
         }
     return out;
   }

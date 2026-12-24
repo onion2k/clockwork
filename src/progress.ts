@@ -7,17 +7,29 @@
  * that is not one of its own, is left alone.
  */
 import type { Size } from './level';
-import type { Tier } from './train';
+import { isChain, type Piece, type Tier } from './train';
 
 /** A wheel on a plate: its hole, its tier and its size. */
 export type SavedPart = [hole: number, tier: Tier, size: Size];
+/** A chain on one: its tier and its two holes. */
+export type SavedChain = ['chain', tier: Tier, from: number, to: number];
+export type SavedPiece = SavedPart | SavedChain;
+
+export const asSaved = (piece: Piece): SavedPiece =>
+  isChain(piece) ? ['chain', piece.tier, piece.from, piece.to] : [piece.hole, piece.tier, piece.size];
+
+export function fromSaved(saved: SavedPiece): Piece {
+  if (saved[0] === 'chain') return { tier: saved[1], from: saved[2], to: saved[3] };
+  const [hole, tier, size] = saved;
+  return { hole, tier, size };
+}
 
 export interface Save {
   /** The level that is open. */
   at: string;
   /** The fewest wheels each level has been solved with. */
   solved: Record<string, number>;
-  plates: Record<string, SavedPart[]>;
+  plates: Record<string, SavedPiece[]>;
   /** Whether the player has turned the sound off. */
   muted: boolean;
   /** The master volume, from 0 to 1. */
@@ -73,10 +85,16 @@ const fields = (raw: unknown): [string, unknown][] =>
 
 const whole = (raw: unknown): raw is number => Number.isInteger(raw);
 
-function savedPart(raw: unknown): raw is SavedPart {
-  if (!Array.isArray(raw) || raw.length !== 3) return false;
+const isTier = (raw: unknown): raw is Tier => raw === 0 || raw === 1;
+
+function savedPiece(raw: unknown): raw is SavedPiece {
+  if (!Array.isArray(raw)) return false;
+  if (raw[0] === 'chain') {
+    const [, tier, from, to] = raw as unknown[];
+    return raw.length === 4 && isTier(tier) && whole(from) && from >= 0 && whole(to) && to >= 0;
+  }
   const [hole, tier, size] = raw as unknown[];
-  return whole(hole) && hole >= 0 && (tier === 0 || tier === 1) && whole(size) && size >= 1 && size <= 4;
+  return raw.length === 3 && whole(hole) && hole >= 0 && isTier(tier) && whole(size) && size >= 1 && size <= 4;
 }
 
 function read(raw: unknown): Save {
@@ -88,7 +106,7 @@ function read(raw: unknown): Save {
   );
   save.plates = Object.fromEntries(
     fields(from.plates)
-      .map(([id, plate]): [string, SavedPart[]] => [id, Array.isArray(plate) ? plate.filter(savedPart) : []])
+      .map(([id, plate]): [string, SavedPiece[]] => [id, Array.isArray(plate) ? plate.filter(savedPiece) : []])
       .filter(([, plate]) => plate.length > 0),
   );
   if (typeof from.muted === 'boolean') save.muted = from.muted;

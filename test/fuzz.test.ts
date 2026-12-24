@@ -4,7 +4,7 @@ import { fuzz } from '../scripts/fuzzer';
 
 describe('the fuzzer', () => {
   it('plays a seed through without breaking a rule, and does everything a player can', () => {
-    const r = fuzz(4, 20_000);
+    const r = fuzz(2, 40_000);
     expect(r.failure, JSON.stringify(r.failure)).toBe(null);
     for (const action of [
       'open',
@@ -17,6 +17,10 @@ describe('the fuzzer', () => {
       'restart',
       'hint',
       'hint by hand',
+      'chain',
+      'move chain',
+      'unchain',
+      'chain hint by hand',
       'reload',
       'follow',
     ])
@@ -27,6 +31,8 @@ describe('the fuzzer', () => {
     for (const action of ['press', 'drag', 'hold', 'letgo', 'second', 'offscreen', 'cancel', 'reload mid-drag'])
       expect(r.done[action], action).toBeGreaterThan(0);
     for (const came of ['taken', 'dropped', 'armed', 'peeked', 'put back', 'let go over a hole'])
+      expect(r.happened[came], came).toBeGreaterThan(0);
+    for (const came of ['chain taken', 'chain dropped', 'chain armed', 'let go round two wheels'])
       expect(r.happened[came], came).toBeGreaterThan(0);
   });
 

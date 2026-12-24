@@ -2,7 +2,7 @@
 import { Game, type Content, type GameEvents } from '../src/game';
 import { readLevel, type Level } from '../src/level';
 import { Progress, memoryStore } from '../src/progress';
-import type { Part, Tier } from '../src/train';
+import type { Chain, Part, Tier } from '../src/train';
 import type { Size } from '../src/level';
 
 export const DT = 1 / 60;
@@ -40,3 +40,5 @@ export function small(n: number, d: number, extra: [number, number][] = [], id =
     tray: { kind: 'budget', par: 4, cap: 8 },
   });
 }
+
+export const chain = (from: number, to: number, tier: Tier = 0): Chain => ({ tier, from, to });

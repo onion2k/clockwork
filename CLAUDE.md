@@ -6,7 +6,7 @@ right speed, the right way round. TypeScript, Vite, and WebGPU through
 from [artshape-sound](https://github.com/onion2k/artshape-sound). The README
 says what the game is; this file says how it is made. The house rules in
 `~/.claude/CLAUDE.md` apply too. `plans/clockwork.md` is what is being built,
-part by part.
+part by part, and `plans/chains.md` what came after.
 
 ## The factory
 
@@ -87,9 +87,9 @@ it.
   through `GameEvents`, and knows nothing of the renderer or the page.
 - `src/drag.ts` is the hands: what a pointer does to the game, and what the
   picture shows of it. It knows nothing of the page.
-  A wheel drawn over a hole goes in that hole when it is let go: what is seen
-  is what is done, wherever the pointer is and however it slips. The fuzzer
-  holds it.
+  A wheel drawn over a hole goes in that hole when it is let go, and a chain
+  round the two wheels it is drawn round: what is seen is what is done,
+  wherever the pointer is and however it slips. The fuzzer holds it.
 - `src/main.ts` wires it. It hands pointers to the hands, presses and keys to
   the game, the scene a picture and the page its words each frame, and turns
   events into sound. There is no game logic here.
@@ -100,14 +100,19 @@ it.
   Roman figures; every line it can give is made at load.
 - `src/level.ts` is what a level is, and the reader that refuses a bad one by
   name. `src/train.ts` is the rules of a gear train: what fits, what turns and
-  how fast, and whether that solves the level. Every rule about wheels is in
-  those two, and the solver and the game ask them. Speeds are exact fractions,
-  never floats.
+  how fast, and whether that solves the level. Every rule about wheels and
+  chains is in those two, and the solver and the game ask them. Speeds are
+  exact fractions, never floats. What is on a plate is a `Piece`, a wheel
+  (`Part`) or a `Chain` round the wheels in two holes of one tier; `wheelsOf`
+  and `chainsOf` tell them apart. What is spent, par, the cap and a record are
+  of wheels alone. A wheel that is taken off takes its chain (`without`).
 - `src/levels.ts` is the levels as data, `src/solve.ts` finds every answer
   to a level, and `src/hint.ts` the way from any plate to one. `npm run
 levels` works them through, and `-- --update` writes `src/answers.json`.
 - `src/motion.ts` is how far round everything is: the wheels in their teeth,
-  the dials' hands and frames, the shudder. `phase.ts` says where teeth stand.
+  the dials' hands and frames, the shudder. `phase.ts` says where teeth stand,
+  and `chain.ts` how a chain lies round two wheels, where each link is, and
+  where its teeth put the second of them.
 - The plate is drawn by `src/picture.ts`, handed a `Picture` of the game each
   frame. `cogs.ts` has the shapes, `finishes.ts` what they are made of,
   `lighting.ts` the lamps, and `teeth.ts` the outline of a wheel. `view.ts` is
@@ -176,7 +181,8 @@ What to copy the shape of, when building something new:
 - **Save compatibility.** A new save field needs a default in `progress.ts`
   and a save in the new shape in `test/saves/`; the corpus test fails until
   it is there. The save is `at` (the level open), `solved` (the fewest wheels,
-  by level), `plates` (`[hole, tier, size]`, by level), `muted` (false) and
+  by level), `plates` (by level, `[hole, tier, size]` for a wheel and
+  `['chain', tier, from, to]` for a chain, after its wheels), `muted` (false) and
   `volume` (1, from 0 to 1). What is the wrong shape takes its default, and a
   level the game does not know is left alone.
 - **Match the style.** Comments are full sentences in the house voice,
@@ -203,6 +209,10 @@ For anything new on the plate, check what it does:
 - **the other tier:** under a wheel, over one, and alone on its axle; read
   and reached when something covers it
 - **a locked train:** placed into one, lifted out of one, and what is said
+- **a chain:** round the spring's wheel; on either tier, and two wheels with
+  another two over them; its wheel lifted, moved, undone, put back and taken
+  by a hint; a wheel put where it is, or in the teeth of one it is on; two
+  lanes near each other under one finger; a level that has none
 - **a loop:** one through a 3-4-5, where the speeds agree and the teeth do
   not; a ring through two stacks, where one stacked wheel has to give
 - **the tray:** an exact one, a budget at par and at its cap, and one with
@@ -235,7 +245,9 @@ For anything new on the plate, check what it does:
 tests, so a call that is not there does not compile. A test sets a scene
 with `pause`, `open`, `place`, `lift`, `move`, `undo`, `restart` and `hint`,
 plays it with `step(frames)`, and reads it back with `state`, `levels`,
-`answers`, `events`, `invariants`, `save` and `where(hole)`. `mute` and `wake`
+`answers`, `events`, `invariants`, `save` and `where(hole)`, which gives the
+middle of a chain's lane as well. `unchain` and `moveChain` are the chain's own
+`lift` and `move`, and `onChain` a point of the run it is taken by. `mute` and `wake`
 (the first gesture) work the sound. `measureFrame` and `bootMs` are the perf
 gate's; `slow(ms)` tells the ladder of a slow frame, and `rung` says where it
 stands. `hand`, `inTray` and `extent` (the boxes the plate and tray fill on

@@ -4,7 +4,8 @@ import { Game, UNDO_LIMIT } from '../src/game';
 import { readLevel } from '../src/level';
 import { LEVELS } from '../src/levels';
 import { Progress, type Save, type SaveStore } from '../src/progress';
-import { DT, newGame, on, play, small } from './helpers';
+import { wheelsOf } from '../src/train';
+import { DT, chain, newGame, on, play, small } from './helpers';
 
 const level = (id: string) => LEVELS.find((l) => l.id === id)!;
 /** Everything of the game that a refusal has to leave alone. */
@@ -19,7 +20,7 @@ const whole = (g: Game, store: { json: string | null }, told: string[]) =>
     g.shown,
     g.motion.spring,
     g.motion.dials,
-    g.placed.map((p) => g.motion.angle(p.hole, p.tier)),
+    wheelsOf(g.placed).map((p) => g.motion.angle(p.hole, p.tier)),
     g.progress.save,
     store.json,
     told,
@@ -454,13 +455,14 @@ const everything = (g: Game, store: { json: string | null }) => {
     placed: g.placed.map((p) => ({ ...p })),
     held: g.held,
     left: [1, 2, 3, 4].map((s) => g.left(s as 1)),
+    chainLeft: g.left('chain'),
     locked: g.locked,
     solved: g.solved,
     undo: g.undoDepth,
     shown: g.shown,
     spring: near(g.motion.spring),
     shake: near(g.motion.shake),
-    angles: g.placed.map((p) => near(g.motion.angle(p.hole, p.tier))),
+    angles: wheelsOf(g.placed).map((p) => near(g.motion.angle(p.hole, p.tier))),
     hands: g.motion.dials.map((d) => near(d.hand)),
     readings: g.level.dials.map((_, i) => g.reading(i)),
     save: JSON.stringify(g.progress.save),
@@ -594,7 +596,7 @@ describe('a wheel in the hand, from the plate', () => {
     const depth = game.undoDepth;
     game.takeOff(2, 1);
     expect(game.drop(1)).toBe(null);
-    expect(game.placed.at(-1)!.hole).toBe(1);
+    expect(wheelsOf(game.placed).at(-1)!.hole).toBe(1);
     expect(game.undoDepth).toBe(depth + 1);
     expect(told.filter((t) => t.startsWith('placed'))).toHaveLength(1);
     game.undo();
@@ -608,7 +610,7 @@ describe('a wheel in the hand, from the plate', () => {
       const depth = game.undoDepth;
       game.takeOff(2, 1);
       expect(game.drop(hole)).toBe(hole === null ? null : 'the spring');
-      expect(game.placed).toEqual(before.filter((p) => !(p.hole === 2 && p.tier === 1)));
+      expect(game.placed).toEqual(wheelsOf(before).filter((p) => !(p.hole === 2 && p.tier === 1)));
       expect(game.undoDepth).toBe(depth + 1);
       expect((JSON.parse(store.json!) as Save).plates['four-holes']).toHaveLength(2);
       expect(told.filter((t) => t.startsWith('placed'))).toEqual([]);
@@ -982,5 +984,310 @@ describe('the marks in the list', () => {
     expect(marks[6]).toMatchObject({ solved: true, under: true });
     expect(marks[7]).toMatchObject({ solved: true, under: false });
     expect(newGame().game.marks()[6]).toMatchObject({ solved: false, under: false });
+  });
+});
+
+/** Upstairs with its answer on: the chain joins the upper wheels of holes 1 and 3. */
+const UPSTAIRS = [on(1, 1, 2), on(3, 0, 2), on(3, 1, 1), chain(1, 3, 1)];
+const upstairs = () => {
+  const made = newGame();
+  made.game.open('upstairs');
+  for (const p of UPSTAIRS) expect(made.game.place(p)).toBe(null);
+  return made;
+};
+
+describe('a chain', () => {
+  it('goes round two wheels, solves a level that wheels alone do not, and is not counted in what is spent', () => {
+    const { game, told } = newGame();
+    game.open('a-long-reach');
+    expect(game.left('chain')).toBe(1);
+    game.place(on(1, 0, 1));
+    expect(game.solved).toBe(false);
+    expect(game.place(chain(0, 1))).toBe(null);
+    expect(game.placed).toEqual([on(1, 0, 1), chain(0, 1)]);
+    expect([game.solved, game.spent, game.left('chain')]).toEqual([true, 1, 0]);
+    expect(told).toContain(`placed ${JSON.stringify(chain(0, 1))}`);
+    expect(told).toContain('solved a-long-reach 1 true');
+    expect(game.progress.save.solved['a-long-reach']).toBe(1);
+  });
+
+  it('is refused, and changes nothing at all, with why', () => {
+    const { game, store, told } = newGame();
+    game.open('two-ways-at-once');
+    const refused = (piece: Parameters<typeof game.place>[0], why: string) => {
+      const was = whole(game, store, told);
+      expect(game.place(piece)).toBe(why);
+      expect(told.pop()).toBe(`refused ${why}`);
+      expect(whole(game, store, told)).toBe(was);
+    };
+    refused(chain(1, 3, 1), 'no wheels');
+    refused(chain(3, 1, 1), 'no hole');
+    for (const p of [on(1, 1, 1), on(3, 1, 2), on(3, 0, 2)]) game.place(p);
+    refused(chain(0, 3), 'in the teeth');
+    game.place(chain(1, 3, 1));
+    refused(chain(1, 3, 1), 'none left');
+    refused(on(2, 1, 1), 'in the teeth');
+  });
+
+  it('is none left on a level that has none, whatever wheels there are for it', () => {
+    const { game } = newGame();
+    game.open('your-own-way');
+    for (const h of [1, 2, 3, 4]) game.place(on(h, 1, 1));
+    expect(game.left('chain')).toBe(0);
+    expect(game.lanes()).toEqual([]);
+    expect(game.place(chain(1, 2, 1))).toBe('none left');
+    expect(game.take('chain')).toBe('none left');
+  });
+
+  it('comes off with either wheel it is on, however that goes, and one undo puts both back', () => {
+    for (const go of [
+      (g: Game) => g.lift(1, 1),
+      (g: Game) => g.lift(3, 1),
+      (g: Game) => g.move({ hole: 1, tier: 1 }, { hole: 1, tier: 0 }),
+      (g: Game) => g.takeOff(3, 1) ?? g.drop(null),
+      (g: Game) => g.takeOff(1, 1) ?? g.drop(2),
+    ]) {
+      const { game } = upstairs();
+      const depth = game.undoDepth;
+      expect(go(game), String(go)).toBe(null);
+      expect(wheelsOf(game.placed), String(go)).toEqual(game.placed);
+      expect(game.left('chain')).toBe(1);
+      expect(game.undoDepth).toBe(depth + 1);
+      game.undo();
+      expect(game.placed, String(go)).toEqual(UPSTAIRS);
+    }
+  });
+
+  it('stays on when a wheel it is not on is lifted', () => {
+    const { game } = upstairs();
+    game.lift(3, 0);
+    expect(game.placed).toEqual([on(1, 1, 2), on(3, 1, 1), chain(1, 3, 1)]);
+  });
+
+  it('is taken off alone, and put round another two or on the other tier, each as one thing to undo', () => {
+    const { game, told } = upstairs();
+    const before = game.undoDepth;
+    expect(game.unchain()).toBe(null);
+    expect(game.placed).toEqual(UPSTAIRS.slice(0, 3));
+    expect(told).toContain(`lifted ${JSON.stringify(chain(1, 3, 1))}`);
+    expect(game.unchain()).toBe('nothing there');
+    expect(game.moveChain(chain(0, 1))).toBe('nothing there');
+    game.undo();
+    // a move that will not go leaves it where it is, and one to where it is does nothing
+    expect(game.moveChain(chain(0, 1))).toBe('no wheels');
+    expect(game.moveChain(chain(0, 3))).toBe('in the teeth');
+    expect(game.moveChain(chain(1, 3, 1))).toBe(null);
+    expect([game.placed, game.undoDepth]).toEqual([UPSTAIRS, before]);
+
+    game.restart();
+    for (const p of [on(1, 0, 2), on(1, 1, 2), chain(0, 1)]) expect(game.place(p)).toBe(null);
+    game.place(on(2, 1, 1));
+    const depth = game.undoDepth;
+    expect(game.lift(1, 1)).toBe(null);
+    expect(chainsIn(game)).toEqual([chain(0, 1)]);
+    expect(game.undoDepth).toBe(depth + 1);
+  });
+
+  it('says of every two wheels on a tier whether it would go round them, the lower of two alike first', () => {
+    const { game } = newGame();
+    game.open('two-ways-at-once');
+    expect(game.pairs()).toEqual([]);
+    for (const p of [on(3, 1, 2), on(1, 1, 1), on(3, 0, 2), on(1, 0, 1)]) expect(game.place(p)).toBe(null);
+    expect(game.pairs()).toEqual([chain(0, 1), chain(0, 3), chain(1, 3), chain(1, 3, 1)]);
+    expect(game.lanes()).toEqual(game.pairs().filter((c) => game.whyNot(c) === null));
+    expect(game.lanes()).toContainEqual(chain(1, 3, 1));
+    game.place(chain(1, 3, 1));
+    expect(game.lanes()).toEqual([]);
+  });
+
+  it('counts what an answer spends by its wheels', () => {
+    const { game } = newGame();
+    expect(['four-holes', 'a-long-reach', 'three-times', 'gone'].map((id) => game.fewest(id))).toEqual([
+      3,
+      1,
+      5,
+      undefined,
+    ]);
+  });
+});
+
+const chainsIn = (g: Game) => g.placed.filter((p) => 'from' in p);
+
+describe('the chain in the hand', () => {
+  it('counts as gone from the tray, and no wheel does, on a budget either', () => {
+    const { game } = upstairs();
+    game.unchain();
+    expect(game.take('chain')).toBe(null);
+    expect(game.held).toEqual({ size: 'chain', from: null });
+    expect(game.left('chain')).toBe(0);
+    expect(game.left(2)).toBe(0);
+    const level = readLevel({
+      id: 'free',
+      name: 'Free',
+      holes: [
+        [0, 0],
+        [0, 5],
+      ],
+      dials: [{ hole: 1, want: { n: 1, d: 1 } }],
+      middle: [0, 2],
+      tray: { kind: 'budget', par: 2, cap: 3 },
+      chains: 1,
+    });
+    const free = newGame(null, { levels: [level], answers: {} }).game;
+    free.take('chain');
+    expect([free.left('chain'), free.left(1)]).toEqual([0, 3]);
+    free.putBack();
+    free.take(1);
+    expect([free.left('chain'), free.left(1)]).toEqual([1, 2]);
+  });
+
+  it('goes round two wheels where it is dropped, as one thing to undo, and is then saved', () => {
+    const { game, store } = upstairs();
+    game.unchain();
+    const depth = game.undoDepth;
+    game.take('chain');
+    expect(game.drop(chain(1, 3, 1))).toBe(null);
+    expect(game.placed).toEqual(UPSTAIRS);
+    expect([game.held, game.undoDepth]).toEqual([null, depth + 1]);
+    expect((JSON.parse(store.json!) as Save).plates.upstairs.at(-1)).toEqual(['chain', 1, 1, 3]);
+  });
+
+  it('goes back to the tray from a hole, from two wheels that will not have it, and from nothing', () => {
+    const { game } = upstairs();
+    game.unchain();
+    const depth = game.undoDepth;
+    for (const [over, why] of [
+      [1, 'no wheels'],
+      [chain(0, 3), 'in the teeth'],
+      [null, null],
+    ] as const) {
+      game.take('chain');
+      expect(game.drop(over)).toBe(why);
+      expect([game.held, game.placed, game.undoDepth]).toEqual([null, UPSTAIRS.slice(0, 3), depth]);
+    }
+    // and a wheel does not go round two others
+    game.lift(1, 1);
+    game.take(2);
+    expect(game.drop(chain(1, 3, 1))).toBe('no hole');
+    expect(wheelsOf(game.placed)).toEqual([on(3, 0, 2), on(3, 1, 1)]);
+  });
+
+  it('is off the plate at once, with the save as it was, and put back is as though it had never been taken', () => {
+    for (const back of [(g: Game) => g.putBack(), (g: Game) => g.drop(chain(1, 3, 1))]) {
+      const { game, store, told } = upstairs();
+      play(game, 40);
+      const was = everything(game, store);
+      expect(game.takeChain()).toBe(null);
+      expect(game.held).toEqual({ size: 'chain', from: chain(1, 3, 1) });
+      expect([game.placed, game.solved, store.json]).toEqual([UPSTAIRS.slice(0, 3), false, was.stored]);
+      expect(told.at(-1)).toBe(`lifted ${JSON.stringify(chain(1, 3, 1))}`);
+      game.step(DT);
+      back(game);
+      expect(told.at(-1)).toBe(`placed ${JSON.stringify(chain(1, 3, 1))}`);
+      const now = everything(game, store);
+      expect(now.placed).toEqual(was.placed);
+      expect([now.solved, now.undo, now.stored, now.chainLeft]).toEqual([true, was.undo, was.stored, 0]);
+    }
+  });
+
+  it('is a lift where it is let go of over nothing, and refused where there is none to take', () => {
+    const { game } = upstairs();
+    const depth = game.undoDepth;
+    game.takeChain();
+    expect(game.drop(null)).toBe(null);
+    expect([game.placed, game.undoDepth]).toEqual([UPSTAIRS.slice(0, 3), depth + 1]);
+    expect(game.takeChain()).toBe('nothing there');
+    expect(game.held).toBe(null);
+  });
+
+  it('goes back on with the wheel it came off with, when that is put back', () => {
+    const { game, store } = upstairs();
+    const was = everything(game, store);
+    game.takeOff(1, 1);
+    expect([game.held, game.left('chain')]).toEqual([{ size: 2, from: { hole: 1, tier: 1 } }, 1]);
+    expect(game.drop(1)).toBe(null);
+    expect(everything(game, store)).toEqual(was);
+  });
+});
+
+describe('the chain, with something already in the hand', () => {
+  const full = () => {
+    const made = newGame();
+    made.game.open('upstairs');
+    for (const p of UPSTAIRS) expect(made.game.place(p)).toBe(null);
+    return made.game;
+  };
+
+  it('is taken up once a wheel in the hand has gone back', () => {
+    const game = full();
+    game.takeOff(3, 0);
+    expect(game.takeChain()).toBe(null);
+    expect(game.held).toEqual({ size: 'chain', from: chain(1, 3, 1) });
+    expect(game.placed).toEqual(UPSTAIRS.slice(0, 3));
+  });
+
+  it('is taken off, or moved, from where it was though it is the chain that is in the hand', () => {
+    const off = full();
+    off.takeChain();
+    expect(off.unchain()).toBe(null);
+    expect([off.held, off.placed]).toEqual([null, UPSTAIRS.slice(0, 3)]);
+    const moved = full();
+    moved.takeChain();
+    expect(moved.moveChain(chain(1, 3, 1))).toBe(null);
+    expect([moved.held, moved.placed]).toEqual([null, UPSTAIRS]);
+  });
+});
+
+describe('a chain in the save', () => {
+  const plate = (pieces: unknown[]) => newGame(JSON.stringify({ at: 'upstairs', plates: { upstairs: pieces } })).game;
+
+  it('comes back round its wheels', () => {
+    const { store } = upstairs();
+    const { game } = newGame(store.json);
+    expect([game.placed, game.solved]).toEqual([UPSTAIRS, true]);
+  });
+
+  it('is left out where its wheels are not there or it does not go, and the wheels are kept', () => {
+    expect(
+      plate([
+        [1, 1, 2],
+        ['chain', 1, 1, 3],
+      ]).placed,
+    ).toEqual([on(1, 1, 2)]);
+    expect(
+      plate([
+        ['chain', 1, 1, 3],
+        [1, 1, 2],
+        [3, 1, 1],
+      ]).placed,
+    ).toEqual([on(1, 1, 2), on(3, 1, 1)]);
+    expect(
+      plate([
+        [1, 1, 2],
+        [3, 1, 1],
+        ['chain', 1, 3, 1],
+      ]).placed,
+    ).toEqual([on(1, 1, 2), on(3, 1, 1)]);
+    expect(
+      plate([
+        [1, 1, 2],
+        [3, 1, 1],
+        ['chain', 1, 1, 3],
+        ['chain', 1, 1, 3],
+      ]).placed,
+    ).toEqual([on(1, 1, 2), on(3, 1, 1), chain(1, 3, 1)]);
+  });
+});
+
+describe('a hint with a chain', () => {
+  it('shows the chain last, and takes a wheel to its own hole as it always did', () => {
+    const { game } = newGame();
+    game.open('a-long-reach');
+    expect(game.hint()).toEqual({ do: 'add', part: on(1, 0, 1) });
+    expect(game.hint()).toEqual({ do: 'add', part: chain(0, 1) });
+    // the hint is for the chain, and a wheel is still a wheel
+    expect(game.landing(1, 1)).toBe(0);
+    game.place(on(1, 0, 1));
+    expect(game.hint()).toEqual({ do: 'add', part: chain(0, 1) });
   });
 });

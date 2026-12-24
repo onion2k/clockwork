@@ -4,12 +4,14 @@
  * thing under test is what comes after; what is read back is.
  */
 import { expect, test, type Page } from '@playwright/test';
-import type { Size } from '../src/level';
-import type { Part } from '../src/train';
+import type { Kind } from '../src/game';
+import type { Chain, Part } from '../src/train';
 import { fingers, start, watch, type At } from './game';
 
-const where = async (page: Page, hole: number) => (await page.evaluate((h) => window.game!.where(h), hole))!;
-const inTray = async (page: Page, size: Size) => (await page.evaluate((s) => window.game!.inTray(s), size))!;
+const where = async (page: Page, target: number | Chain) =>
+  (await page.evaluate((t) => window.game!.where(t), target))!;
+const onChain = async (page: Page) => (await page.evaluate(() => window.game!.onChain()))!;
+const inTray = async (page: Page, size: Kind) => (await page.evaluate((s) => window.game!.inTray(s), size))!;
 const state = (page: Page) => page.evaluate(() => window.game!.state());
 const hand = (page: Page) => page.evaluate(() => window.game!.hand());
 const step = (page: Page, frames: number) => page.evaluate((n) => window.game!.step(n), frames);
@@ -18,13 +20,13 @@ async function sound(page: Page) {
   expect(await page.evaluate(() => window.game!.invariants())).toEqual([]);
 }
 
-/** A level opened with its plate clear, and its first answer, lower wheels first. */
+/** A level opened with its plate clear, and the wheels of its first answer, lower ones first. */
 async function open(page: Page, id: string): Promise<Part[]> {
   const answer = await page.evaluate((level) => {
     const g = window.game!;
     g.open(level);
     g.restart();
-    return g.answers()[0];
+    return g.answers()[0].filter((p) => 'size' in p);
   }, id);
   return answer.sort((a, b) => a.tier - b.tier || b.hole - a.hole);
 }
@@ -62,6 +64,58 @@ test.describe('by touch', () => {
     }
     expect(sorted((await state(page)).placed)).toEqual(sorted(answer));
     expect((await state(page)).solved).toBe(true);
+    expect(problems).toEqual([]);
+  });
+
+  test('a level with a chain is solved by hand', async ({ page }) => {
+    const problems = watch(page);
+    await start(page, { paused: true });
+    const touch = await fingers(page);
+    for (const part of await open(page, 'upstairs'))
+      await touch.drag(await inTray(page, part.size), await where(page, part.hole));
+    expect((await state(page)).solved).toBe(false);
+    // the wheel on the dial has nothing to mesh with, and so landed below: a tap takes it up to the chain's tier
+    await touch.tap(await where(page, 1));
+    const chain = { tier: 1, from: 1, to: 3 } as const;
+    await touch.drag(await inTray(page, 'chain'), await where(page, chain));
+    await step(page, 2);
+    await sound(page);
+    const now = await state(page);
+    expect([now.solved, now.chain, now.chainLeft]).toEqual([true, chain, 0]);
+    expect(problems).toEqual([]);
+  });
+
+  test('a chain is put on by taps, dragged off by its run, undone, and comes off with a wheel', async ({ page }) => {
+    const problems = watch(page);
+    await start(page, { paused: true });
+    const touch = await fingers(page);
+    const chain = { tier: 1, from: 1, to: 3 } as const;
+    for (const part of await open(page, 'upstairs')) await page.evaluate((p) => window.game!.place(p), part);
+    await touch.tap(await inTray(page, 'chain'));
+    expect((await hand(page)).armed).toBe('chain');
+    expect((await hand(page)).rings.sort()).toEqual([1, 3]);
+    await touch.tap(await where(page, 3));
+    expect((await state(page)).chain).toEqual(chain);
+    // off by its run, and seen loose on the way
+    const [run, tray] = [await onChain(page), await inTray(page, 'chain')];
+    await touch.send('touchStart', run);
+    await touch.send('touchMove', { x: (run.x + tray.x) / 2, y: (run.y + tray.y) / 2 });
+    await touch.send('touchMove', tray);
+    // the browser hands a move on with its next frame
+    await expect.poll(async () => (await hand(page)).heldChain).toMatchObject({ on: null });
+    await touch.send('touchEnd');
+    expect((await state(page)).chain).toBe(null);
+    expect((await state(page)).chainLeft).toBe(1);
+    await page.evaluate(() => window.game!.undo());
+    expect((await state(page)).chain).toEqual(chain);
+    // a wheel it is on takes it along, and one undo brings both
+    await touch.drag(await where(page, 1), await inTray(page, 2));
+    expect((await state(page)).chain).toBe(null);
+    expect((await state(page)).placed).toHaveLength(2);
+    await page.evaluate(() => window.game!.undo());
+    expect((await state(page)).chain).toEqual(chain);
+    expect((await state(page)).solved).toBe(true);
+    await sound(page);
     expect(problems).toEqual([]);
   });
 
@@ -150,7 +204,8 @@ test.describe('by touch', () => {
       const sizes = await page.evaluate(() =>
         ([1, 2, 3, 4] as const).filter((s) => window.game!.state().left[s - 1] > 0),
       );
-      for (const size of sizes)
+      const chains = (await state(page)).chainLeft;
+      for (const size of [...sizes, ...(chains ? (['chain'] as const) : [])])
         for (const at of round(await inTray(page, size))) {
           await touch.tap(at);
           expect((await hand(page)).armed, `${id}: the cell of size ${size}`).toBe(size);
@@ -238,6 +293,26 @@ test.describe('by mouse', () => {
     await page.mouse.move(at.x + 100, at.y, { steps: 4 });
     expect((await hand(page)).held).toBe(null);
     await page.mouse.up({ button: 'right' });
+    expect(problems).toEqual([]);
+  });
+
+  test('a chain is dragged on, and to the tray by its run', async ({ page }) => {
+    const problems = watch(page);
+    await start(page, { paused: true });
+    for (const part of await open(page, 'a-long-reach')) await page.evaluate((p) => window.game!.place(p), part);
+    const drag = async (from: At, to: At) => {
+      await page.mouse.move(from.x, from.y);
+      await page.mouse.down();
+      await page.mouse.move(to.x, to.y, { steps: 4 });
+      await page.mouse.up();
+      await step(page, 2);
+      await sound(page);
+    };
+    await drag(await inTray(page, 'chain'), await where(page, { tier: 0, from: 0, to: 1 }));
+    expect((await state(page)).solved).toBe(true);
+    await drag(await onChain(page), await inTray(page, 'chain'));
+    expect((await state(page)).chain).toBe(null);
+    expect((await state(page)).chainLeft).toBe(1);
     expect(problems).toEqual([]);
   });
 });

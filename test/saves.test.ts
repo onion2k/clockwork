@@ -9,7 +9,8 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { checkInvariants } from '../src/invariants';
 import { KEY, Progress, browserStore, memoryStore, type Save } from '../src/progress';
-import { newGame, on, play } from './helpers';
+import type { Piece } from '../src/train';
+import { chain, newGame, on, play } from './helpers';
 
 const DIR = new URL('saves/', import.meta.url);
 const files = readdirSync(DIR)
@@ -27,6 +28,33 @@ const KEPT: Record<string, Save> = {
     muted: false,
     volume: 1,
   },
+  '02-chain.json': {
+    at: 'upstairs',
+    solved: { 'first-turn': 1, 'a-long-reach': 1 },
+    plates: {
+      'a-long-reach': [
+        [1, 0, 1],
+        ['chain', 0, 0, 1],
+      ],
+      upstairs: [
+        [1, 1, 2],
+        [3, 1, 1],
+        ['chain', 1, 1, 3],
+      ],
+      'the-lost-level': [
+        [1, 0, 1],
+        ['chain', 0, 0, 1],
+      ],
+    },
+    muted: false,
+    volume: 1,
+  },
+};
+
+/** The plate each save opens on. */
+const PLATES: Record<string, Piece[]> = {
+  '01-first.json': [on(2, 0, 2)],
+  '02-chain.json': [on(1, 1, 2), on(3, 1, 1), chain(1, 3, 1)],
 };
 
 const load = (json: string) => new Progress(memoryStore(json)).save;
@@ -44,8 +72,8 @@ describe('saves from every shape the game has written', () => {
 
       it('plays on from where it left off, and breaks no rule', () => {
         const { game, store } = newGame(read(file));
-        expect(game.level.id).toBe('four-holes');
-        expect(game.placed).toEqual([on(2, 0, 2)]);
+        expect(game.level.id).toBe(KEPT[file].at);
+        expect(game.placed).toEqual(PLATES[file]);
         expect(store.json, 'loading alone must not write').toBe(read(file));
         play(game, 300);
         expect(checkInvariants(game)).toEqual([]);
@@ -58,7 +86,7 @@ describe('saves from every shape the game has written', () => {
         game.open('first-turn');
         game.open('the-lost-level');
         expect(game.level.id).toBe('first-turn');
-        expect(load(store.json!).plates['the-lost-level']).toEqual([[1, 0, 1]]);
+        expect(load(store.json!).plates['the-lost-level']).toEqual(KEPT[file].plates['the-lost-level']);
       });
     });
   }
@@ -91,6 +119,25 @@ describe('saves from every shape the game has written', () => {
   it('keeps what it can read beside what it cannot', () => {
     expect(load('{"at": "locked", "solved": null, "plates": null}')).toEqual({ ...FRESH, at: 'locked' });
     expect(load('{"plates": {"a": [[1, 0, 2, 9], [1, 1, 1]]}}').plates).toEqual({ a: [[1, 1, 1]] });
+  });
+
+  it('takes a chain only with a tier and two whole holes', () => {
+    const good = ['chain', 1, 0, 3];
+    const bad = [
+      ['chain', 2, 0, 3],
+      ['chain', 0, -1, 3],
+      ['chain', 0, 0, -3],
+      ['chain', 0, 0.5, 3],
+      ['chain', 0, 0, 3.5],
+      ['chain', 0, 0],
+      ['chain', 0, 0, 3, 1],
+      ['chain', 0, '0', 3],
+      ['rope', 0, 0, 3],
+      ['chain'],
+    ];
+    expect(load(JSON.stringify({ plates: { a: [...bad, good, [1, 0, 2]] } })).plates).toEqual({
+      a: [good, [1, 0, 2]],
+    });
   });
 
   it('takes sound as saved only when it is a boolean and a volume from 0 to 1', () => {
@@ -141,6 +188,15 @@ describe('saves from every shape the game has written', () => {
     expect(load(store.json!).muted).toBe(true);
     progress.setMuted(false);
     expect(load(store.json!).muted).toBe(false);
+  });
+
+  it('has a chain on a plate in the newest file, which is a shape of its own', () => {
+    const { plates } = JSON.parse(read(files[files.length - 1])) as Save;
+    expect(
+      Object.values(plates)
+        .flat()
+        .some((p) => p[0] === 'chain'),
+    ).toBe(true);
   });
 
   it('has the shape the game writes now: a new field means a new file here', () => {

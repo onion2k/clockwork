@@ -12,5 +12,13 @@
   "twice-the-speed": 0.0018333333333333333,
   "the-long-way": 0.0011666666666666668,
   "crossing": 0,
-  "three-quarters": 0.0026666666666666666
+  "three-quarters": 0.0026666666666666666,
+  "a-long-reach": 0.517,
+  "out-of-reach": 0.0355,
+  "upstairs": 0.021333333333333333,
+  "two-ways-at-once": 0.0035,
+  "round-the-dial": 0.004666666666666667,
+  "down-and-back": 0.0165,
+  "three-for-one": 0.0021666666666666666,
+  "three-times": 0.004333333333333333
 }

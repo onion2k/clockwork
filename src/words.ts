@@ -10,6 +10,7 @@ import type { Refused } from './game';
 import type { Step } from './hint';
 import type { Level } from './level';
 import type { Reading } from './motion';
+import { isChain } from './train';
 
 /** What the line is read off: a `Game` is one. */
 export interface Telling {
@@ -30,9 +31,17 @@ const REFUSED: Partial<Record<Refused, string>> = {
   'axle blocked': 'Another wheel covers that hole',
   'the spring': 'Nothing goes on the spring',
   'none left': 'There are none of those left',
+  // each is said of a chain that would not go on, and of a wheel that would not for a chain that is
+  'no wheels': 'A chain goes round two wheels',
+  'in the teeth': 'A chained wheel can touch no other',
+  'in the way': 'The chain needs a clear way',
 };
 /** A budget gives any size, so what has run out is room for wheels and not wheels of a size. */
 const FULL = 'The plate takes no more wheels';
+
+/** What a hint says of a wheel, and of a chain. */
+const WHEEL = { add: 'This one goes here', lift: 'Take this one off' },
+  CHAIN = { add: 'The chain goes round these', lift: 'Take the chain off' };
 
 /** A dial that is not as it should be; one that is right, or locked with all the rest, has nothing said of it. */
 const WRONG: Record<Reading, string> = {
@@ -85,7 +94,7 @@ export function words(game: Telling): string {
     const line = said === 'none left' && level.tray.kind === 'budget' ? FULL : REFUSED[said];
     if (line) return line;
   }
-  if (shown) return shown.do === 'add' ? 'This one goes here' : 'Take this one off';
+  if (shown) return (isChain(shown.part) ? CHAIN : WHEEL)[shown.do];
   if (game.solved) return level.tray.kind === 'budget' && game.spent < level.tray.par ? 'Solved, under par' : 'Solved';
   if (game.locked) return 'Locked';
   return dials(game);

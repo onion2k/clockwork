@@ -5,7 +5,7 @@ import { UNDO_LIMIT } from '../src/game';
 import { readLevel } from '../src/level';
 import { TEETH } from '../src/phase';
 import type { Part } from '../src/train';
-import { newGame, on, play } from './helpers';
+import { chain, newGame, on, play } from './helpers';
 
 /** A game with a train turning on the fourth level, to be broken. */
 function turning() {
@@ -213,5 +213,71 @@ describe('what must hold with a wheel in the hand', () => {
     budget.take(1);
     Object.assign(budget, { placed: [1, 2, 3, 4].flatMap((h) => [on(h, 0, 1), on(h, 1, 1)]) });
     expect(checkInvariants(budget).filter((l) => l.includes('cap'))).toEqual(['9 wheels, over the cap of 8']);
+  });
+});
+
+describe('what must hold of a chain', () => {
+  const chained = () => {
+    const { game } = newGame();
+    game.open('upstairs');
+    for (const p of [on(1, 1, 2), on(3, 0, 2), on(3, 1, 1), chain(1, 3, 1)]) expect(game.place(p)).toBe(null);
+    play(game);
+    expect(checkInvariants(game)).toEqual([]);
+    return game;
+  };
+
+  it('holds with one in the hand, from the tray and from the plate, and with a wheel it was on', () => {
+    const game = chained();
+    game.takeChain();
+    expect(checkInvariants(game)).toEqual([]);
+    game.takeOff(1, 1);
+    expect(checkInvariants(game)).toEqual([]);
+    game.drop(null);
+    game.take('chain');
+    expect(checkInvariants(game)).toEqual([]);
+  });
+
+  it('reports one that does not fit, by its holes', () => {
+    const game = chained();
+    force(game, 'placed', [on(1, 1, 2), chain(1, 3, 1)]);
+    expect(said(game)).toMatch(/the chain from hole 1 to hole 3 tier 1 does not fit: no wheels/);
+  });
+
+  it('reports one too many, one lost and one doubled', () => {
+    const many = chained();
+    force(many, 'placed', [...many.placed, chain(0, 3)]);
+    expect(said(many)).toMatch(/2 chains on the plate, 0 in the hand and -1 left, and the tray holds 1/);
+    const lost = chained();
+    lost.takeChain();
+    const left = lost.left.bind(lost);
+    lost.left = (kind) => left(kind) + (kind === 'chain' ? 1 : 0);
+    expect(said(lost)).toMatch(/0 chains on the plate, 1 in the hand and 1 left/);
+  });
+
+  it('reports a count of wheels that is not what is on the plate', () => {
+    const game = chained();
+    game.spent = 4;
+    expect(said(game)).toMatch(/4 are spent, and 3 wheels are on the plate/);
+  });
+
+  it('reports a wheel out of the chain, either end of it', () => {
+    for (const out of [1, 3]) {
+      const game = chained();
+      const was = game.motion.angle.bind(game.motion);
+      game.motion.angle = (hole, tier) => was(hole, tier) + (hole === out && tier === 1 ? (0.1 * Math.PI) / TEETH : 0);
+      expect(said(game)).toMatch(/out of the chain/);
+    }
+  });
+
+  it('reports a save that is not the plate from before the chain, or a wheel of it, was taken', () => {
+    const game = chained();
+    game.takeChain();
+    game.progress.save.plates.upstairs.pop();
+    expect(said(game)).toMatch(/the save has not what is in the hand, the chain from hole 1/);
+    const wheel = chained();
+    wheel.takeOff(3, 1);
+    // the save has the wheel and the chain on it still; without the chain it is another plate
+    wheel.progress.save.plates.upstairs = wheel.progress.save.plates.upstairs.filter((p) => p[2] !== 2);
+    expect(said(wheel)).toMatch(/the save has \[/);
   });
 });

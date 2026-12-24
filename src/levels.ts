@@ -12,7 +12,7 @@ import { readLevel, type Level, type Point, type Size, type Tray } from './level
 /** A dial's hole, and the speed wanted of it as a top and a bottom. */
 type Want = [hole: number, n: number, d: number];
 
-function level(name: string, holes: Point[], dials: Want[], middle: Point, tray: Tray): Level {
+function level(name: string, holes: Point[], dials: Want[], middle: Point, tray: Tray, chains = 0): Level {
   return readLevel({
     id: name.toLowerCase().replaceAll(' ', '-'),
     name,
@@ -20,10 +20,13 @@ function level(name: string, holes: Point[], dials: Want[], middle: Point, tray:
     dials: dials.map(([hole, n, d]) => ({ hole, want: { n, d } })),
     middle,
     tray,
+    chains,
   });
 }
 
 const parts = (...sizes: Size[]): Tray => ({ kind: 'parts', sizes });
+/** One to a level, where there is one at all. */
+const CHAIN = 1;
 const budget: Tray = { kind: 'budget', par: 4, cap: 8 };
 
 export const LEVELS: readonly Level[] = [
@@ -218,5 +221,125 @@ export const LEVELS: readonly Level[] = [
     ],
     [3, 4],
     parts(1, 1, 1, 2, 2, 3, 3),
+  ),
+  // the chain
+  level(
+    'A long reach',
+    [
+      [0, 0],
+      [0, 5],
+    ],
+    [[1, 1, 1]],
+    [0, 2.5],
+    parts(1),
+    CHAIN,
+  ),
+  level(
+    'Out of reach',
+    [
+      [2, 1],
+      [5, 6],
+      [2, 3],
+      [5, 3],
+    ],
+    [[1, -2, 1]],
+    [3.5, 3.5],
+    parts(1, 1, 2),
+    CHAIN,
+  ),
+  level(
+    'Upstairs',
+    [
+      [1, 2],
+      [1, 8],
+      [1, 5],
+      [4, 2],
+    ],
+    [[1, -1, 4]],
+    [2.5, 5],
+    parts(1, 2, 2),
+    CHAIN,
+  ),
+  level(
+    'Two ways at once',
+    [
+      [0, 7],
+      [0, 4],
+      [3, 4],
+      [3, 7],
+      [0, 1],
+    ],
+    [
+      [1, -1, 1],
+      [2, 1, 1],
+    ],
+    [1.5, 4],
+    parts(1, 1, 2, 2),
+    CHAIN,
+  ),
+  level(
+    'Round the dial',
+    [
+      [4, 4],
+      [1, 1],
+      [1, 4],
+      [4, 1],
+      [1, 7],
+    ],
+    [
+      [1, 1, 2],
+      [2, -1, 2],
+    ],
+    [2.5, 4],
+    parts(1, 1, 2, 2),
+    CHAIN,
+  ),
+  level(
+    'Down and back',
+    [
+      [1, 7],
+      [2, 2],
+      [5, 2],
+      [5, 7],
+      [7, 7],
+      [3, 8],
+    ],
+    [
+      [1, -1, 2],
+      [2, 1, 1],
+    ],
+    [4, 5],
+    parts(1, 2, 2, 2, 3, 3),
+    CHAIN,
+  ),
+  level(
+    'Three for one',
+    [
+      [7, 2],
+      [3, 7],
+      [1, 1],
+      [6, 7],
+      [5, 2],
+      [3, 2],
+    ],
+    [[1, 2, 1]],
+    [4, 4],
+    parts(1, 1, 2, 2, 3, 3),
+    CHAIN,
+  ),
+  level(
+    'Three times',
+    [
+      [0, 4],
+      [4, 0],
+      [1, 0],
+      [0, 2],
+      [4, 4],
+      [6, 4],
+    ],
+    [[1, 3, 1]],
+    [3, 2],
+    parts(1, 1, 2, 2, 3),
+    CHAIN,
   ),
 ];

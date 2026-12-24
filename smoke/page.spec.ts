@@ -51,17 +51,18 @@ test.describe('on a phone', () => {
         await button(page, 'Hint').tap();
         const { shown } = await state(page);
         expect(shown?.do, level.id).toBe('add');
-        await expect(line(page)).toHaveText('This one goes here');
-        const { hole, tier, size } = shown!.part;
-        const from = await page.evaluate((s) => window.game!.inTray(s), size);
-        const to = await page.evaluate((h) => window.game!.where(h), hole);
+        const { part } = shown!;
+        const chain = 'from' in part;
+        await expect(line(page)).toHaveText(chain ? 'The chain goes round these' : 'This one goes here');
+        const from = await page.evaluate(
+          (s) => window.game!.inTray(s),
+          'from' in part ? ('chain' as const) : part.size,
+        );
+        const to = await page.evaluate((t) => window.game!.where(t), 'from' in part ? part : part.hole);
         await touch.drag(from!, to!);
         await step(page, 2);
-        expect((await state(page)).placed, `${level.id}: it went where the hint showed`).toContainEqual({
-          hole,
-          tier,
-          size,
-        });
+        const now = await state(page);
+        expect([...now.placed, now.chain], `${level.id}: it went where the hint showed`).toContainEqual(part);
         await sound(page);
       }
       await expect(line(page)).toHaveText(level.tray.kind === 'budget' ? 'Solved, under par' : 'Solved');

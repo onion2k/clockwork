@@ -41,12 +41,14 @@ One drag, as for a wheel, and no half-made state to be stuck in:
   shows itself round the two wheels whose lane is nearest the finger, of
   those it fits; let go, it goes there. What is seen is what is done, and the
   same keeping as a wheel has holds it there through a slip.
-- Tapped in the tray it is armed, and a tap by a lane puts it on.
+- Tapped in the tray it is armed, and a tap by a lane puts it on; so does a tap
+  on a wheel, at once where only one other would have it with that one, and
+  else once the other is tapped.
 - On the plate, a tap on a run moves it to the other tier where both holes
   have wheels there, and a drag takes it off.
 - Let go where it fits nothing, it goes back, and the line says why: _A chain
-  goes round two wheels_, _A chained wheel cannot be in another's teeth_, _The
-  chain has no clear way_.
+  goes round two wheels_, _A chained wheel can touch no other_, _The chain needs
+  a clear way_.
 
 ## The levels
 
@@ -85,7 +87,7 @@ on each has one chain too. Holes are the spring's, the dials', the rest.
       one being played. What counts ten counts the levels. _Check:_ each has the
       one answer; the list at 320x568; `smoke/page.spec.ts` plays all fourteen by
       hints.
-- [ ] **2. The rules.** `Level.chains` (0 or 1, 0 where it is not said).
+- [x] **2. The rules.** `Level.chains` (0 or 1, 0 where it is not said).
       `Chain` is a tier and two holes, the lower first, and a `Piece` is a wheel
       or a chain: `fits`, `speeds` and `solved` take pieces, so the compiler finds
       every place that has to know of both. The runs of a chain are worked out in
@@ -93,24 +95,24 @@ on each has one chain too. Holes are the spring's, the dials', the rest.
       chains. _Check:_ a test to each rule above that fails without it; the
       solver's answers for 15 to 22 are the search's; the first fourteen levels'
       figures do not move.
-- [ ] **3. The game.** `placed` is of pieces. The chain in the hand, lifted
+- [x] **3. The game.** `placed` is of pieces. The chain in the hand, lifted
       with its wheel, undone, saved (`["chain", tier, from, to]` among a plate's
       parts, and a save in `test/saves/`) and restored. A hint adds or lifts one.
       `Motion` puts chained wheels where the links meet their teeth. The rules
       that must always hold, the fuzzer, the autopilot and the leak watch each
       know it. _Check:_ from any plate the fuzzer reaches, hints solve the level;
       `fuzz` over 1-24.
-- [ ] **4. The picture.** `src/chain.ts`: the path of a loop, and where each
-      link is on it. Links are two fixed pools, inner and outer, steel with brass
-      rollers, a pitch to a tooth; the pitch is stretched by the hair that closes
-      the loop. A cell in the tray with a coil in it, a hint's lit loop, and one
+- [x] **4. The picture.** `src/chain.ts`: the path of a loop, and where each
+      link is on it. Links are two fixed pools, inner and outer, copper with gold
+      pins, so that they are told from the wheels of either tier, a pitch to a
+      tooth; the pitch is stretched by the hair that closes the loop. A cell in the tray with a coil in it, a hint's lit loop, and one
       in the hand. _Check:_ links seen in the teeth of both wheels at the middle
       of each arc; `look` at 390x844; the frame within budget; Chris sees it.
-- [ ] **5. The hands and the words.** As in _How it is handled_, with the
+- [x] **5. The hands and the words.** As in _How it is handled_, with the
       sounds and `npm run record`. _Check:_ level 19 solved by touch alone at
       390x844 and by mouse at 1280x800; a slip as it is let go, focus lost and a
       second finger, as for a wheel.
-- [ ] **6. The eight levels,** which go in last, so that no build has a level
+- [x] **6. The eight levels,** which go in last, so that no build has a level
       that cannot be played. _Check:_ all twenty-two by hints in the page, and
       `npm run check` green.
 - [ ] **7. Chris plays them,** after the first ten.
@@ -138,6 +140,6 @@ Chris's word.
   chain, answered in at most four parts, and about 80 at most with wheels
   alone in six. A chain was only counted where nothing else would do.
 - The search is a rough one, held to `src/solve.ts` on the first ten levels:
-  the same answers on all ten. For chains it has nothing to be held to until
-  part 2, which is that part's check.
+  the same answers on all ten, and on the eight with a chain, once part 2 was
+  there to ask.
 - **Found is not fun.** Only part 7 says that.

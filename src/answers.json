@@ -134,5 +134,75 @@
       { "hole": 6, "tier": 0, "size": 1 },
       { "hole": 6, "tier": 1, "size": 2 }
     ]
+  ],
+  "a-long-reach": [
+    [
+      { "hole": 1, "tier": 0, "size": 1 },
+      { "tier": 0, "from": 0, "to": 1 }
+    ]
+  ],
+  "out-of-reach": [
+    [
+      { "hole": 1, "tier": 1, "size": 1 },
+      { "hole": 3, "tier": 0, "size": 1 },
+      { "hole": 3, "tier": 1, "size": 2 },
+      { "tier": 0, "from": 0, "to": 3 }
+    ]
+  ],
+  "upstairs": [
+    [
+      { "hole": 1, "tier": 1, "size": 2 },
+      { "hole": 3, "tier": 0, "size": 2 },
+      { "hole": 3, "tier": 1, "size": 1 },
+      { "tier": 1, "from": 1, "to": 3 }
+    ]
+  ],
+  "two-ways-at-once": [
+    [
+      { "hole": 1, "tier": 1, "size": 1 },
+      { "hole": 2, "tier": 0, "size": 1 },
+      { "hole": 3, "tier": 0, "size": 2 },
+      { "hole": 3, "tier": 1, "size": 2 },
+      { "tier": 1, "from": 1, "to": 3 }
+    ]
+  ],
+  "round-the-dial": [
+    [
+      { "hole": 1, "tier": 1, "size": 2 },
+      { "hole": 2, "tier": 0, "size": 2 },
+      { "hole": 4, "tier": 0, "size": 1 },
+      { "hole": 4, "tier": 1, "size": 1 },
+      { "tier": 1, "from": 1, "to": 4 }
+    ]
+  ],
+  "down-and-back": [
+    [
+      { "hole": 1, "tier": 0, "size": 2 },
+      { "hole": 1, "tier": 1, "size": 2 },
+      { "hole": 2, "tier": 0, "size": 1 },
+      { "hole": 3, "tier": 0, "size": 3 },
+      { "hole": 3, "tier": 1, "size": 3 },
+      { "tier": 1, "from": 1, "to": 3 }
+    ]
+  ],
+  "three-for-one": [
+    [
+      { "hole": 1, "tier": 0, "size": 1 },
+      { "hole": 3, "tier": 0, "size": 2 },
+      { "hole": 3, "tier": 1, "size": 1 },
+      { "hole": 5, "tier": 0, "size": 3 },
+      { "hole": 5, "tier": 1, "size": 3 },
+      { "tier": 1, "from": 3, "to": 5 }
+    ]
+  ],
+  "three-times": [
+    [
+      { "hole": 1, "tier": 0, "size": 1 },
+      { "hole": 2, "tier": 0, "size": 2 },
+      { "hole": 2, "tier": 1, "size": 2 },
+      { "hole": 4, "tier": 0, "size": 1 },
+      { "hole": 4, "tier": 1, "size": 3 },
+      { "tier": 0, "from": 0, "to": 4 }
+    ]
   ]
 }

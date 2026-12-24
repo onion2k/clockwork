@@ -6,7 +6,7 @@ import { readLevel, type Level } from '../src/level';
 import { LEVELS } from '../src/levels';
 import type { Reading } from '../src/motion';
 import { roman, words, type Telling } from '../src/words';
-import { on } from './helpers';
+import { chain, on } from './helpers';
 
 const level = (id: string) => LEVELS.find((l) => l.id === id)!;
 const exact = level('first-turn');
@@ -59,6 +59,9 @@ describe('why the last thing did not go on', () => {
     ['axle blocked', 'Another wheel covers that hole'],
     ['the spring', 'Nothing goes on the spring'],
     ['none left', 'There are none of those left'],
+    ['no wheels', 'A chain goes round two wheels'],
+    ['in the teeth', 'A chained wheel can touch no other'],
+    ['in the way', 'The chain needs a clear way'],
   ] as const)('says for %s: %s', (said, line) => {
     expect(say({ said })).toBe(line);
   });
@@ -85,6 +88,8 @@ describe('the rest, in their order', () => {
   it('says where a hint would have a wheel go, or which to take off, before all but a refusal', () => {
     expect(say({ shown: ADD, solved: true, locked: true })).toBe('This one goes here');
     expect(say({ shown: LIFT, locked: true })).toBe('Take this one off');
+    expect(say({ shown: { do: 'add', part: chain(0, 1) } })).toBe('The chain goes round these');
+    expect(say({ shown: { do: 'lift', part: chain(0, 1) } })).toBe('Take the chain off');
   });
 
   it('says solved, and on a budget under par that it was', () => {
