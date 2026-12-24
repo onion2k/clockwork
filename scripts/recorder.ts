@@ -76,9 +76,11 @@ function record(game: GameApi) {
       lines.add('move', { ...at, buttons: e.buttons, ...hand(game) });
       return;
     }
-    if (e.type !== 'pointerdown') down.delete(e.pointerId);
+    // a capture may be lost before the up is heard, and the order they come in is what is wanted then
+    if (e.type === 'pointerup' || e.type === 'pointercancel') down.delete(e.pointerId);
     const on = under(e, 'button, canvas')?.id;
-    lines.add(e.type.replace('pointer', ''), { ...at, button: e.button, on, ...hand(game), ...plate(game) });
+    const { button, buttons } = e;
+    lines.add(e.type.replace('pointer', ''), { ...at, button, buttons, on, ...hand(game), ...plate(game) });
   };
   for (const type of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'lostpointercapture'] as const)
     addEventListener(type, pointer);

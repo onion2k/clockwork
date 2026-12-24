@@ -28,7 +28,17 @@ describe('the fuzzer', () => {
     for (const event of ['opened', 'placed', 'lifted', 'refused', 'locked', 'freed', 'solved'])
       expect(r.happened[event], event).toBeGreaterThan(0);
     // the hand: everything a finger can do, and what came of it
-    for (const action of ['press', 'drag', 'hold', 'letgo', 'second', 'offscreen', 'cancel', 'reload mid-drag'])
+    for (const action of [
+      'press',
+      'drag',
+      'hold',
+      'letgo',
+      'unheard',
+      'second',
+      'offscreen',
+      'cancel',
+      'reload mid-drag',
+    ])
       expect(r.done[action], action).toBeGreaterThan(0);
     for (const came of ['taken', 'dropped', 'armed', 'peeked', 'put back', 'let go over a hole'])
       expect(r.happened[came], came).toBeGreaterThan(0);

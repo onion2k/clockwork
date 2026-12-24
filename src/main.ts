@@ -248,6 +248,13 @@ async function main() {
 
   // ---- the pointers, read ----
 
+  /**
+   * The button is up, and no up has said so: it came up where the page could not hear of it, or behind a move, as some
+   * mice send it. To a player it is a letting go like any other.
+   */
+  const gone = (e: PointerEvent) => {
+    if (down.delete(e.pointerId)) hands.gone(e.pointerId);
+  };
   canvas.addEventListener('pointerdown', (e) => {
     e.preventDefault();
     if (e.pointerType === 'mouse' && e.button !== 0) return;
@@ -257,8 +264,7 @@ async function main() {
   });
   canvas.addEventListener('pointermove', (e) => {
     if (!down.has(e.pointerId)) return;
-    // the button came up where the page could not hear of it
-    if (e.pointerType === 'mouse' && !e.buttons) cancel();
+    if (e.pointerType === 'mouse' && !e.buttons) gone(e);
     else hands.move(e.pointerId, ...at(e));
   });
   canvas.addEventListener('pointerup', (e) => {
@@ -266,9 +272,12 @@ async function main() {
     if (down.delete(e.pointerId)) hands.up(e.pointerId, ...at(e));
   });
   canvas.addEventListener('pointercancel', cancel);
-  // the capture goes after every up too, and by then the pointer is no longer down
+  // The capture goes after every up too, and by then the pointer is no longer down. Where it goes first, the button is
+  // up all the same, and the up is only late; with the button still down, something else has taken the pointer.
   canvas.addEventListener('lostpointercapture', (e) => {
-    if (down.has(e.pointerId)) cancel();
+    if (!down.has(e.pointerId)) return;
+    if (e.buttons) cancel();
+    else gone(e);
   });
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
   // the focus going is no reason to end one: the pointer is still the canvas's, and its up still comes here

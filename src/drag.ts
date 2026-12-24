@@ -227,6 +227,12 @@ export class Hands {
     this.refresh();
   }
 
+  /** A pointer is up, and where was not heard: it was let go where it was last seen, since that is what was drawn. */
+  gone(id: number) {
+    const { x, y } = this.press ?? { x: 0, y: 0 };
+    this.up(id, x, y);
+  }
+
   private letGo(press: Press): Refused | null {
     const { game } = this;
     if (game.held?.size !== 'chain') return game.drop(press.aim);

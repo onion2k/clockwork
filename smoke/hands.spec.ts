@@ -257,7 +257,7 @@ test.describe('by touch', () => {
 });
 
 test.describe('by mouse', () => {
-  test('a drag goes on when the window loses the focus, both ways, and ends if the button came up unseen', async ({
+  test('a drag goes on when the window loses the focus, both ways, and is let go if the button came up unseen', async ({
     page,
   }) => {
     const problems = watch(page);
@@ -275,7 +275,8 @@ test.describe('by mouse', () => {
     };
     expect(await blurred(tray, hole), 'from the tray to the hole').toBe(1);
     expect(await blurred(hole, tray), 'from the hole to the tray').toBe(0);
-    // a button let go where the page could not hear of it: the next it hears is a move with none down
+    // a button let go where the page could not hear of it: the next it hears is a move with none down, somewhere else,
+    // and the wheel goes where it was last seen to be
     await page.mouse.move(tray.x, tray.y);
     await page.mouse.down();
     await page.mouse.move(hole.x, hole.y, { steps: 4 });
@@ -283,10 +284,82 @@ test.describe('by mouse', () => {
     await page.evaluate(({ x, y }) => {
       const at = { clientX: x, clientY: y, pointerId: 1, pointerType: 'mouse', buttons: 0, bubbles: true };
       document.querySelector('#view')!.dispatchEvent(new PointerEvent('pointermove', at));
-    }, hole);
+    }, tray);
+    expect((await hand(page)).held).toBe(null);
+    expect((await state(page)).placed).toEqual([{ hole: 2, tier: 0, size: 2 }]);
+    await page.mouse.up();
+    await sound(page);
+    expect(problems).toEqual([]);
+  });
+
+  test('a button that comes up behind a move lets go of what is in the hand, as any does', async ({ page }) => {
+    // some mice send a last move with no button down before they say that it is up, and the browser then takes the
+    // capture away before the up: two in five of a player's drags ended so, and each put its wheel back where it was
+    const problems = watch(page);
+    await start(page, { paused: true });
+    await open(page, 'the-gap');
+    const cdp = await page.context().newCDPSession(page);
+    const mouse = (type: 'mousePressed' | 'mouseMoved' | 'mouseReleased', at: At, held: boolean) =>
+      cdp.send('Input.dispatchMouseEvent', {
+        type,
+        ...at,
+        button: type === 'mouseMoved' && !held ? 'none' : 'left',
+        buttons: held ? 1 : 0,
+        clickCount: type === 'mouseMoved' ? 0 : 1,
+      });
+    const heard = await page.evaluateHandle(() => {
+      const all: string[] = [];
+      for (const type of ['lostpointercapture', 'pointerup'] as const) addEventListener(type, () => all.push(type));
+      return all;
+    });
+    /** Pressed, moved where it is moved, and let go with a move before the up. */
+    const drag = async (from: At, ...to: At[]) => {
+      await mouse('mousePressed', from, true);
+      for (const at of to) await mouse('mouseMoved', at, true);
+      const last = to.at(-1) ?? from;
+      await mouse('mouseMoved', last, false);
+      await mouse('mouseReleased', last, false);
+      await step(page, 1);
+      await sound(page);
+    };
+    const [tray, hole] = [await inTray(page, 2), await where(page, 2)];
+    const between = { x: (tray.x + hole.x) / 2, y: (tray.y + hole.y) / 2 };
+    await drag(tray, between, hole);
+    expect((await heard.jsonValue()).slice(0, 2), 'the order this is about').toEqual([
+      'lostpointercapture',
+      'pointerup',
+    ]);
+    expect((await state(page)).placed, 'from the tray to a hole').toEqual([{ hole: 2, tier: 0, size: 2 }]);
+    await drag(hole, between, tray);
+    expect((await state(page)).placed, 'from a hole to the tray').toEqual([]);
+    // and a press that does not move is a tap
+    await drag(tray);
+    expect((await hand(page)).armed).toBe(2);
+    await drag(hole);
+    expect((await state(page)).placed).toHaveLength(1);
+    expect(problems).toEqual([]);
+  });
+
+  test('a drag whose pointer is taken with the button still down is put back', async ({ page }) => {
+    const problems = watch(page);
+    await start(page, { paused: true });
+    await open(page, 'the-gap');
+    const [tray, hole] = [await inTray(page, 2), await where(page, 2)];
+    await page.mouse.move(tray.x, tray.y);
+    await page.mouse.down();
+    await page.mouse.move(hole.x, hole.y, { steps: 4 });
+    expect((await hand(page)).held).not.toBe(null);
+    await page.evaluate(() => {
+      for (let id = 0; id < 20; id++) {
+        const view = document.querySelector('#view')!;
+        if (view.hasPointerCapture(id)) view.releasePointerCapture(id);
+      }
+    });
+    await page.mouse.move(hole.x + 2, hole.y);
     expect((await hand(page)).held).toBe(null);
     expect((await state(page)).placed).toEqual([]);
     await page.mouse.up();
+    expect((await state(page)).placed).toEqual([]);
     await sound(page);
     expect(problems).toEqual([]);
   });

@@ -209,7 +209,8 @@ export function fuzz(seed: number, frames: number): FuzzResult {
       fingers.push({ id, x, y });
       return finger('press', [x, y], () => hands.down(id, x, y, screen.touch));
     };
-    const letGo = (what: string, off: boolean) => {
+    const letGo = (what: 'letgo' | 'unheard' | 'offscreen') => {
+      const off = what === 'offscreen';
       const at = pick(fingers);
       // a hand slips a little as it lets go
       const slip = (z: number, most: number) => Math.min(most, Math.max(0, z + (random() - 0.5) * 2));
@@ -222,7 +223,9 @@ export function fuzz(seed: number, frames: number): FuzzResult {
         round = hands.heldChain?.on;
       const wrong = finger(what, [at.id, x, y], () => {
         const depth = game.undoDepth;
-        hands.up(at.id, x, y);
+        // now and then the up is late, or never heard
+        if (what === 'unheard') hands.gone(at.id);
+        else hands.up(at.id, x, y);
         if (game.undoDepth > depth) count(happened, size === 'chain' ? 'chain dropped' : 'dropped');
       });
       // what is drawn over a hole goes in it, and a chain round the wheels it is drawn round, once the finger that has
@@ -259,7 +262,8 @@ export function fuzz(seed: number, frames: number): FuzzResult {
           });
         },
       ],
-      [4, () => letGo('letgo', false)],
+      [3, () => letGo('letgo')],
+      [1, () => letGo('unheard')],
       [
         1,
         () => {
@@ -272,7 +276,7 @@ export function fuzz(seed: number, frames: number): FuzzResult {
           });
         },
       ],
-      [1, () => letGo('offscreen', true)],
+      [1, () => letGo('offscreen')],
       [
         1,
         () => {

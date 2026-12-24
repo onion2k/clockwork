@@ -281,6 +281,33 @@ describe('letting go where it is seen to go', () => {
     expect(other.game.held).toBe(null);
   });
 
+  it('goes where it was last seen, where nobody heard where it was let go', () => {
+    const { game, hands } = rig();
+    hands.down(1, ...cell(game, 2), false);
+    hands.move(1, ...hole(game, 2));
+    // a pointer that has nothing is nobody's
+    hands.gone(2);
+    expect(game.held).not.toBe(null);
+    hands.gone(1);
+    expect([game.held, game.placed]).toEqual([null, [on(2, 0, 2)]]);
+    hands.gone(1);
+    expect(game.placed).toEqual([on(2, 0, 2)]);
+    // back to the tray, and as a tap where it has not moved
+    hands.down(1, ...hole(game, 2), false);
+    hands.move(1, ...cell(game, 2));
+    hands.gone(1);
+    expect(game.placed).toEqual([]);
+    hands.down(1, ...cell(game, 2), false);
+    hands.gone(1);
+    expect(hands.armed).toBe(2);
+    // and last seen off the screen, it is put back
+    hands.down(1, ...cell(game, 3), false);
+    hands.move(1, -5, 100);
+    hands.gone(1);
+    expect([game.held, game.placed]).toEqual([null, []]);
+    sound(game);
+  });
+
   it('goes where it is let go, where that is further from where it was last seen than a slip', () => {
     const { game, hands } = rig();
     hands.down(1, ...cell(game, 1), true);

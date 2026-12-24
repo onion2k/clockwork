@@ -241,8 +241,8 @@ For anything new on the plate, check what it does:
   320x568, 390x844, 844x390, 768x1024 and 1280x800
 - **a pointer:** a finger covers what it is on, comes with a second one,
   leaves the screen; is put on the hole by some, and by others has the wheel
-  put there; slips as it lets go; a mouse whose window loses the focus, or
-  whose button comes up unseen; a target under 44 px
+  put there; slips as it lets go; a mouse whose window loses the focus,
+  whose button comes up unseen, or whose up comes after its capture has gone; a target under 44 px
 - **a wheel in the hand:** reload, hidden page, undo, hint or another level;
   the save and the undo list wait for it to be let go
 - **the save:** a level half done, a level that has gone or changed, a field
