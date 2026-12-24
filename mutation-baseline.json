@@ -13,5 +13,8 @@
   "src/sled.ts": 17,
   "src/solve.ts": 8,
   "src/sound.ts": 0,
-  "src/train.ts": 4
+  "src/teeth.ts": 5,
+  "src/train.ts": 4,
+  "src/tray.ts": 2,
+  "src/view.ts": 4
 }

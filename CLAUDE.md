@@ -101,6 +101,12 @@ it.
 - `src/levels.ts` is the ten levels as data, `src/solve.ts` finds every answer
   to a level, and `src/phase.ts` says where each wheel's teeth stand. `npm run
 levels` works them through, and `-- --update` writes `src/answers.json`.
+- The plate is drawn by `src/picture.ts`, handed a `Picture` of the game each
+  frame. `cogs.ts` has the shapes, `finishes.ts` what they are made of,
+  `lighting.ts` the lamps, and `teeth.ts` the outline of a wheel. `view.ts` is
+  the eye, and what a point of the screen is on the plate; `tray.ts` is where
+  things lie in the tray. The finger is read by those two and the picture drawn
+  by them, so the two cannot disagree. The page does not use any of it yet.
 - Content (the floor, the hole, the balls) lives in `arena.ts`. The save
   lives in `progress.ts`. Chance comes from `random.ts`, handed in.
 - `src/physics.ts` is the game's side of artshape-physics, and nothing else

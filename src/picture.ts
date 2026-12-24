@@ -1,0 +1,292 @@
+/**
+ * The plate as it is drawn. What stands still, the plate and its holes, the
+ * dials' faces and the tray, is made again when a level is opened; what
+ * moves is a fixed set of pools, sized once and written into every frame.
+ * It is handed a picture of the game, and knows neither the game nor the
+ * renderer.
+ */
+import type { GameGroup } from 'artshape-render/game/renderer';
+import type { Mesh } from 'artshape-render/mesh/types';
+import * as shape from './cogs';
+import { FINISH, type Finish } from './finishes';
+import type { Level, Point, Size } from './level';
+import { place } from './matrix';
+import type { Part, Tier } from './train';
+import { planTray, type TrayPlan } from './tray';
+import { holeAt, inFront, PLATE, TRAY, UNIT, type Eye } from './view';
+
+/** A wheel on the plate, and how far round it is. */
+export interface DrawnWheel extends Part {
+  readonly angle: number;
+}
+
+/** Everything that changes from frame to frame, as the scene is told it. */
+export interface Picture {
+  readonly level: Level;
+  /** The wheels on the plate, the spring's left out. */
+  readonly wheels: readonly DrawnWheel[];
+  readonly spring: number;
+  /** Each dial's hand, and the frame that goes round at the speed the hand should. */
+  readonly dials: readonly { readonly hole: number; readonly hand: number; readonly frame: number }[];
+  /** The wheel in the hand: where its middle is on the plate, and the tier it would go to if let go. */
+  readonly held: { readonly size: Size; readonly x: number; readonly y: number; readonly tier: Tier } | null;
+  /** The holes the wheel in the hand would go in. */
+  readonly rings: readonly number[];
+  readonly hint: Part | null;
+  /** A stack being looked into, and how far its upper wheel has been lifted aside, 0 to 1. */
+  readonly peek: { readonly hole: number; readonly amount: number } | null;
+  /** How many of each size are left in the tray, 1 to 4; and how many wheels are on the plate. */
+  readonly left: readonly number[];
+  readonly used: number;
+  /** How far a locked train is off where it stopped, as an angle of the spring's. */
+  readonly shake: number;
+}
+
+/** The most holes a level is drawn with, and the most dials: a pool is never sized again. */
+export const MOST_HOLES = 9,
+  MOST_DIALS = 3;
+const MOST_CUPS = 16;
+const SIZES: readonly Size[] = [1, 2, 3, 4];
+
+const { TIER_Z, THICK } = shape;
+/** Where a dial's enamel lies: over the upper tier, clear of a hub. */
+const DIAL_Z = TIER_Z[1] + THICK / 2 + 1.5;
+/** Higher than anything on the plate: where what must be seen over it all is drawn. */
+const TOP_Z = DIAL_Z + 3,
+  HELD_Z = TOP_Z + 4;
+const BED_Z = -4.4;
+
+/** Placements of one mesh in one finish, and how many of them are live. */
+export class Pool {
+  count = 0;
+  readonly matrices: Float32Array;
+  constructor(
+    readonly mesh: Mesh,
+    readonly finish: Finish,
+    readonly most: number,
+  ) {
+    this.matrices = new Float32Array(most * 16);
+  }
+  add(x: number, y: number, z: number, angle = 0, scale = 1) {
+    if (this.count < this.most) place(this.matrices, this.count++, x, y, z, angle, scale);
+  }
+  group(): GameGroup {
+    const { albedo, roughness, surface } = this.finish;
+    // what gives light of its own is a mark and not a thing, and a mark throws no shadow
+    const shadow = !surface?.glow;
+    return { mesh: this.mesh, matrices: this.matrices, count: this.count, albedo, roughness, surface, shadow };
+  }
+}
+
+export class PlateScene {
+  private readonly wheels = SIZES.map(shape.wheel);
+  /** One pool to a size and a metal: brass is the lower tier's and the tray's, steel the upper's. */
+  private readonly brass = this.wheels.map((m) => new Pool(m, FINISH.brass, MOST_HOLES + 2));
+  private readonly steel = this.wheels.map((m) => new Pool(m, FINISH.steel, MOST_HOLES + 1));
+  private readonly lines = SIZES.map((s) => new Pool(shape.wheelLine(s), FINISH.faint, 2));
+  private readonly lowAxles = new Pool(shape.axle(TIER_Z[0] + THICK / 2 + 1.6), FINISH.axle, MOST_HOLES);
+  private readonly highAxles = new Pool(shape.axle(TIER_Z[1] + THICK / 2 + 1.6), FINISH.axle, MOST_HOLES);
+  private readonly setting = new Pool(shape.setting(), FINISH.gold, 1);
+  private readonly ruby = new Pool(shape.ruby(), FINISH.ruby, 1);
+  private readonly hands = new Pool(shape.hand(), FINISH.ivory, MOST_DIALS);
+  private readonly frames = new Pool(shape.frame(), FINISH.lit, MOST_DIALS);
+  private readonly studs = new Pool(shape.stud(), FINISH.brass, MOST_CUPS);
+  private readonly rings = new Pool(shape.ring(), FINISH.lit, MOST_HOLES);
+  private readonly dialRings = new Pool(shape.dialRing(), FINISH.lit, MOST_DIALS);
+  /** What moves, in the order the renderer is given it. */
+  readonly pools: readonly Pool[] = [
+    ...this.brass,
+    ...this.steel,
+    ...this.lines,
+    this.lowAxles,
+    this.highAxles,
+    this.setting,
+    this.ruby,
+    this.hands,
+    this.frames,
+    this.studs,
+    this.rings,
+    this.dialRings,
+  ];
+
+  private tray: TrayPlan | null = null;
+  private trayOf: Level | null = null;
+  private readonly fittings = furniture();
+
+  dynamic(): GameGroup[] {
+    return this.pools.map((p) => p.group());
+  }
+
+  /** What stands still, for this level. */
+  still(level: Level): GameGroup[] {
+    const holes = level.holes.map((_, i) => holeAt(level, i));
+    const tray = this.plan(level);
+    const plate = new Pool(
+      shape.plate(
+        PLATE.w,
+        PLATE.h,
+        holes.map(([x, y]): [number, number] => [x - PLATE.x, y - PLATE.y]),
+      ),
+      FINISH.plate,
+      1,
+    );
+    plate.add(PLATE.x, PLATE.y, -3);
+    const { bush, dark, face, bezel, marks, cup, bar } = this.fittings;
+    const at = (mesh: Mesh, finish: Finish, points: readonly Point[], z: number) => {
+      const pool = new Pool(mesh, finish, points.length);
+      for (const [x, y] of points) pool.add(x, y, z);
+      return pool;
+    };
+    const dials = level.dials.map((d) => holes[d.hole]);
+    const pools = [
+      ...this.fittings.always,
+      plate,
+      at(bush, FINISH.brass, holes, 0),
+      at(dark, FINISH.dark, holes, 0),
+      at(face, FINISH.enamel, dials, DIAL_Z),
+      at(bezel, FINISH.brass, dials, DIAL_Z),
+      at(marks, FINISH.gold, dials, DIAL_Z + 0.55),
+      at(
+        cup,
+        FINISH.iron,
+        tray.cups.map(({ x, y }): Point => [x, y]),
+        BED_Z,
+      ),
+    ];
+    if (tray.par) pools.push(at(bar, FINISH.gold, [[tray.par.x, tray.par.y]], BED_Z + 0.4));
+    return pools.map((p) => p.group());
+  }
+
+  private plan(level: Level): TrayPlan {
+    if (!this.tray || this.trayOf !== level) {
+      this.tray = planTray(level);
+      this.trayOf = level;
+    }
+    return this.tray;
+  }
+
+  /** Everything that moves, where it is this frame. */
+  write(picture: Picture, eye: Eye) {
+    for (const pool of this.pools) pool.count = 0;
+    const { level, wheels, held, peek, hint } = picture;
+    const isDial = (hole: number) => level.dials.some((d) => d.hole === hole);
+
+    const [sx, sy] = holeAt(level, 0),
+      onSpring = TIER_Z[0] + THICK / 2;
+    this.brass[0].add(sx, sy, TIER_Z[0], picture.spring + picture.shake);
+    this.lowAxles.add(sx, sy, -1, picture.spring);
+    this.setting.add(sx, sy, onSpring, picture.spring);
+    this.ruby.add(sx, sy, onSpring);
+
+    for (let hole = 1; hole < level.holes.length; hole++) {
+      const [x, y] = holeAt(level, hole);
+      const upper = wheels.some((w) => w.hole === hole && w.tier === 1),
+        lower = wheels.some((w) => w.hole === hole && w.tier === 0);
+      if (upper || isDial(hole)) this.highAxles.add(x, y, 0);
+      else if (lower) this.lowAxles.add(x, y, 0);
+    }
+
+    for (const w of wheels) {
+      const [x, y] = holeAt(level, w.hole);
+      const angle = w.angle + picture.shake / w.size;
+      if (peek?.hole === w.hole && w.tier === 1 && peek.amount > 0) {
+        // up off its axle and away up the plate, clear of the finger that holds it, with its line left behind
+        const u = peek.amount * peek.amount * (3 - 2 * peek.amount);
+        this.steel[w.size - 1].add(x, y + u * (w.size * UNIT + 14), TIER_Z[1] + u * 16, angle);
+        this.lines[w.size - 1].add(x, y, TIER_Z[1], angle);
+      } else (w.tier ? this.steel : this.brass)[w.size - 1].add(x, y, TIER_Z[w.tier], angle);
+    }
+
+    for (const d of picture.dials) {
+      const [x, y] = holeAt(level, d.hole);
+      this.frames.add(x, y, DIAL_Z + 0.95, d.frame);
+      this.hands.add(x, y, DIAL_Z + 1.9, d.hand);
+    }
+
+    const tray = this.plan(level);
+    for (const { size, x, y, r } of tray.cells)
+      if (picture.left[size - 1] > 0) {
+        const scale = r / (size * UNIT);
+        this.brass[size - 1].add(x, y, BED_Z + THICK * scale * 0.5, 0.35 * size, scale);
+      }
+    if (tray.par) for (let i = 0; i < Math.min(picture.used, tray.cups.length); i++) this.stud(tray.cups[i]);
+    else {
+      const seen = [0, 0, 0, 0];
+      for (const cup of tray.cups) if (cup.size && seen[cup.size - 1]++ < picture.left[cup.size - 1]) this.stud(cup);
+    }
+
+    for (const hole of picture.rings) {
+      const [x, y] = holeAt(level, hole);
+      // round the dial where there is one, since that is what is seen of the hole, and else round what stands in it
+      const dial = isDial(hole),
+        stood = wheels.some((w) => w.hole === hole);
+      const p = inFront(eye, x, y, dial ? DIAL_Z : stood ? TIER_Z[0] + THICK / 2 : 0, TOP_Z);
+      (dial ? this.dialRings : this.rings).add(p.x, p.y, TOP_Z, 0, p.k);
+    }
+    if (hint) {
+      const [x, y] = holeAt(level, hint.hole);
+      const p = inFront(eye, x, y, TIER_Z[hint.tier], TOP_Z);
+      this.lines[hint.size - 1].add(p.x, p.y, TOP_Z, 0, p.k);
+    }
+    if (held) (held.tier ? this.steel : this.brass)[held.size - 1].add(held.x, held.y, HELD_Z);
+  }
+
+  private stud({ x, y }: { x: number; y: number }) {
+    this.studs.add(x, y, BED_Z);
+  }
+}
+
+/** The fittings that are the same for every level: those that never move, and the shapes a level stands about. */
+function furniture() {
+  const always: Pool[] = [];
+  const put = (mesh: Mesh, finish: Finish, places: readonly (readonly [number, number, number, number?])[]) => {
+    const pool = new Pool(mesh, finish, places.length);
+    for (const [x, y, z, angle] of places) pool.add(x, y, z, angle);
+    always.push(pool);
+  };
+  put(shape.bench(), FINISH.bench, [[0, 0, -11]]);
+  put(shape.inlay(PLATE.w, PLATE.h), FINISH.gold, [[PLATE.x, PLATE.y, 0]]);
+  put(shape.trayFrame(TRAY.w, TRAY.h), FINISH.plate, [[TRAY.x, TRAY.y, -3]]);
+  put(shape.trayBed(TRAY.w, TRAY.h), FINISH.felt, [[TRAY.x, TRAY.y, -5]]);
+  put(shape.trayLine(TRAY.w, TRAY.h), FINISH.gold, [[TRAY.x, TRAY.y, 0]]);
+  const inX = PLATE.w / 2 - 9,
+    inY = PLATE.h / 2 - 9;
+  const corners = [
+    [1, 1],
+    [-1, 1],
+    [-1, -1],
+    [1, -1],
+  ].map(([i, j]): Point => [PLATE.x + i * inX, PLATE.y + j * inY]);
+  // each screw stopped at an angle of its own, as screws are
+  put(
+    shape.screw(),
+    FINISH.brass,
+    corners.map(([x, y], k) => [x, y, 0.8, 0.5 + k * 1.1] as const),
+  );
+  put(
+    shape.slot(),
+    FINISH.dark,
+    corners.map(([x, y], k) => [x, y, 1.5, 0.5 + k * 1.1] as const),
+  );
+  put(
+    shape.scrolls(),
+    FINISH.gold,
+    corners.map(([x, y], k) => [x, y, 0, (k * Math.PI) / 2] as const),
+  );
+  return {
+    always,
+    bush: shape.bush(),
+    dark: shape.dark(),
+    face: shape.dialFace(),
+    bezel: shape.bezel(),
+    marks: shape.dialMarks(),
+    cup: shape.cup(),
+    bar: shape.parBar(),
+  };
+}
+
+/** What the sun's shadow is fitted to: the plate and the tray, and everything that stands on them. */
+export const PLATE_BOX = {
+  min: [-PLATE.w / 2 - 4, TRAY.y - TRAY.h / 2 - 4, -10] as [number, number, number],
+  max: [PLATE.w / 2 + 4, PLATE.y + PLATE.h / 2 + 4, HELD_Z + 4] as [number, number, number],
+};
