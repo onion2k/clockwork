@@ -1,17 +1,44 @@
-/** The autopilot as a measuring instrument: it banks balls, on more than one seed, and does not get stuck. */
+/** The autopilot as a measuring instrument: it plays the answers, on more than one seed, and breaks no rule. */
 import { describe, expect, it } from 'vitest';
 import { Autopilot } from '../src/autopilot';
 import { checkInvariants } from '../src/invariants';
+import { seeded } from '../src/random';
 import { DT, newGame } from './helpers';
 
 describe('the autopilot', () => {
   for (const seed of [1, 2, 3]) {
-    it(`banks three balls inside two minutes from seed ${seed}, breaking no rule`, () => {
-      const { game } = newGame(seed);
-      const pilot = new Autopilot(game);
-      for (let f = 0; f < 120 * 60 && game.progress.save.banked < 3; f++) pilot.step(DT);
-      expect(game.progress.save.banked).toBeGreaterThanOrEqual(3);
-      expect(checkInvariants(game)).toEqual([]);
+    it(`solves levels one after another from seed ${seed}, with wrong wheels put on first, breaking no rule`, () => {
+      const { game, told } = newGame();
+      const pilot = new Autopilot(game, seeded(seed));
+      const opened = new Set<string>();
+      for (let f = 0; f < 60 * 120; f++) {
+        pilot.step(DT);
+        opened.add(game.level.id);
+        if (f % 60 === 0) expect(checkInvariants(game)).toEqual([]);
+      }
+      const solves = told.filter((t) => t.startsWith('solved'));
+      expect(solves.length).toBeGreaterThan(8);
+      expect(opened.size).toBeGreaterThan(4);
+      const lifted = told.filter((t) => t.startsWith('lifted'));
+      expect(lifted.length, 'wrong wheels taken off').toBeGreaterThan(0);
+      expect(told.some((t) => t.startsWith('refused'))).toBe(false);
     });
   }
+
+  it('places a part each half second and watches what it made for two seconds', () => {
+    const { game, told } = newGame();
+    const pilot = new Autopilot(game, seeded(5));
+    const at: { f: number; what: string }[] = [];
+    for (let f = 0; f < 60 * 60; f++) {
+      const n = told.length;
+      pilot.step(DT);
+      for (const what of told.slice(n)) at.push({ f, what });
+    }
+    const moves = at.filter((e) => /^(placed|lifted)/.test(e.what));
+    const gaps = moves.slice(1).map((e, i) => e.f - moves[i].f);
+    expect(Math.min(...gaps.filter((g) => g > 0))).toBeGreaterThanOrEqual(30);
+    const solvedAt = at.find((e) => e.what.startsWith('solved'))!.f;
+    const next = moves.find((e) => e.f > solvedAt)!.f;
+    expect(next - solvedAt).toBeGreaterThanOrEqual(120);
+  });
 });

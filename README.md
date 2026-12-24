@@ -10,12 +10,29 @@ the wheel that gives the right speed is often not the one that fits. Two
 wheels on one axle turn together, on two tiers, and that is where most of
 the answers are.
 
-**None of that is built yet.** What is in `src/` is still the stub of the
-template this was started from, a sled shoving balls into a hole, and
-`npm run dev` shows that. The plan is in `plans/clockwork.md`: its parts are
-ticked as they land. `plans/look/` is the approved look, as a page that was
-rendered, and `plans/rough/` the solver the ten levels were first checked
-with. Both are kept to be read, and neither is built or linted.
+There are ten levels, all open from the start. Play them at
+https://onion2k.github.io/clockwork/, on a phone or a desktop with WebGPU, or
+with `npm run dev`:
+
+- **Put a wheel on:** drag it from the tray to a hole, or tap its size and then
+  a hole. Dragging a wheel back to the tray takes it off. A tap on a wheel
+  moves it to the other tier, and holding a stack lifts the upper wheel to show
+  what is under it.
+- **Above the plate:** the list of levels, the level's number and name, and a
+  hint, which shows one wheel to put on or take off.
+- **Under it:** a line that says what is wrong with each dial, that the train
+  is locked, why a wheel would not go on, or that it is solved; _Next_ once it
+  is; undo, and clear the plate.
+- **In the list:** a gold mark for a level solved, a ruby for one solved with
+  fewer wheels than its par, and the sound, on or off.
+- **Keys:** Ctrl or Cmd and Z undoes, `h` asks for a hint, `m` mutes, Escape
+  puts back what is being dragged. Every button can be reached and pressed
+  from the keyboard; wheels are moved by touch or mouse only.
+
+The plan is in `plans/clockwork.md`: its parts are ticked as they land.
+`plans/look/` is the approved look, as a page that was rendered, and
+`plans/rough/` the solver the ten levels were first checked with. Both are
+kept to be read, and neither is built or linted.
 
 Started from
 [artshape-game-template](https://github.com/onion2k/artshape-game-template)
@@ -28,10 +45,9 @@ Five decisions, made before there was a game to hold them to:
 - **The game runs without the page.** `src/game.ts` knows nothing of the
   renderer or the DOM, so it is stepped headless in Vitest and in every
   script. `src/main.ts` presents it.
-- **Chance comes from one seeded source.** `Game` is handed a `random` and
-  never touches `Math.random`. The same seed gives the same game, which is
-  what the fuzzer's replays, the determinism check and every baseline rest
-  on.
+- **Nothing is left to chance.** The same things done give the same game,
+  and the scripts that play it at random do so from a seed, which is what the
+  fuzzer's replays, the determinism check and every baseline rest on.
 - **Time is stepped.** A fixed step, and `pause()` and `step(n)` on the
   test API, so no test waits on a clock.
 - **A test API on `window.game`**, typed, that the smoke tests compile
@@ -45,17 +61,16 @@ And every gate at n=1, the three properties among them:
     npm run fuzz           a monkey plays it, and the rules are checked
     npm run determinism    the same seed played twice, hashed
     npm run leaks          a long game, watching what must stay bounded
-    npm run pace:check     how it plays, held to a baseline both ways
-    npm run bench          what the physics costs a frame, held to a baseline
+    npm run levels         every level solved, its answers and the odds of luck held exactly
+    npm run bench          what a frame and a hint cost, held to a baseline
     npm run perf           boot time, a frame's cost and the download, held to a budget and a baseline
     npm run smoke          the real thing in headless Chromium on the GPU
     npm run look           what it looks like, held to a picture
     npm run check          all of it
 
-One fuzzer action, one invariant, one watched size, one bench scenario, one
-pace figure, one saved shape in `test/saves/`, one picture, one stage in the
-play-through, and one perf figure each for boot, frame and download. Each is
-a model for the next.
+A monkey's actions, invariants, watched sizes, bench scenarios, a saved shape
+in `test/saves/`, pictures, a stage in the play-through, and a perf figure
+each for boot, frame and download. Each is a model for the next.
 
 The line every change goes down is in `CLAUDE.md`: a spec agreed, tests
 seen failing, the change built, every gate run, the result looked at, a
@@ -68,22 +83,26 @@ Four skills in `.claude/skills`, so the practice travels with the repo:
 `/feature` to build one, spec and tests first; `/bug` to fix one,
 reproduction first; `/gate-moved` for when a baseline moves; `/commit` for
 the house style. `CLAUDE.md` says how the code is laid out, what the
-gates hold, the edge cases a new thing has to meet, and how the stub gives
-way. `.claude/settings.json` lets the repo's own checks run without asking.
+gates hold, and the edge cases a new thing has to meet. `.claude/settings.json` lets the repo's own checks run without asking.
 
 ## Layout
 
     src/game.ts        the game without the picture
-    src/main.ts        the page: events into words, the frame drawn
+    src/train.ts       the rules of a train of wheels
+    src/level.ts       what a level is; levels.ts has the ten
+    src/solve.ts       every answer to a level, written to answers.json
+    src/hint.ts        the way from any plate to an answer
+    src/motion.ts      how far round everything is
+    src/drag.ts        the hands: what a finger or a mouse does
+    src/main.ts        the wiring: pointers, presses, keys, the picture each frame, the sound
+    src/picture.ts     the plate as it is drawn (cogs, finishes, lighting, view, tray)
     src/debug.ts       window.game, the test API
     src/invariants.ts  what must always hold
-    src/autopilot.ts   the game played by itself, for the gates
-    src/arena.ts       content: the floor, the hole, the balls
+    src/autopilot.ts   the answers played by themselves, for the gates
     src/progress.ts    the save, and where it is kept
-    src/physics.ts     the game's side of artshape-physics
-    src/sound.ts       the game's side of artshape-sound
-    src/scene.ts       the arena as it is drawn
-    src/sled.ts        the player's machine
+    src/page.ts        the buttons, the words' line and the list of levels
+    src/words.ts       what the line says
+    src/sound.ts       the game's side of artshape-sound, and its six sounds
     scripts/           the gates, each with its baseline beside it
     test/              unit tests, and a corpus of every save shape
-    smoke/             Playwright: boots, drives, plays through, looks right
+    smoke/             Playwright: boots, plays through, looks right

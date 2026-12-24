@@ -1,12 +1,23 @@
 /**
- * What the player has done, and where it is kept: the bank, in the
- * browser's storage or, for the game run without a page, anywhere. Old
- * saves must still load: a field a save does not have takes its default,
- * and a field it has that the game no longer knows is left alone.
+ * What the player has done, and where it is kept: the level they are at,
+ * what is on each plate and how few wheels each level has been solved with,
+ * in the browser's storage or, for the game run without a page, anywhere.
+ * The save is read with suspicion, a piece at a time: whatever is not the
+ * right shape takes its default, and what the game does not know, a level
+ * that is not one of its own, is left alone.
  */
+import type { Size } from './level';
+import type { Tier } from './train';
+
+/** A wheel on a plate: its hole, its tier and its size. */
+export type SavedPart = [hole: number, tier: Tier, size: Size];
+
 export interface Save {
-  bank: number;
-  banked: number;
+  /** The level that is open. */
+  at: string;
+  /** The fewest wheels each level has been solved with. */
+  solved: Record<string, number>;
+  plates: Record<string, SavedPart[]>;
   /** Whether the player has turned the sound off. */
   muted: boolean;
   /** The master volume, from 0 to 1. */
@@ -17,7 +28,6 @@ export interface Save {
 export interface SaveStore {
   load(): string | null;
   store(json: string): void;
-  clear(): void;
 }
 
 export const KEY = 'clockwork-save-v1';
@@ -39,13 +49,6 @@ export function browserStore(key = KEY): SaveStore {
         /* fine */
       }
     },
-    clear() {
-      try {
-        localStorage.removeItem(key);
-      } catch {
-        /* nothing to remove */
-      }
-    },
   };
 }
 
@@ -59,30 +62,38 @@ export function memoryStore(json: string | null = null): SaveStore & { json: str
     store(next) {
       this.json = next;
     },
-    clear() {
-      this.json = null;
-    },
   };
 }
 
-const fresh = (): Save => ({ bank: 0, banked: 0, muted: false, volume: 1 });
+const fresh = (): Save => ({ at: '', solved: {}, plates: {}, muted: false, volume: 1 });
 
-/** A number from a save, or the default where it is missing or not a number. */
-function number(from: Record<string, unknown>, key: string, or: number): number {
-  const v = from[key];
-  return typeof v === 'number' && Number.isFinite(v) ? v : or;
+/** The fields of something that may be anything at all; what is not a plain object has none. */
+const fields = (raw: unknown): [string, unknown][] =>
+  typeof raw === 'object' && raw !== null && !Array.isArray(raw) ? Object.entries(raw) : [];
+
+const whole = (raw: unknown): raw is number => Number.isInteger(raw);
+
+function savedPart(raw: unknown): raw is SavedPart {
+  if (!Array.isArray(raw) || raw.length !== 3) return false;
+  const [hole, tier, size] = raw as unknown[];
+  return whole(hole) && hole >= 0 && (tier === 0 || tier === 1) && whole(size) && size >= 1 && size <= 4;
 }
 
-/** A boolean from a save, or the default where it is missing or anything else: "true" is not true. */
-function boolean(from: Record<string, unknown>, key: string, or: boolean): boolean {
-  const v = from[key];
-  return typeof v === 'boolean' ? v : or;
-}
-
-/** A number from 0 to 1 from a save, or the default where it is missing, not a number or out of range. */
-function unit(from: Record<string, unknown>, key: string, or: number): number {
-  const v = number(from, key, or);
-  return v >= 0 && v <= 1 ? v : or;
+function read(raw: unknown): Save {
+  const save = fresh();
+  const from = Object.fromEntries(fields(raw));
+  if (typeof from.at === 'string') save.at = from.at;
+  save.solved = Object.fromEntries(
+    fields(from.solved).filter((entry): entry is [string, number] => whole(entry[1]) && entry[1] > 0),
+  );
+  save.plates = Object.fromEntries(
+    fields(from.plates)
+      .map(([id, plate]): [string, SavedPart[]] => [id, Array.isArray(plate) ? plate.filter(savedPart) : []])
+      .filter(([, plate]) => plate.length > 0),
+  );
+  if (typeof from.muted === 'boolean') save.muted = from.muted;
+  if (typeof from.volume === 'number' && from.volume >= 0 && from.volume <= 1) save.volume = from.volume;
+  return save;
 }
 
 export class Progress {
@@ -91,30 +102,12 @@ export class Progress {
   /** Loaded from the store; loading alone never writes. */
   constructor(private readonly saves: SaveStore = browserStore()) {
     this.save = fresh();
-    const json = saves.load();
-    if (json === null) return;
-    let raw: unknown;
     try {
-      raw = JSON.parse(json);
+      const json = saves.load();
+      if (json !== null) this.save = read(JSON.parse(json));
     } catch {
-      return;
+      /* a save that will not be read is a new player's */
     }
-    if (typeof raw !== 'object' || raw === null) return;
-    const from = raw as Record<string, unknown>;
-    const d = fresh();
-    this.save.bank = number(from, 'bank', d.bank);
-    this.save.banked = number(from, 'banked', d.banked);
-    this.save.muted = boolean(from, 'muted', d.muted);
-    this.save.volume = unit(from, 'volume', d.volume);
-  }
-
-  get bank() {
-    return this.save.bank;
-  }
-
-  deposit(value: number) {
-    this.save.bank += value;
-    this.save.banked += value;
   }
 
   /** The sound turned off or on, and the save written at once, since nothing else will write it. */
@@ -123,13 +116,12 @@ export class Progress {
     this.persist();
   }
 
+  /** Written, where the store will take it: a game that cannot save still plays. */
   persist() {
-    this.saves.store(JSON.stringify(this.save));
-  }
-
-  /** Start over: the save wiped, in memory and in the store. */
-  reset() {
-    Object.assign(this.save, fresh());
-    this.saves.clear();
+    try {
+      this.saves.store(JSON.stringify(this.save));
+    } catch {
+      /* fine */
+    }
   }
 }

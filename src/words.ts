@@ -1,0 +1,107 @@
+/**
+ * What is said on the line under the plate, and the figures a level is
+ * numbered with. There is one line, and the first of these that there is is
+ * on it: why the last thing did not go on, what a hint is showing, that it is
+ * solved, that it is locked, and what is wrong with the dials. No figures.
+ *
+ * It is asked every frame, so every line it can give is made already.
+ */
+import type { Refused } from './game';
+import type { Step } from './hint';
+import type { Level } from './level';
+import type { Reading } from './motion';
+
+/** What the line is read off: a `Game` is one. */
+export interface Telling {
+  readonly level: Level;
+  readonly said: Refused | null;
+  readonly shown: Step | null;
+  readonly solved: boolean;
+  readonly spent: number;
+  readonly locked: boolean;
+  reading(dial: number): Reading;
+}
+
+const REFUSED: Partial<Record<Refused, string>> = {
+  taken: 'There is a wheel there already',
+  'hits a wheel': 'It would run into another wheel',
+  'off the plate': 'It is too big to go there',
+  'covers an axle': 'It would cover an axle',
+  'axle blocked': 'Another wheel covers that hole',
+  'the spring': 'Nothing goes on the spring',
+  'none left': 'There are none of those left',
+};
+/** A budget gives any size, so what has run out is room for wheels and not wheels of a size. */
+const FULL = 'The plate takes no more wheels';
+
+/** A dial that is not as it should be; one that is right, or locked with all the rest, has nothing said of it. */
+const WRONG: Record<Reading, string> = {
+  right: '',
+  locked: '',
+  still: 'still',
+  backwards: 'backwards',
+  slow: 'too slow',
+  fast: 'too fast',
+};
+const READINGS = Object.keys(WRONG) as Reading[];
+
+const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/** For each thing that may be wrong with the first dial and with the second, the line that says it. */
+type Lines = Record<Reading, Record<Reading, string>>;
+
+function table(line: (first: string, second: string) => string): Lines {
+  const by = <T>(of: (r: Reading) => T) => Object.fromEntries(READINGS.map((r) => [r, of(r)])) as Record<Reading, T>;
+  return by((a) => by((b) => line(WRONG[a], WRONG[b])));
+}
+
+/** A pair of dials named by where they are, the one named first coming first. */
+const named = (first: string, second: string) =>
+  table((a, b) => {
+    if (!a) return b && `${second} dial: ${b}`;
+    return `${first} dial: ${a}${b && `, ${second.toLowerCase()} dial: ${b}`}`;
+  });
+
+const ALONE = table((a) => capital(a));
+const SIDEWAYS = named('Left', 'Right');
+const UPRIGHT = named('Upper', 'Lower');
+
+function dials(game: Telling): string {
+  const { level } = game;
+  if (level.dials.length < 2) return ALONE[game.reading(0)].right;
+  const [ax, ay] = level.holes[level.dials[0].hole];
+  const [bx, by] = level.holes[level.dials[1].hole];
+  // whichever way the two are further apart is the way they are told apart
+  const sideways = Math.abs(ax - bx) >= Math.abs(ay - by);
+  const swap = sideways ? bx < ax : by > ay;
+  const first = game.reading(swap ? 1 : 0),
+    second = game.reading(swap ? 0 : 1);
+  return (sideways ? SIDEWAYS : UPRIGHT)[first][second];
+}
+
+export function words(game: Telling): string {
+  const { level, said, shown } = game;
+  if (said) {
+    const line = said === 'none left' && level.tray.kind === 'budget' ? FULL : REFUSED[said];
+    if (line) return line;
+  }
+  if (shown) return shown.do === 'add' ? 'This one goes here' : 'Take this one off';
+  if (game.solved) return level.tray.kind === 'budget' && game.spent < level.tray.par ? 'Solved, under par' : 'Solved';
+  if (game.locked) return 'Locked';
+  return dials(game);
+}
+
+const ROMAN = [
+  [10, 'X'],
+  [9, 'IX'],
+  [5, 'V'],
+  [4, 'IV'],
+  [1, 'I'],
+] as const;
+
+/** A level's number as it is written over the plate, from 1 up to 39. */
+export function roman(n: number): string {
+  let out = '';
+  for (const [worth, figure] of ROMAN) for (; n >= worth; n -= worth) out += figure;
+  return out;
+}

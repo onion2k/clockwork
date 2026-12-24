@@ -1,0 +1,173 @@
+/** The solver: every train that solves a level, held to a brute force that tries every placing there is. */
+import { beforeAll, describe, expect, it } from 'vitest';
+import { fraction, sameFraction, type Level, type Point, type Size } from '../src/level';
+import { answers } from '../src/solve';
+import { fits, solved, speeds, type Part, type Tier } from '../src/train';
+
+// Loaded as a test asks and not at the top, so that a level the reader refuses fails a test and not the whole file.
+let levels: readonly Level[];
+beforeAll(async () => {
+  ({ LEVELS: levels } = await import('../src/levels'));
+});
+const named = (id: string): Level => levels.find((l) => l.id === id)!;
+
+/** An answer as one line, whatever order its parts are in. */
+const line = (parts: readonly Part[]) =>
+  parts
+    .map((p) => `${p.hole}.${p.tier}.${p.size}`)
+    .sort()
+    .join(' ');
+
+/** What each dial reads with these parts on: a speed, stopped, or the whole train locked. */
+function reads(level: Level, parts: readonly Part[]) {
+  const turning = speeds(level, parts);
+  return turning === 'locked' ? 'locked' : level.dials.map((d) => turning[d.hole]);
+}
+
+/** Whether the tray holds these parts. */
+function held(level: Level, parts: readonly Part[]): boolean {
+  if (level.tray.kind === 'budget') return parts.length <= level.tray.cap;
+  const left = [...level.tray.sizes];
+  return parts.every(({ size }) => {
+    const i = left.indexOf(size);
+    if (i < 0) return false;
+    left.splice(i, 1);
+    return true;
+  });
+}
+
+const needed = (level: Level, parts: readonly Part[]) =>
+  parts.every((_, i) => {
+    const without = reads(
+      level,
+      parts.filter((_, j) => j !== i),
+    );
+    const with_ = reads(level, parts);
+    if (without === 'locked' || with_ === 'locked') return true;
+    return without.some((speed, k) => !speed || !sameFraction(speed, with_[k]!));
+  });
+
+/** Every slot of the plate, empty or each size in turn: slow, and too plain to be wrong. */
+function brute(level: Level, most: number): string[] {
+  const slots = level.holes.flatMap((_, hole) => (hole ? ([0, 1] as Tier[]).map((tier) => ({ hole, tier })) : []));
+  const out: string[] = [];
+  const fill = (at: number, parts: Part[]) => {
+    if (at === slots.length) {
+      if (solved(level, parts) && needed(level, parts)) out.push(line(parts));
+      return;
+    }
+    fill(at + 1, parts);
+    if (parts.length >= most) return;
+    for (const size of [1, 2, 3, 4] as Size[]) {
+      const part = { ...slots[at], size };
+      if (held(level, [...parts, part]) && !fits(level, parts, part)) fill(at + 1, [...parts, part]);
+    }
+  };
+  fill(0, []);
+  return out.sort();
+}
+
+/** A budget on a plate small enough to try every placing on. */
+const square: Level = {
+  id: 'square',
+  name: 'Square',
+  holes: [
+    [0, 0],
+    [2, 2],
+    [2, 0],
+    [0, 2],
+  ] as Point[],
+  dials: [{ hole: 1, want: fraction(1, 1) }],
+  middle: [1, 1],
+  tray: { kind: 'budget', par: 3, cap: 5 },
+};
+
+describe('the answers', () => {
+  it.each(['four-holes', 'locked', 'two-on-one'])('are those a brute force finds, on %s', (id) => {
+    const level = named(id);
+    const found = answers(level).map(line).sort();
+    expect(found).toEqual(brute(level, 6));
+    expect(found.length).toBeGreaterThan(0);
+  });
+
+  it('are those a brute force finds on a budget, a stack and a loop among them', () => {
+    const found = answers(square).map(line).sort();
+    expect(found).toEqual(brute(square, 5));
+    expect(found.length).toBeGreaterThan(1);
+  });
+
+  it('have a stack in them where the level needs one', () => {
+    const [answer] = answers(named('four-holes'));
+    expect(answer.map((p) => p.hole).length).toBeGreaterThan(new Set(answer.map((p) => p.hole)).size);
+  });
+
+  it('never hold a part that is not needed', () => {
+    for (const level of [square, named('your-own-way'), named('fast-and-slow')])
+      for (const answer of answers(level, 6)) expect(needed(level, answer), line(answer)).toBe(true);
+  });
+
+  it('never overdraw the tray', () => {
+    for (const level of [named('fast-and-slow'), named('nothing-obvious'), named('turn-back')])
+      for (const answer of answers(level)) expect(held(level, answer), line(answer)).toBe(true);
+  });
+
+  it('have no more parts than the most asked for, and never more than the cap', () => {
+    expect(answers(square, 1)).toEqual([]);
+    expect(answers(named('your-own-way'), 3).every((a) => a.length <= 3)).toBe(true);
+    expect(answers(named('your-own-way'), 3).length).toBeGreaterThan(0);
+    const tight: Level = { ...square, tray: { kind: 'budget', par: 1, cap: 1 } };
+    expect(answers(tight)).toEqual([]);
+    expect(answers(tight, 5)).toEqual([]);
+  });
+
+  it('come once each, fewest parts first, each in a fixed order, the same every time', () => {
+    const level = named('your-own-way');
+    const found = answers(level);
+    expect(new Set(found.map(line)).size).toBe(found.length);
+    const lengths = found.map((a) => a.length);
+    expect(lengths).toEqual([...lengths].sort((a, b) => a - b));
+    const key = (p: Part) => (p.hole * 2 + p.tier) * 10 + p.size;
+    for (const a of found) expect(a.map(key)).toEqual(a.map(key).sort((x, y) => x - y));
+    for (let i = 1; i < found.length; i++) {
+      if (found[i].length !== found[i - 1].length) continue;
+      const first = found[i].findIndex((p, k) => key(p) !== key(found[i - 1][k]));
+      expect(key(found[i][first])).toBeGreaterThan(key(found[i - 1][first]));
+    }
+    expect(answers(level)).toEqual(found);
+  });
+
+  it('come once each where they can be put on in more orders than one', () => {
+    // two dials on two sides of the spring: either wheel may go on first
+    const fork: Level = {
+      ...square,
+      holes: [
+        [0, 0],
+        [2, 0],
+        [0, 2],
+      ],
+      dials: [1, 2].map((hole) => ({ hole, want: fraction(-1, 1) })),
+    };
+    expect(answers(fork, 2).map(line)).toEqual(['1.0.1 2.0.1']);
+  });
+
+  it('of one length are in the order of their parts, not the order they were come upon', () => {
+    const level: Level = {
+      ...named('two-hands'),
+      dials: [{ hole: 2, want: fraction(-1, 1) }],
+      tray: { kind: 'budget', par: 4, cap: 4 },
+    };
+    expect(answers(level).map(line)).toEqual(['1.0.1 1.1.2 2.1.2 4.0.1', '1.0.3 2.1.1 3.0.2 3.1.2']);
+  });
+
+  it('keep to the most asked for on a tray of parts too', () => {
+    expect(answers(named('four-holes'), 2)).toEqual([]);
+    expect(answers(named('four-holes'), 3)).toHaveLength(1);
+  });
+
+  it('offer no part that would be off the plate', () => {
+    // moved across, the room ends short of the 2 that solves the first level
+    const level: Level = { ...named('first-turn'), middle: [0, 0] };
+    expect(answers(named('first-turn'))).toHaveLength(1);
+    expect(answers(level)).toEqual([]);
+  });
+});

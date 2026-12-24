@@ -1,42 +1,52 @@
 /**
- * The page: the game drawn, and what the player does to it. Everything that
- * happens in the arena happens in `game.ts`; this turns its events into
- * words on the screen and draws the frame, on the game path of
- * artshape-render, and makes the sound's context on the first gesture. There is no game logic here.
+ * The page: the plate drawn, the pointers handed to the hands, the buttons
+ * and keys to the game, and the sound. Everything that happens to the plate
+ * happens in `game.ts`; this turns what it says into sound and words, hands
+ * the scene a picture of it each frame, and draws that on the game path of
+ * artshape-render. It makes the sound's context on the first gesture. There
+ * is no game logic here.
  */
+import { FULL_ECONOMY, GameRenderer } from 'artshape-render/game/renderer';
 import { createContext } from 'artshape-render/gpu/context';
-import { Orbit } from 'artshape-render/gpu/camera';
-import { bakeEnvironment } from 'artshape-render/render/env';
-import { LightPool } from 'artshape-render/game/lights';
-import { GameRenderer } from 'artshape-render/game/renderer';
-import { HOLE } from './arena';
 import { createApi } from './debug';
+import { Hands } from './drag';
+import { reliefs } from './finishes';
 import { frameCost } from './frame-cost';
 import { Game, type GameEvents } from './game';
-import { Input } from './input';
+import type { Size } from './level';
+import { light } from './lighting';
+import { Page, type PageState } from './page';
+import { PlateScene, type Picture } from './picture';
 import { Progress } from './progress';
 import { seeded } from './random';
-import { ARENA_BOX, Scene } from './scene';
+import { Ladder } from './rungs';
 import { GameSound, LazySound } from './sound';
+import type { Tier } from './train';
+import { planTray } from './tray';
+import { PLATE, TRAY, across, between, eyeFor, holeAt, seenAt, type Eye } from './view';
+import { words } from './words';
 
-/** How many millimetres a world unit is: the renderer fixes a few real sizes by it. */
-const MM_PER_UNIT = 100;
-const LIGHT_CAPACITY = 16,
-  EFFECT_CAPACITY = 16,
-  PARTICLE_CAPACITY = 1024;
+/** What the renderer is sized for: two lamps, and next to no effects or particles. */
+const LIGHT_CAPACITY = 2,
+  EFFECT_CAPACITY = 4,
+  PARTICLE_CAPACITY = 16,
+  MM_PER_UNIT = 1;
 /** How many of the game's events the test API keeps, before the oldest go. */
 const EVENTS_KEPT = 500;
+/** How many frames go by between one asked how long the GPU took over it and the next. */
+const ASK_EVERY = 10;
+/** The longest a frame counts as, in seconds: a tab come back to does not leap. */
+const LONGEST_FRAME = 0.1;
 
 const canvas = document.getElementById('view') as HTMLCanvasElement;
 const boot = document.getElementById('boot')!;
 const bootMsg = document.getElementById('bootMsg')!;
-const bankPanel = document.getElementById('bank')!;
-const bankText = bankPanel.querySelector('b')!;
-const stats = document.getElementById('stats')!;
-const help = document.getElementById('help')!;
 
 main().catch((err: unknown) => {
-  bootMsg.textContent = err instanceof Error ? err.message : String(err);
+  // a browser without WebGPU has no `navigator.gpu` at all, which the types do not say
+  bootMsg.textContent = (navigator as { gpu?: GPU }).gpu
+    ? 'The game could not start in this browser.'
+    : 'This game needs WebGPU, which this browser does not have.';
   console.error(err);
 });
 
@@ -44,39 +54,22 @@ async function main() {
   // ---- the renderer ----
 
   const ctx = await createContext(canvas);
-  bootMsg.textContent = 'compiling shaders…';
   const renderer = new GameRenderer(ctx, LIGHT_CAPACITY, EFFECT_CAPACITY, PARTICLE_CAPACITY, MM_PER_UNIT);
-  renderer.look = {
-    ...renderer.look,
-    sunDir: [0.35, -0.3, 0.89],
-    sunColour: [1, 0.96, 0.9],
-    exposure: 1.1,
-    ambient: 0.6,
-    background: [0.04, 0.04, 0.05],
-  };
-  const env = bakeEnvironment(ctx, 'studio', { size: 128, mips: 6 });
-  renderer.setEnvironment(env.specular, env.brdf, env.mips);
-  renderer.camera.fov = 40;
-  renderer.camera.near = 2;
-  renderer.camera.far = 500;
-  renderer.setSunShadow(ARENA_BOX);
+  light(ctx, renderer);
+  // the working of the metals is the same every time: its chance is its own, and none of the game's
+  renderer.setRelief(reliefs(seeded(7)));
+  const scene = new PlateScene();
+  renderer.setDynamic(scene.dynamic());
 
   // ---- the game, and what it says has happened ----
 
-  const query = new URLSearchParams(location.search);
   const progress = new Progress();
-  const input = new Input();
   /** What has happened, a line each, for the test API. */
   const eventLog: string[] = [];
   const log = (line: string) => {
     eventLog.push(line);
     if (eventLog.length > EVENTS_KEPT) eventLog.splice(0, eventLog.length - EVENTS_KEPT);
   };
-  const showBank = () => {
-    bankText.textContent = String(progress.save.bank);
-  };
-  // ?seed=N makes chance the same from before the first ball drops, for a test that wants the same arena every run
-  const seed = query.get('seed');
   // The context is not made at boot: it costs about a tenth of a second and is silent until a gesture anyway, so it
   // is made when the user first acts, and the boot gate measures the page without it. Until then the sound is a
   // silence that keeps the save's mute and volume for when it is made. The page makes the context, because which one
@@ -84,30 +77,51 @@ async function main() {
   const sound = new LazySound({
     volume: progress.save.volume,
     muted: progress.save.muted,
-    make: (options) =>
-      new GameSound({
-        context: new AudioContext(),
-        // The sound's chance is its own, one past the game's: the determinism check hashes game state, and a sound
-        // that drew from the game's source would move every ball the game drops. Seeded, a run's sound is repeatable.
-        random: seed !== null ? seeded(+seed + 1) : undefined,
-        ...options,
-      }),
+    make: (options) => new GameSound({ context: new AudioContext(), ...options }),
   });
   const events: GameEvents = {
-    banked(_kind, x, y) {
-      log(`banked ${x.toFixed(1)},${y.toFixed(1)}`);
-      sound.banked();
-      log('sound bank');
-      showBank();
+    opened(id) {
+      log(`opened ${id}`);
+      renderer.setStatic(scene.still(game.level));
     },
-    dropped(_kind, x, y) {
-      log(`dropped ${x.toFixed(1)},${y.toFixed(1)}`);
-      sound.dropped();
-      log('sound drop');
+    placed(part) {
+      log(`placed ${part.hole} ${part.tier} ${part.size}`);
+      sound.placed();
+      log('sound place');
+    },
+    lifted(part) {
+      log(`lifted ${part.hole} ${part.tier} ${part.size}`);
+      sound.lifted();
+      log('sound lift');
+    },
+    refused(why) {
+      log(`refused ${why}`);
+      sound.refused();
+      log('sound refuse');
+    },
+    locked() {
+      log('locked');
+      sound.locked();
+      log('sound lock');
+    },
+    freed: () => log('freed'),
+    solved(id, spent, best) {
+      log(`solved ${id} ${spent}${best ? ' best' : ''}`);
+      sound.solved();
+      log('sound solve');
     },
   };
-  const game = new Game(progress, events, seed !== null ? { random: seeded(+seed) } : {});
-  const { world, sled } = game;
+  const game = new Game(progress, events);
+  renderer.setStatic(scene.still(game.level));
+
+  const hands = new Hands(game);
+
+  const still = matchMedia('(prefers-reduced-motion: reduce)');
+  const calm = () => {
+    game.calm = hands.calm = still.matches;
+  };
+  calm();
+  still.addEventListener('change', calm);
 
   // a browser starts the context only on a gesture, so the first key or click makes it; until then a sound is silent
   const wake = () => sound.wake();
@@ -117,53 +131,204 @@ async function main() {
     sound.mute(on);
     progress.setMuted(on);
   };
+
+  // ---- the pointers ----
+
+  /** The pointers this page has told the hands are down. */
+  const down = new Set<number>();
+  /** Where on the canvas a pointer is, in CSS pixels. */
+  const at = (e: PointerEvent): [number, number] => {
+    const box = canvas.getBoundingClientRect();
+    return [e.clientX - box.left, e.clientY - box.top];
+  };
+  const cancel = () => {
+    down.clear();
+    hands.cancel();
+  };
+  // ---- the buttons, the words and the list round the plate ----
+
+  const openList = () => {
+    // nothing is dragged under the list
+    cancel();
+    game.hush();
+    page.list(game.marks(), game.level.id);
+  };
+  const page = new Page({
+    levels: openList,
+    hint: () => game.hint(),
+    undo: () => game.undo(),
+    clear: () => game.restart(),
+    next: () => {
+      if (!game.next()) openList();
+    },
+    choose: (id) => game.open(id),
+    mute: () => {
+      game.hush();
+      setMuted(!sound.muted);
+    },
+  });
+  // one of these too, written into each frame
+  const round: PageState = {
+    number: 1,
+    name: '',
+    line: '',
+    canUndo: false,
+    canClear: false,
+    canHint: true,
+    next: false,
+    muted: sound.muted,
+  };
+  const present = () => {
+    round.number = game.levels.indexOf(game.level) + 1;
+    round.name = game.level.name;
+    round.line = words(game);
+    round.canUndo = game.undoDepth > 0;
+    round.canClear = game.spent > 0;
+    round.canHint = !game.solved;
+    round.next = game.onward;
+    round.muted = sound.muted;
+    page.show(round);
+  };
+  present();
+
   addEventListener('keydown', (e) => {
-    if (!e.repeat && e.key.toLowerCase() === 'm') setMuted(!sound.muted);
+    const key = e.key.toLowerCase();
+    const command = e.ctrlKey || e.metaKey;
+    if (key === 'm' && !command && !e.altKey) {
+      if (!e.repeat) setMuted(!sound.muted);
+      return;
+    }
+    if (page.listing) return;
+    if (key === 'z' && command && !e.shiftKey && !e.altKey) {
+      e.preventDefault();
+      game.undo();
+    } else if (command || e.altKey || e.repeat) return;
+    else if (key === 'h') game.hint();
+    else if (key === 'escape') cancel();
   });
 
-  // ---- the scene ----
-
-  const scene = new Scene();
-  renderer.setStatic(scene.static(world.solid));
-  renderer.setDynamic(scene.dynamic());
-  const lights = new LightPool(LIGHT_CAPACITY);
-  lights.add({ position: [HOLE.x, HOLE.y, 14], radius: 40, colour: [1, 0.85, 0.6], intensity: 30 });
-  renderer.setLights(lights);
-
-  const cam = renderer.camera;
-  cam.target = [0, 0, 0];
-  cam.position = [0, -70, 60];
-  const orbit = new Orbit(cam, {
-    element: canvas,
-    minPolar: 0.2,
-    maxPolar: 1.3,
-    minDistance: 20,
-    maxDistance: 160,
-    rotateSpeed: 0.4,
-    zoomSpeed: 0.8,
-    panSpeed: 0,
-    inertia: 0.5,
-  });
+  // ---- the camera ----
 
   let width = 1,
     height = 1;
+  let eye: Eye = eyeFor(width, height);
+  /** What a slower machine has given up. */
+  const ladder = new Ladder();
   const resize = () => {
-    const dpr = Math.min(devicePixelRatio || 1, 1.5);
+    const dpr = Math.min(devicePixelRatio || 1, ladder.rung.scale);
+    renderer.economy = { ...FULL_ECONOMY, occlusion: ladder.rung.occlusion };
     width = Math.max(1, Math.floor(canvas.clientWidth * dpr));
     height = Math.max(1, Math.floor(canvas.clientHeight * dpr));
     canvas.width = width;
     canvas.height = height;
-    cam.aspect = width / height;
     renderer.resize(width, height);
+    const [top, bottom] = page.keepClear(),
+      tall = canvas.clientHeight;
+    eye = eyeFor(width, height, top / tall, bottom / tall);
+    const gap = between(eye);
+    page.placeLine(gap.middle, gap.height * tall);
+    Object.assign(renderer.camera, {
+      position: eye.position,
+      target: eye.target,
+      fov: eye.fov,
+      aspect: eye.aspect,
+      near: 40,
+      far: 1500,
+    });
+    renderer.camera.update();
+    // the pointers are read in the screen's own points, which a rung given up does not move
+    hands.look(eye, canvas.clientWidth, canvas.clientHeight);
   };
   addEventListener('resize', resize);
   resize();
 
+  // ---- the pointers, read ----
+
+  canvas.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    canvas.setPointerCapture(e.pointerId);
+    down.add(e.pointerId);
+    hands.down(e.pointerId, ...at(e), e.pointerType !== 'mouse');
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    if (down.has(e.pointerId)) hands.move(e.pointerId, ...at(e));
+  });
+  canvas.addEventListener('pointerup', (e) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    if (down.delete(e.pointerId)) hands.up(e.pointerId, ...at(e));
+  });
+  canvas.addEventListener('pointercancel', cancel);
+  // the capture goes after every up too, and by then the pointer is no longer down
+  canvas.addEventListener('lostpointercapture', (e) => {
+    if (down.has(e.pointerId)) cancel();
+  });
+  canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+  addEventListener('blur', cancel);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) cancel();
+  });
+
+  // ---- the picture of the game ----
+
+  // one picture, written into each frame: nothing in it is made again while a level is open
+  const wheels = Array.from({ length: 18 }, (): { hole: number; tier: Tier; size: Size; angle: number } => ({
+    hole: 0,
+    tier: 0,
+    size: 1,
+    angle: 0,
+  }));
+  const drawn: typeof wheels = [];
+  const left = [0, 0, 0, 0];
+  const picture: { -readonly [K in keyof Picture]: Picture[K] } = {
+    level: game.level,
+    wheels: drawn,
+    spring: 0,
+    dials: game.motion.dials,
+    held: null,
+    rings: [],
+    hint: null,
+    armed: null,
+    peek: null,
+    left,
+    used: 0,
+    shake: 0,
+  };
+
   function upload() {
-    const balls = scene.write(world, sled);
-    renderer.move(0, scene.balls, balls);
-    renderer.move(1, scene.sled, 1);
+    const { motion, placed } = game;
+    drawn.length = 0;
+    for (let i = 0; i < placed.length; i++) {
+      const wheel = wheels[i];
+      wheel.hole = placed[i].hole;
+      wheel.tier = placed[i].tier;
+      wheel.size = placed[i].size;
+      wheel.angle = motion.angle(wheel.hole, wheel.tier);
+      drawn.push(wheel);
+    }
+    for (let size = 1; size <= 4; size++) left[size - 1] = game.left(size as Size);
+    picture.level = game.level;
+    picture.spring = motion.spring;
+    picture.dials = motion.dials;
+    picture.hint = game.shown?.part ?? null;
+    picture.held = hands.held;
+    picture.rings = hands.rings;
+    picture.armed = hands.armed;
+    picture.peek = hands.peek;
+    // the wheel in the hand is out of the tray
+    picture.used = game.spent + (game.held ? 1 : 0);
+    picture.shake = motion.shake;
+    scene.write(picture, eye);
+    for (let i = 0; i < scene.pools.length; i++) {
+      const pool = scene.pools[i];
+      renderer.move(i, pool.matrices, pool.count);
+    }
   }
+
+  const render = (view: GPUTextureView, dt: number) => {
+    upload();
+    return renderer.frame(view, 'redraw', dt);
+  };
 
   /** Whether a frame is being measured: the frame loop stands still while one is. */
   let measuring = false;
@@ -184,10 +349,7 @@ async function main() {
     measuring = true;
     try {
       return await frameCost(
-        () => {
-          upload();
-          return renderer.frame(view, 'redraw', 1 / 60);
-        },
+        () => render(view, 1 / 60),
         () => ctx.device.queue.onSubmittedWorkDone(),
         warm,
       );
@@ -197,39 +359,35 @@ async function main() {
     }
   }
 
-  await renderer.ready;
-  boot.classList.add('gone');
-  bankPanel.hidden = false;
-  stats.hidden = false;
-  help.hidden = false;
-  showBank();
-
   // ---- each frame ----
 
   let frames = 0;
-  let smoothed = 0;
   function simulate(dt: number) {
     frames++;
-    game.step(dt, input.read());
-    // after the game, so that a game that is not stepping has no music
-    sound.step(dt);
+    game.step(dt);
+    hands.step(dt);
+    // after the game, so that a game that is not stepping has no tick
+    sound.turn(game.motion.spring);
   }
-  function draw(dt: number) {
-    orbit.update();
-    cam.update();
-    upload();
-    const t = performance.now();
-    renderer.frame(ctx.context.getCurrentTexture().createView(), 'redraw', dt);
-    smoothed += (performance.now() - t - smoothed) * 0.05;
-    if (frames % 30 === 0) stats.textContent = `${smoothed.toFixed(1)} ms · ${world.live} on the floor`;
-  }
+  const draw = (dt: number) => {
+    present();
+    render(ctx.context.getCurrentTexture().createView(), dt);
+  };
+
+  // a frame is drawn, what it asked to be compiled is waited for, and another drawn: the surfaces are never seen
+  // half made
+  await renderer.ready;
+  draw(0);
+  await renderer.prepare();
+  draw(0);
+  boot.classList.add('gone');
+  page.appear();
 
   // ---- the test API, and the frame loop ----
 
-  // ?paused=1 starts the game stopped where it was built, so a test sees the
-  // same arena every run: no frame of its own has run, and every one after is
-  // the test's, of a length it chose
-  let paused = query.has('paused');
+  // ?paused=1 starts the game stopped where it was built, so a test sees the same plate every run: no frame of its
+  // own has run, and every one after is the test's, of a length it chose
+  let paused = new URLSearchParams(location.search).has('paused');
   let ready = false;
   let bootMs = 0;
   window.game = createApi({
@@ -243,13 +401,33 @@ async function main() {
     simulate,
     draw,
     frame: () => frames,
-    setDrive: (d) => {
-      input.override = d;
+    where(hole) {
+      if (!game.level.holes[hole]) return null;
+      const [x, y] = holeAt(game.level, hole);
+      const [u, v] = seenAt(eye, x, y);
+      const box = canvas.getBoundingClientRect();
+      return { x: box.left + u * box.width, y: box.top + v * box.height };
     },
-    look(x, y, view) {
-      cam.target = [x, y, 0];
-      orbit.setSpherical(view);
-      for (let i = 0; i < 400; i++) orbit.update();
+    hand: () => hands,
+    inTray(size) {
+      const cell = planTray(game.level).cells.find((c) => c.size === size);
+      if (!cell) return null;
+      const [u, v] = seenAt(eye, cell.x, TRAY.y);
+      const box = canvas.getBoundingClientRect();
+      return { x: box.left + u * box.width, y: box.top + v * box.height };
+    },
+    extent() {
+      const box = canvas.getBoundingClientRect();
+      const piece = (of: typeof PLATE | typeof TRAY) => {
+        const { left, top, right, bottom } = across(eye, of);
+        return {
+          left: box.left + left * box.width,
+          top: box.top + top * box.height,
+          right: box.left + right * box.width,
+          bottom: box.top + bottom * box.height,
+        };
+      };
+      return { plate: piece(PLATE), tray: piece(TRAY) };
     },
     measureFrame,
     wake,
@@ -258,17 +436,35 @@ async function main() {
       voices: sound.voices,
       muted: sound.muted,
       volume: sound.volume,
-      beat: sound.beat,
+      ticks: sound.ticks,
     }),
     mute: setMuted,
+    rung: () => ladder.rung,
+    slow(ms) {
+      if (ladder.took(ms)) resize();
+    },
     events: eventLog,
   });
+
+  /** How long the GPU takes over the frame just drawn, now and then, and a rung given up where it is too long. */
+  let asking = false,
+    sinceAsked = 0;
+  const askGpu = () => {
+    if (asking || ++sinceAsked < ASK_EVERY) return;
+    asking = true;
+    sinceAsked = 0;
+    const from = performance.now();
+    void ctx.device.queue.onSubmittedWorkDone().then(() => {
+      asking = false;
+      if (ladder.took(performance.now() - from)) resize();
+    });
+  };
 
   let last = performance.now();
   const frame = (now: number) => {
     requestAnimationFrame(frame);
     // a frame's own timestamp can come before the moment the loop was set up, and the music refuses time that runs back
-    const dt = Math.min(Math.max((now - last) / 1000, 0), 1 / 20);
+    const dt = Math.min(Math.max((now - last) / 1000, 0), LONGEST_FRAME);
     last = now;
     if (measuring) return;
     if (paused) {
@@ -277,6 +473,7 @@ async function main() {
     }
     simulate(dt);
     draw(dt);
+    askGpu();
   };
   ready = true;
   bootMs = performance.now();

@@ -4,7 +4,7 @@
  * for errors. Everything else a test does goes through `window.game`, the
  * game's test API (`src/debug.ts`), whose types these tests compile against.
  */
-import { expect, type Page } from '@playwright/test';
+import { expect, type CDPSession, type Page } from '@playwright/test';
 import type { GameApi } from '../src/debug';
 import type { Save } from '../src/progress';
 
@@ -28,22 +28,18 @@ export function watch(page: Page): string[] {
 /**
  * The game in the page, from a save if given (written before the page's own
  * scripts run, and only on the first load, so a reload keeps what was
- * played), and ready. `seed` makes chance the same from before the game is
- * built, and `paused` stops it before a frame of its own has run, so
- * everything after is the test's own stepping.
+ * played), and ready. `paused` stops it before a frame of its own has run,
+ * so everything after is the test's own stepping.
  */
-export async function start(page: Page, options: { save?: Partial<Save>; seed?: number; paused?: boolean } = {}) {
-  const { save, seed, paused } = options;
+export async function start(page: Page, options: { save?: Partial<Save>; paused?: boolean } = {}) {
+  const { save, paused } = options;
   if (save)
     await page.addInitScript((s) => {
       if (sessionStorage.getItem('game-test-seeded')) return;
       localStorage.setItem('clockwork-save-v1', JSON.stringify(s));
       sessionStorage.setItem('game-test-seeded', '1');
     }, save);
-  const query = new URLSearchParams();
-  if (seed !== undefined) query.set('seed', String(seed));
-  if (paused) query.set('paused', '1');
-  await page.goto(query.size ? `/?${query.toString()}` : '/');
+  await page.goto(paused ? '/?paused=1' : '/');
   await ready(page);
 }
 
@@ -52,7 +48,39 @@ export async function ready(page: Page) {
   try {
     await expect.poll(() => page.evaluate(() => window.game?.ready ?? false), { timeout: 60_000 }).toBe(true);
     await expect(page.locator('#boot')).toHaveClass(/gone/);
+    // and faded right away: a picture taken in the middle of the fade is dim, and a busy machine takes it then
+    await expect(page.locator('#boot')).toHaveCSS('opacity', '0');
   } catch {
     throw new Error(`the game did not boot: ${await page.locator('#bootMsg').textContent()}`);
   }
+}
+
+export interface At {
+  x: number;
+  y: number;
+}
+/** How far above a finger the wheel it carries is drawn, which is where the finger goes under the hole. */
+export const LIFT = 72;
+
+/** Real fingers, through the browser's own protocol. */
+export async function fingers(page: Page) {
+  const cdp: CDPSession = await page.context().newCDPSession(page);
+  const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', ...points: (At & { id?: number })[]) =>
+    cdp.send('Input.dispatchTouchEvent', {
+      type,
+      touchPoints: points.map(({ x, y, id }) => ({ x, y, id: id ?? 1 })),
+    });
+  return {
+    send,
+    async tap(at: At) {
+      await send('touchStart', at);
+      await send('touchEnd');
+    },
+    async drag(from: At, to: At) {
+      await send('touchStart', from);
+      await send('touchMove', { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 });
+      await send('touchMove', to);
+      await send('touchEnd');
+    },
+  };
 }

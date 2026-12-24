@@ -2,17 +2,11 @@
 
 A puzzle game: fit wheels to a plate so that a spring turns each dial at the
 right speed, the right way round. TypeScript, Vite, and WebGPU through
-[artshape-render](https://github.com/onion2k/artshape-render), with the
-physics from [artshape-physics](https://github.com/onion2k/artshape-physics)
-and the sound from [artshape-sound](https://github.com/onion2k/artshape-sound).
-The README says what the game is; this file says how it is made. The house
-rules in `~/.claude/CLAUDE.md` apply too.
-
-**The game is not built yet.** `src/` is the template's stub, a sled shoving
-balls into a hole, and everything below that names the sled, the arena, the
-rock, the hole or the balls describes the stub. `plans/clockwork.md` is what
-is being built, part by part, and each part that replaces some of the stub
-puts this file right in the same change.
+[artshape-render](https://github.com/onion2k/artshape-render), with the sound
+from [artshape-sound](https://github.com/onion2k/artshape-sound). The README
+says what the game is; this file says how it is made. The house rules in
+`~/.claude/CLAUDE.md` apply too. `plans/clockwork.md` is what is being built,
+part by part.
 
 ## The factory
 
@@ -28,25 +22,26 @@ a red gate is fixed before anything else lands, never skipped with
 The three properties are bug free (`src/invariants.ts` and the fuzzer; every
 bug found becomes a test, and a rule where it is one; the tests themselves
 held by `mutate`), loads fast and draws fast (`perf`, `bench`, and a rung to
-step down to when a feature cannot fit the budget). The same seed gives the
-same game, so every failure can be played again.
+step down to when a feature cannot fit the budget). Nothing in the game is left
+to chance: the same things done give the same game, and the scripts that play
+it at random do so from a seed, so every failure can be played again.
 
 ## Gates
 
 What each holds, and where its figure and its tolerance are kept. A figure
 is not copied here; read it from its file.
 
-| Gate          | Holds                                                 | Figure kept in                   | Tolerance, in                                            |
-| ------------- | ----------------------------------------------------- | -------------------------------- | -------------------------------------------------------- |
-| `perf`        | boot, the least of 24 frames, the gzipped download    | `smoke/perf-baseline.json`       | `smoke/judging.ts`                                       |
-| `perf`        | the same, against the budget                          | `BUDGET` in `smoke/perf.spec.ts` | none: a budget is a limit                                |
-| `bench`       | the physics' frame against the reference arithmetic   | `scripts/bench-baseline.json`    | `TOLERANCE`, `scripts/benching.ts`                       |
-| `pace:check`  | the autopilot's minutes to bank ten balls             | `scripts/pace-baseline.json`     | `TOLERANCE`, `scripts/pace.ts`                           |
-| `leaks`       | bodies, slots, save bytes, heap, over an hour of play | ceilings in `scripts/leaks.ts`   | the ceilings                                             |
-| `look`        | the scenes, to the pixel                              | `smoke/screens/`                 | `TOLERANCE`, `smoke/look.spec.ts`                        |
-| `mutate`      | surviving mutants, per logic file, held exactly       | `mutation-baseline.json`         | none; the score floor is `break` in `stryker.config.mjs` |
-| `fuzz`        | `src/invariants.ts`, over seeds 1-12 by default       | none                             | none                                                     |
-| `determinism` | the same seed played twice, hashed, seeds 1-6         | none                             | none                                                     |
+| Gate          | Holds                                                        | Figure kept in                                     | Tolerance, in                                            |
+| ------------- | ------------------------------------------------------------ | -------------------------------------------------- | -------------------------------------------------------- |
+| `perf`        | boot, the least of 24 frames, the gzipped download           | `smoke/perf-baseline.json`                         | `smoke/judging.ts`                                       |
+| `perf`        | the same, against the budget                                 | `BUDGET` in `smoke/perf.spec.ts`                   | none: a budget is a limit                                |
+| `bench`       | a frame and a hint, against the reference arithmetic         | `scripts/bench-baseline.json`                      | `TOLERANCE`, `scripts/benching.ts`                       |
+| `levels`      | every level solvable, its answers and how often luck does it | `src/answers.json`, `scripts/levels-baseline.json` | none, held exactly                                       |
+| `leaks`       | wheels, undo list, save bytes, heap, an hour of play         | ceilings in `scripts/leaks.ts`                     | the ceilings                                             |
+| `look`        | the scenes, to the pixel                                     | `smoke/screens/`                                   | `TOLERANCE`, `smoke/look.spec.ts`                        |
+| `mutate`      | surviving mutants, per logic file, held exactly              | `mutation-baseline.json`                           | none; the score floor is `break` in `stryker.config.mjs` |
+| `fuzz`        | `src/invariants.ts`, over seeds 1-12 by default              | none                                               | none                                                     |
+| `determinism` | the autopilot from a seed twice, hashed, seeds 1-6           | none                                               | none                                                     |
 
 A budget is what the game may cost at all; a baseline is what it cost at
 the last commit, held both ways, so a step toward a budget is noticed as
@@ -66,16 +61,18 @@ none of them is unit-tested.
 
     npm run dev            the game at http://localhost:5210
     npm run check:quick    formatting, types, lint, unit tests (the pre-commit hook; ~10 s)
-    npm run check          all of it: check:quick, fuzz, determinism, leaks, pace, bench, mutate, smoke with perf and look (~25 s; ~80 s with no mutation report yet)
+    npm run check          all of it: check:quick, fuzz, determinism, leaks, levels, bench, mutate, smoke with perf and look (a minute or two on a quiet machine; longer with no mutation report yet)
     npm test               unit tests (Vitest, test/)
     npm run fuzz           the game played at random; -- --seed N plays one failure again
-    npm run determinism | leaks | pace | bench | perf | look | smoke | mutate
-                           each gate on its own, as in Gates; check runs leaks:check and
-                           pace:check; mutate:judge -- src/a.ts judges one file
+    npm run determinism | leaks | levels | bench | perf | look | smoke | mutate
+                           each gate on its own, as in Gates; check runs leaks:check;
+                           mutate:judge -- src/a.ts judges one file
 
 A unit test is allowed thirty seconds, and `vitest.config.ts` says why.
 
-`--update` on `pace:check` or `bench`, `npm run perf:update`, `mutate:update`
+`smoke` runs every test but `perf` three at a time, and then `perf` alone.
+
+`--update` on `levels` or `bench`, `npm run perf:update`, `mutate:update`
 and `look:update` write a baseline again. Only through `/gate-moved`, only
 for a change meant to move it, and the commit says why. Look at every picture.
 The bench writes its baseline from two readings, and only where they agree:
@@ -84,24 +81,54 @@ it.
 
 ## How the code is laid out
 
-- `src/game.ts` is the game without the picture: everything that happens in
-  the arena, a step at a time. It tells what happened through `GameEvents`,
-  and knows nothing of the renderer or the page.
-- `src/main.ts` is the page. It turns those events into words on the screen
-  and draws the frame. There is no game logic here.
+- `src/game.ts` is the game without the picture: the level open, its plate,
+  place, lift, move, undo, restart, hints and time. It tells what happened
+  through `GameEvents`, and knows nothing of the renderer or the page.
+- `src/drag.ts` is the hands: what a pointer does to the game, and what the
+  picture shows of it. It knows nothing of the page.
+- `src/main.ts` wires it. It hands pointers to the hands, presses and keys to
+  the game, the scene a picture and the page its words each frame, and turns
+  events into sound. There is no game logic here.
+- `src/page.ts` is the buttons, the name, the line of words and the list of
+  levels, over the markup and style in `index.html`. It is given what to show
+  and tells what was pressed, holds no rule of the game, and writes only what
+  has changed. `src/words.ts` is what the line says, in its order, and the
+  Roman figures; every line it can give is made at load.
+- `src/level.ts` is what a level is, and the reader that refuses a bad one by
+  name. `src/train.ts` is the rules of a gear train: what fits, what turns and
+  how fast, and whether that solves the level. Every rule about wheels is in
+  those two, and the solver and the game ask them. Speeds are exact fractions,
+  never floats.
+- `src/levels.ts` is the ten levels as data, `src/solve.ts` finds every answer
+  to a level, and `src/hint.ts` the way from any plate to one. `npm run
+levels` works them through, and `-- --update` writes `src/answers.json`.
+- `src/motion.ts` is how far round everything is: the wheels in their teeth,
+  the dials' hands and frames, the shudder. `phase.ts` says where teeth stand.
+- The plate is drawn by `src/picture.ts`, handed a `Picture` of the game each
+  frame. `cogs.ts` has the shapes, `finishes.ts` what they are made of,
+  `lighting.ts` the lamps, and `teeth.ts` the outline of a wheel. `view.ts` is
+  the eye, how high things stand, and what a point of the screen is on the
+  plate; `tray.ts` is where things lie in the tray. The finger is read by those two and the picture drawn
+  by them, so the two cannot disagree. Where the buttons stand over and under
+  the plate (a screen narrower than 4:5), the eye is told how much of the
+  screen to keep clear, and stands back only where it must.
+- `src/rungs.ts` is what a slower machine gives up, and when: judged by how
+  long the GPU takes and not by the frames shown, which a phone saving its
+  battery halves whatever they cost.
 - `src/debug.ts` is `window.game`, the test API. `src/invariants.ts` lists
-  the rules that must always hold. `src/autopilot.ts` plays the game by
-  itself, for the gates.
-- Content (the floor, the hole, the balls) lives in `arena.ts`. The save
-  lives in `progress.ts`. Chance comes from `random.ts`, handed in.
-- `src/physics.ts` is the game's side of artshape-physics, and nothing else
-  imports the package directly. A change a package needs goes in that repo,
-  with a version bump here.
+  the rules that must always hold. `src/autopilot.ts` plays the answers, for
+  the gates. The save lives in `progress.ts`.
+- A package's version is moved with `npm install github:onion2k/<package>#<tag>`.
+  Editing the tag in `package.json` and running `npm install` leaves the lock,
+  and so the code, on the old commit, with every check green on it. A change a
+  package needs goes in that repo.
 - `src/sound.ts` is the game's side of artshape-sound, and the only file
   that imports it, behind `GameSound`. The page holds a `LazySound`: the
   sound is made on the first key or click (or the API's `wake()`), and until
   then it keeps the save's mute and volume and is silent. The page makes the
-  `AudioContext` when it wakes it, and works the mute (`m`).
+  `AudioContext` when it wakes it, and works the mute (`m` and the list's
+  button). The sounds are the game's own patches, held in level to each other
+  by `test/sound.test.ts`; there is no music.
 
 ## Skills
 
@@ -112,38 +139,26 @@ In `.claude/skills`, and they come with every game copied from here:
 
 What to copy the shape of, when building something new:
 
-- **In the arena:** the ball and the hole. The ball is a body kind in
-  `arena.ts`, drawn by `scene.ts`, banked by `game.ts`, counted by
-  `invariants.ts`, read by `debug.ts`, and pictured in `smoke/look.spec.ts`.
-  These are the stub's, to copy the shape of and not the thing. Parts 2 to 4
-  of the plan replace them, and this list with them.
-- **Tools:** the fuzzer (`scripts/fuzzer.ts`), the pace gate
-  (`scripts/pace.ts`), the bench (`scripts/bench.ts`, its arithmetic in
+- **For a finger:** the wheel in the hand. The game keeps it (`held`), the
+  hands say what the finger does (`drag.ts`), the fuzzer has a finger.
+- **On the plate:** a wheel. Its rules are `train.ts`, `game.ts` places it,
+  `motion.ts` turns it, `picture.ts` draws it, `invariants.ts` holds it,
+  `debug.ts` reads it, and `smoke/look.spec.ts` pictures it.
+- **Tools:** the fuzzer (`scripts/fuzzer.ts`), the levels gate
+  (`scripts/levels.ts`), the bench (`scripts/bench.ts`, its arithmetic in
   `scripts/benching.ts`) and the mutation gate (`scripts/mutation-check.ts`,
   its judgement in `scripts/mutation-judge.ts`). Each has unit tests of its
   own working parts. The bench passed a frame made thirty times slower
   until it was made to fail one on purpose: a gate is trusted once it has
   been seen to fail what it is for.
 
-## Replacing the stub
-
-The stub gives way one feature at a time, through `/feature`, every gate
-green at each step. `arena.ts` is the content and usually goes first; the
-tile grid, the rock and the hole are the physics package's terms and can
-stay. The ball is the one body kind: a new kind is a radius and a name in
-the content, a mesh and a group in `scene.ts`, and a line in the invariants.
-The sled is the player's machine and goes last, since the autopilot, the
-fuzzer's `aim` and the smoke tests all drive it. When a thing a gate holds
-goes, the gate is handed its replacement in the same change: a gate that
-holds nothing is worse than none, because it looks like it does.
-
 ## Rules for the code
 
 - **No tight coupling.** A module takes what it needs as arguments or
   options. It does not import game state, and lower modules do not import
   content. `main.ts` is the only place that wires everything together.
-- **Chance is handed in.** `Game` takes a `random`; nothing in `src/` calls
-  `Math.random` itself.
+- **Nothing is left to chance.** The game takes no `random`, and nothing in
+  `src/` calls `Math.random`; the autopilot is handed a source of its own.
 - **Nothing is made each frame.** Pools are sized once and written into;
   the renderer's groups are fixed and `move` writes them. A per-frame
   allocation is a frame-time bug and a garbage-collection stutter.
@@ -152,12 +167,14 @@ holds nothing is worse than none, because it looks like it does.
 - **Loading is the first frame's business.** Everything the first frame
   needs is built before `ready`; everything else after it. A dependency is
   weighed against the download budget before it is added.
-- **Every kind of thing is handled everywhere.** A new body kind, event,
+- **Every kind of thing is handled everywhere.** A new kind of part, event,
   save field or scene has to work in every path it can reach.
 - **Save compatibility.** A new save field needs a default in `progress.ts`
   and a save in the new shape in `test/saves/`; the corpus test fails until
-  it is there. The save is `bank`, `banked`, `muted` (false) and `volume`
-  (1, from 0 to 1; anything else loads as 1).
+  it is there. The save is `at` (the level open), `solved` (the fewest wheels,
+  by level), `plates` (`[hole, tier, size]`, by level), `muted` (false) and
+  `volume` (1, from 0 to 1). What is the wrong shape takes its default, and a
+  level the game does not know is left alone.
 - **Match the style.** Comments are full sentences in the house voice,
   saying why and not what. Prettier decides the formatting.
 
@@ -175,51 +192,52 @@ src/b.ts`. `npm run check` green, and `npm run fuzz -- --seeds 1-24` clean.
 
 ## Edge-case checklist
 
-For anything new in the arena, check what it does:
-
-- **the hole:** pushed down it
-- **the sled:** shoved by it, driven over, pinned against the rock
-- **save:** saved, reloaded, and loaded from an old save without the field
-- **sound:** before the first gesture (no context made; a bank is logged and
-  silent, nothing queued, no error; a mute made then is kept, and goes into
-  the context when it is made; the API's `wake()` stands in for the gesture),
-  paused (no music: the sound steps with the game and not with the page), muted (`m` or `mute()`, kept in the save; the voices
-  still count), and a save without the fields, or with `muted` as a string
-  or a volume out of range (the defaults)
-- **rock:** against the wall and in the corners; never left in rock
-- **scale:** many at once, at capacity (`BODY_CAPACITY`); and what it costs
-  a frame at that many
-- **phone:** narrow screen, and a slower GPU: which rung it steps down to
-
-The ones above are the stub's until it goes. Clockwork's own, for anything
-new on the plate:
+For anything new on the plate, check what it does:
 
 - **the spring and the dials:** never covered, on either tier; nothing
   stacked on the spring; two dials at once, one right and one wrong
 - **the other tier:** under a wheel, over one, and alone on its axle; read
   and reached when something covers it
 - **a locked train:** placed into one, lifted out of one, and what is said
-- **a loop** that closes through a 3-4-5, where the speeds agree and the
-  teeth do not
+- **a loop:** one through a 3-4-5, where the speeds agree and the teeth do
+  not; a ring through two stacks, where one stacked wheel has to give
 - **the tray:** an exact one, a budget at par and at its cap, and one with
   parts to spare; nothing lost or doubled when a drag is broken off
 - **hints:** asked for from an empty plate, a wrong one, a locked one and a
-  solved one; the answers written again when a rule or a level changes
+  solved one; a wheel put in by hand where an `add` shows lands on its tier;
+  the answers written again when a rule or a level changes
+- **the page:** what the line says of it, and in which order; pressed in the
+  middle of a drag; pressed from the keyboard, and not while the list is open;
+  nothing under 44 px, off the screen or over the plate or the tray at
+  320x568, 390x844, 844x390, 768x1024 and 1280x800
 - **a finger:** covers what it is on, comes with a second one, leaves the
   screen; a target under 44 px
-- **the save:** a level half done, a level that has gone or changed
+- **a wheel in the hand:** reload, hidden page, undo, hint or another level;
+  the save and the undo list wait for it to be let go
+- **the save:** a level half done, a level that has gone or changed, a field
+  missing or of the wrong kind, no storage at all
+- **sound:** before the first gesture (no context made; what is told is
+  silent, nothing queued; a mute made then is kept), paused (no tick), muted
+  (`m`, the list's button or `mute()`, kept in the save); many at once (one of
+  each sound to a frame)
+- **motion:** reduced motion asked for (no shudder, no easing)
+- **phone:** narrow screen, and a slower GPU: which rung it steps down to
 
 ## Test API
 
 `window.game`, in `src/debug.ts`, and its types are shared with the smoke
 tests, so a call that is not there does not compile. A test sets a scene
-with `pause`, `seed`, `teleport`, `place`, `deposit` and `drive`, plays it
-with `step(frames)`, and reads it back with `state`, `bodies`, `events`,
-`invariants`, `content` and `save`. `mute`, `volume` and `wake` (the first
-gesture) work the sound. `measureFrame` and `bootMs` are
-the perf gate's. Unit tests get a game without a page from `newGame(seed)` in
-`test/helpers.ts`, and `memoryStore` in `src/progress.ts` stands in for a save. A new rule or kind of thing gains its reading here
-before a test reaches into the game's insides.
+with `pause`, `open`, `place`, `lift`, `move`, `undo`, `restart` and `hint`,
+plays it with `step(frames)`, and reads it back with `state`, `levels`,
+`answers`, `events`, `invariants`, `save` and `where(hole)`. `mute` and `wake`
+(the first gesture) work the sound. `measureFrame` and `bootMs` are the perf
+gate's; `slow(ms)` tells the ladder of a slow frame, and `rung` says where it
+stands. `hand`, `inTray` and `extent` (the boxes the plate and tray fill on
+the screen) are for tests that press and measure the real page, and
+`state().shown` is the step a hint is showing. Unit
+tests get a game without a page from `newGame()` in `test/helpers.ts`, and
+`memoryStore` in `src/progress.ts` stands in for a save. A new rule or kind of thing gains its reading here before a test
+reaches into the game's insides.
 
 Seen or measured, it is in headless Playwright (`start()` in
 `smoke/game.ts`), never the in-app pane, which pauses when hidden. Time is
@@ -231,9 +249,16 @@ the API's, never a timeout. A test save goes in through `start(page, { save
 Said so that a green `npm run check` is not read as more than it holds.
 
 - **A phone, or any other GPU.** Every figure is this machine's, headless,
-  at 1280×800. The rungs a slower machine steps down to have no gate;
-  `look` has one viewport and no phone-width picture.
+  at 1280×800. The rungs a slower one steps down (`src/rungs.ts`) are each
+  seen to draw, and nothing says which a given phone ends on; `look`'s
+  phone-width picture is drawn on this Mac.
 - **Moving pictures.** `look` is still scenes; motion is seen by a person.
+- **The sounds.** Nobody has listened to them. Their peaks and rms are held
+  to each other, and that each is asked for at its moment; not how they sound.
+- **Playing by keyboard.** Every button can be worked from it, and the plate
+  cannot: a wheel is moved by a pointer alone.
+- **A notch.** Safe-area insets are taken into the layout, and no gate has a
+  screen with one.
 - **Structure and dependencies.** Nothing reads the imports for coupling,
   and nothing audits what is pinned or its licence; `package-lock.json` and
   a person do.
@@ -248,8 +273,13 @@ Said so that a green `npm run check` is not read as more than it holds.
 Commit only when asked, through `/commit`: a sentence summary in the house
 voice, a body saying what changed and why, two commits when a refactor and
 a feature land together. The pre-commit hook runs `check:quick`. The
-remote is `github.com/onion2k/clockwork`, not made yet; there is no release
-notes file and no tag yet.
+remote is `github.com/onion2k/clockwork`, which is public. A push to `main`
+runs `check:quick` there and puts the game on GitHub Pages, at
+https://onion2k.github.io/clockwork/ (`.github/workflows/pages.yml`); the
+gates that need a GPU are run here first, since nothing there runs them. The
+commits carry GitHub's private address, set in this repository's own git
+config: a new clone sets it again before it commits. There is no release notes
+file and no tag yet.
 
 - **Merge style:** a merge commit.
 - **Where a change is made:** read from the remote each time, never

@@ -1,0 +1,170 @@
+/** The reader of levels: what it makes of a good one, and every way it turns a bad one away by name. */
+import { describe, expect, it } from 'vitest';
+import { fraction, readLevel, sameFraction } from '../src/level';
+
+/** A level with nothing wrong with it, and one thing changed. */
+const raw = (change: Record<string, unknown> = {}) => ({
+  id: 'five',
+  name: 'Four holes',
+  holes: [
+    [0, 0],
+    [3, 4],
+    [3, 0],
+    [0, 4],
+  ],
+  dials: [{ hole: 1, want: { n: 1, d: 6 } }],
+  middle: [2, 2],
+  tray: { kind: 'parts', sizes: [1, 2, 3] },
+  ...change,
+});
+
+const wanting = (n: unknown, d: unknown) => raw({ dials: [{ hole: 1, want: { n, d } }] });
+const holed = (...holes: unknown[]) => raw({ holes: [[0, 0], [3, 4], ...holes] });
+
+/** The level is refused, by its name, for this reason. */
+function refused(level: unknown, why: RegExp): void {
+  expect(() => readLevel(level)).toThrow(/^level five: /);
+  expect(() => readLevel(level)).toThrow(why);
+}
+
+describe('a fraction', () => {
+  it('is kept in lowest terms with its sign on top', () => {
+    expect(fraction(2, 4)).toEqual({ n: 1, d: 2 });
+    expect(fraction(3, -6)).toEqual({ n: -1, d: 2 });
+    expect(fraction(-4, -2)).toEqual({ n: 2, d: 1 });
+    expect(fraction(0, -5)).toEqual({ n: 0, d: 1 });
+  });
+
+  it('is the same as another only where both its figures are', () => {
+    expect(sameFraction(fraction(1, 2), fraction(2, 4))).toBe(true);
+    expect(sameFraction(fraction(1, 2), fraction(-1, 2))).toBe(false);
+    expect(sameFraction(fraction(1, 2), fraction(1, 3))).toBe(false);
+  });
+});
+
+describe('reading a level', () => {
+  it('reads a good one as it is written', () => {
+    expect(readLevel(raw())).toEqual(raw());
+  });
+
+  it('takes a hole whose size 1 reaches right to the edge of the room', () => {
+    // 23 - 19.9 + 1 is 4.1, half the width, though in binary it comes out a shade over
+    const holes = [
+      [18, 2],
+      [23, 2],
+    ];
+    expect(() => readLevel(raw({ holes, middle: [19.9, 2] }))).not.toThrow();
+    // and up and down: 4 + 0.3 + 1 is 5.3, half the height
+    const tall = [
+      [0, 0],
+      [0, 4],
+    ];
+    expect(() => readLevel(raw({ holes: tall, middle: [0, -0.3] }))).not.toThrow();
+  });
+
+  it('reads a budget, with par at the cap', () => {
+    const tray = { kind: 'budget', par: 4, cap: 4 };
+    expect(readLevel(raw({ tray })).tray).toEqual(tray);
+  });
+
+  it('reduces a wanted speed as it reads it', () => {
+    expect(readLevel(wanting(2, -12)).dials[0].want).toEqual({ n: -1, d: 6 });
+  });
+
+  it('refuses a level with no id', () => {
+    for (const bad of [raw({ id: undefined }), raw({ id: '' }), raw({ id: 5 }), null, 'five'])
+      expect(() => readLevel(bad)).toThrow(/^a level with no id: it has no id/);
+  });
+
+  it('refuses a level with no name', () => {
+    for (const name of [undefined, '', 7]) refused(raw({ name }), /no name/);
+  });
+
+  it('refuses a hole that is not two whole numbers', () => {
+    for (const hole of [[1.5, 0], [0, 1.5], [3], [3, 0, 0], ['3', 0], 'here'])
+      refused(holed(hole), /hole 2 is not two whole numbers/);
+    refused(raw({ holes: undefined }), /no holes/);
+  });
+
+  it('refuses two holes less than 2 apart', () => {
+    refused(holed([3, 0], [4, 1]), /holes 2 and 3 are less than 2 apart/);
+    refused(holed([3, 0], [3, 0]), /less than 2 apart/);
+    expect(() => readLevel(holed([3, 0], [3, 2]))).not.toThrow();
+  });
+
+  it('refuses a level with no dials', () => {
+    for (const dials of [[], undefined]) refused(raw({ dials }), /no dials/);
+  });
+
+  it('refuses a dial on the spring', () => {
+    refused(raw({ dials: [{ hole: 0, want: { n: 1, d: 1 } }] }), /a dial is on the spring/);
+  });
+
+  it('refuses a dial on a hole that is not there', () => {
+    for (const hole of [4, -1, 1.5, '1', undefined])
+      refused(raw({ dials: [{ hole, want: { n: 1, d: 1 } }] }), /a dial is on a hole that is not there/);
+  });
+
+  it('refuses two dials on one hole', () => {
+    const dial = { hole: 1, want: { n: 1, d: 6 } };
+    refused(raw({ dials: [dial, dial] }), /two dials are on hole 1/);
+  });
+
+  it('refuses a wanted speed of nothing, or one that is not a fraction of whole numbers', () => {
+    for (const [n, d] of [
+      [0, 1],
+      [1, 0],
+      [0.5, 1],
+      [1, 1.5],
+      ['1', 6],
+      [1, undefined],
+    ])
+      refused(wanting(n, d), /wanted speed/);
+    refused(raw({ dials: [{ hole: 1 }] }), /wanted speed/);
+  });
+
+  it('takes every size from 1 to 4 in a tray', () => {
+    const tray = { kind: 'parts', sizes: [1, 2, 3, 4] };
+    expect(readLevel(raw({ tray })).tray).toEqual(tray);
+  });
+
+  it('refuses a tray size that is not 1 to 4', () => {
+    for (const size of [0, 5, 1.5, '2']) refused(raw({ tray: { kind: 'parts', sizes: [1, size] } }), /size/);
+  });
+
+  it('refuses an empty tray of parts', () => {
+    for (const sizes of [[], undefined]) refused(raw({ tray: { kind: 'parts', sizes } }), /tray is empty/);
+  });
+
+  it('refuses a par or cap that is not a whole number above 0', () => {
+    for (const bad of [0, -1, 2.5, '4', undefined]) {
+      refused(raw({ tray: { kind: 'budget', par: bad, cap: 8 } }), /par is not a whole number above 0/);
+      refused(raw({ tray: { kind: 'budget', par: 1, cap: bad } }), /cap is not a whole number above 0/);
+    }
+  });
+
+  it('refuses a cap under par', () => {
+    refused(raw({ tray: { kind: 'budget', par: 4, cap: 3 } }), /cap is under par/);
+  });
+
+  it('refuses a tray that is neither parts nor a budget', () => {
+    for (const tray of [undefined, { kind: 'bag' }]) refused(raw({ tray }), /tray/);
+  });
+
+  it("refuses a middle that is not a point, and takes one between the holes' lines", () => {
+    for (const middle of [undefined, [1], [1, 2, 3], [1, 'a'], [Infinity, 0]]) refused(raw({ middle }), /middle/);
+    expect(readLevel(raw({ middle: [1.5, 2] })).middle).toEqual([1.5, 2]);
+  });
+
+  it("refuses a hole that a size 1 round it would take outside the plate's room", () => {
+    // the room is 8.2 by 10.6, so from a middle of 2,2 a wheel of size 1 may be centred 3.1 off across and 4.3 up
+    for (const hole of [
+      [6, 2],
+      [-2, 2],
+      [2, 7],
+      [2, -3],
+    ])
+      refused(holed(hole), /hole 2 is outside the plate's room/);
+    expect(() => readLevel(holed([5, 2], [-1, 2], [2, 6], [2, -2]))).not.toThrow();
+  });
+});

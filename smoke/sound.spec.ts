@@ -1,6 +1,6 @@
 /**
  * The sound as a player gets it, in a real browser with a real AudioContext:
- * a bank is told of and heard, the music follows the game's own time and
+ * a wheel placed and a level solved are told of and heard, the spring ticks with the game's own time and
  * stops with it, the mute is kept in the save and the `m` key works it, and
  * a bank before the first gesture is silent and breaks nothing. What is
  * heard is the package's and a person's ear; what is held here is that the
@@ -13,18 +13,17 @@
 import { expect, test, type Page } from '@playwright/test';
 import { start, watch } from './game';
 
-/** Let the balls land, then put a ball in the hole and play `frames`, as many times as asked, and come back with the number of voices after each. */
-function bankBalls(page: Page, balls: number, frames: number) {
+/** Solve the first level and clear it, as many times as asked, playing `frames` after each, and come back with the voices. */
+function solves(page: Page, times: number, frames: number) {
   return page.evaluate(
     ([n, f]) => {
       const g = window.game!;
       g.wake(); // the API drives no key, so it stands in for the first gesture
-      const { hole } = g.content();
+      const [part] = g.answers()[0];
       const voices: number[] = [];
-      g.step(120); // the balls have landed
-      g.events();
       for (let i = 0; i < n; i++) {
-        g.place(g.bodies()[0].slot, hole.x, hole.y, 1);
+        g.restart();
+        g.place(part);
         for (let s = 0; s < f; s++) {
           g.step(1);
           voices.push(g.sound().voices);
@@ -32,7 +31,7 @@ function bankBalls(page: Page, balls: number, frames: number) {
       }
       return voices;
     },
-    [balls, frames],
+    [times, frames],
   );
 }
 
@@ -49,86 +48,96 @@ function frames(page: Page, n: number) {
   );
 }
 
-test('a bank is told of, and sounds', async ({ page }) => {
+test('a wheel placed and a level solved are told to the sound, and are heard', async ({ page }) => {
   const problems = watch(page);
-  await start(page, { seed: 1, paused: true });
+  await start(page, { paused: true });
   expect(await page.evaluate(() => window.game!.sound().voices), 'silent before anything is played').toBe(0);
-  const voices = await bankBalls(page, 1, 40);
+  const voices = await solves(page, 1, 40);
   const events = await page.evaluate(() => window.game!.events());
   expect(
-    events.filter((e) => e.startsWith('banked')),
-    'banked',
+    events.filter((e) => e === 'sound place'),
+    'the wheel is told to the sound',
   ).toHaveLength(1);
   expect(
-    events.filter((e) => e === 'sound bank'),
-    'the bank is told to the sound',
-  ).toHaveLength(1);
-  expect(
-    events.filter((e) => e === 'sound drop'),
-    'and so is the ball that takes its place',
+    events.filter((e) => e === 'sound solve'),
+    'and so is the solving',
   ).toHaveLength(1);
   expect(Math.max(...voices), 'voices sounding').toBeGreaterThanOrEqual(1);
   expect(problems).toEqual([]);
 });
 
-test('a bank and the ball that replaces it add a voice each to the music', async ({ page }) => {
+test('a wheel that solves the level adds a voice for itself and one for the chime', async ({ page }) => {
   const problems = watch(page);
-  // the same seed and the same frames twice, one with a ball put in the hole and one with it put out of the way, and
-  // the voices counted at once, before the audio clock can end any: what the bank adds is all that differs
-  const voicesAfter = async (x: number | null) => {
-    await start(page, { seed: 4, paused: true });
-    return page.evaluate((into) => {
+  // the same frames twice, one with a wheel placed and one without, and the voices counted at once, before the
+  // audio clock can end any: what the wheel adds is all that differs
+  const voicesAfter = async (place: boolean) => {
+    await start(page, { paused: true });
+    return page.evaluate((put) => {
       const g = window.game!;
+      g.restart();
       g.wake();
-      const { hole, floor } = g.content();
       g.step(30);
-      g.place(g.bodies()[0].slot, into === null ? floor.minX + 8 : hole.x, into === null ? floor.minY + 8 : hole.y, 1);
-      g.step(40);
-      return { voices: g.sound().voices, banked: g.state().banked };
-    }, x);
+      if (put) g.place(g.answers()[0][0]);
+      g.step(1);
+      return { voices: g.sound().voices, solved: g.state().solved };
+    }, place);
   };
-  const without = await voicesAfter(null);
-  const banked = await voicesAfter(0);
-  expect(without.banked).toBe(0);
-  expect(banked.banked).toBe(1);
-  expect(banked.voices - without.voices, 'the bank and the drop').toBe(2);
+  const without = await voicesAfter(false);
+  const placed = await voicesAfter(true);
+  expect(without.solved).toBe(false);
+  expect(placed.solved).toBe(true);
+  expect(placed.voices - without.voices, 'the place and the solve').toBe(2);
   expect(problems).toEqual([]);
 });
 
-test('never more voices than the pool holds, over 300 frames of banking', async ({ page }) => {
+test('never more voices than the pool holds, over 300 frames of solving', async ({ page }) => {
   const problems = watch(page);
-  await start(page, { seed: 2, paused: true });
-  const voices = await bankBalls(page, 10, 30);
+  await start(page, { paused: true });
+  const voices = await solves(page, 30, 10);
   expect(voices).toHaveLength(300);
   expect(Math.max(...voices), 'the most at once').toBeLessThanOrEqual(16);
   expect(Math.max(...voices), 'and some were heard').toBeGreaterThanOrEqual(1);
   const events = await page.evaluate(() => window.game!.events());
-  const state = await page.evaluate(() => window.game!.state());
-  expect(events.filter((e) => e === 'sound bank')).toHaveLength(state.banked);
+  expect(events.filter((e) => e === 'sound solve')).toHaveLength(30);
   expect(await page.evaluate(() => window.game!.invariants())).toEqual([]);
   expect(problems).toEqual([]);
 });
 
-test('the music follows the game: it moves with step and stands still when paused', async ({ page }) => {
+test('the spring ticks with the game’s time, a tooth at a time, and not while paused or locked', async ({ page }) => {
   const problems = watch(page);
-  await start(page, { seed: 1, paused: true });
-  expect(await page.evaluate(() => window.game!.sound().beat)).toBe(0);
-  const beat = await page.evaluate(() => {
+  await start(page, { paused: true });
+  const ticks = () => page.evaluate(() => window.game!.sound().ticks);
+  expect(await ticks()).toBe(0);
+  await page.evaluate(() => {
     window.game!.wake();
-    window.game!.step(60);
-    return window.game!.sound().beat;
+    window.game!.step(600);
   });
-  // a second of game time at 90 beats a minute
-  expect(beat).toBeCloseTo(1.5, 6);
+  // ten seconds of a spring at 0.9 radians a second, past a tooth of sixteen
+  const ticked = await ticks();
+  expect(ticked).toBe(22);
   await frames(page, 5);
-  expect(await page.evaluate(() => window.game!.sound().beat), 'paused, with frames drawn').toBe(beat);
+  expect(await ticks(), 'paused, with frames drawn').toBe(ticked);
+  await page.evaluate(() => {
+    const g = window.game!;
+    g.open('locked');
+    g.place({ hole: 2, tier: 0, size: 2 });
+    g.place({ hole: 1, tier: 0, size: 3 });
+    g.step(1);
+  });
+  expect((await page.evaluate(() => window.game!.state())).locked).toBe(true);
+  const jammed = await ticks();
+  await page.evaluate(() => window.game!.step(300));
+  expect(await ticks(), 'locked').toBe(jammed);
   // let it run by itself for a moment, then stop it again and see it stop
-  await page.evaluate(() => window.game!.resume());
-  await expect.poll(() => page.evaluate(() => window.game!.sound().beat)).toBeGreaterThan(beat);
+  await page.evaluate(() => {
+    window.game!.restart();
+    window.game!.resume();
+  });
+  await expect.poll(ticks).toBeGreaterThan(jammed);
   await page.evaluate(() => window.game!.pause());
-  const stopped = await page.evaluate(() => window.game!.sound().beat);
+  const stopped = await ticks();
   await frames(page, 5);
-  expect(await page.evaluate(() => window.game!.sound().beat), 'paused again').toBe(stopped);
+  expect(await ticks(), 'paused again').toBe(stopped);
   expect(problems).toEqual([]);
 });
 
@@ -146,7 +155,7 @@ test('wake stands in for the first gesture, makes the context once, and the save
       }
     };
   });
-  await start(page, { save: { bank: 1, banked: 1, muted: true, volume: 0.4 }, paused: true });
+  await start(page, { save: { muted: true, volume: 0.4 }, paused: true });
   const made = () => page.evaluate(() => (window as unknown as { made: number }).made);
   expect(await made(), 'no context at boot').toBe(0);
   expect(await page.evaluate(() => window.game!.sound())).toEqual({
@@ -154,7 +163,7 @@ test('wake stands in for the first gesture, makes the context once, and the save
     voices: 0,
     muted: true,
     volume: 0.4,
-    beat: 0,
+    ticks: 0,
   });
   await page.evaluate(() => window.game!.wake());
   await page.evaluate(() => window.game!.wake());
@@ -202,17 +211,17 @@ test('the m key toggles the mute, and a reload keeps it', async ({ page }) => {
   expect(problems).toEqual([]);
 });
 
-test('a save with the sound in it is played as saved, and one without it plays with the defaults', async ({ page }) => {
+test('a save without the sound set plays with the defaults', async ({ page }) => {
   const problems = watch(page);
-  await start(page, { save: { bank: 5, banked: 5 } });
+  await start(page, { save: { at: 'turn-back' } });
   expect(await page.evaluate(() => window.game!.sound())).toMatchObject({ muted: false, volume: 1 });
-  expect((await page.evaluate(() => window.game!.state())).bank).toBe(5);
+  expect((await page.evaluate(() => window.game!.state())).level).toBe('turn-back');
   expect(problems).toEqual([]);
 });
 
 test('a save that was kept with the sound set comes back with it', async ({ page }) => {
   const problems = watch(page);
-  await start(page, { save: { bank: 1, banked: 1, muted: true, volume: 0.4 } });
+  await start(page, { save: { muted: true, volume: 0.4 } });
   expect(await page.evaluate(() => window.game!.sound())).toMatchObject({ muted: true, volume: 0.4 });
   expect(problems).toEqual([]);
 });
@@ -220,12 +229,14 @@ test('a save that was kept with the sound set comes back with it', async ({ page
 test('a save with the sound wrong is played with the defaults and no error', async ({ page }) => {
   const problems = watch(page);
   // a hand-made or damaged save: a string for the mute, a volume past the top
-  await start(page, { save: { bank: 2, muted: 'yes', volume: 7 } as never });
+  await start(page, { save: { muted: 'yes', volume: 7 } as never });
   expect(await page.evaluate(() => window.game!.sound())).toMatchObject({ muted: false, volume: 1 });
   expect(problems).toEqual([]);
 });
 
-test('a bank before any gesture is told of, silent, and breaks nothing; the first key wakes it', async ({ page }) => {
+test('a wheel placed before any gesture is told of, silent, and breaks nothing; the first key wakes it', async ({
+  page,
+}) => {
   const problems = watch(page);
   // the browser's own rule, put back for this page: a context that says it is suspended until resume is called
   await page.addInitScript(() => {
@@ -241,16 +252,13 @@ test('a bank before any gesture is told of, silent, and breaks nothing; the firs
       }
     };
   });
-  await start(page, { seed: 1, paused: true });
+  await start(page, { paused: true });
   expect(await page.evaluate(() => window.game!.sound().awake), 'no context before a gesture').toBe(false);
-  // banked through the API without waking it: the API's wake stands in for a gesture, and this test holds it back
+  // placed through the API without waking it: the API's wake stands in for a gesture, and this test holds it back
   const voices = await page.evaluate(() => {
     const g = window.game!;
-    const { hole } = g.content();
+    g.place(g.answers()[0][0]);
     const out: number[] = [];
-    g.step(120);
-    g.events();
-    g.place(g.bodies()[0].slot, hole.x, hole.y, 1);
     for (let s = 0; s < 40; s++) {
       g.step(1);
       out.push(g.sound().voices);
@@ -258,9 +266,9 @@ test('a bank before any gesture is told of, silent, and breaks nothing; the firs
     return out;
   });
   const events = await page.evaluate(() => window.game!.events());
-  expect(events, 'told of').toContain('sound bank');
+  expect(events, 'told of').toContain('sound solve');
   expect(Math.max(...voices), 'silent, and not queued').toBe(0);
-  expect(await page.evaluate(() => window.game!.sound().beat), 'no music either').toBe(0);
+  expect(await page.evaluate(() => window.game!.sound().ticks), 'no tick either').toBe(0);
   expect(await page.evaluate(() => window.game!.sound().awake), 'still no context').toBe(false);
   await page.keyboard.press('x');
   expect(await page.evaluate(() => window.game!.sound().awake), 'made by the key').toBe(true);
@@ -270,44 +278,5 @@ test('a bank before any gesture is told of, silent, and breaks nothing; the firs
       return page.evaluate(() => window.game!.sound().voices);
     })
     .toBeGreaterThanOrEqual(1);
-  expect(problems).toEqual([]);
-});
-
-test('the same seed gives the same sound log twice, and the same balls as before there was sound', async ({ page }) => {
-  const problems = watch(page);
-  const play = async () => {
-    await start(page, { seed: 3, paused: true });
-    return page.evaluate(() => {
-      const g = window.game!;
-      g.step(60);
-      const { hole } = g.content();
-      g.events();
-      for (let i = 0; i < 4; i++) {
-        g.place(g.bodies()[i].slot, hole.x, hole.y, 1);
-        g.step(40);
-      }
-      return g.events();
-    });
-  };
-  const first = await play();
-  const second = await play();
-  expect(first.filter((e) => e.startsWith('sound'))).toEqual([
-    'sound bank',
-    'sound drop',
-    'sound bank',
-    'sound drop',
-    'sound bank',
-    'sound drop',
-    'sound bank',
-    'sound drop',
-  ]);
-  expect(second).toEqual(first);
-  // the balls it dropped, read off a run of this seed before the game had a sound: the sound's chance is its own
-  expect(first.filter((e) => e.startsWith('dropped'))).toEqual([
-    'dropped 13.9,20.6',
-    'dropped -26.0,-19.1',
-    'dropped 16.8,-4.0',
-    'dropped 13.1,19.2',
-  ]);
   expect(problems).toEqual([]);
 });

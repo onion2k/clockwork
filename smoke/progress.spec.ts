@@ -1,14 +1,15 @@
 /**
- * The game played through in a real browser: a ball put in front of the
- * sled, driven into the hole, banked, and another dropped. Played through
- * the test API with the game paused and stepped a frame at a time, so it is
- * the same every run and waits on no clock — but everything that follows,
- * the physics, the scene, the words on the screen, is the game's own.
+ * The game played through in a real browser: the first level solved, then the
+ * one that locks, into its lock, out of it and solved. Played through the
+ * test API with the game paused and stepped a frame at a time, so it is the
+ * same every run and waits on no clock — but everything that follows, the
+ * rules, the motion, the scene, is the game's own.
  *
  * A feature that a player can reach gets a stage here, and after every
  * stage the game's invariants are checked.
  */
 import { expect, test, type Page } from '@playwright/test';
+import type { Part } from '../src/train';
 import { start, watch } from './game';
 
 /** Play `frames` frames, and check nothing that must hold has broken. */
@@ -20,35 +21,44 @@ async function play(page: Page, frames: number, stage: string) {
   expect(broken, `invariants after ${stage}`).toEqual([]);
 }
 
-test('a ball pushed into the hole is banked, and another takes its place', async ({ page }, info) => {
+const place = (page: Page, part: Part) => page.evaluate((p) => window.game!.place(p), part);
+const state = (page: Page) => page.evaluate(() => window.game!.state());
+const events = (page: Page) => page.evaluate(() => window.game!.events());
+
+test('the first level solved, and the locked one locked, freed and solved', async ({ page }, info) => {
   const problems = watch(page);
-  await start(page, { seed: 1, paused: true });
-  await play(page, 120, 'settling');
-  const { hole, balls } = await page.evaluate(() => window.game!.content());
-  // the sled south of the hole facing it, and a ball between the two
-  await page.evaluate(
-    ([x, y]) => {
-      const g = window.game!;
-      g.teleport(x, y - 22, Math.PI / 2);
-      g.place(g.bodies()[0].slot, x, y - 14, 1);
-      g.events();
-      g.drive(1, 0);
-    },
-    [hole.x, hole.y],
-  );
-  let banked = 0;
-  for (let f = 0; f < 600 && !banked; f += 10) {
-    await play(page, 10, 'driving at the hole');
-    banked = await page.evaluate(() => window.game!.state().banked);
-  }
-  await page.evaluate(() => window.game!.release());
-  expect(banked, 'a ball banked').toBeGreaterThanOrEqual(1);
-  const events = await page.evaluate(() => window.game!.events());
-  expect(events.some((e) => e.startsWith('banked'))).toBe(true);
-  expect(events.some((e) => e.startsWith('dropped'))).toBe(true);
-  await play(page, 120, 'the new ball landing');
-  expect(await page.evaluate(() => window.game!.state().live), 'the floor keeps its balls').toBe(balls);
-  await expect(page.locator('#bank b')).toHaveText(String(banked));
-  await info.attach('banked', { body: await page.screenshot(), contentType: 'image/png' });
+  await start(page, { paused: true });
+  expect((await state(page)).level).toBe('first-turn');
+  await play(page, 60, 'starting');
+
+  for (const part of (await page.evaluate(() => window.game!.answers()))[0]) expect(await place(page, part)).toBe(null);
+  await play(page, 90, 'solving the first');
+  expect((await state(page)).solved).toBe(true);
+  expect((await state(page)).readings).toEqual(['right']);
+  expect(await events(page)).toContain('solved first-turn 1 best');
+  expect((await page.evaluate(() => window.game!.levels()))[0].best).toBe(1);
+
+  await page.evaluate(() => window.game!.open('locked'));
+  await play(page, 30, 'opening the locked level');
+  expect(await place(page, { hole: 2, tier: 0, size: 2 })).toBe(null);
+  expect(await place(page, { hole: 1, tier: 0, size: 3 })).toBe(null);
+  await play(page, 90, 'locking');
+  const jammed = await state(page);
+  expect(jammed.locked).toBe(true);
+  expect(jammed.readings).toEqual(['locked']);
+  await play(page, 60, 'standing locked');
+  expect((await state(page)).spring).toBe(jammed.spring);
+
+  expect(await page.evaluate(() => window.game!.undo())).toBe(true);
+  await play(page, 30, 'freeing');
+  expect((await state(page)).locked).toBe(false);
+  await page.evaluate(() => window.game!.restart());
+  for (const part of (await page.evaluate(() => window.game!.answers()))[0]) expect(await place(page, part)).toBe(null);
+  await play(page, 90, 'solving the locked one');
+  expect((await state(page)).solved).toBe(true);
+  const told = await events(page);
+  for (const what of ['opened locked', 'locked', 'freed', 'solved locked 3 best', 'sound solve'])
+    expect(told).toContain(what);
+  await info.attach('solved', { body: await page.screenshot(), contentType: 'image/png' });
   expect(problems).toEqual([]);
 });

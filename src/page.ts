@@ -1,0 +1,145 @@
+/**
+ * The page round the plate: the buttons, the level's number and name, the
+ * line of words and the list of levels, as `index.html` lays them out. It is
+ * given what to show and tells what was pressed, and holds no rule of the
+ * game. It writes to the page only what has changed, since it is shown the
+ * game every frame.
+ */
+import type { Mark } from './game';
+import { roman } from './words';
+
+/** What is on the page round the plate. */
+export interface PageState {
+  number: number;
+  name: string;
+  line: string;
+  canUndo: boolean;
+  canClear: boolean;
+  canHint: boolean;
+  next: boolean;
+  muted: boolean;
+}
+
+/** What was pressed, for whoever does it. */
+export interface Presses {
+  levels(): void;
+  hint(): void;
+  undo(): void;
+  clear(): void;
+  next(): void;
+  choose(id: string): void;
+  mute(): void;
+}
+
+/** The room left between a button and the plate, in CSS pixels. */
+const CLEAR = 8;
+
+const one = <T extends Element>(selector: string) => document.querySelector(selector) as unknown as T;
+
+export class Page {
+  private readonly ui = one<HTMLElement>('#ui');
+  private readonly figure = one<HTMLElement>('h1 span');
+  private readonly title = one<HTMLElement>('h1').appendChild(document.createTextNode(''));
+  private readonly line = one<HTMLElement>('#line');
+  private readonly open = one<HTMLButtonElement>('#open');
+  private readonly hint = one<HTMLButtonElement>('#hint');
+  private readonly undo = one<HTMLButtonElement>('#undo');
+  private readonly clear = one<HTMLButtonElement>('#clear');
+  private readonly next = one<HTMLButtonElement>('#next');
+  private readonly sound = one<HTMLButtonElement>('#sound');
+  private readonly dialog = one<HTMLDialogElement>('#levels');
+  private readonly rows = one<HTMLOListElement>('#levels ol');
+  /** What was last written, so that nothing is written twice. */
+  private readonly was: Partial<PageState> = {};
+
+  constructor(private readonly presses: Presses) {
+    this.open.addEventListener('click', () => presses.levels());
+    this.hint.addEventListener('click', () => presses.hint());
+    this.undo.addEventListener('click', () => presses.undo());
+    this.clear.addEventListener('click', () => presses.clear());
+    this.next.addEventListener('click', () => presses.next());
+    this.sound.addEventListener('click', () => presses.mute());
+    one('#close').addEventListener('click', () => this.dialog.close());
+  }
+
+  /** The buttons and words seen: once the game is ready. */
+  appear() {
+    this.ui.classList.add('on');
+  }
+
+  show(state: PageState) {
+    const { was } = this;
+    if (was.number !== state.number) this.figure.textContent = roman((was.number = state.number));
+    if (was.name !== state.name) this.title.data = was.name = state.name;
+    if (was.line !== state.line) this.line.textContent = was.line = state.line;
+    if (was.canUndo !== state.canUndo) this.undo.disabled = !(was.canUndo = state.canUndo);
+    if (was.canClear !== state.canClear) this.clear.disabled = !(was.canClear = state.canClear);
+    if (was.canHint !== state.canHint) this.hint.disabled = !(was.canHint = state.canHint);
+    if (was.next !== state.next) this.next.hidden = !(was.next = state.next);
+    if (was.muted !== state.muted) this.sound.setAttribute('aria-pressed', String(!(was.muted = state.muted)));
+  }
+
+  /** Whether the list of levels is open. */
+  get listing() {
+    return this.dialog.open;
+  }
+
+  /** The list of levels opened, with the one being played marked and focused. */
+  list(marks: readonly Mark[], current: string) {
+    let here: HTMLButtonElement | null = null;
+    this.rows.replaceChildren(
+      ...marks.map(({ id, name, solved, under }, i) => {
+        const button = document.createElement('button');
+        const text = (className: string, content: string) => {
+          const span = document.createElement('span');
+          span.className = className;
+          span.textContent = content;
+          return span;
+        };
+        const mark = (className: string, on: boolean, what: string) => {
+          const spot = text(`mark${className}${on ? ' on' : ''}`, '');
+          if (on) {
+            spot.setAttribute('role', 'img');
+            spot.setAttribute('aria-label', what);
+          }
+          return spot;
+        };
+        const spots = text('marks', '');
+        if (under !== null) spots.append(mark(' par', under, 'Under par'));
+        spots.append(mark('', solved, 'Solved'));
+        button.append(text('n', roman(i + 1)), text('', name), spots);
+        if (id === current) {
+          button.setAttribute('aria-current', 'true');
+          here = button;
+        }
+        button.addEventListener('click', () => {
+          this.dialog.close();
+          this.presses.choose(id);
+        });
+        const row = document.createElement('li');
+        row.append(button);
+        return row;
+      }),
+    );
+    this.dialog.showModal();
+    (here as HTMLButtonElement | null)?.focus();
+  }
+
+  /**
+   * How much of the top and the foot of the screen, in CSS pixels, the plate and the tray must keep out of. On a
+   * screen with room beside the plate the buttons stand there, and nothing need be kept.
+   */
+  keepClear(): [top: number, bottom: number] {
+    if (matchMedia('(min-aspect-ratio: 4/5)').matches) return [0, 0];
+    return [
+      this.open.getBoundingClientRect().bottom + CLEAR,
+      innerHeight - this.undo.getBoundingClientRect().top + CLEAR,
+    ];
+  }
+
+  /** Where the line of words stands: its middle as a share of the screen's height, and the room it has there. */
+  placeLine(middle: number, room: number) {
+    this.ui.style.setProperty('--line-y', `${middle * 100}%`);
+    this.ui.style.setProperty('--line-gap', `${room}px`);
+  }
+}

@@ -1,10 +1,9 @@
 /**
  * What the game looks like, held to pictures taken before. Every other check
  * is on what the game does; nothing until now noticed a palette gone muddy,
- * a light lost, or the rock drawn over the floor.
+ * a light lost, or a wheel drawn over the dial.
  *
- * Each scene is set through the test API with chance seeded from before the
- * game is built, the game paused, the camera parked by hand, and a fixed
+ * Each scene is set through the test API with the game paused and a fixed
  * number of frames stepped, so the same machine draws the same pixels every
  * run. The pictures are in `smoke/screens/`. They are this machine's GPU:
  * another one will draw them a little differently, so the pictures are not
@@ -22,57 +21,156 @@ import { start, watch } from './game';
 /**
  * How far the pictures may differ before it is a change and not the GPU: not a pixel whose colour is off by more
  * than 0.02, Playwright's own measure of a colour's difference. Drawn on thirty pages just booted, ten of them with
- * every core at other work, the arena matched its picture to the pixel even at a threshold of 0, so there is no
- * drift here to allow for. Playwright leaves out a pixel it takes for the edge of a shape smoothed: four such
- * differed, byte for byte, between the picture and one written again two weeks and six renderer versions later. The five-hundredth of the pixels it used to forgive was 2,048 of them, and a button
- * over the arena is 701. A game that draws more (grass, particles, fog) measures its own drift the same way,
- * before it chooses: `/gate-moved` says how.
+ * every core at other work, the template's scene matched its picture to the pixel even at a threshold of 0, so there
+ * is no drift here to allow for. Playwright leaves out a pixel it takes for the edge of a shape smoothed: four such
+ * differed, byte for byte, between the picture and one written again two weeks and six renderer versions later. The
+ * five-hundredth of the pixels it used to forgive was 2,048 of them, and a button over the scene is 701. A game that
+ * draws more (grass, particles, fog) measures its own drift the same way, before it chooses: `/gate-moved` says how.
  */
 const TOLERANCE = { maxDiffPixels: 0, threshold: 0.02 };
+/**
+ * The same, but for one pixel, and for the desktop's page alone. The browser smooths the curve of the icon that clears
+ * the plate in one of two ways, a pixel apart: of 92 pictures 88 had it one way and 4 the other, and nothing else
+ * moved. The other two pages were pictured 324 times and never drifted as far as the threshold.
+ */
+const DESKTOP_PAGE = { ...TOLERANCE, maxDiffPixels: 1 };
 
-/** The corner that counts the milliseconds a frame takes is different every run, and says nothing about the look. */
-async function hideStats(page: Page) {
-  await page.locator('#stats').evaluate((el: HTMLElement) => (el.hidden = true));
+/** The page's own things put out of sight, so that a picture is of the plate alone; they keep their places. */
+const bare = (page: Page) => page.addStyleTag({ content: '#ui { visibility: hidden !important }' });
+
+/** A level with its first answer on, as it stands after a second and a half. */
+async function scene(page: Page, id: string) {
+  await start(page, { paused: true });
+  await bare(page);
+  await page.evaluate((level) => {
+    const g = window.game!;
+    g.open(level);
+    g.restart();
+    for (const part of g.answers()[0]) g.place(part);
+    g.step(90);
+  }, id);
 }
 
 test.describe('what it looks like', () => {
-  test('the arena, from the start', async ({ page }) => {
+  test('a plate, solved and turning', async ({ page }) => {
     const problems = watch(page);
-    await start(page, { seed: 11, paused: true });
-    await page.evaluate(() => {
-      const g = window.game!;
-      g.step(180);
-      g.look(0, 0, { azimuth: 0.9, polar: 0.95, radius: 90 });
-      g.step(1);
-    });
-    await hideStats(page);
-    await expect(page.locator('#view')).toHaveScreenshot('arena.png', TOLERANCE);
+    await scene(page, 'four-holes');
+    await expect(page.locator('#view')).toHaveScreenshot('plate.png', TOLERANCE);
     expect(problems).toEqual([]);
   });
 
-  test('a small thing added to the arena is a change', async ({ page }, info) => {
-    // while the pictures are being written this would write its own, button and all, over the arena's
+  test('a small thing added to the plate is a change', async ({ page }, info) => {
+    // while the pictures are being written this would write its own, button and all, over the plate's
     test.skip(!['none', 'missing'].includes(info.config.updateSnapshots), 'the pictures are being written');
     // the gate held to itself: a button a fifth the size of a thumb, which a tolerance of a five-hundredth of the
     // pixels let through, and let through four times over in a game copied from here
-    await start(page, { seed: 11, paused: true });
+    await scene(page, 'four-holes');
     await page.evaluate(() => {
-      const g = window.game!;
-      g.step(180);
-      g.look(0, 0, { azimuth: 0.9, polar: 0.95, radius: 90 });
-      g.step(1);
       const button = document.createElement('button');
       button.textContent = 'Go';
       Object.assign(button.style, { position: 'fixed', left: '600px', top: '380px', font: '12px sans-serif' });
       document.body.append(button);
     });
-    await hideStats(page);
     let seen = '';
     try {
-      await expect(page.locator('#view')).toHaveScreenshot('arena.png', { ...TOLERANCE, timeout: 5000 });
+      await expect(page.locator('#view')).toHaveScreenshot('plate.png', { ...TOLERANCE, timeout: 5000 });
     } catch (e) {
       seen = String(e);
     }
     expect(seen, 'the picture with a button on it matched the picture without').toMatch(/pixels \(ratio/);
+  });
+});
+
+test.describe('on a phone', () => {
+  test.use({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
+
+  test('a plate with two dials', async ({ page }) => {
+    const problems = watch(page);
+    await scene(page, 'two-hands');
+    await expect(page.locator('#view')).toHaveScreenshot('plate-phone.png', TOLERANCE);
+    expect(problems).toEqual([]);
+  });
+
+  test('a wheel in the hand over the plate, and the holes it would go in', async ({ page }) => {
+    const problems = watch(page);
+    await start(page, { paused: true });
+    await bare(page);
+    // the last level with two wheels of its answer on, and a third carried to where it goes
+    const { from, to } = await page.evaluate(() => {
+      const g = window.game!;
+      g.open('nothing-obvious');
+      g.restart();
+      g.place({ hole: 2, tier: 0, size: 1 });
+      g.place({ hole: 1, tier: 1, size: 2 });
+      g.step(90);
+      return { from: g.inTray(2)!, to: g.where(3)! };
+    });
+    const touch = await page.context().newCDPSession(page);
+    const send = (type: 'touchStart' | 'touchMove', at: { x: number; y: number }) =>
+      touch.send('Input.dispatchTouchEvent', { type, touchPoints: [at] });
+    await send('touchStart', from);
+    await send('touchMove', { x: to.x, y: to.y + 72 });
+    const hand = await page.evaluate(() => {
+      window.game!.step(1);
+      return window.game!.hand();
+    });
+    expect(hand.held?.size).toBe(2);
+    expect(hand.rings).toContain(3);
+    await expect(page.locator('#view')).toHaveScreenshot('held-phone.png', TOLERANCE);
+    expect(problems).toEqual([]);
+  });
+});
+
+/** The page with the plate under it, as it is met: the buttons, the words and the list. */
+test.describe('the page round the plate', () => {
+  const part = (hole: number, tier: 0 | 1, size: 1 | 2 | 3 | 4) => ({ hole, tier, size });
+
+  test.describe('on a phone', () => {
+    test.use({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
+
+    test('two hands, one dial right and one wrong', async ({ page }) => {
+      const problems = watch(page);
+      await start(page, { paused: true });
+      const readings = await page.evaluate(
+        (parts) => {
+          const g = window.game!;
+          g.open('two-hands');
+          g.restart();
+          for (const p of parts) g.place(p);
+          g.step(90);
+          return g.state().readings;
+        },
+        [part(1, 0, 1), part(1, 1, 1), part(4, 0, 1)],
+      );
+      expect(readings).toEqual(['right', 'still']);
+      await expect(page.locator('#line')).toHaveText('Upper dial: still');
+      await expect(page).toHaveScreenshot('page-phone.png', TOLERANCE);
+      expect(problems).toEqual([]);
+    });
+
+    test('the list of levels, some solved and one under par', async ({ page }) => {
+      const problems = watch(page);
+      const solved = { 'first-turn': 1, 'turn-back': 2, 'big-in-the-middle': 2, 'your-own-way': 3, 'two-hands': 4 };
+      await start(page, { paused: true, save: { at: 'locked', solved } });
+      await page.getByRole('button', { name: 'Levels', exact: true }).tap();
+      await expect(page.locator('#levels')).toBeVisible();
+      await expect(page).toHaveScreenshot('levels-phone.png', TOLERANCE);
+      expect(problems).toEqual([]);
+    });
+  });
+
+  test('a desktop, solved, with Next', async ({ page }) => {
+    const problems = watch(page);
+    await start(page, { paused: true });
+    await page.evaluate(() => {
+      const g = window.game!;
+      g.open('four-holes');
+      g.restart();
+      for (const p of g.answers()[0]) g.place(p);
+      g.step(90);
+    });
+    await expect(page.locator('#next')).toBeVisible();
+    await expect(page).toHaveScreenshot('page-desktop.png', DESKTOP_PAGE);
+    expect(problems).toEqual([]);
   });
 });
