@@ -1,6 +1,6 @@
 # Clockwork: the first ten levels, playable
 
-State: building, part 1 of 9.
+State: building, part 2 of 9.
 
 ## Context
 
@@ -69,7 +69,7 @@ An answer counts only if every part in it is needed.
 
 ## Parts
 
-- [ ] **1. The project.** Copy `clockwork-look/` and `rough/` from the
+- [x] **1. The project.** Copy `clockwork-look/` and `rough/` from the
       planning session's folder into `plans/look/` and `plans/rough/` first:
       that folder goes when its session is deleted. Then `/new-game`, named
       `clockwork`, ports 5210 and 5211. Offer the guardrails kit by its

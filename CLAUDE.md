@@ -97,6 +97,9 @@ it.
 - `src/physics.ts` is the game's side of artshape-physics, and nothing else
   imports the package directly. A change a package needs goes in that repo,
   with a version bump here.
+- A package's version is moved with `npm install github:onion2k/<package>#<tag>`.
+  Editing the tag in `package.json` and running `npm install` leaves the lock,
+  and so the code, on the old commit, with every check green on it.
 - `src/sound.ts` is the game's side of artshape-sound, and the only file
   that imports it, behind `GameSound`. The page holds a `LazySound`: the
   sound is made on the first key or click (or the API's `wake()`), and until
