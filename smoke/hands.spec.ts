@@ -6,11 +6,10 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { Size } from '../src/level';
 import type { Part } from '../src/train';
-import { LIFT, fingers, start, watch, type At } from './game';
+import { fingers, start, watch, type At } from './game';
 
 const where = async (page: Page, hole: number) => (await page.evaluate((h) => window.game!.where(h), hole))!;
 const inTray = async (page: Page, size: Size) => (await page.evaluate((s) => window.game!.inTray(s), size))!;
-const under = ({ x, y }: At): At => ({ x, y: y + LIFT });
 const state = (page: Page) => page.evaluate(() => window.game!.state());
 const hand = (page: Page) => page.evaluate(() => window.game!.hand());
 const step = (page: Page, frames: number) => page.evaluate((n) => window.game!.step(n), frames);
@@ -41,7 +40,7 @@ test.describe('by touch', () => {
     const touch = await fingers(page);
     const answer = await open(page, 'four-holes');
     for (const part of answer) {
-      await touch.drag(await inTray(page, part.size), under(await where(page, part.hole)));
+      await touch.drag(await inTray(page, part.size), await where(page, part.hole));
       await step(page, 2);
       await sound(page);
     }
@@ -71,7 +70,7 @@ test.describe('by touch', () => {
     await start(page, { paused: true });
     const touch = await fingers(page);
     await open(page, 'four-holes');
-    await touch.drag(await inTray(page, 2), under(await where(page, 2)));
+    await touch.drag(await inTray(page, 2), await where(page, 2));
     await touch.drag(await where(page, 2), await inTray(page, 2));
     expect((await state(page)).placed).toEqual([]);
     await page.evaluate(() => window.game!.undo());
@@ -90,7 +89,7 @@ test.describe('by touch', () => {
     await page.evaluate(() => window.game!.place({ hole: 2, tier: 0, size: 2 }));
     const before = await state(page);
     const from = await where(page, 2),
-      to = under(await where(page, 3)),
+      to = await where(page, 3),
       other = await inTray(page, 3);
     await touch.send('touchStart', from);
     await touch.send('touchMove', to);
@@ -183,6 +182,40 @@ test.describe('by touch', () => {
 });
 
 test.describe('by mouse', () => {
+  test('a drag goes on when the window loses the focus, both ways, and ends if the button came up unseen', async ({
+    page,
+  }) => {
+    const problems = watch(page);
+    await start(page, { paused: true });
+    await open(page, 'first-turn');
+    const tray = await inTray(page, 2),
+      hole = await where(page, 1);
+    const blurred = async (from: At, to: At) => {
+      await page.mouse.move(from.x, from.y);
+      await page.mouse.down();
+      await page.mouse.move(to.x, to.y, { steps: 4 });
+      await page.evaluate(() => dispatchEvent(new Event('blur')));
+      await page.mouse.up();
+      return (await state(page)).placed.length;
+    };
+    expect(await blurred(tray, hole), 'from the tray to the hole').toBe(1);
+    expect(await blurred(hole, tray), 'from the hole to the tray').toBe(0);
+    // a button let go where the page could not hear of it: the next it hears is a move with none down
+    await page.mouse.move(tray.x, tray.y);
+    await page.mouse.down();
+    await page.mouse.move(hole.x, hole.y, { steps: 4 });
+    expect((await hand(page)).held).not.toBe(null);
+    await page.evaluate(({ x, y }) => {
+      const at = { clientX: x, clientY: y, pointerId: 1, pointerType: 'mouse', buttons: 0, bubbles: true };
+      document.querySelector('#view')!.dispatchEvent(new PointerEvent('pointermove', at));
+    }, hole);
+    expect((await hand(page)).held).toBe(null);
+    expect((await state(page)).placed).toEqual([]);
+    await page.mouse.up();
+    await sound(page);
+    expect(problems).toEqual([]);
+  });
+
   test('four holes is solved by dragging', async ({ page }) => {
     const problems = watch(page);
     await start(page, { paused: true });

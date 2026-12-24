@@ -59,8 +59,6 @@ export interface At {
   x: number;
   y: number;
 }
-/** How far above a finger the wheel it carries is drawn, which is where the finger goes under the hole. */
-export const LIFT = 72;
 
 /** Real fingers, through the browser's own protocol. */
 export async function fingers(page: Page) {

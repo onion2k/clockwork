@@ -252,7 +252,10 @@ async function main() {
     hands.down(e.pointerId, ...at(e), e.pointerType !== 'mouse');
   });
   canvas.addEventListener('pointermove', (e) => {
-    if (down.has(e.pointerId)) hands.move(e.pointerId, ...at(e));
+    if (!down.has(e.pointerId)) return;
+    // the button came up where the page could not hear of it
+    if (e.pointerType === 'mouse' && !e.buttons) cancel();
+    else hands.move(e.pointerId, ...at(e));
   });
   canvas.addEventListener('pointerup', (e) => {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
@@ -264,7 +267,7 @@ async function main() {
     if (down.has(e.pointerId)) cancel();
   });
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
-  addEventListener('blur', cancel);
+  // the focus going is no reason to end one: the pointer is still the canvas's, and its up still comes here
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) cancel();
   });

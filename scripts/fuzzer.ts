@@ -137,9 +137,11 @@ export function fuzz(seed: number, frames: number): FuzzResult {
       const cell = pick(cells);
       const [wx, wy] = inTray ? [cell.x, TRAY.y] : holeAt(game.level, int(game.level.holes.length));
       const [u, v] = seenAt(eye, wx, wy);
-      // a carried wheel is over the finger, so the finger goes under where it is wanted
-      const below = carried && !inTray && touch ? 72 : 0;
-      return [u * width + (random() - 0.5) * 16, v * height + below + (random() - 0.5) * 16];
+      // a carried wheel is drawn above the finger: some put the finger on the hole, some the wheel, and some between
+      const below = carried && !inTray && touch ? random() * 36 : 0;
+      // and as often as not lets it go as soon as it is seen to go over the hole, which is well short of the middle
+      const loose = carried && random() < 0.5 ? 110 : 16;
+      return [u * width + (random() - 0.5) * loose, v * height + below + (random() - 0.5) * loose];
     };
     const note = () => {
       if (game.held) count(happened, 'taken');
@@ -166,13 +168,24 @@ export function fuzz(seed: number, frames: number): FuzzResult {
     };
     const letGo = (what: string, off: boolean) => {
       const at = pick(fingers);
-      const [x, y] = off ? [random() < 0.5 ? -5 : screen.width + 5, at.y] : [at.x, at.y];
+      // a hand slips a little as it lets go
+      const slip = (z: number, most: number) => Math.min(most, Math.max(0, z + (random() - 0.5) * 2));
+      const [x, y] = off
+        ? [random() < 0.5 ? -5 : screen.width + 5, at.y]
+        : [slip(at.x, screen.width), slip(at.y, screen.height)];
       fingers.splice(fingers.indexOf(at), 1);
-      return finger(what, [at.id, x, y], () => {
+      const { over } = hands,
+        size = game.held?.size;
+      const wrong = finger(what, [at.id, x, y], () => {
         const depth = game.undoDepth;
         hands.up(at.id, x, y);
         if (game.undoDepth > depth) count(happened, 'dropped');
       });
+      // what is drawn over a hole goes in it, once the finger that has it is the one that is up
+      if (wrong || off || over === null || game.held) return wrong;
+      count(happened, 'let go over a hole');
+      if (!game.placed.some((p) => p.hole === over && p.size === size))
+        return `a ${size} let go where it was drawn over hole ${over} did not go in it: ${JSON.stringify(game.placed)}`;
     };
     const handled: [number, () => string | void][] = [
       [

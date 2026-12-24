@@ -12,15 +12,23 @@ import type { Game, Refused } from './game';
 import type { Size } from './level';
 import { CELL_W, planTray, type TrayPlan } from './tray';
 import type { Tier } from './train';
-import { DIAL_Z, HELD_Z, TIER_Z, TRAY, UNIT, eyeFor, holeAt, inFront, pointAt, type Eye } from './view';
+import { DIAL_Z, HELD_Z, PLATE, TIER_Z, TRAY, UNIT, eyeFor, holeAt, inFront, pointAt, seenAt, type Eye } from './view';
 
 /** How far a pointer may move, in pixels, and still be a tap or a hold. */
 const SLOP = { finger: 8, mouse: 4 };
-/** How far above a finger the middle of the wheel it carries is drawn, so that the finger does not hide it. */
-const LIFT = 72;
-/** How near a hole, in the world's units, a press or a tap is on it; and the middle of a carried wheel aims at it. */
+/**
+ * How far above a finger the middle of the wheel it carries is drawn, in pixels, so that the finger does not hide it:
+ * this, or a size's worth where that is less. What it aims with is halfway between the two, since some put the finger
+ * on the hole and some the wheel, and either is near enough. Drawn further off, one of them would miss.
+ */
+const LIFT = 40;
+/**
+ * How near a hole, in the world's units, a press or a tap is on it; a carried wheel goes over it; and one that is over
+ * it stays there, which is further, so that a slip as it is let go does not lose what was seen to be there.
+ */
 const TOUCH = 10,
-  AIM = 12;
+  AIM = 12,
+  KEEP = 14;
 /** How long a press on a stack is still before the upper wheel lifts, and how long the lifting takes. */
 const HOLD = 0.35,
   PEEK = 0.2;
@@ -64,6 +72,7 @@ export class Hands {
   readonly rings: number[] = [];
   // one of each, written into: nothing is made each frame
   private readonly carried: Held = { size: 1, x: 0, y: 0, tier: 0 };
+  private snapped = false;
   private readonly lifted = { hole: 0, amount: 0 };
   /**
    * The pointers that are down, which is a handful at most. Only one that comes down alone starts a press, so after
@@ -74,6 +83,8 @@ export class Hands {
   private eye: Eye = eyeFor(1, 1);
   private width = 1;
   private height = 1;
+  /** How far above a finger a wheel is drawn on this screen, in pixels. */
+  private lift = 0;
   private seen: Game['placed'];
   private level: Game['level'];
   private tray: TrayPlan;
@@ -89,6 +100,11 @@ export class Hands {
     return this.press?.carrying && this.game.held ? this.carried : null;
   }
 
+  /** The hole the wheel in the hand is drawn over, and goes in if it is let go; null where it is over none. */
+  get over(): number | null {
+    return this.held && this.snapped ? this.press!.aim : null;
+  }
+
   /** The stack being looked into. */
   get peek(): { readonly hole: number; readonly amount: number } | null {
     return this.lifted.amount > 0 ? this.lifted : null;
@@ -99,6 +115,8 @@ export class Hands {
     this.eye = eye;
     this.width = width;
     this.height = height;
+    const size = seenAt(eye, PLATE.x, PLATE.y)[1] - seenAt(eye, PLATE.x, PLATE.y + UNIT)[1];
+    this.lift = Math.min(LIFT, size * height);
     if (this.press?.carrying) this.carry(this.press);
   }
 
@@ -235,14 +253,16 @@ export class Hands {
   /** The carried wheel where the finger has it, or over the hole it aims at, where that will have it. */
   private carry(press: Press) {
     const { size, from } = this.game.held!;
-    const x = press.x,
-      y = press.y - (press.touch ? LIFT : 0);
-    press.aim = this.holeNear(x, y, AIM);
+    const { x } = press;
+    const lift = press.touch ? this.lift : 0;
+    const y = press.y - lift;
+    press.aim = this.aimAt(x, press.y - lift / 2, this.over);
     let tier: Tier | Refused | null = null;
     // over the hole it came from it goes back as it was, whatever else it might fit
     if (press.aim !== null) tier = from?.hole === press.aim ? from.tier : this.game.landing(size, press.aim);
     const held = this.carried;
     held.size = size;
+    this.snapped = typeof tier === 'number';
     if (typeof tier === 'number') {
       const [hx, hy] = holeAt(this.game.level, press.aim!);
       const p = inFront(this.eye, hx, hy, TIER_Z[tier], HELD_Z);
@@ -253,6 +273,18 @@ export class Hands {
       [held.x, held.y] = pointAt(this.eye, x / this.width, y / this.height, HELD_Z);
       held.tier = from?.tier ?? 0;
     }
+  }
+
+  /**
+   * The hole a carried wheel aims at: the nearest in reach. One it is drawn over already has it until it is out of
+   * that one's keeping, or another is nearer by as much as the keeping is longer than the reach.
+   */
+  private aimAt(x: number, y: number, over: number | null): number | null {
+    const near = this.holeNear(x, y, AIM);
+    if (over === null) return near;
+    const away = this.fromHole(over, x, y);
+    if (away > KEEP) return near;
+    return near === null || away - this.fromHole(near, x, y) <= KEEP - AIM ? over : near;
   }
 
   private tap(press: Press) {
@@ -293,18 +325,23 @@ export class Hands {
   }
 
   /**
-   * The hole nearest a point of the screen, within `reach`. A hole is seen both at the plate and at whatever stands
-   * in it, a dial's face well above its hole, so the point is read at both and the nearer counts.
+   * How far a point of the screen is from a hole. A hole is seen both at the plate and at whatever stands in it, a
+   * dial's face well above its hole, so the point is read at both and the nearer counts.
    */
-  private holeNear(x: number, y: number, reach: number): number | null {
+  private fromHole(hole: number, x: number, y: number): number {
     const { level } = this.game;
+    const top = this.top(hole);
+    const stands = level.dials.some((d) => d.hole === hole) ? DIAL_Z : top === null ? 0 : TIER_Z[top];
+    const at = holeAt(level, hole);
+    return Math.min(this.away(x, y, 0, at), this.away(x, y, stands, at));
+  }
+
+  /** The hole nearest a point of the screen, within `reach`. */
+  private holeNear(x: number, y: number, reach: number): number | null {
     let near: number | null = null,
       best = reach;
-    for (let hole = 0; hole < level.holes.length; hole++) {
-      const top = this.top(hole);
-      const stands = level.dials.some((d) => d.hole === hole) ? DIAL_Z : top === null ? 0 : TIER_Z[top];
-      const at = holeAt(level, hole);
-      const away = Math.min(this.away(x, y, 0, at), this.away(x, y, stands, at));
+    for (let hole = 0; hole < this.game.level.holes.length; hole++) {
+      const away = this.fromHole(hole, x, y);
       if (away <= best) {
         near = hole;
         best = away;

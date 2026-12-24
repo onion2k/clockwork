@@ -29,6 +29,11 @@ with `npm run dev`:
   puts back what is being dragged. Every button can be reached and pressed
   from the keyboard; wheels are moved by touch or mouse only.
 
+`npm run record` is the same game with the session written down as it is
+played, to a file in `sessions/`: what the pointer did, and what the game made
+of it. It is for finding out why something felt wrong, and stays on the machine
+it is played on.
+
 The plan is in `plans/clockwork.md`: its parts are ticked as they land.
 `plans/look/` is the approved look, as a page that was rendered, and
 `plans/rough/` the solver the ten levels were first checked with. Both are
@@ -103,6 +108,6 @@ gates hold, and the edge cases a new thing has to meet. `.claude/settings.json` 
     src/page.ts        the buttons, the words' line and the list of levels
     src/words.ts       what the line says
     src/sound.ts       the game's side of artshape-sound, and its six sounds
-    scripts/           the gates, each with its baseline beside it
+    scripts/           the gates, each with its baseline beside it, and the session recorder
     test/              unit tests, and a corpus of every save shape
     smoke/             Playwright: boots, plays through, looks right

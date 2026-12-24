@@ -1,6 +1,7 @@
 import { createRequire } from 'node:module';
 import { dirname } from 'node:path';
 import { defineConfig } from 'vite';
+import { sessions } from './scripts/sessions';
 
 /**
  * Where the two packages actually are: inside node_modules when installed,
@@ -19,4 +20,5 @@ export default defineConfig({
     fs: { allow: ['.', ...packages.map(at)] },
   },
   optimizeDeps: { exclude: packages },
+  plugins: [sessions()],
 });

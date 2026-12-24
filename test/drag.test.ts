@@ -7,7 +7,7 @@ import { readLevel, type Size } from '../src/level';
 import { LEVELS } from '../src/levels';
 import { CELL_W, planTray } from '../src/tray';
 
-import { DIAL_Z, HELD_Z, TIER_Z, TRAY, UNIT, eyeFor, holeAt, inFront, pointAt, seenAt } from '../src/view';
+import { DIAL_Z, HELD_Z, PLATE, TIER_Z, TRAY, UNIT, eyeFor, holeAt, inFront, pointAt, seenAt } from '../src/view';
 import { newGame, on, play } from './helpers';
 
 const W = 390,
@@ -33,10 +33,12 @@ const cell = (g: Game, size: Size): At => {
   const c = planTray(g.level).cells.find((c) => c.size === size)!;
   return px(c.x, TRAY.y);
 };
-/** Where a finger must be for the wheel it carries to have its middle over a hole. */
+/** How far above a finger the wheel it carries is drawn on this screen: a size's worth, since that is under 40 pixels. */
+const LIFT = px(PLATE.x, PLATE.y)[1] - px(PLATE.x, PLATE.y + UNIT)[1];
+/** Where a finger aims truest at a hole: under it by half the lift, so that the hole lies between it and the wheel. */
 const over = (g: Game, h: number): At => {
   const [x, y] = hole(g, h);
-  return [x, y + 72];
+  return [x, y + LIFT / 2];
 };
 const tap = (hands: Hands, [x, y]: At, touch = true) => {
   hands.down(1, x, y, touch);
@@ -61,7 +63,7 @@ const stack = () => {
 };
 
 describe('a drag from the tray', () => {
-  it('takes the wheel past 8 pixels for a finger, and draws it 72 pixels above it', () => {
+  it('takes the wheel past 8 pixels for a finger, and draws it a size’s worth above it', () => {
     const { game, hands } = rig();
     const [x, y] = cell(game, 2);
     hands.down(1, x, y, true);
@@ -69,7 +71,7 @@ describe('a drag from the tray', () => {
     expect(game.held).toBe(null);
     hands.move(1, x + 9, y);
     expect(game.held).toEqual({ size: 2, from: null });
-    const [u, v] = [(x + 9) / W, (y - 72) / H];
+    const [u, v] = [(x + 9) / W, (y - LIFT) / H];
     const [wx, wy] = pointAt(eye, u, v, HELD_Z);
     expect(hands.held).toMatchObject({ size: 2, tier: 0 });
     expect(hands.held!.x).toBeCloseTo(wx, 9);
@@ -113,7 +115,7 @@ describe('a drag from the tray', () => {
     const to = over(game, 2);
     hands.down(1, ...cell(game, 3), true);
     hands.move(1, ...to);
-    const [wx, wy] = pointAt(eye, to[0] / W, (to[1] - 72) / H, HELD_Z);
+    const [wx, wy] = pointAt(eye, to[0] / W, (to[1] - LIFT) / H, HELD_Z);
     expect(hands.held!.x).toBeCloseTo(wx, 9);
     expect(hands.held!.y).toBeCloseTo(wy, 9);
     hands.up(1, ...to);
@@ -151,6 +153,152 @@ describe('a drag from the tray', () => {
       expect(hands.armed).toBe(c.size);
       expect(g.held).toBe(null);
     }
+  });
+});
+
+/** What a player does and the first tests did not: they let the wheel go with it just over the hole, as nobody does. */
+describe('letting go where it is seen to go', () => {
+  const near = (g: Game, h: number, sizes: number, up = 0): At => {
+    const [x, y] = holeAt(g.level, h);
+    const [a, b] = px(x + sizes * UNIT, y);
+    return [a, b + up];
+  };
+
+  it('takes a finger on the hole itself, on every hole of every level', () => {
+    for (const level of LEVELS) {
+      const { game, hands } = rig(level.id);
+      const size = planTray(level).cells[0].size;
+      for (let h = 1; h < level.holes.length; h++) {
+        if (typeof game.landing(size, h) !== 'number') continue;
+        drag(hands, cell(game, size), hole(game, h));
+        expect(game.placed, `${level.id}: hole ${h}`).toMatchObject([{ hole: h, size }]);
+        game.restart();
+      }
+    }
+  });
+
+  it('takes a finger that has the wheel itself over the hole, on every hole of every level', () => {
+    for (const level of LEVELS) {
+      const { game, hands } = rig(level.id);
+      const size = planTray(level).cells[0].size;
+      for (let h = 1; h < level.holes.length; h++) {
+        if (typeof game.landing(size, h) !== 'number') continue;
+        const [x, y] = hole(game, h);
+        drag(hands, cell(game, size), [x, y + LIFT]);
+        expect(game.placed, `${level.id}: hole ${h}`).toMatchObject([{ hole: h, size }]);
+        game.restart();
+      }
+    }
+  });
+
+  it('takes a finger on the hole on a small screen, on its side, and on a tablet', () => {
+    for (const [w, h] of [
+      [320, 568],
+      [844, 390],
+      [768, 1024],
+    ]) {
+      const wide = eyeFor(w, h);
+      const at = (x: number, y: number): At => {
+        const [u, v] = seenAt(wide, x, y);
+        return [u * w, v * h];
+      };
+      for (const id of ['turn-back', 'nothing-obvious']) {
+        const { game, hands } = rig(id);
+        hands.look(wide, w, h);
+        for (let k = 1; k < game.level.holes.length; k++) {
+          if (typeof game.landing(1, k) !== 'number') continue;
+          const c = planTray(game.level).cells.find((c) => c.size === 1)!;
+          drag(hands, at(c.x, TRAY.y), at(...(holeAt(game.level, k) as At)));
+          expect(game.placed, `${id} at ${w}x${h}: hole ${k}`).toMatchObject([{ hole: k }]);
+          game.restart();
+        }
+      }
+    }
+  });
+
+  it('draws the wheel no more than 40 pixels above the finger, however big the screen', () => {
+    const { hands, game } = rig();
+    const big = eyeFor(1536, 2048);
+    hands.look(big, 1536, 2048);
+    const c = planTray(game.level).cells[0];
+    const [u, v] = seenAt(big, c.x, TRAY.y);
+    hands.down(1, u * 1536, v * 2048, true);
+    hands.move(1, 60, 60);
+    const [wx, wy] = pointAt(big, 60 / 1536, 20 / 2048, HELD_Z);
+    expect(hands.held!.x).toBeCloseTo(wx, 9);
+    expect(hands.held!.y).toBeCloseTo(wy, 9);
+  });
+
+  it('keeps a wheel over its hole through a slip as the button comes up', () => {
+    const { game, hands } = rig();
+    hands.down(1, ...cell(game, 2), false);
+    hands.move(1, ...near(game, 1, 1.15));
+    expect(hands.over).toBe(1);
+    hands.up(1, ...near(game, 1, 1.35));
+    expect(game.placed).toEqual([on(1, 0, 2)]);
+  });
+
+  it('does not go to a hole from as far as it is kept over one, and is let go of beyond that', () => {
+    const { game, hands } = rig();
+    hands.down(1, ...cell(game, 2), false);
+    hands.move(1, ...near(game, 1, -1.35));
+    expect(hands.over).toBe(null);
+    hands.move(1, ...near(game, 1, -1.15));
+    expect(hands.over).toBe(1);
+    hands.move(1, ...near(game, 1, -1.45));
+    expect(hands.over).toBe(null);
+    hands.up(1, ...near(game, 1, -1.45));
+    expect(game.placed).toEqual([]);
+  });
+
+  it('goes to another hole once that is clearly the nearer, and not for a slip between the two', () => {
+    const { game, hands } = rig('turn-back');
+    const [ax, ay] = holeAt(game.level, 1),
+      [bx, by] = holeAt(game.level, 2);
+    const along = (t: number): At => px(ax + (bx - ax) * t, ay + (by - ay) * t);
+    hands.down(1, ...cell(game, 1), false);
+    for (const [t, over] of [
+      [0, 1],
+      [0.53, 1],
+      [0.6, 2],
+      [0.47, 2],
+      [0.4, 1],
+    ]) {
+      hands.move(1, ...along(t));
+      expect(hands.over, `at ${t}`).toBe(over);
+    }
+  });
+
+  it('is over nothing where it does not fit, and starts afresh with the next wheel', () => {
+    const { game, hands } = stack();
+    hands.down(1, ...cell(game, 3), false);
+    hands.move(1, ...hole(game, 2));
+    expect(hands.over).toBe(null);
+    hands.move(1, ...near(game, 1, 0));
+    const first = hands.over;
+    hands.cancel();
+    expect(hands.over).toBe(null);
+    expect([null, 1]).toContain(first);
+  });
+
+  it('goes back to the tray from any hole of any level, wherever on the tray it is let go', () => {
+    for (const level of LEVELS)
+      for (const touch of [true, false]) {
+        const { game, hands } = rig(level.id);
+        const size = planTray(level).cells[0].size;
+        for (let h = 1; h < level.holes.length; h++) {
+          const tier = game.landing(size, h);
+          if (typeof tier !== 'number') continue;
+          for (const dx of [-0.49, 0, 0.49])
+            for (const dy of [-0.49, 0, 0.49]) {
+              game.place(on(h, tier, size));
+              const to = px(TRAY.x + dx * TRAY.w, TRAY.y + dy * TRAY.h);
+              drag(hands, hole(game, h, TIER_Z[tier]), to, touch);
+              expect(game.placed, `${level.id}: hole ${h} to ${dx}, ${dy}`).toEqual([]);
+              expect(hands.said).toBe(null);
+            }
+        }
+      }
   });
 });
 

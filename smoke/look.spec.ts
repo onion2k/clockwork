@@ -109,7 +109,7 @@ test.describe('on a phone', () => {
     const send = (type: 'touchStart' | 'touchMove', at: { x: number; y: number }) =>
       touch.send('Input.dispatchTouchEvent', { type, touchPoints: [at] });
     await send('touchStart', from);
-    await send('touchMove', { x: to.x, y: to.y + 72 });
+    await send('touchMove', to);
     const hand = await page.evaluate(() => {
       window.game!.step(1);
       return window.game!.hand();
