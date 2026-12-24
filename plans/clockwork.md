@@ -1,6 +1,6 @@
 # Clockwork: the first ten levels, playable
 
-State: building, part 5 of 9.
+State: building, part 6 of 9.
 
 ## Context
 
@@ -103,7 +103,7 @@ An answer counts only if every part in it is needed.
       `levels`, the autopilot plays the answers, the fuzzer places and lifts at
       random. _Check:_ from any plate the fuzzer reaches, following hints solves
       the level.
-- [ ] **5. The picture.** `src/teeth.ts`, `cogs.ts`, `finishes.ts` and
+- [x] **5. The picture.** `src/teeth.ts`, `cogs.ts`, `finishes.ts` and
       `scene.ts`, from `plans/look/main.js` and `level.js`: brass below, steel
       above, a ruby spring, enamel dials, one opening per size, one warm lamp.
       The teeth are Crack the Safe 2's (`~/projects/cts2/train.js`), carried in

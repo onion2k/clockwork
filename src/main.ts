@@ -8,7 +8,7 @@
  * There is nothing on the page to press yet: the game is worked through
  * `window.game`.
  */
-import { GameRenderer } from 'artshape-render/game/renderer';
+import { FULL_ECONOMY, GameRenderer } from 'artshape-render/game/renderer';
 import { createContext } from 'artshape-render/gpu/context';
 import { createApi } from './debug';
 import { reliefs } from './finishes';
@@ -19,6 +19,7 @@ import { light } from './lighting';
 import { PlateScene, type Picture } from './picture';
 import { Progress } from './progress';
 import { seeded } from './random';
+import { Ladder } from './rungs';
 import { GameSound, LazySound } from './sound';
 import type { Tier } from './train';
 import { eyeFor, holeAt, seenAt, type Eye } from './view';
@@ -30,6 +31,8 @@ const LIGHT_CAPACITY = 2,
   MM_PER_UNIT = 1;
 /** How many of the game's events the test API keeps, before the oldest go. */
 const EVENTS_KEPT = 500;
+/** How many frames go by between one asked how long the GPU took over it and the next. */
+const ASK_EVERY = 10;
 /** The longest a frame counts as, in seconds: a tab come back to does not leap. */
 const LONGEST_FRAME = 0.1;
 
@@ -120,8 +123,11 @@ async function main() {
   let width = 1,
     height = 1;
   let eye: Eye = eyeFor(width, height);
+  /** What a slower machine has given up. */
+  const ladder = new Ladder();
   const resize = () => {
-    const dpr = Math.min(devicePixelRatio || 1, 2);
+    const dpr = Math.min(devicePixelRatio || 1, ladder.rung.scale);
+    renderer.economy = { ...FULL_ECONOMY, occlusion: ladder.rung.occlusion };
     width = Math.max(1, Math.floor(canvas.clientWidth * dpr));
     height = Math.max(1, Math.floor(canvas.clientHeight * dpr));
     canvas.width = width;
@@ -281,8 +287,26 @@ async function main() {
       beat: sound.beat,
     }),
     mute: setMuted,
+    rung: () => ladder.rung,
+    slow(ms) {
+      if (ladder.took(ms)) resize();
+    },
     events: eventLog,
   });
+
+  /** How long the GPU takes over the frame just drawn, now and then, and a rung given up where it is too long. */
+  let asking = false,
+    sinceAsked = 0;
+  const askGpu = () => {
+    if (asking || ++sinceAsked < ASK_EVERY) return;
+    asking = true;
+    sinceAsked = 0;
+    const from = performance.now();
+    void ctx.device.queue.onSubmittedWorkDone().then(() => {
+      asking = false;
+      if (ladder.took(performance.now() - from)) resize();
+    });
+  };
 
   let last = performance.now();
   const frame = (now: number) => {
@@ -297,6 +321,7 @@ async function main() {
     }
     simulate(dt);
     draw(dt);
+    askGpu();
   };
   ready = true;
   bootMs = performance.now();

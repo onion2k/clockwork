@@ -101,6 +101,9 @@ levels` works them through, and `-- --update` writes `src/answers.json`.
   the eye, and what a point of the screen is on the plate; `tray.ts` is where
   things lie in the tray. The finger is read by those two and the picture drawn
   by them, so the two cannot disagree.
+- `src/rungs.ts` is what a slower machine gives up, and when: judged by how
+  long the GPU takes and not by the frames shown, which a phone saving its
+  battery halves whatever they cost.
 - `src/debug.ts` is `window.game`, the test API. `src/invariants.ts` lists
   the rules that must always hold. `src/autopilot.ts` plays the answers, for
   the gates. The save lives in `progress.ts`.
@@ -205,7 +208,8 @@ with `pause`, `open`, `place`, `lift`, `move`, `undo`, `restart` and `hint`,
 plays it with `step(frames)`, and reads it back with `state`, `levels`,
 `answers`, `events`, `invariants`, `save` and `where(hole)`. `mute` and `wake`
 (the first gesture) work the sound. `measureFrame` and `bootMs` are the perf
-gate's. Unit tests get a game without a page from `newGame()` in
+gate's; `slow(ms)` tells the ladder of a slow frame, and `rung` says where it
+stands. Unit tests get a game without a page from `newGame()` in
 `test/helpers.ts`, and `memoryStore` in `src/progress.ts` stands in for a
 save. A new rule or kind of thing gains its reading here before a test
 reaches into the game's insides.
@@ -220,8 +224,9 @@ the API's, never a timeout. A test save goes in through `start(page, { save
 Said so that a green `npm run check` is not read as more than it holds.
 
 - **A phone, or any other GPU.** Every figure is this machine's, headless,
-  at 1280×800. No rung is built for a slower one; `look`'s phone-width
-  picture is drawn on this Mac.
+  at 1280×800. The rungs a slower one steps down (`src/rungs.ts`) are each
+  seen to draw, and nothing says which a given phone ends on; `look`'s
+  phone-width picture is drawn on this Mac.
 - **Moving pictures.** `look` is still scenes; motion is seen by a person.
 - **Structure and dependencies.** Nothing reads the imports for coupling,
   and nothing audits what is pinned or its licence; `package-lock.json` and

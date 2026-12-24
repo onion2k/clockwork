@@ -18,6 +18,7 @@ import type { Step } from './hint';
 import { checkInvariants } from './invariants';
 import type { Size } from './level';
 import type { Reading } from './motion';
+import type { Rung } from './rungs';
 import type { Part, Tier } from './train';
 
 declare global {
@@ -111,6 +112,10 @@ export interface GameApi {
    * booted needs. A test that measures scene after scene may ask for less after the first.
    */
   measureFrame(warm?: number): Promise<number>;
+  /** What is being drawn, and what a slower machine has given up. */
+  rung(): Rung;
+  /** Tells the ladder of a frame that took the GPU this long, as a slow machine's would. */
+  slow(ms: number): void;
 }
 
 /** What the page gives the API that is not the game's: time, the screen and the renderer. */
@@ -129,6 +134,8 @@ export interface DebugHost {
   sound(): SoundState;
   mute(on: boolean): void;
   wake(): void;
+  rung(): Rung;
+  slow(ms: number): void;
   events: string[];
 }
 
@@ -193,5 +200,7 @@ export function createApi(host: DebugHost): GameApi {
 
     where: (hole) => host.where(hole),
     measureFrame: (warm) => host.measureFrame(warm),
+    rung: () => ({ ...host.rung() }),
+    slow: (ms) => host.slow(ms),
   };
 }
