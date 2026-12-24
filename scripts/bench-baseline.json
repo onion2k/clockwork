@@ -1,12 +1,12 @@
 {
   "the fullest level solved and turning": {
-    "relative": 0.0000017044915670776432,
-    "ms": 0.0000266,
-    "ref": 15.6
+    "relative": 0.0000013241530627333371,
+    "ms": 0.0000212,
+    "ref": 16
   },
-  "a hint from a full and wrong plate on the eighth": {
-    "relative": 0.00030671189237486827,
-    "ms": 0.00478,
-    "ref": 15.6
+  "a hint from a full and wrong plate on a budget": {
+    "relative": 0.0005973995086572237,
+    "ms": 0.00962,
+    "ref": 16.1
   }
 }

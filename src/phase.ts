@@ -6,7 +6,7 @@
  * other.
  */
 import type { Level, Size } from './level';
-import { meshes, type Part } from './train';
+import { allWheels, meshes, type Part } from './train';
 
 /** Teeth to each size. */
 export const TEETH = 16;
@@ -15,7 +15,6 @@ export const TEETH = 16;
 const CLOSE = 0.01;
 
 const TURN = Math.PI * 2;
-const SPRING: Part = { hole: 0, tier: 0, size: 1 };
 
 /** The phase that puts `driven`'s teeth in the gaps of `driver`'s, which stands at `phase`. */
 export function follow(level: Level, driver: Part, phase: number, driven: Part): number {
@@ -45,7 +44,7 @@ const off = (value: number, period: number) => Math.abs(value - Math.round(value
  * the group then has to say alike.
  */
 export function linesUp(level: Level, placed: readonly Part[]): boolean {
-  const wheels = [SPRING, ...placed];
+  const wheels = allWheels(level, placed);
   const set = new Map<Part, { k: number; s: 1 | -1 }>();
   return wheels.every((first) => {
     if (set.has(first)) return true;

@@ -88,18 +88,18 @@ test.describe('on a phone', () => {
   }) => {
     const problems = watch(page);
     await start(page, { paused: true });
-    await set(page, 'four-holes', []);
+    await set(page, 'up-and-over', []);
     await expect(line(page)).toHaveText('Still');
-    await set(page, 'locked', [part(1, 0, 3)]);
+    await set(page, 'odd-and-even', [part(3, 0, 2)]);
     await expect(line(page)).toHaveText('Backwards');
-    await set(page, 'two-on-one', [part(1, 0, 1), part(1, 1, 2), part(2, 0, 2)]);
-    await expect(line(page)).toHaveText('Too fast');
-    await set(page, 'two-hands', [part(1, 0, 3), part(2, 1, 2), part(3, 0, 2), part(3, 1, 1)]);
-    await expect(line(page)).toContainText('Upper dial: too slow');
-    await set(page, 'locked', [part(2, 0, 2), part(1, 0, 3)]);
+    await set(page, 'which-on-which', [part(2, 0, 2), part(2, 1, 1)]);
+    await expect(line(page)).toHaveText('Too slow');
+    await set(page, 'half-and-whole', [part(4, 0, 2), part(5, 0, 1), part(5, 1, 2), part(7, 0, 1)]);
+    await expect(line(page)).toHaveText('Upper dial: too fast, lower dial: still');
+    await set(page, 'odd-and-even', [part(2, 0, 1), part(4, 0, 1), part(3, 0, 2)]);
     await expect(line(page)).toHaveText('Locked');
 
-    await set(page, 'first-turn', []);
+    await set(page, 'the-gap', []);
     const touch = await fingers(page);
     const cell = (await page.evaluate(() => window.game!.inTray(2)))!;
     await touch.tap(cell);
@@ -109,13 +109,17 @@ test.describe('on a phone', () => {
     await step(page, 148);
     await expect(line(page)).toHaveText('Nothing goes on the spring');
     await step(page, 2);
-    await expect(line(page)).toHaveText('Drag the wheel onto the dial');
+    await expect(line(page)).toHaveText('Drag the wheel into the hole');
     // the size is armed still, and the next press ends it sooner
     await touch.tap((await page.evaluate(() => window.game!.where(0)))!);
     await expect(line(page)).toHaveText('Nothing goes on the spring');
+    await touch.tap((await page.evaluate(() => window.game!.where(1)))!);
+    await expect(line(page)).toHaveText('Nothing goes on a dial');
     await touch.tap({ x: 5, y: 400 });
     await step(page, 1);
-    await expect(line(page)).toHaveText('Drag the wheel onto the dial');
+    await expect(line(page)).toHaveText('Drag the wheel into the hole');
+    await touch.tap((await page.evaluate(() => window.game!.where(1)))!);
+    await expect(line(page)).toHaveText('That wheel stays where it is');
     expect(problems).toEqual([]);
   });
 
@@ -124,30 +128,30 @@ test.describe('on a phone', () => {
     await start(page);
     await button(page, 'Levels').tap();
     await expect(list(page)).toBeVisible();
-    await expect(row(page, 'First turn')).toBeFocused();
-    await expect(row(page, 'First turn')).toHaveAttribute('aria-current', 'true');
+    await expect(row(page, 'The gap')).toBeFocused();
+    await expect(row(page, 'The gap')).toHaveAttribute('aria-current', 'true');
     await button(page, 'Close').tap();
     await expect(list(page)).toBeHidden();
     await button(page, 'Levels').tap();
     await page.keyboard.press('Escape');
     await expect(list(page)).toBeHidden();
-    expect((await state(page)).level).toBe('first-turn');
+    expect((await state(page)).level).toBe('the-gap');
     await button(page, 'Levels').tap();
-    await row(page, 'Four holes').tap();
+    await row(page, 'Up and over').tap();
     await expect(list(page)).toBeHidden();
-    expect((await state(page)).level).toBe('four-holes');
-    await expect(page.locator('h1')).toHaveText('VFour holes');
+    expect((await state(page)).level).toBe('up-and-over');
+    await expect(page.locator('h1')).toHaveText('VUp and over');
     await page.reload();
     await ready(page);
-    await expect(page.locator('h1')).toHaveText('VFour holes');
+    await expect(page.locator('h1')).toHaveText('VUp and over');
     await button(page, 'Levels').tap();
-    await expect(row(page, 'Four holes')).toBeFocused();
+    await expect(row(page, 'Up and over')).toBeFocused();
     expect(problems).toEqual([]);
   });
 
   test('a level opened already solved offers Next at once, and takes it back when unsolved', async ({ page }) => {
     const problems = watch(page);
-    await start(page, { paused: true, save: { at: 'first-turn', plates: { 'first-turn': [[1, 0, 2]] } } });
+    await start(page, { paused: true, save: { at: 'the-gap', plates: { 'the-gap': [[2, 0, 2]] } } });
     await expect(next(page)).toBeVisible();
     await button(page, 'Undo').isDisabled();
     await button(page, 'Clear the plate').tap();
@@ -160,7 +164,7 @@ test.describe('on a phone', () => {
     await start(page, { paused: true });
     await expect(button(page, 'Undo')).toBeDisabled();
     await expect(button(page, 'Clear the plate')).toBeDisabled();
-    await set(page, 'four-holes', [part(2, 0, 2)]);
+    await set(page, 'piggyback', [part(2, 0, 2)]);
     await expect(button(page, 'Clear the plate')).toBeEnabled();
     await button(page, 'Clear the plate').tap();
     expect((await state(page)).placed).toEqual([]);
@@ -174,12 +178,12 @@ test.describe('on a phone', () => {
   test('a button pressed in the middle of a drag loses no wheel', async ({ page }) => {
     const problems = watch(page);
     await start(page, { paused: true });
-    await set(page, 'four-holes', [part(2, 0, 2)]);
+    await set(page, 'piggyback', [part(2, 0, 2)]);
     const touch = await fingers(page);
     const from = (await page.evaluate(() => window.game!.where(2)))!;
     const before = await state(page);
     for (const name of ['Undo', 'Clear the plate', 'Hint', 'Levels']) {
-      await set(page, 'four-holes', [part(2, 0, 2)]);
+      await set(page, 'piggyback', [part(2, 0, 2)]);
       await touch.send('touchStart', from);
       await touch.send('touchMove', { x: from.x + 40, y: from.y + 40 });
       expect((await page.evaluate(() => window.game!.hand())).held, name).not.toBe(null);
@@ -305,13 +309,13 @@ for (const viewport of SCREENS)
 
 test('a new player is told what to do, and the words turn gold when it is done', async ({ page }) => {
   await start(page, { paused: true });
-  await expect(line(page)).toHaveText('Drag the wheel onto the dial');
+  await expect(line(page)).toHaveText('Drag the wheel into the hole');
   await expect(line(page)).not.toHaveClass(/won/);
-  await page.evaluate(() => window.game!.place({ hole: 1, tier: 0, size: 2 }));
+  await page.evaluate(() => window.game!.place({ hole: 2, tier: 0, size: 2 }));
   await expect(line(page)).toHaveText('Solved');
   await expect(line(page)).toHaveClass(/won/);
   await button(page, 'Undo').click();
-  await expect(line(page)).toHaveText('Drag the wheel onto the dial');
+  await expect(line(page)).toHaveText('Drag the wheel into the hole');
   await expect(line(page)).not.toHaveClass(/won/);
 });
 
@@ -342,7 +346,7 @@ test('the list opens with the level being played on the screen, however far down
 test('the keys undo, ask for a hint, mute and put back, and only m works with the list open', async ({ page }) => {
   const problems = watch(page);
   await start(page, { paused: true });
-  await set(page, 'four-holes', [part(2, 0, 2)]);
+  await set(page, 'piggyback', [part(2, 0, 2)]);
   await page.keyboard.press('h');
   expect((await state(page)).shown).not.toBe(null);
   await page.keyboard.press('Control+z');
@@ -376,10 +380,10 @@ test('the keys undo, ask for a hint, mute and put back, and only m works with th
   expect(await page.evaluate(() => window.game!.sound().muted)).toBe(true);
   await page.keyboard.press('Shift+Tab');
   expect(await page.evaluate(() => getComputedStyle(document.activeElement!).outlineStyle)).toBe('solid');
-  await row(page, 'Turn back').focus();
+  await row(page, 'Round about').focus();
   await page.keyboard.press('Enter');
   await expect(list(page)).toBeHidden();
-  expect((await state(page)).level).toBe('turn-back');
+  expect((await state(page)).level).toBe('round-about');
   await button(page, 'Hint').focus();
   await page.keyboard.press('Space');
   expect((await state(page)).shown).not.toBe(null);

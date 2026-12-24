@@ -30,7 +30,19 @@ import type { Size } from '../src/level';
 import { checkInvariants } from '../src/invariants';
 import { Progress, memoryStore } from '../src/progress';
 import { seeded } from '../src/random';
-import { chainsOf, fits, isChain, runs, same, speeds, wheelsOf, type Chain, type Part, type Tier } from '../src/train';
+import {
+  allWheels,
+  chainsOf,
+  fits,
+  isChain,
+  runs,
+  same,
+  speeds,
+  wheelsOf,
+  type Chain,
+  type Part,
+  type Tier,
+} from '../src/train';
 import { planTray } from '../src/tray';
 import { PLATE, TIER_Z, TRAY, UNIT, eyeFor, holeAt, seenAt } from '../src/view';
 
@@ -123,7 +135,7 @@ export function fuzz(seed: number, frames: number): FuzzResult {
     // mostly a size the tray holds, so that wheels go on often enough to get in each other's way
     const anySize = (): Size => {
       const { tray } = game.level;
-      return tray.kind === 'parts' && random() < 0.8 ? pick(tray.sizes) : ((1 + int(4)) as Size);
+      return tray.kind === 'parts' && tray.sizes.length && random() < 0.8 ? pick(tray.sizes) : ((1 + int(4)) as Size);
     };
     const anyPart = (): Part => ({ ...anyPlace(), size: anySize() });
     const there = (): Place => (game.spent && random() < 0.85 ? pick(wheelsOf(game.placed)) : anyPlace());
@@ -137,7 +149,7 @@ export function fuzz(seed: number, frames: number): FuzzResult {
     const byChain = (carried: boolean): [number, number, number] | null => {
       const [on] = chainsOf(game.placed) as [Chain?];
       const size = (hole: number, tier: Tier) =>
-        wheelsOf(game.placed).find((p) => p.hole === hole && p.tier === tier)?.size ?? 1;
+        allWheels(game.level, game.placed).find((p) => p.hole === hole && p.tier === tier)?.size ?? 1;
       if (on && !carried) {
         const [ax, ay, bx, by] = pick(runs(game.level, on, size(on.from, on.tier), size(on.to, on.tier)));
         const { middle } = game.level;
@@ -147,7 +159,9 @@ export function fuzz(seed: number, frames: number): FuzzResult {
           TIER_Z[on.tier],
         ];
       }
-      const pairs = game.pairs();
+      // as a chain put on without a finger is: mostly round two that would have it
+      const lanes = game.lanes();
+      const pairs = lanes.length && random() < 0.6 ? lanes : game.pairs();
       if (!pairs.length) return null;
       const { tier, from, to } = pick(pairs);
       const [[ax, ay], [bx, by]] = [holeAt(game.level, from), holeAt(game.level, to)];

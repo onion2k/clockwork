@@ -9,15 +9,12 @@
  * A solver calls these many thousands of times, and the page while a part is
  * dragged.
  */
-import { fraction, inRoom, sameFraction, type Fraction, type Level, type Size } from './level';
+import { fraction, inRoom, sameFraction, type Fraction, type Level, type Size, type Tier } from './level';
 
-export { ROOM_H, ROOM_W } from './level';
+export { ROOM_H, ROOM_W, type Tier } from './level';
 
 /** How near a wheel may come to another wheel, or to an axle, without meshing. */
 export const GAP = 0.25;
-
-/** 0 is the lower. */
-export type Tier = 0 | 1;
 
 export interface Part {
   readonly hole: number;
@@ -62,6 +59,7 @@ export function without(pieces: readonly Piece[], off: Piece): Piece[] {
 export type Refusal =
   | 'no hole'
   | 'the spring'
+  | 'the dial'
   | 'taken'
   | 'off the plate'
   | 'hits a wheel'
@@ -72,7 +70,13 @@ export type Refusal =
   | 'in the way';
 
 /** The spring's own wheel. It is fixed, so it is never among the parts placed. */
-const SPRING: Part = { hole: 0, tier: 0, size: 1 };
+export const SPRING: Part = { hole: 0, tier: 0, size: 1 };
+
+/** The wheels that are the level's and not the player's: the spring's, and the one under each dial. */
+export const fixed = (level: Level): Part[] => [SPRING, ...level.dials];
+
+/** Every wheel there is with these pieces on: the level's own first, and then what was put on, in its order. */
+export const allWheels = (level: Level, placed: readonly Piece[]): Part[] => [...fixed(level), ...wheelsOf(placed)];
 
 /** The distance between two holes, squared, which is a whole number. */
 function apart2(level: Level, a: number, b: number): number {
@@ -154,7 +158,7 @@ function chainFits(level: Level, placed: readonly Piece[], chain: Chain): Refusa
   const { tier, from, to } = chain;
   const there = (hole: number) => Number.isInteger(hole) && hole >= 0 && hole < level.holes.length;
   if (![0, 1].includes(tier) || !there(from) || !there(to) || from >= to) return 'no hole';
-  const wheels = [SPRING, ...wheelsOf(placed)];
+  const wheels = allWheels(level, placed);
   const a = wheelAt(wheels, from, tier);
   const b = wheelAt(wheels, to, tier);
   if (!a || !b) return 'no wheels';
@@ -189,17 +193,9 @@ function againstChains(level: Level, wheels: readonly Part[], placed: readonly P
   return null;
 }
 
-/** Why `piece` cannot go on, with `placed` already there; null where it can. */
-export function fits(level: Level, placed: readonly Piece[], piece: Piece): Refusal | null {
-  if (isChain(piece)) return chainFits(level, placed, piece);
-  const part = piece;
+/** Why a wheel cannot stand among these others, on a plate that has them all; null where it can. */
+function among(level: Level, wheels: readonly Part[], part: Part): Refusal | null {
   const { hole, tier, size } = part;
-  if (!Number.isInteger(hole) || hole < 0 || hole >= level.holes.length) return 'no hole';
-  if (hole === SPRING.hole) return 'the spring';
-  const on = wheelsOf(placed);
-  if (wheelAt(on, hole, tier)) return 'taken';
-  if (!inRoom(level.middle, level.holes[hole], size)) return 'off the plate';
-  const wheels = [SPRING, ...on];
   if (wheels.some((w) => w.tier === tier && !meshes(level, part, w) && within(level, hole, w.hole, size + w.size)))
     return 'hits a wheel';
   for (let k = 0; k < level.holes.length; k++)
@@ -207,7 +203,34 @@ export function fits(level: Level, placed: readonly Piece[], piece: Piece): Refu
   // Every axle stands in the lower tier, so a new one may not come up through a wheel there. Only an upper part can
   // be refused by this: a lower one that near a lower wheel has already been found to hit it.
   if (wheels.some((w) => w.tier === 0 && w.hole !== hole && within(level, hole, w.hole, w.size))) return 'axle blocked';
-  return againstChains(level, wheels, placed, part);
+  return null;
+}
+
+/** Why `piece` cannot go on, with `placed` already there; null where it can. */
+export function fits(level: Level, placed: readonly Piece[], piece: Piece): Refusal | null {
+  if (isChain(piece)) return chainFits(level, placed, piece);
+  const { hole, tier, size } = piece;
+  if (!Number.isInteger(hole) || hole < 0 || hole >= level.holes.length) return 'no hole';
+  if (hole === SPRING.hole) return 'the spring';
+  if (level.dials.some((d) => d.hole === hole)) return 'the dial';
+  const wheels = allWheels(level, placed);
+  if (wheelAt(wheels, hole, tier)) return 'taken';
+  if (!inRoom(level.middle, level.holes[hole], size)) return 'off the plate';
+  return among(level, wheels, piece) ?? againstChains(level, wheels, placed, piece);
+}
+
+/** What is wrong with where a level has put a dial's wheel, among the rest of its own; null where they all stand. */
+export function stands(level: Level): Refusal | null {
+  const own = fixed(level);
+  for (const dial of level.dials) {
+    const why = among(
+      level,
+      own.filter((w) => w !== dial),
+      dial,
+    );
+    if (why) return why;
+  }
+  return null;
 }
 
 /** Whether one chain is round these two wheels. */
@@ -223,7 +246,7 @@ export function chained(chains: readonly Chain[], a: Part, b: Part): boolean {
 /** The speed of the axle in every hole, null where it stands still; 'locked' where two routes disagree. */
 export function speeds(level: Level, placed: readonly Piece[]): readonly (Fraction | null)[] | 'locked' {
   // sorted in one pass, and a chain asked about only where there is one: a hint comes here hundreds of times
-  const wheels = [SPRING];
+  const wheels = fixed(level);
   const chains: Chain[] = [];
   for (const p of placed)
     if (isChain(p)) chains.push(p);

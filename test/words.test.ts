@@ -3,12 +3,11 @@ import { describe, expect, it } from 'vitest';
 import type { Refused } from '../src/game';
 import type { Step } from '../src/hint';
 import { readLevel, type Level } from '../src/level';
-import { LEVELS } from '../src/levels';
 import type { Reading } from '../src/motion';
 import { roman, words, type Telling } from '../src/words';
 import { chain, on } from './helpers';
+import { level } from './plates';
 
-const level = (id: string) => LEVELS.find((l) => l.id === id)!;
 // with nothing to tell, so that what is said of a bare plate is what is read off it
 const exact: Level = { ...level('first-turn'), tells: '' };
 const budget: Level = { ...level('your-own-way'), tells: '' };
@@ -41,8 +40,8 @@ const two = (a: [number, number], b: [number, number]) =>
     name: 'Two',
     holes: [[0, 0], a, b],
     dials: [
-      { hole: 1, want: { n: 1, d: 1 } },
-      { hole: 2, want: { n: 1, d: 1 } },
+      { hole: 1, want: { n: 1, d: 1 }, tier: 0, size: 1 },
+      { hole: 2, want: { n: 1, d: 1 }, tier: 0, size: 1 },
     ],
     middle: [2, 2],
     tray: { kind: 'budget', par: 4, cap: 8 },
@@ -59,6 +58,8 @@ describe('why the last thing did not go on', () => {
     ['covers an axle', 'It would cover an axle'],
     ['axle blocked', 'Another wheel covers that hole'],
     ['the spring', 'Nothing goes on the spring'],
+    ['the dial', 'Nothing goes on a dial'],
+    ['stays', 'That wheel stays where it is'],
     ['none left', 'There are none of those left'],
     ['no wheels', 'A chain goes round two wheels'],
     ['in the teeth', 'A chained wheel can touch no other'],
@@ -86,10 +87,10 @@ describe('why the last thing did not go on', () => {
 });
 
 describe('what a level tells of itself', () => {
-  const told = readLevel({ ...exact, tells: 'Drag the wheel onto the dial' });
+  const told = readLevel({ ...exact, tells: 'Drag the wheel into the hole' });
 
   it('is said while its plate has no wheel on it, in place of a dial that is still', () => {
-    expect(say({ level: told })).toBe('Drag the wheel onto the dial');
+    expect(say({ level: told })).toBe('Drag the wheel into the hole');
     expect(say({ level: told, spent: 1 })).toBe('Still');
     expect(say()).toBe('Still');
   });

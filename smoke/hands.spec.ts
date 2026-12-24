@@ -36,11 +36,11 @@ const sorted = (parts: Part[]) => parts.map((p) => `${p.hole} ${p.tier} ${p.size
 test.describe('by touch', () => {
   test.use({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, hasTouch: true, isMobile: true });
 
-  test('four holes is solved by dragging alone', async ({ page }) => {
+  test('a level with a stack is solved by dragging alone', async ({ page }) => {
     const problems = watch(page);
     await start(page, { paused: true });
     const touch = await fingers(page);
-    const answer = await open(page, 'four-holes');
+    const answer = await open(page, 'which-on-which');
     for (const part of answer) {
       await touch.drag(await inTray(page, part.size), await where(page, part.hole));
       await step(page, 2);
@@ -51,11 +51,11 @@ test.describe('by touch', () => {
     expect(problems).toEqual([]);
   });
 
-  test('your own way is solved by tapping alone', async ({ page }) => {
+  test('a budget is solved by tapping alone', async ({ page }) => {
     const problems = watch(page);
     await start(page, { paused: true });
     const touch = await fingers(page);
-    const answer = await open(page, 'your-own-way');
+    const answer = await open(page, 'anything-goes');
     for (const part of answer) {
       if ((await hand(page)).armed !== part.size) await touch.tap(await inTray(page, part.size));
       await touch.tap(await where(page, part.hole));
@@ -71,12 +71,11 @@ test.describe('by touch', () => {
     const problems = watch(page);
     await start(page, { paused: true });
     const touch = await fingers(page);
-    for (const part of await open(page, 'upstairs'))
+    for (const part of await open(page, 'high-wire'))
       await touch.drag(await inTray(page, part.size), await where(page, part.hole));
     expect((await state(page)).solved).toBe(false);
-    // the wheel on the dial has nothing to mesh with, and so landed below: a tap takes it up to the chain's tier
-    await touch.tap(await where(page, 1));
-    const chain = { tier: 1, from: 1, to: 3 } as const;
+    // from the dial's own wheel to the upper of the two
+    const chain = { tier: 1, from: 1, to: 2 } as const;
     await touch.drag(await inTray(page, 'chain'), await where(page, chain));
     await step(page, 2);
     await sound(page);
@@ -89,12 +88,12 @@ test.describe('by touch', () => {
     const problems = watch(page);
     await start(page, { paused: true });
     const touch = await fingers(page);
-    const chain = { tier: 1, from: 1, to: 3 } as const;
-    for (const part of await open(page, 'upstairs')) await page.evaluate((p) => window.game!.place(p), part);
+    const chain = { tier: 1, from: 1, to: 2 } as const;
+    for (const part of await open(page, 'high-wire')) await page.evaluate((p) => window.game!.place(p), part);
     await touch.tap(await inTray(page, 'chain'));
     expect((await hand(page)).armed).toBe('chain');
-    expect((await hand(page)).rings.sort()).toEqual([1, 3]);
-    await touch.tap(await where(page, 3));
+    expect((await hand(page)).rings.sort()).toEqual([1, 2]);
+    await touch.tap(await where(page, 2));
     expect((await state(page)).chain).toEqual(chain);
     // off by its run, and seen loose on the way
     const [run, tray] = [await onChain(page), await inTray(page, 'chain')];
@@ -109,9 +108,9 @@ test.describe('by touch', () => {
     await page.evaluate(() => window.game!.undo());
     expect((await state(page)).chain).toEqual(chain);
     // a wheel it is on takes it along, and one undo brings both
-    await touch.drag(await where(page, 1), await inTray(page, 2));
+    await touch.drag(await where(page, 2), await inTray(page, 1));
     expect((await state(page)).chain).toBe(null);
-    expect((await state(page)).placed).toHaveLength(2);
+    expect((await state(page)).placed).toHaveLength(1);
     await page.evaluate(() => window.game!.undo());
     expect((await state(page)).chain).toEqual(chain);
     expect((await state(page)).solved).toBe(true);
@@ -123,14 +122,33 @@ test.describe('by touch', () => {
     const problems = watch(page);
     await start(page, { paused: true });
     const touch = await fingers(page);
-    await open(page, 'four-holes');
-    await touch.drag(await inTray(page, 2), await where(page, 2));
-    await touch.drag(await where(page, 2), await inTray(page, 2));
+    await open(page, 'which-on-which');
+    await touch.drag(await inTray(page, 2), await where(page, 4));
+    await touch.drag(await where(page, 4), await inTray(page, 2));
     expect((await state(page)).placed).toEqual([]);
     await page.evaluate(() => window.game!.undo());
-    expect((await state(page)).placed).toEqual([{ hole: 2, tier: 0, size: 2 }]);
-    await touch.tap(await where(page, 2));
-    expect((await state(page)).placed).toEqual([{ hole: 2, tier: 1, size: 2 }]);
+    expect((await state(page)).placed).toEqual([{ hole: 4, tier: 0, size: 2 }]);
+    await touch.tap(await where(page, 4));
+    expect((await state(page)).placed).toEqual([{ hole: 4, tier: 1, size: 2 }]);
+    await sound(page);
+    expect(problems).toEqual([]);
+  });
+
+  test('the wheel a dial has of its own stays, however it is pressed, and nothing goes on it', async ({ page }) => {
+    const problems = watch(page);
+    await start(page, { paused: true });
+    const touch = await fingers(page);
+    await open(page, 'the-gap');
+    const [dial, tray] = [await where(page, 1), await inTray(page, 2)];
+    await touch.drag(dial, tray);
+    expect((await hand(page)).said).toBe('stays');
+    await touch.tap(dial);
+    expect((await hand(page)).said).toBe('stays');
+    await touch.drag(tray, dial);
+    expect((await hand(page)).said).toBe('the dial');
+    const now = await state(page);
+    expect([now.placed, now.left[1]]).toEqual([[], 1]);
+    expect(now.dials[0]).toMatchObject({ hole: 1, tier: 0, size: 2 });
     await sound(page);
     expect(problems).toEqual([]);
   });
@@ -139,12 +157,12 @@ test.describe('by touch', () => {
     const problems = watch(page);
     await start(page, { paused: true });
     const touch = await fingers(page);
-    await open(page, 'four-holes');
-    await page.evaluate(() => window.game!.place({ hole: 2, tier: 0, size: 2 }));
+    await open(page, 'which-on-which');
+    await page.evaluate(() => window.game!.place({ hole: 4, tier: 0, size: 2 }));
     const before = await state(page);
-    const from = await where(page, 2),
-      to = await where(page, 3),
-      other = await inTray(page, 3);
+    const from = await where(page, 4),
+      to = await where(page, 2),
+      other = await inTray(page, 1);
     await touch.send('touchStart', from);
     await touch.send('touchMove', to);
     expect((await hand(page)).held).not.toBe(null);
@@ -159,7 +177,7 @@ test.describe('by touch', () => {
     await sound(page);
     // and the next finger is read as ever
     await touch.tap(other);
-    expect((await hand(page)).armed).toBe(3);
+    expect((await hand(page)).armed).toBe(1);
     expect(problems).toEqual([]);
   });
 
@@ -167,15 +185,15 @@ test.describe('by touch', () => {
     const problems = watch(page);
     await start(page, { paused: true });
     const touch = await fingers(page);
-    await open(page, 'four-holes');
+    await open(page, 'which-on-which');
     await page.evaluate(() => {
-      window.game!.place({ hole: 2, tier: 0, size: 2 });
-      window.game!.place({ hole: 2, tier: 1, size: 1 });
+      window.game!.place({ hole: 4, tier: 0, size: 2 });
+      window.game!.place({ hole: 4, tier: 1, size: 1 });
     });
-    const at = await where(page, 2);
+    const at = await where(page, 4);
     await touch.send('touchStart', at);
     await step(page, 40);
-    expect((await hand(page)).peek).toEqual({ hole: 2, amount: 1 });
+    expect((await hand(page)).peek).toEqual({ hole: 4, amount: 1 });
     await info.attach('peek', { body: await page.screenshot(), contentType: 'image/png' });
     await touch.send('touchMove', { x: at.x, y: at.y + 40 });
     expect((await hand(page)).held!.size).toBe(2);
@@ -212,6 +230,8 @@ test.describe('by touch', () => {
           // tapped again, to disarm
           await touch.tap(at);
         }
+      // one level has only a chain, and nothing to put in a hole
+      if (!sizes.length) continue;
       const holes = await page.evaluate(() => {
         let n = 0;
         while (window.game!.where(n)) n++;
@@ -242,9 +262,9 @@ test.describe('by mouse', () => {
   }) => {
     const problems = watch(page);
     await start(page, { paused: true });
-    await open(page, 'first-turn');
+    await open(page, 'the-gap');
     const tray = await inTray(page, 2),
-      hole = await where(page, 1);
+      hole = await where(page, 2);
     const blurred = async (from: At, to: At) => {
       await page.mouse.move(from.x, from.y);
       await page.mouse.down();
@@ -271,10 +291,10 @@ test.describe('by mouse', () => {
     expect(problems).toEqual([]);
   });
 
-  test('four holes is solved by dragging', async ({ page }) => {
+  test('a level with a stack is solved by dragging', async ({ page }) => {
     const problems = watch(page);
     await start(page, { paused: true });
-    const answer = await open(page, 'four-holes');
+    const answer = await open(page, 'which-on-which');
     for (const part of answer) {
       const from = await inTray(page, part.size),
         to = await where(page, part.hole);
@@ -287,7 +307,7 @@ test.describe('by mouse', () => {
     }
     expect((await state(page)).solved).toBe(true);
     // the other buttons take nothing
-    const at = await where(page, 2);
+    const at = await where(page, 4);
     await page.mouse.move(at.x, at.y);
     await page.mouse.down({ button: 'right' });
     await page.mouse.move(at.x + 100, at.y, { steps: 4 });
@@ -299,7 +319,8 @@ test.describe('by mouse', () => {
   test('a chain is dragged on, and to the tray by its run', async ({ page }) => {
     const problems = watch(page);
     await start(page, { paused: true });
-    for (const part of await open(page, 'a-long-reach')) await page.evaluate((p) => window.game!.place(p), part);
+    // this one has no wheels to put on: the spring's and the dial's are all it needs
+    expect(await open(page, 'linked')).toEqual([]);
     const drag = async (from: At, to: At) => {
       await page.mouse.move(from.x, from.y);
       await page.mouse.down();

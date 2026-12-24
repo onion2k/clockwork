@@ -35,7 +35,7 @@ export interface DrawnChain {
 /** Everything that changes from frame to frame, as the scene is told it. */
 export interface Picture {
   readonly level: Level;
-  /** The wheels on the plate, the spring's left out. */
+  /** The wheels on the plate, the dials' own among them and the spring's left out. */
   readonly wheels: readonly DrawnWheel[];
   /** The chain on the plate, if there is one. */
   readonly chain: DrawnChain | null;

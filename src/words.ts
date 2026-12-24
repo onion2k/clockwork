@@ -31,6 +31,8 @@ const REFUSED: Partial<Record<Refused, string>> = {
   'covers an axle': 'It would cover an axle',
   'axle blocked': 'Another wheel covers that hole',
   'the spring': 'Nothing goes on the spring',
+  'the dial': 'Nothing goes on a dial',
+  stays: 'That wheel stays where it is',
   'none left': 'There are none of those left',
   // each is said of a chain that would not go on, and of a wheel that would not for a chain that is
   'no wheels': 'A chain goes round two wheels',

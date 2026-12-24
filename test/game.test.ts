@@ -6,8 +6,8 @@ import { LEVELS } from '../src/levels';
 import { Progress, type Save, type SaveStore } from '../src/progress';
 import { wheelsOf } from '../src/train';
 import { DT, chain, newGame, on, play, small } from './helpers';
+import { level, PLATES, PLATE_CONTENT } from './plates';
 
-const level = (id: string) => LEVELS.find((l) => l.id === id)!;
 /** Everything of the game that a refusal has to leave alone. */
 const whole = (g: Game, store: { json: string | null }, told: string[]) =>
   JSON.stringify([
@@ -44,11 +44,11 @@ describe('where the game starts', () => {
 
   it('is the first unsolved where the save was at a level that has gone', () => {
     const { game } = newGame(JSON.stringify({ at: 'gone', solved: { 'first-turn': 1, 'turn-back': 2 } }));
-    expect(game.level.id).toBe('big-in-the-middle');
+    expect(game.level.id).toBe('two-on-one');
   });
 
   it('is the first where all are solved', () => {
-    const solved = Object.fromEntries(LEVELS.map((l) => [l.id, 8]));
+    const solved = Object.fromEntries(PLATES.map((l) => [l.id, 8]));
     expect(newGame(JSON.stringify({ solved })).game.level.id).toBe('first-turn');
   });
 });
@@ -64,6 +64,13 @@ describe('opening a level', () => {
     expect(JSON.parse(store.json!)).toMatchObject({ at: 'first-turn', plates: { 'turn-back': [[2, 0, 1]] } });
     game.open('turn-back');
     expect(game.placed).toEqual([on(2, 0, 1)]);
+  });
+
+  it('is of the levels the game ships, unless it is given others', () => {
+    const game = new Game(new Progress({ load: () => null, store: () => {} }));
+    expect(game.levels).toBe(LEVELS);
+    expect(game.level).toBe(LEVELS[0]);
+    expect(LEVELS.every((l) => game.answers[l.id]!.length > 0)).toBe(true);
   });
 
   it('refuses an id that is not there and changes nothing', () => {
@@ -127,7 +134,7 @@ describe('placing and lifting', () => {
     const { game } = newGame();
     game.open('your-own-way');
     expect([1, 2, 3, 4].map((s) => game.left(s as 1))).toEqual([8, 8, 8, 8]);
-    game.place(on(1, 0, 3));
+    game.place(on(2, 0, 1));
     expect([1, 2, 3, 4].map((s) => game.left(s as 1))).toEqual([7, 7, 7, 7]);
   });
 
@@ -145,9 +152,11 @@ describe('placing and lifting', () => {
     };
     refuses('taken', () => game.place(on(2, 0, 1)));
     refuses('the spring', () => game.place(on(0, 1, 1)));
+    refuses('the dial', () => game.place(on(3, 1, 1)));
+    refuses('the dial', () => game.move({ hole: 2, tier: 0 }, { hole: 3, tier: 0 }));
+    refuses('nothing there', () => game.lift(3, 0));
     refuses('no hole', () => game.place(on(9, 0, 1)));
     refuses('no hole', () => game.place({ hole: 1, tier: 2 as 0, size: 1 }));
-    refuses('none left', () => game.place(on(1, 1, 2)));
     refuses('none left', () => game.place({ hole: 1, tier: 0, size: 5 as 4 }));
     refuses('nothing there', () => game.lift(1, 0));
     refuses('nothing there', () => game.lift(0, 0));
@@ -156,15 +165,21 @@ describe('placing and lifting', () => {
     refuses('no hole', () => game.move({ hole: 2, tier: 0 }, { hole: 2, tier: 3 as 1 }));
   });
 
-  it('has none left at the cap of a budget', () => {
-    const l = level('two-hands');
+  it('refuses a size the tray never had', () => {
     const { game } = newGame();
-    game.open(l.id);
+    expect(game.place(on(1, 0, 1))).toBe('none left');
+    expect(game.placed).toEqual([]);
+  });
+
+  it('has none left at the cap of a budget', () => {
+    // five holes about the spring and the dial
+    const l = small(-1, 1, [[-2, 0], [0, -2], [0, 2], [-2, -2]]); // prettier-ignore
+    const { game } = newGame(null, { levels: [l], answers: {} });
     let n = 0;
     for (let hole = 1; hole < l.holes.length; hole++)
       for (const tier of [0, 1] as const) if (game.place(on(hole, tier, 1)) === null) n++;
     expect(n).toBe(8);
-    const free = [1, 2, 3, 4, 5].flatMap((hole) => [on(hole, 0, 1), on(hole, 1, 1)]);
+    const free = [1, 3, 4, 5, 6].flatMap((hole) => [on(hole, 0, 1), on(hole, 1, 1)]);
     expect(free.map((p) => game.place(p))).toContain('none left');
     expect(game.left(1)).toBe(0);
   });
@@ -206,10 +221,10 @@ describe('placing and lifting', () => {
         throw new Error('no');
       },
     };
-    const game = new Game(new Progress(throws));
+    const game = new Game(new Progress(throws), {}, PLATE_CONTENT);
     expect(game.place(on(1, 0, 2))).toBe(null);
     expect(game.solved).toBe(true);
-    expect(new Game(new Progress()).place(on(1, 0, 2))).toBe(null);
+    expect(new Game(new Progress(), {}, PLATE_CONTENT).place(on(1, 0, 2))).toBe(null);
   });
 });
 
@@ -238,7 +253,7 @@ describe('what a change tells of', () => {
   });
 
   it('may go untold: a game with nothing listening does everything', () => {
-    const game = new Game(new Progress({ load: () => null, store: () => {} }), {});
+    const game = new Game(new Progress({ load: () => null, store: () => {} }), {}, PLATE_CONTENT);
     game.open('locked');
     expect(game.lift(1, 0)).toBe('nothing there');
     game.place(on(2, 0, 2));
@@ -260,8 +275,9 @@ describe('what a change tells of', () => {
         [0, 0],
         [2, 0],
         [0, 4],
+        [4, 4],
       ],
-      dials: [{ hole: 1, want: { n: 1, d: 1 } }],
+      dials: [{ hole: 3, want: { n: 1, d: 1 }, tier: 0, size: 1 }],
       middle: [1, 2],
       tray: { kind: 'budget', par: 1, cap: 1 },
     });
@@ -292,9 +308,9 @@ describe('undo and restart', () => {
       seen.push(JSON.stringify(game.placed));
       go();
     };
-    does(() => game.place(on(1, 0, 3)));
+    does(() => game.place(on(4, 0, 1)));
     does(() => game.place(on(2, 0, 1)));
-    does(() => game.move({ hole: 1, tier: 0 }, { hole: 1, tier: 1 }));
+    does(() => game.move({ hole: 4, tier: 0 }, { hole: 4, tier: 1 }));
     does(() => game.lift(2, 0));
     does(() => game.restart());
     does(() => game.place(on(3, 0, 1)));
@@ -363,7 +379,6 @@ describe('hints', () => {
     expect(first).toEqual({ do: 'add', part: on(2, 0, 2) });
     expect(game.shown).toEqual(first);
     expect(game.hint()).toEqual({ do: 'add', part: on(2, 1, 1) });
-    expect(game.hint()).toEqual({ do: 'add', part: on(1, 1, 3) });
     expect(game.hint()).toEqual(first);
     expect(game.placed, 'asking places nothing').toEqual([]);
   });
@@ -394,7 +409,7 @@ describe('what is told as it becomes so', () => {
     game.open('locked');
     game.place(on(2, 0, 2));
     game.place(on(1, 0, 3));
-    game.place(on(3, 1, 2));
+    game.place(on(2, 1, 2));
     game.lift(1, 0);
     expect(told.filter((t) => t === 'locked')).toHaveLength(1);
     expect(told.filter((t) => t === 'freed')).toHaveLength(1);
@@ -403,25 +418,25 @@ describe('what is told as it becomes so', () => {
   it('solved, with what was spent and whether it is the best yet', () => {
     const { game, told } = newGame();
     game.open('your-own-way');
-    const best = [on(1, 0, 3), on(2, 0, 1), on(3, 0, 1)];
+    const best = [on(2, 0, 1), on(3, 0, 1)];
     const spare = on(4, 1, 1);
     expect(game.place(spare)).toBe(null);
     for (const p of best) expect(game.place(p)).toBe(null);
     const solves = () => told.filter((t) => t.startsWith('solved'));
-    expect(solves()).toEqual(['solved your-own-way 4 true']);
+    expect(solves()).toEqual(['solved your-own-way 3 true']);
     // a spare lifted leaves it solved: nothing is told, and the record is the fewer
     game.lift(4, 1);
     expect(solves()).toHaveLength(1);
-    expect(game.progress.save.solved['your-own-way']).toBe(3);
+    expect(game.progress.save.solved['your-own-way']).toBe(2);
     // solved again with as many is not the best yet
     game.restart();
     for (const p of best) game.place(p);
-    expect(solves().at(-1)).toBe('solved your-own-way 3 false');
+    expect(solves().at(-1)).toBe('solved your-own-way 2 false');
     game.restart();
     game.place(spare);
     for (const p of best) game.place(p);
-    expect(solves().at(-1)).toBe('solved your-own-way 4 false');
-    expect(game.progress.save.solved['your-own-way']).toBe(3);
+    expect(solves().at(-1)).toBe('solved your-own-way 3 false');
+    expect(game.progress.save.solved['your-own-way']).toBe(2);
   });
 });
 
@@ -433,7 +448,7 @@ describe('time', () => {
     expect(game.t).toBeCloseTo(1, 12);
     expect(game.motion.spring).toBeCloseTo(-0.9, 12);
     game.step(DT);
-    expect(game.motion.dials[0].hand).toBeGreaterThan(0);
+    expect(game.motion.dials[0].hand).toBeLessThan(0);
   });
 
   it('keeps reduced motion across levels', () => {
@@ -470,11 +485,11 @@ const everything = (g: Game, store: { json: string | null }) => {
   };
 };
 
-/** Four holes with its answer on: a 2 and a 1 on the second hole, and a 3 on the first. */
+/** Four holes with its answer on: a 2 and a 1 on the second hole, and the dial's own 3 on the first. */
 const stacked = () => {
   const made = newGame();
   made.game.open('four-holes');
-  for (const p of [on(2, 0, 2), on(2, 1, 1), on(1, 1, 3)]) expect(made.game.place(p)).toBe(null);
+  for (const p of [on(2, 0, 2), on(2, 1, 1)]) expect(made.game.place(p)).toBe(null);
   play(made.game, 45);
   made.told.length = 0;
   return made;
@@ -490,7 +505,7 @@ describe('a wheel in the hand, from the tray', () => {
     expect(game.take(2)).toBe(null);
     expect(game.held).toEqual({ size: 2, from: null });
     expect(game.left(2)).toBe(0);
-    expect(everything(game, store)).toEqual({ ...was, held: game.held, left: [1, 0, 1, 0] });
+    expect(everything(game, store)).toEqual({ ...was, held: game.held, left: [1, 0, 0, 0] });
     expect(told).toEqual([]);
   });
 
@@ -595,8 +610,8 @@ describe('a wheel in the hand, from the plate', () => {
     const before = [...game.placed];
     const depth = game.undoDepth;
     game.takeOff(2, 1);
-    expect(game.drop(1)).toBe(null);
-    expect(wheelsOf(game.placed).at(-1)!.hole).toBe(1);
+    expect(game.drop(3)).toBe(null);
+    expect(wheelsOf(game.placed).at(-1)!.hole).toBe(3);
     expect(game.undoDepth).toBe(depth + 1);
     expect(told.filter((t) => t.startsWith('placed'))).toHaveLength(1);
     game.undo();
@@ -604,15 +619,19 @@ describe('a wheel in the hand, from the plate', () => {
   });
 
   it('is a lift, one step to undo, where it is dropped on nothing or where it does not fit', () => {
-    for (const hole of [null, 0]) {
+    for (const [hole, why] of [
+      [null, null],
+      [0, 'the spring'],
+      [1, 'the dial'],
+    ] as const) {
       const { game, store, told } = stacked();
       const before = [...game.placed];
       const depth = game.undoDepth;
       game.takeOff(2, 1);
-      expect(game.drop(hole)).toBe(hole === null ? null : 'the spring');
+      expect(game.drop(hole)).toBe(why);
       expect(game.placed).toEqual(wheelsOf(before).filter((p) => !(p.hole === 2 && p.tier === 1)));
       expect(game.undoDepth).toBe(depth + 1);
-      expect((JSON.parse(store.json!) as Save).plates['four-holes']).toHaveLength(2);
+      expect((JSON.parse(store.json!) as Save).plates['four-holes']).toHaveLength(1);
       expect(told.filter((t) => t.startsWith('placed'))).toEqual([]);
       game.undo();
       expect(game.placed).toEqual(before);
@@ -634,7 +653,6 @@ describe('putting it back', () => {
     for (const [hole, tier] of [
       [2, 0],
       [2, 1],
-      [1, 1],
     ] as const) {
       const a = stacked(),
         b = stacked();
@@ -682,7 +700,6 @@ describe('putting it back', () => {
       play(game, 30);
       game.place(on(2, 0, 2));
       game.place(on(2, 1, 1));
-      game.place(on(1, 1, 3));
     }
     a.game.takeOff(2, 0);
     play(a.game, 30);
@@ -701,9 +718,9 @@ describe('putting it back', () => {
 
   it('is done first by everything else that changes the plate or the level, and by a hint', () => {
     const others: [string, (g: Game) => unknown][] = [
-      ['place', (g) => g.place(on(1, 0, 4))],
-      ['lift', (g) => g.lift(1, 0)],
-      ['move', (g) => g.move({ hole: 2, tier: 1 }, { hole: 3, tier: 1 })],
+      ['place', (g) => g.place(on(3, 0, 4))],
+      ['lift', (g) => g.lift(2, 0)],
+      ['move', (g) => g.move({ hole: 2, tier: 1 }, { hole: 3, tier: 0 })],
       ['undo', (g) => g.undo()],
       ['restart', (g) => g.restart()],
       ['open', (g) => g.open('first-turn')],
@@ -734,7 +751,7 @@ describe('what a solving in the hand tells', () => {
   it('is told when the wheel is let go, and not before, and never if it is put back', () => {
     const { game, told } = newGame();
     game.open('your-own-way');
-    for (const p of [on(1, 0, 3), on(2, 0, 1)]) game.place(p);
+    game.place(on(2, 0, 1));
     told.length = 0;
     game.take(1);
     game.drop(3);
@@ -742,31 +759,19 @@ describe('what a solving in the hand tells', () => {
   });
 
   it('is told of a drop that leaves it solved by taking a wheel away, and then recorded', () => {
-    // a 2 at the dial solves it, and a 3 that meshes with both it and the spring locks it
-    const locks = readLevel({
-      id: 'locks',
-      name: 'Locks',
-      holes: [
-        [0, 0],
-        [3, 0],
-        [0, 4],
-      ],
-      dials: [{ hole: 1, want: { n: -1, d: 2 } }],
-      middle: [1, 2],
-      tray: { kind: 'budget', par: 4, cap: 8 },
-    });
+    // a 3 above solves it, and one below that meshes with both the 2 and the spring locks it
+    const locks = readLevel({ ...level('locked'), id: 'locks', tray: { kind: 'budget', par: 4, cap: 8 } });
     const { game, told } = newGame(null, { levels: [locks], answers: {} });
-    game.place(on(2, 0, 3));
-    game.place(on(1, 0, 2));
+    for (const p of [on(1, 0, 3), on(2, 0, 2), on(2, 1, 2), on(1, 1, 3)]) expect(game.place(p)).toBe(null);
     expect(game.locked).toBe(true);
     told.length = 0;
-    game.takeOff(2, 0);
+    game.takeOff(1, 0);
     expect(game.solved).toBe(true);
     expect(told.filter((t) => t.startsWith('solved'))).toEqual([]);
     expect(game.progress.save.solved.locks).toBeUndefined();
     game.drop(null);
-    expect(told.filter((t) => t.startsWith('solved'))).toEqual(['solved locks 1 true']);
-    expect(game.progress.save.solved.locks).toBe(1);
+    expect(told.filter((t) => t.startsWith('solved'))).toEqual(['solved locks 3 true']);
+    expect(game.progress.save.solved.locks).toBe(3);
   });
 });
 
@@ -778,18 +783,20 @@ describe('where a wheel would land', () => {
 
   it('is the tier where it meshes with a wheel, over the lower', () => {
     const { game } = newGame();
+    game.open('your-own-way');
+    game.place(on(3, 1, 1));
+    expect(game.landing(1, 4)).toBe(1);
+    // a dial's own wheel as much as one that was put on: here it is an upper 3, four away
     game.open('four-holes');
-    game.place(on(2, 1, 1));
-    // a 3 up at the first hole meshes with the 1 on the upper tier
-    expect(game.landing(3, 1)).toBe(1);
+    expect(game.landing(1, 2)).toBe(1);
   });
 
   it('is the lowest where neither tier meshes, or both do', () => {
     const { game } = newGame();
-    game.open('two-hands');
-    expect(game.landing(1, 5)).toBe(0);
-    for (const p of [on(4, 0, 1), on(4, 1, 1)]) game.place(p);
-    expect(game.landing(1, 1)).toBe(0);
+    game.open('your-own-way');
+    expect(game.landing(1, 4)).toBe(0);
+    for (const p of [on(2, 0, 1), on(2, 1, 1)]) game.place(p);
+    expect(game.landing(1, 3)).toBe(0);
   });
 
   it('counts a mesh with the spring against one with a wheel on the other tier, and takes the lower', () => {
@@ -801,16 +808,17 @@ describe('where a wheel would land', () => {
 
   it('gives the reason of the lower tier where the upper is the one taken', () => {
     const { game } = newGame();
-    game.open('four-holes');
-    game.place(on(2, 0, 2));
-    game.place(on(1, 1, 1));
-    expect(game.landing(3, 1)).toBe('hits a wheel');
+    game.open('your-own-way');
+    game.place(on(3, 1, 1));
+    // below, a 2 there would run into the dial's 3
+    expect(game.landing(2, 3)).toBe('hits a wheel');
   });
 
   it('gives the reason of the tier that is not taken, and taken where both are', () => {
     const { game } = newGame();
     game.open('turn-back');
     expect(game.landing(1, 0)).toBe('the spring');
+    expect(game.landing(1, 3)).toBe('the dial');
     expect(game.landing(1, 9)).toBe('no hole');
     game.place(on(2, 0, 1));
     expect(game.landing(4, 2)).not.toBe('taken');
@@ -979,7 +987,7 @@ describe('going on to the next level', () => {
     const { game } = newGame();
     expect(game.next()).toBe(true);
     expect(game.level.id).toBe('turn-back');
-    const last = LEVELS.at(-1)!.id;
+    const last = PLATES.at(-1)!.id;
     game.open(last);
     expect(game.next()).toBe(false);
     expect(game.level.id).toBe(last);
@@ -991,17 +999,17 @@ describe('the marks in the list', () => {
     const solved = { 'first-turn': 1, 'your-own-way': 3, 'two-hands': 4 };
     const { game } = newGame(JSON.stringify({ solved }));
     const marks = game.marks();
-    expect(marks.map((m) => m.id)).toEqual(LEVELS.map((l) => l.id));
-    expect(marks[0]).toEqual({ id: 'first-turn', name: 'First turn', solved: true, under: null });
-    expect(marks[1]).toEqual({ id: 'turn-back', name: 'Turn back', solved: false, under: null });
-    expect(marks[6]).toMatchObject({ solved: true, under: true });
-    expect(marks[7]).toMatchObject({ solved: true, under: false });
-    expect(newGame().game.marks()[6]).toMatchObject({ solved: false, under: false });
+    expect(marks.map((m) => m.id)).toEqual(PLATES.map((l) => l.id));
+    expect(marks[0]).toEqual({ id: 'first-turn', name: 'first-turn', solved: true, under: null });
+    expect(marks[1]).toEqual({ id: 'turn-back', name: 'turn-back', solved: false, under: null });
+    expect(marks[5]).toMatchObject({ solved: true, under: true });
+    expect(marks[6]).toMatchObject({ solved: true, under: false });
+    expect(newGame().game.marks()[5]).toMatchObject({ solved: false, under: false });
   });
 });
 
-/** Upstairs with its answer on: the chain joins the upper wheels of holes 1 and 3. */
-const UPSTAIRS = [on(1, 1, 2), on(3, 0, 2), on(3, 1, 1), chain(1, 3, 1)];
+/** Upstairs with its answer on: the chain joins the dial's own wheel, in hole 1, and the upper one of hole 3. */
+const UPSTAIRS = [on(3, 0, 2), on(3, 1, 1), chain(1, 3, 1)];
 const upstairs = () => {
   const made = newGame();
   made.game.open('upstairs');
@@ -1014,14 +1022,14 @@ describe('a chain', () => {
     const { game, told } = newGame();
     game.open('a-long-reach');
     expect(game.left('chain')).toBe(1);
-    game.place(on(1, 0, 1));
     expect(game.solved).toBe(false);
+    // the two are the spring's and the dial's own
     expect(game.place(chain(0, 1))).toBe(null);
-    expect(game.placed).toEqual([on(1, 0, 1), chain(0, 1)]);
-    expect([game.solved, game.spent, game.left('chain')]).toEqual([true, 1, 0]);
+    expect(game.placed).toEqual([chain(0, 1)]);
+    expect([game.solved, game.spent, game.left('chain')]).toEqual([true, 0, 0]);
     expect(told).toContain(`placed ${JSON.stringify(chain(0, 1))}`);
-    expect(told).toContain('solved a-long-reach 1 true');
-    expect(game.progress.save.solved['a-long-reach']).toBe(1);
+    expect(told).toContain('solved a-long-reach 0 true');
+    expect(game.progress.save.solved['a-long-reach']).toBe(0);
   });
 
   it('is refused, and changes nothing at all, with why', () => {
@@ -1035,30 +1043,31 @@ describe('a chain', () => {
     };
     refused(chain(1, 3, 1), 'no wheels');
     refused(chain(3, 1, 1), 'no hole');
-    for (const p of [on(1, 1, 1), on(3, 1, 2), on(3, 0, 2)]) game.place(p);
+    for (const p of [on(3, 1, 2), on(3, 0, 2)]) game.place(p);
     refused(chain(0, 3), 'in the teeth');
     game.place(chain(1, 3, 1));
     refused(chain(1, 3, 1), 'none left');
-    refused(on(2, 1, 1), 'in the teeth');
+    game.lift(3, 0);
+    // the dial's wheel has the chain on it, and is three away
+    refused(on(4, 1, 2), 'in the teeth');
   });
 
   it('is none left on a level that has none, whatever wheels there are for it', () => {
     const { game } = newGame();
     game.open('your-own-way');
-    for (const h of [1, 2, 3, 4]) game.place(on(h, 1, 1));
+    for (const h of [2, 3, 4]) game.place(on(h, 1, 1));
     expect(game.left('chain')).toBe(0);
     expect(game.lanes()).toEqual([]);
-    expect(game.place(chain(1, 2, 1))).toBe('none left');
+    expect(game.place(chain(2, 3, 1))).toBe('none left');
     expect(game.take('chain')).toBe('none left');
   });
 
-  it('comes off with either wheel it is on, however that goes, and one undo puts both back', () => {
+  it('comes off with a wheel it is on, however that goes, and one undo puts both back', () => {
     for (const go of [
-      (g: Game) => g.lift(1, 1),
       (g: Game) => g.lift(3, 1),
-      (g: Game) => g.move({ hole: 1, tier: 1 }, { hole: 1, tier: 0 }),
+      (g: Game) => g.move({ hole: 3, tier: 1 }, { hole: 2, tier: 1 }),
       (g: Game) => g.takeOff(3, 1) ?? g.drop(null),
-      (g: Game) => g.takeOff(1, 1) ?? g.drop(2),
+      (g: Game) => g.takeOff(3, 1) ?? g.drop(2),
     ]) {
       const { game } = upstairs();
       const depth = game.undoDepth;
@@ -1074,14 +1083,14 @@ describe('a chain', () => {
   it('stays on when a wheel it is not on is lifted', () => {
     const { game } = upstairs();
     game.lift(3, 0);
-    expect(game.placed).toEqual([on(1, 1, 2), on(3, 1, 1), chain(1, 3, 1)]);
+    expect(game.placed).toEqual([on(3, 1, 1), chain(1, 3, 1)]);
   });
 
   it('is taken off alone, and put round another two or on the other tier, each as one thing to undo', () => {
     const { game, told } = upstairs();
     const before = game.undoDepth;
     expect(game.unchain()).toBe(null);
-    expect(game.placed).toEqual(UPSTAIRS.slice(0, 3));
+    expect(game.placed).toEqual(UPSTAIRS.slice(0, 2));
     expect(told).toContain(`lifted ${JSON.stringify(chain(1, 3, 1))}`);
     expect(game.unchain()).toBe('nothing there');
     expect(game.moveChain(chain(0, 1))).toBe('nothing there');
@@ -1092,33 +1101,47 @@ describe('a chain', () => {
     expect(game.moveChain(chain(1, 3, 1))).toBe(null);
     expect([game.placed, game.undoDepth]).toEqual([UPSTAIRS, before]);
 
-    game.restart();
-    for (const p of [on(1, 0, 2), on(1, 1, 2), chain(0, 1)]) expect(game.place(p)).toBe(null);
-    game.place(on(2, 1, 1));
+    // and it stays where only the wheel over the one it is on is lifted
+    game.open('two-ways-at-once');
+    for (const p of [on(4, 0, 2), on(4, 1, 2), chain(2, 4)]) expect(game.place(p)).toBe(null);
     const depth = game.undoDepth;
-    expect(game.lift(1, 1)).toBe(null);
-    expect(chainsIn(game)).toEqual([chain(0, 1)]);
+    expect(game.lift(4, 1)).toBe(null);
+    expect(chainsIn(game)).toEqual([chain(2, 4)]);
     expect(game.undoDepth).toBe(depth + 1);
   });
 
   it('says of every two wheels on a tier whether it would go round them, the lower of two alike first', () => {
     const { game } = newGame();
     game.open('two-ways-at-once');
-    expect(game.pairs()).toEqual([]);
-    for (const p of [on(3, 1, 2), on(1, 1, 1), on(3, 0, 2), on(1, 0, 1)]) expect(game.place(p)).toBe(null);
-    expect(game.pairs()).toEqual([chain(0, 1), chain(0, 3), chain(1, 3), chain(1, 3, 1)]);
+    // the spring's and a dial's, on the lower tier, and the other dial's by itself on the upper
+    expect(game.pairs()).toEqual([chain(0, 2)]);
+    for (const p of [on(3, 1, 2), on(3, 0, 2)]) expect(game.place(p)).toBe(null);
+    expect(game.pairs()).toEqual([chain(0, 2), chain(0, 3), chain(1, 3, 1), chain(2, 3)]);
     expect(game.lanes()).toEqual(game.pairs().filter((c) => game.whyNot(c) === null));
     expect(game.lanes()).toContainEqual(chain(1, 3, 1));
     game.place(chain(1, 3, 1));
     expect(game.lanes()).toEqual([]);
+
+    // in the order of the holes, however they were put on
+    game.open('your-own-way');
+    for (const p of [on(4, 1, 1), on(2, 1, 1), on(4, 0, 1), on(2, 0, 1)]) expect(game.place(p)).toBe(null);
+    expect(game.pairs()).toEqual([
+      chain(0, 1),
+      chain(0, 2),
+      chain(0, 4),
+      chain(1, 2),
+      chain(1, 4),
+      chain(2, 4),
+      chain(2, 4, 1),
+    ]);
   });
 
   it('counts what an answer spends by its wheels', () => {
     const { game } = newGame();
-    expect(['four-holes', 'a-long-reach', 'three-times', 'gone'].map((id) => game.fewest(id))).toEqual([
-      3,
-      1,
-      5,
+    expect(['four-holes', 'a-long-reach', 'upstairs', 'gone'].map((id) => game.fewest(id))).toEqual([
+      2,
+      0,
+      2,
       undefined,
     ]);
   });
@@ -1141,7 +1164,7 @@ describe('the chain in the hand', () => {
         [0, 0],
         [0, 5],
       ],
-      dials: [{ hole: 1, want: { n: 1, d: 1 } }],
+      dials: [{ hole: 1, want: { n: 1, d: 1 }, tier: 0, size: 1 }],
       middle: [0, 2],
       tray: { kind: 'budget', par: 2, cap: 3 },
       chains: 1,
@@ -1176,13 +1199,13 @@ describe('the chain in the hand', () => {
     ] as const) {
       game.take('chain');
       expect(game.drop(over)).toBe(why);
-      expect([game.held, game.placed, game.undoDepth]).toEqual([null, UPSTAIRS.slice(0, 3), depth]);
+      expect([game.held, game.placed, game.undoDepth]).toEqual([null, UPSTAIRS.slice(0, 2), depth]);
     }
     // and a wheel does not go round two others
-    game.lift(1, 1);
-    game.take(2);
+    game.lift(3, 1);
+    game.take(1);
     expect(game.drop(chain(1, 3, 1))).toBe('no hole');
-    expect(wheelsOf(game.placed)).toEqual([on(3, 0, 2), on(3, 1, 1)]);
+    expect(wheelsOf(game.placed)).toEqual([on(3, 0, 2)]);
   });
 
   it('is off the plate at once, with the save as it was, and put back is as though it had never been taken', () => {
@@ -1192,7 +1215,7 @@ describe('the chain in the hand', () => {
       const was = everything(game, store);
       expect(game.takeChain()).toBe(null);
       expect(game.held).toEqual({ size: 'chain', from: chain(1, 3, 1) });
-      expect([game.placed, game.solved, store.json]).toEqual([UPSTAIRS.slice(0, 3), false, was.stored]);
+      expect([game.placed, game.solved, store.json]).toEqual([UPSTAIRS.slice(0, 2), false, was.stored]);
       expect(told.at(-1)).toBe(`lifted ${JSON.stringify(chain(1, 3, 1))}`);
       game.step(DT);
       back(game);
@@ -1208,7 +1231,7 @@ describe('the chain in the hand', () => {
     const depth = game.undoDepth;
     game.takeChain();
     expect(game.drop(null)).toBe(null);
-    expect([game.placed, game.undoDepth]).toEqual([UPSTAIRS.slice(0, 3), depth + 1]);
+    expect([game.placed, game.undoDepth]).toEqual([UPSTAIRS.slice(0, 2), depth + 1]);
     expect(game.takeChain()).toBe('nothing there');
     expect(game.held).toBe(null);
   });
@@ -1216,9 +1239,9 @@ describe('the chain in the hand', () => {
   it('goes back on with the wheel it came off with, when that is put back', () => {
     const { game, store } = upstairs();
     const was = everything(game, store);
-    game.takeOff(1, 1);
-    expect([game.held, game.left('chain')]).toEqual([{ size: 2, from: { hole: 1, tier: 1 } }, 1]);
-    expect(game.drop(1)).toBe(null);
+    game.takeOff(3, 1);
+    expect([game.held, game.left('chain')]).toEqual([{ size: 1, from: { hole: 3, tier: 1 } }, 1]);
+    expect(game.drop(3)).toBe(null);
     expect(everything(game, store)).toEqual(was);
   });
 });
@@ -1236,14 +1259,14 @@ describe('the chain, with something already in the hand', () => {
     game.takeOff(3, 0);
     expect(game.takeChain()).toBe(null);
     expect(game.held).toEqual({ size: 'chain', from: chain(1, 3, 1) });
-    expect(game.placed).toEqual(UPSTAIRS.slice(0, 3));
+    expect(game.placed).toEqual(UPSTAIRS.slice(0, 2));
   });
 
   it('is taken off, or moved, from where it was though it is the chain that is in the hand', () => {
     const off = full();
     off.takeChain();
     expect(off.unchain()).toBe(null);
-    expect([off.held, off.placed]).toEqual([null, UPSTAIRS.slice(0, 3)]);
+    expect([off.held, off.placed]).toEqual([null, UPSTAIRS.slice(0, 2)]);
     const moved = full();
     moved.takeChain();
     expect(moved.moveChain(chain(1, 3, 1))).toBe(null);
@@ -1261,46 +1284,36 @@ describe('a chain in the save', () => {
   });
 
   it('is left out where its wheels are not there or it does not go, and the wheels are kept', () => {
-    expect(
-      plate([
-        [1, 1, 2],
-        ['chain', 1, 1, 3],
-      ]).placed,
-    ).toEqual([on(1, 1, 2)]);
-    expect(
-      plate([
-        ['chain', 1, 1, 3],
-        [1, 1, 2],
-        [3, 1, 1],
-      ]).placed,
-    ).toEqual([on(1, 1, 2), on(3, 1, 1)]);
-    expect(
-      plate([
-        [1, 1, 2],
-        [3, 1, 1],
-        ['chain', 1, 3, 1],
-      ]).placed,
-    ).toEqual([on(1, 1, 2), on(3, 1, 1)]);
-    expect(
-      plate([
-        [1, 1, 2],
-        [3, 1, 1],
-        ['chain', 1, 1, 3],
-        ['chain', 1, 1, 3],
-      ]).placed,
-    ).toEqual([on(1, 1, 2), on(3, 1, 1), chain(1, 3, 1)]);
+    const link = ['chain', 1, 1, 3];
+    const under = [3, 0, 2],
+      over = [3, 1, 1];
+    expect(plate([under, link]).placed).toEqual([on(3, 0, 2)]);
+    expect(plate([link, over]).placed).toEqual([on(3, 1, 1)]);
+    expect(plate([over, ['chain', 1, 3, 1]]).placed).toEqual([on(3, 1, 1)]);
+    expect(plate([over, link, link]).placed).toEqual([on(3, 1, 1), chain(1, 3, 1)]);
+  });
+
+  it('is round the wheel a dial has of its own where one that was put on it, by an older game, is left out', () => {
+    const game = plate([
+      [1, 1, 2],
+      [3, 1, 1],
+      ['chain', 1, 1, 3],
+    ]);
+    expect(game.placed).toEqual([on(3, 1, 1), chain(1, 3, 1)]);
+    expect(game.spent).toBe(1);
   });
 });
 
 describe('a hint with a chain', () => {
   it('shows the chain last, and takes a wheel to its own hole as it always did', () => {
     const { game } = newGame();
-    game.open('a-long-reach');
-    expect(game.hint()).toEqual({ do: 'add', part: on(1, 0, 1) });
-    expect(game.hint()).toEqual({ do: 'add', part: chain(0, 1) });
+    game.open('upstairs');
+    const asked = [game.hint(), game.hint(), game.hint()];
+    expect(asked).toEqual([on(3, 0, 2), on(3, 1, 1), chain(1, 3, 1)].map((part) => ({ do: 'add', part })));
     // the hint is for the chain, and a wheel is still a wheel
-    expect(game.landing(1, 1)).toBe(0);
-    game.place(on(1, 0, 1));
-    expect(game.hint()).toEqual({ do: 'add', part: chain(0, 1) });
+    expect(game.landing(1, 3)).toBe(0);
+    game.place(on(3, 0, 2));
+    game.place(on(3, 1, 1));
+    expect(game.hint()).toEqual({ do: 'add', part: chain(1, 3, 1) });
   });
 });

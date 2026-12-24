@@ -52,6 +52,8 @@ One drag, as for a wheel, and no half-made state to be stuck in:
 
 ## The levels
 
+These were made again when a dial was given its own wheel: `dials.md`.
+
 Found by search (_What the figures rest on_). The tray is of parts; from 15
 on each has one chain too. Holes are the spring's, the dials', the rest.
 

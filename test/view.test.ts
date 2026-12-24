@@ -1,6 +1,5 @@
 /** The eye, and what a point of the screen is on the plate. */
 import { describe, expect, it } from 'vitest';
-import { LEVELS } from '../src/levels';
 import {
   across,
   between,
@@ -17,6 +16,7 @@ import {
   TIER_Z,
   TOP_Z,
 } from '../src/view';
+import { level } from './plates';
 
 const PHONE = eyeFor(390, 844),
   DESKTOP = eyeFor(1280, 800);
@@ -82,11 +82,11 @@ describe('the eye', () => {
   });
 
   it("stands a level's holes ten to a size about the middle of its plate", () => {
-    const [level] = LEVELS;
-    expect(holeAt(level, 0)).toEqual([PLATE.x - 15, PLATE.y]);
-    expect(holeAt(level, 1)).toEqual([PLATE.x + 15, PLATE.y]);
-    // the fifth's middle is at 2,2, and its dial at 3,4
-    expect(holeAt(LEVELS[4], 1)).toEqual([PLATE.x + 10, PLATE.y + 20]);
+    const first = level('first-turn');
+    expect(holeAt(first, 0)).toEqual([PLATE.x - 15, PLATE.y]);
+    expect(holeAt(first, 1)).toEqual([PLATE.x + 15, PLATE.y]);
+    // the middle of this one is at 2,2, and its dial at 3,4
+    expect(holeAt(level('four-holes'), 1)).toEqual([PLATE.x + 10, PLATE.y + 20]);
   });
 });
 

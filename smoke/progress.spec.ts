@@ -26,23 +26,28 @@ const place = (page: Page, part: Piece) => page.evaluate((p) => window.game!.pla
 const state = (page: Page) => page.evaluate(() => window.game!.state());
 const events = (page: Page) => page.evaluate(() => window.game!.events());
 
-test('the first level solved, and the locked one locked, freed and solved', async ({ page }, info) => {
+test('the first level solved, another locked, freed and solved, and one with a chain', async ({ page }, info) => {
   const problems = watch(page);
   await start(page, { paused: true });
-  expect((await state(page)).level).toBe('first-turn');
+  expect((await state(page)).level).toBe('the-gap');
   await play(page, 60, 'starting');
 
   for (const part of (await page.evaluate(() => window.game!.answers()))[0]) expect(await place(page, part)).toBe(null);
   await play(page, 90, 'solving the first');
   expect((await state(page)).solved).toBe(true);
   expect((await state(page)).readings).toEqual(['right']);
-  expect(await events(page)).toContain('solved first-turn 1 best');
+  expect(await events(page)).toContain('solved the-gap 1 best');
   expect((await page.evaluate(() => window.game!.levels()))[0].best).toBe(1);
 
-  await page.evaluate(() => window.game!.open('locked'));
-  await play(page, 30, 'opening the locked level');
-  expect(await place(page, { hole: 2, tier: 0, size: 2 })).toBe(null);
-  expect(await place(page, { hole: 1, tier: 0, size: 3 })).toBe(null);
+  await page.evaluate(() => window.game!.open('odd-and-even'));
+  await play(page, 30, 'opening one that can lock');
+  // two ways to the dial that do not agree
+  for (const [hole, size] of [
+    [2, 1],
+    [4, 1],
+    [3, 2],
+  ] as const)
+    expect(await place(page, { hole, tier: 0, size })).toBe(null);
   await play(page, 90, 'locking');
   const jammed = await state(page);
   expect(jammed.locked).toBe(true);
@@ -58,24 +63,24 @@ test('the first level solved, and the locked one locked, freed and solved', asyn
   await play(page, 90, 'solving the locked one');
   expect((await state(page)).solved).toBe(true);
   const told = await events(page);
-  for (const what of ['opened locked', 'locked', 'freed', 'solved locked 3 best', 'sound solve'])
+  for (const what of ['opened odd-and-even', 'locked', 'freed', 'solved odd-and-even 2 best', 'sound solve'])
     expect(told).toContain(what);
 
   // the chain: put on, turning, off with a wheel it is on, back by one undo, and in the save
-  await page.evaluate(() => window.game!.open('upstairs'));
+  await page.evaluate(() => window.game!.open('high-wire'));
   await play(page, 30, 'opening a level with a chain');
   for (const part of (await page.evaluate(() => window.game!.answers()))[0]) expect(await place(page, part)).toBe(null);
   await play(page, 90, 'solving with a chain');
   expect((await state(page)).solved).toBe(true);
-  expect(await events(page)).toContain('solved upstairs 3 best');
-  await page.evaluate(() => window.game!.lift(1, 1));
+  expect(await events(page)).toContain('solved high-wire 2 best');
+  await page.evaluate(() => window.game!.lift(2, 1));
   await play(page, 30, 'the chain off with its wheel');
   expect((await state(page)).chain).toBe(null);
   await page.evaluate(() => window.game!.undo());
   await play(page, 30, 'the chain back');
-  expect((await state(page)).chain).toEqual({ tier: 1, from: 1, to: 3 });
+  expect((await state(page)).chain).toEqual({ tier: 1, from: 1, to: 2 });
   const saved = JSON.parse(await page.evaluate(() => window.game!.save())) as Save;
-  expect(saved.plates.upstairs).toContainEqual(['chain', 1, 1, 3]);
+  expect(saved.plates['high-wire']).toContainEqual(['chain', 1, 1, 2]);
   await info.attach('solved', { body: await page.screenshot(), contentType: 'image/png' });
   expect(problems).toEqual([]);
 });

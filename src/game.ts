@@ -16,6 +16,7 @@ import { LEVELS } from './levels';
 import { Motion, type Reading, type Snapshot } from './motion';
 import { asSaved, fromSaved, type Progress, type SavedPiece } from './progress';
 import {
+  allWheels,
   chainsOf,
   fits,
   isChain,
@@ -31,7 +32,8 @@ import {
   type Tier,
 } from './train';
 
-export type Refused = Refusal | 'none left' | 'nothing there';
+/** `stays` is of a wheel that is the level's own, which is not to be taken up. */
+export type Refused = Refusal | 'none left' | 'nothing there' | 'stays';
 
 /** Every answer to every level, by its id. */
 export type Answers = Readonly<Partial<Record<string, readonly (readonly Piece[])[]>>>;
@@ -94,7 +96,6 @@ export interface Mark {
   readonly under: boolean | null;
 }
 
-const SPRING: Part = { hole: 0, tier: 0, size: 1 };
 const at =
   (a: Place) =>
   (p: Piece): p is Part =>
@@ -308,7 +309,7 @@ export class Game {
 
   /**
    * The tier a wheel not on the plate would take in this hole: of those it fits, the one where it would mesh with
-   * something, the spring included, and the lowest where that is both or neither; a hint being shown for this size
+   * something, the level's own included, and the lowest where that is both or neither; a hint being shown for this size
    * in this hole says instead. Where it fits on neither, why.
    */
   landing(size: Size, hole: number): Tier | Refused {
@@ -322,7 +323,7 @@ export class Game {
     const why = parts.map((p) => this.refusal(this.placed, p));
     const open = parts.filter((_, i) => !why[i]);
     if (!open.length) return why[0] === 'taken' ? why[1]! : why[0]!;
-    const wheels = [SPRING, ...wheelsOf(this.placed)];
+    const wheels = allWheels(this.level, this.placed);
     const meshing = open.filter((p) => wheels.some((w) => meshes(this.level, p, w)));
     return (meshing.length === 1 ? meshing : open)[0].tier;
   }
@@ -334,11 +335,11 @@ export class Game {
   }
 
   /**
-   * Every two wheels on one tier, the spring's among them, whether or not a chain would go round them; of the same
+   * Every two wheels on one tier, the level's own among them, whether or not a chain would go round them; of the same
    * two holes, the lower tier's first.
    */
   pairs(): Chain[] {
-    const wheels = [SPRING, ...wheelsOf(this.placed)].sort((a, b) => a.hole - b.hole || a.tier - b.tier);
+    const wheels = allWheels(this.level, this.placed).sort((a, b) => a.hole - b.hole || a.tier - b.tier);
     return wheels.flatMap((a) =>
       wheels
         .filter((b) => b.hole > a.hole && b.tier === a.tier)

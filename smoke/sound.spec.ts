@@ -119,9 +119,10 @@ test('the spring ticks with the game’s time, a tooth at a time, and not while 
   expect(await ticks(), 'paused, with frames drawn').toBe(ticked);
   await page.evaluate(() => {
     const g = window.game!;
-    g.open('locked');
-    g.place({ hole: 2, tier: 0, size: 2 });
-    g.place({ hole: 1, tier: 0, size: 3 });
+    g.open('odd-and-even');
+    g.place({ hole: 2, tier: 0, size: 1 });
+    g.place({ hole: 4, tier: 0, size: 1 });
+    g.place({ hole: 3, tier: 0, size: 2 });
     g.step(1);
   });
   expect((await page.evaluate(() => window.game!.state())).locked).toBe(true);
@@ -213,9 +214,9 @@ test('the m key toggles the mute, and a reload keeps it', async ({ page }) => {
 
 test('a save without the sound set plays with the defaults', async ({ page }) => {
   const problems = watch(page);
-  await start(page, { save: { at: 'turn-back' } });
+  await start(page, { save: { at: 'round-about' } });
   expect(await page.evaluate(() => window.game!.sound())).toMatchObject({ muted: false, volume: 1 });
-  expect((await page.evaluate(() => window.game!.state())).level).toBe('turn-back');
+  expect((await page.evaluate(() => window.game!.state())).level).toBe('round-about');
   expect(problems).toEqual([]);
 });
 

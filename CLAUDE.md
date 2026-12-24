@@ -6,7 +6,7 @@ right speed, the right way round. TypeScript, Vite, and WebGPU through
 from [artshape-sound](https://github.com/onion2k/artshape-sound). The README
 says what the game is; this file says how it is made. The house rules in
 `~/.claude/CLAUDE.md` apply too. `plans/clockwork.md` is what is being built,
-part by part, and `plans/chains.md` what came after.
+part by part, and `plans/chains.md` and `plans/dials.md` what came after.
 
 ## The factory
 
@@ -36,7 +36,7 @@ is not copied here; read it from its file.
 | `perf`        | boot, the least of 24 frames, the gzipped download           | `smoke/perf-baseline.json`                         | `smoke/judging.ts`                                       |
 | `perf`        | the same, against the budget                                 | `BUDGET` in `smoke/perf.spec.ts`                   | none: a budget is a limit                                |
 | `bench`       | a frame and a hint, against the reference arithmetic         | `scripts/bench-baseline.json`                      | `TOLERANCE`, `scripts/benching.ts`                       |
-| `levels`      | every level solvable, its answers and how often luck does it | `src/answers.json`, `scripts/levels-baseline.json` | none, held exactly                                       |
+| `levels`      | every level solvable and fair, its answers, the odds of luck | `src/answers.json`, `scripts/levels-baseline.json` | none, held exactly                                       |
 | `leaks`       | wheels, undo list, save bytes, heap, an hour of play         | ceilings in `scripts/leaks.ts`                     | the ceilings                                             |
 | `look`        | the scenes, to the pixel                                     | `smoke/screens/`                                   | `TOLERANCE`, `smoke/look.spec.ts`                        |
 | `mutate`      | surviving mutants, per logic file, held exactly              | `mutation-baseline.json`                           | none; the score floor is `break` in `stryker.config.mjs` |
@@ -107,9 +107,18 @@ it.
   (`Part`) or a `Chain` round the wheels in two holes of one tier; `wheelsOf`
   and `chainsOf` tell them apart. What is spent, par, the cap and a record are
   of wheels alone. A wheel that is taken off takes its chain (`without`).
+  The spring and every dial have a wheel of their own, which is the level's: it
+  is not in `placed`, is never lifted, and nothing goes on its hole. `fixed`
+  gives those, and `allWheels` those and the player's, which is what anything
+  that asks what is on the plate reads. A record can be 0, on a level its chain
+  solves alone.
 - `src/levels.ts` is the levels as data, `src/solve.ts` finds every answer
-  to a level, and `src/hint.ts` the way from any plate to one. `npm run
-levels` works them through, and `-- --update` writes `src/answers.json`.
+  to a level, and `src/hint.ts` the way from any plate to one. The levels
+  gate works them through, and refuses one that has no answer, that is solved or
+  has a dial turning with nothing on it, that has a hole nothing can go in, or
+  whose own wheels do not fit; with `--update` it writes `src/answers.json`.
+  The unit tests have plates of their own in `test/plates.ts`, so that a level
+  can be changed without them.
 - `src/motion.ts` is how far round everything is: the wheels in their teeth,
   the dials' hands and frames, the shudder. `phase.ts` says where teeth stand,
   and `chain.ts` how a chain lies round two wheels, where each link is, and
@@ -206,19 +215,23 @@ src/b.ts`. `npm run check` green, and `npm run fuzz -- --seeds 1-24` clean.
 
 For anything new on the plate, check what it does:
 
-- **the spring and the dials:** never covered, on either tier; nothing
-  stacked on the spring; two dials at once, one right and one wrong
+- **the spring and the dials:** never covered, on either tier; nothing put on
+  their holes, above or below; their own wheels not lifted, and pressed, saying
+  so; two dials at once, one right and one wrong
 - **the other tier:** under a wheel, over one, and alone on its axle; read
   and reached when something covers it
 - **a locked train:** placed into one, lifted out of one, and what is said
-- **a chain:** round the spring's wheel; on either tier, and two wheels with
+- **a chain:** round the spring's wheel, a dial's, or the one and the other with
+  nothing else on; on either tier, and two wheels with
   another two over them; its wheel lifted, moved, undone, put back and taken
   by a hint; a wheel put where it is, or in the teeth of one it is on; two
-  lanes near each other under one finger; a level that has none
+  lanes near each other under one finger, or crossing, with a
+  hint for one; a level that has none
 - **a loop:** one through a 3-4-5, where the speeds agree and the teeth do
   not; a ring through two stacks, where one stacked wheel has to give
-- **the tray:** an exact one, a budget at par and at its cap, and one with
-  parts to spare; nothing lost or doubled when a drag is broken off
+- **the tray:** an empty one, with only the chain; an exact one; a budget at par
+  and at its cap; one with parts to spare; nothing lost or doubled when a drag is
+  broken off
 - **hints:** asked for from an empty plate, a wrong one, a locked one and a
   solved one; a wheel put in by hand where an `add` shows lands on its tier;
   the answers written again when a rule or a level changes

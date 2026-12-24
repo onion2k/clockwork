@@ -13,14 +13,12 @@
  * with a wheel on one, or comes with a chain from one.
  *
  * A chain is only ever put on together with the wheel it carries the turning
- * to. One put between two axles that both turn already gives neither anything
- * new, then or later, and could always be left out of an answer.
+ * to, or round a dial's, which is there already, while that stands still. One
+ * put between two axles that both turn already gives neither anything new,
+ * then or later, and could always be left out of an answer.
  */
 import type { Level, Size } from './level';
-import { fits, meshes, solved, speeds, type Chain, type Part, type Piece, type Tier } from './train';
-
-/** The spring's wheel, which the first part placed has to mesh with, or be chained to. */
-const SPRING: Part = { hole: 0, tier: 0, size: 1 };
+import { allWheels, fits, meshes, solved, speeds, type Chain, type Part, type Piece, type Tier } from './train';
 
 /** How many of each size there are to place; a budget has a slot for any size, so its only limit is the total. */
 function stock({ tray }: Level): Record<Size, number> {
@@ -74,26 +72,39 @@ export function answers(level: Level, most?: number): Piece[][] {
       if (pieces.every((_, i) => !solved(level, [...pieces.slice(0, i), ...pieces.slice(i + 1)]))) found.push(train);
       return;
     }
+    /** Looked at once, whichever of the many orders a set of pieces is reached by. */
+    const go = (wheels: readonly number[], link: Chain | null) => {
+      const key = `${wheels.join()}${JSON.stringify(link)}`;
+      if (seen.has(key)) return;
+      seen.add(key);
+      grow({ wheels, chain: link });
+    };
+    const link = (tier: Tier, a: number, b: number): Chain => ({ tier, from: Math.min(a, b), to: Math.max(a, b) });
+    // the wheels that turn, a dial's among them once it does: what goes on next is turned by one of these
+    const on = allWheels(level, pieces).filter((w) => turning[w.hole]);
+    if (!chain && level.chains)
+      for (const { hole, tier } of level.dials)
+        if (!turning[hole])
+          for (const w of on) {
+            const to = link(tier, w.hole, hole);
+            if (!fits(level, placed, to)) go(chosen, to);
+          }
     if (chosen.length >= limit) return;
-    const on = [SPRING, ...placed];
     candidates.forEach((part, i) => {
       if (placed.filter((p) => p.size === part.size).length >= left[part.size]) return;
       if (chosen.some((j) => clash[j][i])) return;
-      const add = (link: Chain | null) => {
-        const next = { wheels: [...chosen, i].sort((a, b) => a - b), chain: link };
-        // one set of pieces is reached by many orders, and is looked at once
-        const key = `${next.wheels.join()}${JSON.stringify(link)}`;
-        if (seen.has(key)) return;
-        seen.add(key);
-        grow(next);
-      };
+      const add = (along: Chain | null) =>
+        go(
+          [...chosen, i].sort((a, b) => a - b),
+          along,
+        );
       // the matrix has settled the wheels, so only a chain already on is left to ask about
       if (!(chain && fits(level, pieces, part)) && (turning[part.hole] || on.some((w) => meshes(level, w, part))))
         add(chain);
       if (chain || !level.chains) return;
       for (const { hole } of on) {
-        const link = { tier: part.tier, from: Math.min(hole, part.hole), to: Math.max(hole, part.hole) };
-        if (!fits(level, [...placed, part], link)) add(link);
+        const to = link(part.tier, hole, part.hole);
+        if (!fits(level, [...placed, part], to)) add(to);
       }
     });
   };

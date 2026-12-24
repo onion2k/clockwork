@@ -2,8 +2,10 @@
 import { describe, expect, it } from 'vitest';
 import { ARRIVE, arrivals, passing, settling } from '../src/arrival';
 import { readLevel } from '../src/level';
+import { Game } from '../src/game';
 import { LEVELS } from '../src/levels';
-import { chain, newGame, on } from './helpers';
+import { Progress, memoryStore } from '../src/progress';
+import { chain, on } from './helpers';
 
 const row = readLevel({
   id: 'row',
@@ -14,7 +16,7 @@ const row = readLevel({
     [2, 0],
     [6, 0],
   ],
-  dials: [{ hole: 1, want: { n: 1, d: 1 } }],
+  dials: [{ hole: 1, want: { n: 1, d: 1 }, tier: 0, size: 1 }],
   middle: [3, 1],
   tray: { kind: 'budget', par: 4, cap: 8 },
   chains: 1,
@@ -22,7 +24,7 @@ const row = readLevel({
 
 describe('when the light comes to a hole', () => {
   it('is by how far it has come along the train, and not by how near the spring it is', () => {
-    const at = arrivals(row, [on(2, 0, 1), on(1, 0, 1)]);
+    const at = arrivals(row, [on(2, 0, 1)]);
     expect(at[0]).toBe(0);
     expect(at[2]).toBeCloseTo(ARRIVE / 2, 9);
     expect(at[1]).toBeCloseTo(ARRIVE, 9);
@@ -30,18 +32,18 @@ describe('when the light comes to a hole', () => {
 
   it('goes by how far apart the holes are, wherever on the plate they stand', () => {
     const up = readLevel({ ...row, holes: row.holes.map(([x, y]) => [x + 5, y + 3]), middle: [8, 4] });
-    const placed = [on(2, 0, 1), on(1, 0, 1)];
+    const placed = [on(2, 0, 1)];
     expect(arrivals(up, placed)).toEqual(arrivals(row, placed));
   });
 
   it('is never where nothing turns', () => {
-    const at = arrivals(row, [on(2, 0, 1), on(1, 0, 1), on(3, 1, 1)]);
+    const at = arrivals(row, [on(2, 0, 1), on(3, 1, 1)]);
     expect(at[3]).toBe(Infinity);
   });
 
   it('goes along a chain, and up an axle in no time', () => {
     // from the spring to the next, up its axle, and along the chain to the last, which is twice as far again
-    const placed = [on(2, 0, 1), on(2, 1, 1), on(3, 1, 1), on(1, 0, 1), chain(2, 3, 1)];
+    const placed = [on(2, 0, 1), on(2, 1, 1), on(3, 1, 1), chain(2, 3, 1)];
     const at = arrivals(row, placed);
     expect(at[2]).toBeCloseTo(ARRIVE / 2, 9);
     expect(at[3]).toBeCloseTo((ARRIVE * 6) / 4, 9);
@@ -49,7 +51,7 @@ describe('when the light comes to a hole', () => {
 
   it('comes to the last dial of every level in the same time, and to every hole of its answer', () => {
     for (const { id } of LEVELS) {
-      const { game } = newGame();
+      const game = new Game(new Progress(memoryStore()));
       game.open(id);
       const [answer] = game.answers[id]!;
       const at = arrivals(game.level, answer);

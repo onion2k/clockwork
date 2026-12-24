@@ -4,12 +4,14 @@ import { steps, type Step } from '../src/hint';
 import { readLevel, type Level, type Size } from '../src/level';
 import { LEVELS } from '../src/levels';
 import { answers as solve } from '../src/solve';
-import { chainsOf, fits, isChain, same, solved, wheelsOf, without, type Piece, type Tier } from '../src/train';
+import { chainsOf, fits, isChain, same, solved, speeds, wheelsOf, without, type Piece, type Tier } from '../src/train';
 import { checkInvariants } from '../src/invariants';
-import { chain, newGame, on } from './helpers';
+import { chain, newGame, on, small } from './helpers';
+import { contentOf, level, PLATES } from './plates';
 
-const level = (id: string) => LEVELS.find((l) => l.id === id)!;
-const ANSWERS = new Map(LEVELS.map((l) => [l.id, solve(l)]));
+/** The levels there are, and the tests' own plates. */
+const EVERY: readonly Level[] = [...LEVELS, ...PLATES];
+const ANSWERS = new Map(EVERY.map((l) => [l.id, solve(l)]));
 
 function room(l: Level, placed: readonly Piece[], part: Piece): boolean {
   const { tray } = l;
@@ -52,7 +54,7 @@ function plates(l: Level): Piece[][] {
 
 describe('steps', () => {
   it('leads from every plate of one or two wheels, chained or not, to solved, every step allowed', () => {
-    for (const l of LEVELS) {
+    for (const l of EVERY) {
       const found = ANSWERS.get(l.id)!;
       for (const start of plates(l)) {
         let placed = start;
@@ -63,7 +65,7 @@ describe('steps', () => {
   });
 
   it('does so too when asked again after each step, in no more steps than the plate and the longest answer', () => {
-    for (const l of LEVELS) {
+    for (const l of EVERY) {
       const found = ANSWERS.get(l.id)!;
       const longest = Math.max(...found.map((a) => a.length));
       for (const start of plates(l)) {
@@ -96,16 +98,24 @@ describe('steps', () => {
     expect(steps(l, [], ANSWERS.get(l.id)!)).toEqual([
       { do: 'add', part: on(2, 0, 2) },
       { do: 'add', part: on(2, 1, 1) },
-      { do: 'add', part: on(1, 1, 3) },
     ]);
+    // whichever the answer has first
+    expect(steps(l, [], [[on(2, 1, 1), on(2, 0, 2)]])[0]).toEqual({ do: 'add', part: on(2, 0, 2) });
+  });
+
+  it('adds what turns before what would lock the train as it is', () => {
+    const l = level('locked');
+    const placed = [on(2, 0, 2)];
+    expect(speeds(l, [...placed, on(1, 0, 3)])).toBe('locked');
+    expect(steps(l, placed, [[on(1, 0, 3), on(2, 1, 2)]])[0]).toEqual({ do: 'add', part: on(2, 1, 2) });
   });
 
   it('lifts what is in the way, leaves a harmless spare alone, and never a part of the answer', () => {
-    const l = level('your-own-way');
-    // a wheel that is only spare, put on first, and then a wrong one where the answer's first goes
-    const placed = [on(4, 1, 1), on(1, 0, 1)];
-    const way = steps(l, placed, ANSWERS.get(l.id)!);
-    expect(way.filter((s) => s.do === 'lift')).toEqual([{ do: 'lift', part: on(1, 0, 1) }]);
+    const l = small(-1, 1, [[-2, 0], [3, -2]]); // prettier-ignore
+    // a wheel that is only spare, put on first, and then one that the answer's would run into
+    const placed = [on(3, 0, 1), on(4, 0, 2)];
+    const way = steps(l, placed, [[on(1, 0, 1)]]);
+    expect(way.filter((s) => s.do === 'lift')).toEqual([{ do: 'lift', part: on(4, 0, 2) }]);
     let now: Piece[] = placed;
     for (const step of way) now = apply(l, now, step);
     expect(solved(l, now)).toBe(true);
@@ -126,8 +136,9 @@ describe('steps', () => {
         [2, 0],
         [0, 4],
         [2, 4],
+        [2, -2],
       ],
-      dials: [{ hole: 1, want: { n: -1, d: 1 } }],
+      dials: [{ hole: 4, want: { n: 1, d: 1 }, tier: 0, size: 1 }],
       middle: [1, 2],
       tray: { kind: 'parts', sizes: [1, 2] },
     });
@@ -145,8 +156,9 @@ describe('steps', () => {
         [0, 0],
         [2, 0],
         [0, 4],
+        [2, -2],
       ],
-      dials: [{ hole: 1, want: { n: -1, d: 1 } }],
+      dials: [{ hole: 3, want: { n: 1, d: 1 }, tier: 0, size: 1 }],
       middle: [1, 2],
       tray: { kind: 'budget', par: 1, cap: 1 },
     });
@@ -157,35 +169,23 @@ describe('steps', () => {
   });
 
   it('lifts what clashes before what only takes up the cap, and leaves that spare where it is', () => {
-    const l = readLevel({
-      id: 'capped',
-      name: 'Capped',
-      holes: [
-        [0, 0],
-        [2, 0],
-        [0, 4],
-        [4, 0],
-      ],
-      dials: [{ hole: 1, want: { n: -1, d: 1 } }],
-      middle: [2, 2],
-      tray: { kind: 'budget', par: 2, cap: 2 },
-    });
+    const l: Level = { ...small(-1, 1, [[-2, 0], [3, -2]]), tray: { kind: 'budget', par: 2, cap: 2 } }; // prettier-ignore
     // the first wheel harms nothing, and the second is where the answer's would hit it
-    expect(steps(l, [on(2, 0, 1), on(3, 0, 2)], [[on(1, 0, 1)]])).toEqual([
-      { do: 'lift', part: on(3, 0, 2) },
+    expect(steps(l, [on(3, 0, 1), on(4, 0, 2)], [[on(1, 0, 1)]])).toEqual([
+      { do: 'lift', part: on(4, 0, 2) },
       { do: 'add', part: on(1, 0, 1) },
     ]);
   });
 
   it('does not take a shorter answer that shares less', () => {
     const l = level('your-own-way');
-    const long = [on(1, 0, 3), on(2, 0, 1), on(3, 0, 1)];
-    expect(steps(l, [on(1, 0, 3)], [long, [on(4, 0, 1)]])[0]).toEqual({ do: 'add', part: on(2, 0, 1) });
+    const long = [on(2, 0, 1), on(2, 1, 1), on(3, 0, 1)];
+    expect(steps(l, [on(2, 0, 1)], [long, [on(4, 0, 1)]])[0]).toEqual({ do: 'add', part: on(2, 1, 1) });
   });
 
   it('takes the answer with the most on the plate, then the fewest left to add, then the first', () => {
     const l = level('your-own-way');
-    const [a, b] = [on(1, 0, 3), on(2, 0, 1)];
+    const [a, b] = [on(4, 1, 1), on(2, 0, 1)];
     const c = on(3, 0, 1),
       d = on(3, 1, 1);
     const long = [on(2, 1, 1), a, b, d],
@@ -205,16 +205,39 @@ describe('steps with a chain', () => {
   const way = (placed: Piece[]) => steps(l, placed, found);
 
   it('puts it on when both its wheels are there', () => {
-    expect(way([]).map((s) => isChain(s.part))).toEqual([false, false, false, true]);
-    expect(way([on(1, 1, 2), on(3, 0, 2), on(3, 1, 1)])).toEqual([{ do: 'add', part: chain(1, 3, 1) }]);
+    expect(way([]).map((s) => isChain(s.part))).toEqual([false, false, true]);
+    expect(way([on(3, 0, 2), on(3, 1, 1)])).toEqual([{ do: 'add', part: chain(1, 3, 1) }]);
   });
 
   it('does not put it round a wheel of the wrong size, which would only come off again with it', () => {
-    const placed = [on(1, 1, 1), on(3, 1, 2)];
+    const placed = [on(3, 1, 2)];
     expect(fits(l, placed, chain(1, 3, 1))).toBe(null);
     const all = way(placed);
     expect(all.filter((s) => isChain(s.part))).toEqual([{ do: 'add', part: chain(1, 3, 1) }]);
     expect(isChain(all.at(-1)!.part)).toBe(true);
+  });
+
+  it('is not kept waiting by a wrong wheel on the other tier of a hole it goes to', () => {
+    const one = readLevel({
+      id: 'over',
+      name: 'Over',
+      holes: [
+        [0, 0],
+        [0, 6],
+        [3, 6],
+      ],
+      dials: [{ hole: 2, want: { n: -2, d: 1 }, tier: 1, size: 1 }],
+      middle: [1.5, 3],
+      tray: { kind: 'parts', sizes: [1, 1, 2] },
+      chains: 1,
+    });
+    const answer = [on(1, 0, 1), on(1, 1, 2), chain(0, 1)];
+    expect(solved(one, answer)).toBe(true);
+    expect(steps(one, [on(1, 0, 1), on(1, 1, 1)], [answer])).toEqual([
+      { do: 'add', part: chain(0, 1) },
+      { do: 'lift', part: on(1, 1, 1) },
+      { do: 'add', part: on(1, 1, 2) },
+    ]);
   });
 
   it('takes it off alone where it is round the wrong two, and leaves them where they are', () => {
@@ -226,14 +249,14 @@ describe('steps with a chain', () => {
         [0, 4],
         [4, 4],
       ],
-      dials: [{ hole: 1, want: { n: 1, d: 1 } }],
+      dials: [{ hole: 1, want: { n: 1, d: 1 }, tier: 0, size: 1 }],
       middle: [2, 2],
       tray: { kind: 'parts', sizes: [1, 1] },
       chains: 1,
     });
-    const answer = [on(1, 0, 1), chain(0, 1)];
+    const answer = [chain(0, 1)];
     for (const wrong of [chain(0, 2), chain(1, 2)])
-      expect(steps(one, [on(1, 0, 1), on(2, 0, 1), wrong], [answer])).toEqual([
+      expect(steps(one, [on(2, 0, 1), wrong], [answer])).toEqual([
         { do: 'lift', part: wrong },
         { do: 'add', part: chain(0, 1) },
       ]);
@@ -248,8 +271,9 @@ describe('steps with a chain', () => {
         [0, 6],
         [2, 0],
         [4, 6],
+        [4, 0],
       ],
-      dials: [{ hole: 2, want: { n: -1, d: 1 } }],
+      dials: [{ hole: 4, want: { n: 1, d: 1 }, tier: 0, size: 1 }],
       middle: [2, 3],
       tray: { kind: 'parts', sizes: [1, 1, 1] },
       chains: 1,
@@ -263,19 +287,23 @@ describe('steps with a chain', () => {
 });
 
 describe('what a hint lifts, of several that are spare', () => {
-  /** A chain up the left from the spring to a dial's wheel, with a hole its run passes and one out of the way. */
-  const made = (sizes: Size[]) =>
+  /**
+   * A chain up the left from the spring to a hole whose upper wheel turns the dial, with a hole its run passes, one
+   * out of the way, and one that is hard by the hole at the top.
+   */
+  const made = (sizes: Size[], d: number) =>
     readLevel({
       id: 'left',
       name: 'Left',
       holes: [
         [0, 0],
         [0, 7],
-        [1, 3],
-        [5, 1],
-        [3, 5],
+        [2, 3],
+        [4, 1],
+        [2, 6],
+        [0, 4],
       ],
-      dials: [{ hole: 1, want: { n: 1, d: 1 } }],
+      dials: [{ hole: 5, want: { n: -1, d }, tier: 1, size: 2 }],
       middle: [2, 4],
       tray: { kind: 'parts', sizes },
       chains: 1,
@@ -288,51 +316,42 @@ describe('what a hint lifts, of several that are spare', () => {
   };
 
   it('is the wheel in the way of the chain, and not one put on before it that is in the way of nothing', () => {
-    const l = made([1, 1, 1]);
-    const placed = plate(l, on(3, 0, 1), on(1, 0, 1), on(2, 0, 1));
+    const l = made([1, 1, 1, 1], 2);
+    const placed = plate(l, on(3, 0, 1), on(1, 0, 1), on(1, 1, 1), on(2, 0, 1));
     expect(fits(l, placed, chain(0, 1))).toBe('in the way');
-    expect(steps(l, placed, [[on(1, 0, 1), chain(0, 1)]])).toEqual([
+    expect(steps(l, placed, [[on(1, 0, 1), on(1, 1, 1), chain(0, 1)]])).toEqual([
       { do: 'lift', part: on(2, 0, 1) },
       { do: 'add', part: chain(0, 1) },
     ]);
   });
 
   it('is the one in the way of the chain’s own wheel, while the chain itself still waits for that', () => {
-    const l = made([1, 1, 3]);
-    // the 3 is over so much of the plate that nothing goes in the dial's hole
-    const placed = plate(l, on(3, 0, 1), on(4, 0, 3));
-    expect(fits(l, placed.slice(0, 1), on(1, 0, 1))).toBe(null);
+    const l = made([1, 1, 1], 2);
+    const placed = plate(l, on(3, 0, 1), on(1, 1, 1), on(4, 0, 1));
+    expect(fits(l, placed.slice(0, 2), on(1, 0, 1))).toBe(null);
     expect(fits(l, placed, on(1, 0, 1))).not.toBe(null);
-    expect(steps(l, placed, [[on(1, 0, 1), chain(0, 1)]])).toEqual([
-      { do: 'lift', part: on(4, 0, 3) },
+    expect(steps(l, placed, [[on(1, 0, 1), on(1, 1, 1), chain(0, 1)]])).toEqual([
+      { do: 'lift', part: on(4, 0, 1) },
       { do: 'add', part: on(1, 0, 1) },
       { do: 'add', part: chain(0, 1) },
     ]);
   });
 
   it('is the one that has the size the tray is short of, while the chain waits', () => {
-    const l = made([1, 2]);
-    const placed = plate(l, on(3, 0, 1), on(4, 1, 2));
+    const l = made([1, 1, 2], 4);
+    const placed = plate(l, on(3, 0, 1), on(1, 1, 1), on(3, 1, 2));
     expect(fits(l, placed, on(1, 0, 2))).toBe(null);
-    expect(steps(l, placed, [[on(1, 0, 2), chain(0, 1)]]).slice(0, 2)).toEqual([
-      { do: 'lift', part: on(4, 1, 2) },
+    expect(steps(l, placed, [[on(1, 0, 2), on(1, 1, 1), chain(0, 1)]]).slice(0, 2)).toEqual([
+      { do: 'lift', part: on(3, 1, 2) },
       { do: 'add', part: on(1, 0, 2) },
-    ]);
-  });
-
-  it('is nothing where all that is spare is on the other tier of a hole the chain goes to', () => {
-    const l = made([1, 1]);
-    expect(steps(l, plate(l, on(1, 0, 1), on(1, 1, 1)), [[on(1, 0, 1), chain(0, 1)]])).toEqual([
-      { do: 'add', part: chain(0, 1) },
     ]);
   });
 });
 
 describe('doing only what the hints say', () => {
   it('solves every level from an empty plate, each wheel dropped by hand on its hole', () => {
-    for (const l of LEVELS) {
-      const { game } = newGame();
-      game.open(l.id);
+    for (const l of EVERY) {
+      const { game } = newGame(null, contentOf([l]));
       for (let n = 0; !game.solved; n++) {
         expect(n, `${l.id}: still not solved`).toBeLessThan(12);
         const step = game.hint()!;

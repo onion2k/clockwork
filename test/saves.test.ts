@@ -51,10 +51,23 @@ const KEPT: Record<string, Save> = {
   },
 };
 
+/**
+ * What is saved again of the level a save opens on, where that is not what was in it: a dial has a wheel of its own
+ * now, and one that was put on it goes. The chain that was round it is round the dial's.
+ */
+const AGAIN: Record<string, Save['plates']> = {
+  '02-chain.json': {
+    upstairs: [
+      [3, 1, 1],
+      ['chain', 1, 1, 3],
+    ],
+  },
+};
+
 /** The plate each save opens on. */
 const PLATES: Record<string, Piece[]> = {
   '01-first.json': [on(2, 0, 2)],
-  '02-chain.json': [on(1, 1, 2), on(3, 1, 1), chain(1, 3, 1)],
+  '02-chain.json': [on(3, 1, 1), chain(1, 3, 1)],
 };
 
 const load = (json: string) => new Progress(memoryStore(json)).save;
@@ -79,10 +92,11 @@ describe('saves from every shape the game has written', () => {
         expect(checkInvariants(game)).toEqual([]);
       });
 
-      it('comes back as it went, the level the game does not know left alone', () => {
+      it('comes back as it went on, the level the game does not know left alone', () => {
         const { game, store } = newGame(read(file));
         game.persist();
-        expect(load(store.json!)).toEqual(KEPT[file]);
+        const plates = { ...KEPT[file].plates, ...AGAIN[file] };
+        expect(load(store.json!)).toEqual({ ...KEPT[file], plates });
         game.open('first-turn');
         game.open('the-lost-level');
         expect(game.level.id).toBe('first-turn');
@@ -97,7 +111,10 @@ describe('saves from every shape the game has written', () => {
     expect(load('7')).toEqual(FRESH);
     expect(load('{"at": 3, "solved": [1], "plates": "x", "muted": "true", "volume": 7}')).toEqual(FRESH);
     expect(load('{"at": "locked", "muted": true}')).toEqual({ ...FRESH, at: 'locked', muted: true });
-    expect(load('{"solved": {"a": 2, "b": 0, "c": -1, "d": 1.5, "e": "3", "f": null}}').solved).toEqual({ a: 2 });
+    expect(load('{"solved": {"a": 2, "b": 0, "c": -1, "d": 1.5, "e": "3", "f": null}}').solved).toEqual({
+      a: 2,
+      b: 0,
+    });
     expect(load('{"solved": null, "plates": null}')).toEqual(FRESH);
     const plates = load(
       JSON.stringify({
@@ -179,6 +196,15 @@ describe('saves from every shape the game has written', () => {
     const { game } = newGame(JSON.stringify({ at: 'turn-back', solved: { 'turn-back': 1 } }));
     expect(game.progress.save.solved['turn-back']).toBe(2);
     expect(checkInvariants(game)).toEqual([]);
+  });
+
+  it('keeps a level solved with a chain alone, which spends no wheel, solved', () => {
+    const { game, store } = newGame(JSON.stringify({ at: 'a-long-reach' }));
+    expect(game.place(chain(0, 1))).toBe(null);
+    expect(game.solved).toBe(true);
+    const again = newGame(store.json).game;
+    expect(again.progress.save.solved).toEqual({ 'a-long-reach': 0 });
+    expect(again.marks().find((m) => m.id === 'a-long-reach')).toMatchObject({ solved: true });
   });
 
   it('saves a mute when it is made, and a reload keeps it', () => {

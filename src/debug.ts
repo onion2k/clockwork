@@ -47,7 +47,8 @@ export interface GameState {
   readings: Reading[];
   spring: number;
   wheels: (Part & { angle: number })[];
-  dials: { hole: number; hand: number; frame: number }[];
+  /** Each dial, and the wheel under it, which is the level's and is not among those placed. */
+  dials: (Part & { angle: number; hand: number; frame: number })[];
   /** The step a hint is showing, or null. */
   shown: Step | null;
 }
@@ -222,7 +223,10 @@ export function createApi(host: DebugHost): GameApi {
         readings: game.level.dials.map((_, i) => game.reading(i)),
         spring: motion.spring,
         wheels: placed.map((p) => ({ ...wheel(p), angle: motion.angle(p.hole, p.tier) })),
-        dials: motion.dials.map(({ hole, hand, frame }) => ({ hole, hand, frame })),
+        dials: game.level.dials.map((d, i) => {
+          const { hand, frame } = motion.dials[i];
+          return { ...wheel(d), angle: motion.angle(d.hole, d.tier), hand, frame };
+        }),
         shown: game.shown && { do: game.shown.do, part: copy(game.shown.part) },
       };
     },

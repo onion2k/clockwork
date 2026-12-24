@@ -1,5 +1,5 @@
 /** The solver: every train that solves a level, held to a brute force that tries every placing there is. */
-import { beforeAll, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { fraction, readLevel, sameFraction, type Level, type Point, type Size } from '../src/level';
 import { answers } from '../src/solve';
 import {
@@ -14,13 +14,7 @@ import {
   type Part,
   type Tier,
 } from '../src/train';
-
-// Loaded as a test asks and not at the top, so that a level the reader refuses fails a test and not the whole file.
-let levels: readonly Level[];
-beforeAll(async () => {
-  ({ LEVELS: levels } = await import('../src/levels'));
-});
-const named = (id: string): Level => levels.find((l) => l.id === id)!;
+import { level as named } from './plates';
 
 /** An answer as one line, whatever order its parts are in. */
 const line = (pieces: readonly Piece[]) =>
@@ -102,7 +96,7 @@ const square: Level = {
     [2, 0],
     [0, 2],
   ] as Point[],
-  dials: [{ hole: 1, want: fraction(1, 1) }],
+  dials: [{ hole: 1, want: fraction(1, 1), tier: 0, size: 1 }],
   middle: [1, 1],
   tray: { kind: 'budget', par: 3, cap: 5 },
   chains: 0,
@@ -110,7 +104,7 @@ const square: Level = {
 };
 
 describe('the answers', () => {
-  it.each(['four-holes', 'locked', 'two-on-one'])('are those a brute force finds, on %s', (id) => {
+  it.each(['four-holes', 'locked', 'two-on-one', 'turn-back'])('are those a brute force finds, on %s', (id) => {
     const level = named(id);
     const found = answers(level).map(line).sort();
     expect(found).toEqual(brute(level, 6));
@@ -129,20 +123,20 @@ describe('the answers', () => {
   });
 
   it('never hold a part that is not needed', () => {
-    for (const level of [square, named('your-own-way'), named('fast-and-slow')])
+    for (const level of [square, named('your-own-way'), named('twice-the-speed')])
       for (const answer of answers(level, 6)) expect(needed(level, answer), line(answer)).toBe(true);
   });
 
   it('never overdraw the tray', () => {
-    for (const level of [named('fast-and-slow'), named('nothing-obvious'), named('turn-back')])
+    for (const level of [named('twice-the-speed'), named('nothing-obvious'), named('turn-back')])
       for (const answer of answers(level)) expect(held(level, answer), line(answer)).toBe(true);
   });
 
   it('have no more parts than the most asked for, and never more than the cap', () => {
-    expect(answers(square, 1)).toEqual([]);
+    expect(answers(square, 0)).toEqual([]);
     expect(answers(named('your-own-way'), 3).every((a) => a.length <= 3)).toBe(true);
     expect(answers(named('your-own-way'), 3).length).toBeGreaterThan(0);
-    const tight: Level = { ...square, tray: { kind: 'budget', par: 1, cap: 1 } };
+    const tight: Level = { ...named('your-own-way'), tray: { kind: 'budget', par: 1, cap: 1 } };
     expect(answers(tight)).toEqual([]);
     expect(answers(tight, 5)).toEqual([]);
   });
@@ -164,31 +158,42 @@ describe('the answers', () => {
   });
 
   it('come once each where they can be put on in more orders than one', () => {
-    // two dials on two sides of the spring: either wheel may go on first
+    // two dials on two sides of the spring, with a hole to each: either wheel may go on first
     const fork: Level = {
       ...square,
       holes: [
         [0, 0],
+        [4, 0],
+        [0, 4],
         [2, 0],
         [0, 2],
       ],
-      dials: [1, 2].map((hole) => ({ hole, want: fraction(-1, 1) })),
+      dials: [1, 2].map((hole) => ({ hole, want: fraction(1, 1), tier: 0, size: 1 })),
     };
-    expect(answers(fork, 2).map(line)).toEqual(['1.0.1 2.0.1']);
+    expect(answers(fork, 2).map(line)).toEqual(['3.0.1 4.0.1']);
   });
 
   it('of one length are in the order of their parts, not the order they were come upon', () => {
+    // the first wheel of the first is not one the spring turns by itself, and so it is come upon after the second
     const level: Level = {
-      ...named('two-hands'),
-      dials: [{ hole: 2, want: fraction(-1, 1) }],
-      tray: { kind: 'budget', par: 4, cap: 4 },
+      ...square,
+      holes: [
+        [0, 0],
+        [4, 0],
+        [0, 2],
+        [2, 2],
+        [2, 0],
+        [4, 2],
+      ],
+      dials: [{ hole: 5, want: fraction(-1, 1), tier: 0, size: 1 }],
+      middle: [2, 1],
     };
-    expect(answers(level).map(line)).toEqual(['1.0.1 1.1.2 2.1.2 4.0.1', '1.0.3 2.1.1 3.0.2 3.1.2']);
+    expect(answers(level).map(line)).toEqual(['1.0.1 4.0.1', '2.0.1 3.0.1', '3.0.1 4.0.1']);
   });
 
   it('keep to the most asked for on a tray of parts too', () => {
-    expect(answers(named('four-holes'), 2)).toEqual([]);
-    expect(answers(named('four-holes'), 3)).toHaveLength(1);
+    expect(answers(named('four-holes'), 1)).toEqual([]);
+    expect(answers(named('four-holes'), 2)).toHaveLength(1);
   });
 
   it('offer no part that would be off the plate', () => {
@@ -201,15 +206,16 @@ describe('the answers', () => {
 
 type Wheel = [hole: number, tier: Tier, size: Size];
 type Link = [tier: Tier, from: number, to: number];
+type Want = [n: number, d: number, tier: Tier, size: Size];
 
 /**
- * The eight chain levels of plans/chains.md, 15 to 22, with the one answer each that a separate, rough solver found.
+ * Plates with a chain, and the one answer each that a separate, rough solver found.
  * The holes are the spring's, then a dial's for each wanted speed, then the rest.
  */
 function chainLevel(
   name: string,
   holes: Point[],
-  wants: [n: number, d: number][],
+  wants: Want[],
   middle: Point,
   sizes: Size[],
   wheels: Wheel[],
@@ -219,7 +225,7 @@ function chainLevel(
     id: name,
     name,
     holes,
-    dials: wants.map(([n, d], i) => ({ hole: i + 1, want: { n, d } })),
+    dials: wants.map(([n, d, tier, size], i) => ({ hole: i + 1, want: { n, d }, tier, size })),
     middle,
     tray: { kind: 'parts', sizes },
     chains: 1,
@@ -228,170 +234,15 @@ function chainLevel(
   return { name, level, answer };
 }
 
+// prettier-ignore
 const CHAINED = [
-  chainLevel(
-    'A long reach',
-    [
-      [0, 0],
-      [0, 5],
-    ],
-    [[1, 1]],
-    [0, 2.5],
-    [1],
-    [[1, 0, 1]],
-    [0, 0, 1],
-  ),
-  chainLevel(
-    'Out of reach',
-    [
-      [2, 1],
-      [5, 6],
-      [2, 3],
-      [5, 3],
-    ],
-    [[-2, 1]],
-    [3.5, 3.5],
-    [1, 1, 2],
-    [
-      [1, 1, 1],
-      [3, 0, 1],
-      [3, 1, 2],
-    ],
-    [0, 0, 3],
-  ),
-  chainLevel(
-    'Upstairs',
-    [
-      [1, 2],
-      [1, 8],
-      [1, 5],
-      [4, 2],
-    ],
-    [[-1, 4]],
-    [2.5, 5],
-    [1, 2, 2],
-    [
-      [1, 1, 2],
-      [3, 0, 2],
-      [3, 1, 1],
-    ],
-    [1, 1, 3],
-  ),
-  chainLevel(
-    'Two ways at once',
-    [
-      [0, 7],
-      [0, 4],
-      [3, 4],
-      [3, 7],
-      [0, 1],
-    ],
-    [
-      [-1, 1],
-      [1, 1],
-    ],
-    [1.5, 4],
-    [1, 1, 2, 2],
-    [
-      [1, 1, 1],
-      [2, 0, 1],
-      [3, 0, 2],
-      [3, 1, 2],
-    ],
-    [1, 1, 3],
-  ),
-  chainLevel(
-    'Round the dial',
-    [
-      [4, 4],
-      [1, 1],
-      [1, 4],
-      [4, 1],
-      [1, 7],
-    ],
-    [
-      [1, 2],
-      [-1, 2],
-    ],
-    [2.5, 4],
-    [1, 1, 2, 2],
-    [
-      [1, 1, 2],
-      [2, 0, 2],
-      [4, 0, 1],
-      [4, 1, 1],
-    ],
-    [1, 1, 4],
-  ),
-  chainLevel(
-    'Down and back',
-    [
-      [1, 7],
-      [2, 2],
-      [5, 2],
-      [5, 7],
-      [7, 7],
-      [3, 8],
-    ],
-    [
-      [-1, 2],
-      [1, 1],
-    ],
-    [4, 5],
-    [1, 2, 2, 2, 3, 3],
-    [
-      [1, 0, 2],
-      [1, 1, 2],
-      [2, 0, 1],
-      [3, 0, 3],
-      [3, 1, 3],
-    ],
-    [1, 1, 3],
-  ),
-  chainLevel(
-    'Three for one',
-    [
-      [7, 2],
-      [3, 7],
-      [1, 1],
-      [6, 7],
-      [5, 2],
-      [3, 2],
-    ],
-    [[2, 1]],
-    [4, 4],
-    [1, 1, 2, 2, 3, 3],
-    [
-      [1, 0, 1],
-      [3, 0, 2],
-      [3, 1, 1],
-      [5, 0, 3],
-      [5, 1, 3],
-    ],
-    [1, 3, 5],
-  ),
-  chainLevel(
-    'Three times',
-    [
-      [0, 4],
-      [4, 0],
-      [1, 0],
-      [0, 2],
-      [4, 4],
-      [6, 4],
-    ],
-    [[3, 1]],
-    [3, 2],
-    [1, 1, 2, 2, 3],
-    [
-      [1, 0, 1],
-      [2, 0, 2],
-      [2, 1, 2],
-      [4, 0, 1],
-      [4, 1, 3],
-    ],
-    [0, 0, 4],
-  ),
+  chainLevel('a chain straight to the dial', [[0, 0], [0, 5]], [[1, 1, 0, 1]], [0, 2.5], [1], [], [0, 0, 1]),
+  chainLevel('from the spring', [[2, 1], [5, 6], [2, 3], [5, 3]], [[-2, 1, 1, 1]], [3.5, 3.5], [1, 2], [[3, 0, 1], [3, 1, 2]], [0, 0, 3]),
+  chainLevel('to the dial', [[1, 2], [1, 8], [1, 5], [4, 2]], [[-1, 4, 1, 2]], [2.5, 5], [1, 2], [[3, 0, 2], [3, 1, 1]], [1, 1, 3]),
+  chainLevel('two dials', [[0, 7], [0, 4], [3, 4], [3, 7], [0, 1]], [[-1, 1, 1, 1], [1, 1, 0, 1]], [1.5, 4], [2, 2], [[3, 0, 2], [3, 1, 2]], [1, 1, 3]),
+  chainLevel('round a dial', [[4, 4], [1, 1], [1, 4], [4, 1], [1, 7]], [[1, 2, 1, 2], [-1, 2, 0, 2]], [2.5, 4], [1, 1], [[4, 0, 1], [4, 1, 1]], [1, 1, 4]),
+  chainLevel('between two stacks', [[7, 2], [3, 7], [1, 1], [6, 7], [5, 2], [3, 2]], [[2, 1, 0, 1]], [4, 4], [1, 2, 2, 3, 3], [[3, 0, 2], [3, 1, 1], [5, 0, 3], [5, 1, 3]], [1, 3, 5]),
+  chainLevel('three times', [[0, 4], [4, 0], [1, 0], [0, 2], [4, 4], [6, 4]], [[3, 1, 0, 1]], [3, 2], [1, 2, 2, 3], [[2, 0, 2], [2, 1, 2], [4, 0, 1], [4, 1, 3]], [0, 0, 4]),
 ];
 
 /** Each piece of an answer goes on in the order it is listed in. */
@@ -413,7 +264,7 @@ describe('the answers with a chain', () => {
     expect(answers({ ...level, chains: 0 })).toEqual([]);
   });
 
-  it.each(CHAINED.slice(0, 3))('are those a brute force finds, on $name', ({ level }) => {
+  it.each(CHAINED.slice(0, 4))('are those a brute force finds, on $name', ({ level }) => {
     expect(answers(level).map(line).sort()).toEqual(brute(level, 6));
   });
 
@@ -422,11 +273,12 @@ describe('the answers with a chain', () => {
       ...square,
       holes: [
         [0, 0],
-        [0, -2],
-        [2, 0],
-        [0, 3],
+        [-2, -2],
+        [-2, 0],
+        [-2, 2],
+        [0, 2],
       ],
-      dials: [{ hole: 1, want: fraction(-1, 1) }],
+      dials: [{ hole: 1, want: fraction(1, 1), tier: 1, size: 1 }],
       middle: [0, 0],
       tray: { kind: 'budget', par: 3, cap: 4 },
       chains: 1,
@@ -454,10 +306,10 @@ describe('the answers with a chain', () => {
 
   it('count wheels only against the most asked for, and against the cap', () => {
     const [{ level }, reach] = CHAINED;
-    expect(answers(level, 1)).toHaveLength(1);
-    expect(answers({ ...level, tray: { kind: 'budget', par: 1, cap: 1 } })).toHaveLength(1);
-    expect(answers(reach.level, 2)).toEqual([]);
-    expect(answers(reach.level, 3)).toHaveLength(1);
+    expect(answers(level, 0)).toHaveLength(1);
+    expect(answers({ ...reach.level, tray: { kind: 'budget', par: 2, cap: 2 } })).toHaveLength(1);
+    expect(answers(reach.level, 1)).toEqual([]);
+    expect(answers(reach.level, 2)).toHaveLength(1);
   });
 
   it('hold no chain where the level has none', () => {

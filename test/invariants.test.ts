@@ -5,7 +5,7 @@ import { UNDO_LIMIT } from '../src/game';
 import { readLevel } from '../src/level';
 import { TEETH } from '../src/phase';
 import type { Part } from '../src/train';
-import { chain, newGame, on, play } from './helpers';
+import { chain, newGame, on, play, small } from './helpers';
 
 /** A game with a train turning on the fourth level, to be broken. */
 function turning() {
@@ -35,9 +35,10 @@ describe('what must always hold', () => {
   });
 
   it('holds with the plate at its cap and the undo list at its limit', () => {
-    const { game } = newGame();
-    game.open('two-hands');
-    for (const hole of [1, 2, 3, 4]) for (const tier of [0, 1] as const) game.place(on(hole, tier, 1));
+    // four holes about the spring, and two wheels in each
+    const l = small(-1, 1, [[-2, 0], [0, -2], [0, 2]]); // prettier-ignore
+    const { game } = newGame(null, { levels: [l], answers: {} });
+    for (const hole of [1, 3, 4, 5]) for (const tier of [0, 1] as const) game.place(on(hole, tier, 1));
     expect(game.spent).toBe(8);
     for (let i = 0; i < UNDO_LIMIT; i++) {
       game.lift(4, 1);
@@ -54,8 +55,9 @@ describe('what must always hold', () => {
       holes: [
         [0, 0],
         [0, 5],
+        [3, 0],
       ],
-      dials: [{ hole: 1, want: { n: -1, d: 4 } }],
+      dials: [{ hole: 2, want: { n: -1, d: 4 }, tier: 0, size: 1 }],
       middle: [0, 2.5],
       tray: { kind: 'parts', sizes: [1] },
     });
@@ -220,7 +222,7 @@ describe('what must hold of a chain', () => {
   const chained = () => {
     const { game } = newGame();
     game.open('upstairs');
-    for (const p of [on(1, 1, 2), on(3, 0, 2), on(3, 1, 1), chain(1, 3, 1)]) expect(game.place(p)).toBe(null);
+    for (const p of [on(3, 0, 2), on(3, 1, 1), chain(1, 3, 1)]) expect(game.place(p)).toBe(null);
     play(game);
     expect(checkInvariants(game)).toEqual([]);
     return game;
@@ -230,7 +232,7 @@ describe('what must hold of a chain', () => {
     const game = chained();
     game.takeChain();
     expect(checkInvariants(game)).toEqual([]);
-    game.takeOff(1, 1);
+    game.takeOff(3, 1);
     expect(checkInvariants(game)).toEqual([]);
     game.drop(null);
     game.take('chain');
@@ -239,7 +241,7 @@ describe('what must hold of a chain', () => {
 
   it('reports one that does not fit, by its holes', () => {
     const game = chained();
-    force(game, 'placed', [on(1, 1, 2), chain(1, 3, 1)]);
+    force(game, 'placed', [on(3, 0, 2), chain(1, 3, 1)]);
     expect(said(game)).toMatch(/the chain from hole 1 to hole 3 tier 1 does not fit: no wheels/);
   });
 
@@ -257,7 +259,7 @@ describe('what must hold of a chain', () => {
   it('reports a count of wheels that is not what is on the plate', () => {
     const game = chained();
     game.spent = 4;
-    expect(said(game)).toMatch(/4 are spent, and 3 wheels are on the plate/);
+    expect(said(game)).toMatch(/4 are spent, and 2 wheels are on the plate/);
   });
 
   it('reports a wheel out of the chain, either end of it', () => {

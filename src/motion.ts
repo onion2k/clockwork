@@ -11,7 +11,18 @@
 import type { Level } from './level';
 import { followChain } from './chain';
 import { follow, TEETH } from './phase';
-import { chained, chainsOf, meshes, speeds, wheelsOf, type Chain, type Part, type Piece, type Tier } from './train';
+import {
+  chained,
+  chainsOf,
+  meshes,
+  speeds,
+  SPRING,
+  wheelsOf,
+  type Chain,
+  type Part,
+  type Piece,
+  type Tier,
+} from './train';
 import { holeAt } from './view';
 
 /** How fast the spring turns, in radians a second: clockwise, which is down, angles being counter-clockwise. */
@@ -39,8 +50,6 @@ const SHAKE = TURN / TEETH / 3,
   TWITCH_EVERY = 1.2,
   TWITCH = 0.12;
 
-const SPRING: Part = { hole: 0, tier: 0, size: 1 };
-
 /** A difference brought within half a period either way. */
 const wrap = (value: number, period: number) => value - Math.round(value / period) * period;
 
@@ -64,10 +73,11 @@ export class Motion {
   locked = false;
   readonly dials: DialMotion[];
   private lockedFor = 0;
-  private readings: Reading[];
-  private handSpeed: number[];
-  private handBase: number[];
-  private handSince: number[];
+  // to each dial, and written with the first plate
+  private readonly readings: Reading[] = [];
+  private readonly handSpeed: number[] = [];
+  private readonly handBase: number[] = [];
+  private readonly handSince: number[] = [];
   // one place for a wheel to each hole and tier, sized once; a size of 0 is no wheel there
   private readonly size: number[];
   private readonly base: number[];
@@ -84,10 +94,8 @@ export class Motion {
     this.speed = Array<number>(places).fill(0);
     this.inTrain = Array<boolean>(places).fill(false);
     this.dials = level.dials.map(({ hole }) => ({ hole, hand: 0, frame: 0 }));
-    this.handSpeed = level.dials.map(() => 0);
-    this.handBase = level.dials.map(() => 0);
-    this.handSince = level.dials.map(() => 0);
-    this.readings = level.dials.map(() => 'still');
+    // the dials' own wheels are there before anything is put on
+    this.set([]);
   }
 
   snapshot(): Snapshot {
@@ -147,7 +155,7 @@ export class Motion {
    */
   set(pieces: readonly Piece[]): void {
     const turning = speeds(this.level, pieces);
-    const placed = wheelsOf(pieces);
+    const placed = [...this.level.dials, ...wheelsOf(pieces)];
     this.locked = turning === 'locked';
     if (!this.locked) this.lockedFor = 0;
 
@@ -164,12 +172,8 @@ export class Motion {
         fresh.add(k);
       } else this.rest(k, this.angle(hole, tier));
     }
-    for (let k = 0; k < this.size.length; k++)
-      if (!here.has(k)) {
-        this.size[k] = 0;
-        this.rest(k, 0);
-        this.inTrain[k] = false;
-      }
+    // what is put here next is new, whatever its size
+    for (let k = 0; k < this.size.length; k++) if (!here.has(k)) this.size[k] = 0;
 
     this.align(placed, chainsOf(pieces), fresh);
     if (turning !== 'locked')

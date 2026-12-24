@@ -13,6 +13,7 @@ import {
   runs,
   solved,
   speeds,
+  stands,
   wheelsOf,
   type Chain,
   type Part,
@@ -32,7 +33,13 @@ const plate = (holes: Point[], dials: Dial[] = [], middle: Point = [2, 2]): Leve
   tells: '',
 });
 
-const dial = (hole: number, n: number, d: number): Dial => ({ hole, want: fraction(n, d) });
+/** A dial on a 1 on the lower tier, unless a test says otherwise. */
+const dial = (hole: number, n: number, d: number, tier: Tier = 0, size: Size = 1): Dial => ({
+  hole,
+  want: fraction(n, d),
+  tier,
+  size,
+});
 const on = (hole: number, size: Size, tier: Tier = 0): Part => ({ hole, size, tier });
 
 /** Each part fits, one after another. */
@@ -40,7 +47,7 @@ function allFit(level: Level, parts: Part[]): void {
   parts.forEach((p, i) => expect(fits(level, parts.slice(0, i), p), `part ${i}`).toBe(null));
 }
 
-/** Level 5: holes 1 (the dial), 2 and 3 after the spring. */
+/** Four holes: 1 is the dial, on an upper 3, and 2 and 3 are free. */
 const five = plate(
   [
     [0, 0],
@@ -48,11 +55,13 @@ const five = plate(
     [3, 0],
     [0, 4],
   ],
-  [dial(1, 1, 6)],
+  [dial(1, 1, 6, 1, 3)],
 );
-const fiveAnswer = [on(2, 2), on(2, 1, 1), on(1, 3, 1)];
+const fiveAnswer = [on(2, 2), on(2, 1, 1)];
+/** The same holes with no dial, so that a wheel may go in any. */
+const bareFive: Level = { ...five, dials: [] };
 
-/** Level 6: the dial is at 0,4, in hole 1. */
+/** Four holes the other way about: the dial is at 0,4, in hole 1, on an upper 3. */
 const six = plate(
   [
     [0, 0],
@@ -60,10 +69,11 @@ const six = plate(
     [3, 0],
     [3, 4],
   ],
-  [dial(1, 1, 3)],
+  [dial(1, 1, 3, 1, 3)],
   [1, 2],
 );
-const sixAnswer = [on(2, 2), on(2, 2, 1), on(1, 3, 1)];
+const sixAnswer = [on(2, 2), on(2, 2, 1)];
+const bareSix: Level = { ...six, dials: [] };
 
 /** A spring and one other hole, this far off, with the middle half way so that both wheels have room. */
 const pair = (x: number, y: number) =>
@@ -142,7 +152,7 @@ describe('the speeds of a train', () => {
     expect(speeds(five, fiveAnswer)).toEqual([fraction(1, 1), fraction(1, 6), fraction(-1, 2), null]);
   });
 
-  it("reads level 6's answer as a third", () => {
+  it('turns a dial by the wheel that is under it from the start', () => {
     allFit(six, sixAnswer);
     expect(speeds(six, sixAnswer)).toEqual([fraction(1, 1), fraction(1, 3), fraction(-1, 2), null]);
   });
@@ -159,13 +169,18 @@ describe('the speeds of a train', () => {
   it('locks where two routes give one axle different speeds', () => {
     // 2 at 3,0 and 3 at 0,4 both mesh with the spring, and with each other
     const both = [on(2, 2), on(1, 3)];
-    allFit(six, both);
-    expect(speeds(six, both)).toBe('locked');
+    allFit(bareSix, both);
+    expect(speeds(bareSix, both)).toBe('locked');
+    // and as much so where one of the two is a dial's own
+    const own: Level = { ...six, dials: [dial(1, 1, 3, 0, 3)] };
+    expect(speeds(own, [on(2, 2)])).toBe('locked');
   });
 
-  it('cannot put all of level 6 on the lower tier: the 2 at 3,4 and the 3 at 0,4 hit', () => {
-    expect(fits(six, [on(2, 2), on(3, 2)], on(1, 3))).toBe('hits a wheel');
-    expect(fits(six, [on(2, 2), on(1, 3)], on(3, 2))).toBe('hits a wheel');
+  it("cannot have a 2 at 3,4 and a 3 at 0,4 on one tier, a dial's or not: they hit", () => {
+    expect(fits(bareSix, [on(2, 2), on(3, 2)], on(1, 3))).toBe('hits a wheel');
+    expect(fits(bareSix, [on(2, 2), on(1, 3)], on(3, 2))).toBe('hits a wheel');
+    expect(fits(six, [on(2, 2)], on(3, 2, 1))).toBe('hits a wheel');
+    expect(fits(six, [on(2, 2)], on(3, 2))).toBe(null);
   });
 
   it('does not lock a square of wheels whose two routes agree', () => {
@@ -203,18 +218,24 @@ describe('a solved level', () => {
 
   it('is not one whose dial stands still, or turns at another speed', () => {
     expect(solved(five, [])).toBe(false);
-    expect(solved(five, fiveAnswer.slice(0, 2))).toBe(false);
-    expect(solved({ ...five, dials: [dial(1, -1, 6)] }, fiveAnswer)).toBe(false);
+    expect(solved(five, fiveAnswer.slice(0, 1))).toBe(false);
+    expect(solved({ ...five, dials: [dial(1, -1, 6, 1, 3)] }, fiveAnswer)).toBe(false);
   });
 
   it('needs every dial, not just one', () => {
-    expect(solved({ ...five, dials: [dial(1, 1, 6), dial(2, -1, 2)] }, fiveAnswer)).toBe(true);
-    expect(solved({ ...five, dials: [dial(1, 1, 6), dial(2, 1, 2)] }, fiveAnswer)).toBe(false);
-    expect(solved({ ...five, dials: [dial(1, 1, 6), dial(3, 1, 1)] }, fiveAnswer)).toBe(false);
+    // a 1 beyond the dial, on its tier, that the dial's own wheel turns
+    const two = (n: number, d: number) => plate([...five.holes, [3, 8]], [...five.dials, dial(4, n, d, 1, 1)], [2, 4]);
+    expect(solved(two(-1, 2), fiveAnswer)).toBe(true);
+    expect(solved(two(1, 2), fiveAnswer)).toBe(false);
+    // and one that nothing turns
+    const still = plate([...five.holes, [10, 10]], [...five.dials, dial(4, 1, 1)]);
+    expect(solved(still, fiveAnswer)).toBe(false);
   });
 
   it('is never a locked one', () => {
-    expect(solved(six, [on(2, 2), on(1, 3)])).toBe(false);
+    const own: Level = { ...six, dials: [dial(1, -1, 3, 0, 3)] };
+    expect(solved(own, [])).toBe(true);
+    expect(solved(own, [on(2, 2)])).toBe(false);
   });
 
   it('may have spare wheels on it that turn nothing', () => {
@@ -235,6 +256,24 @@ describe('what fits', () => {
   it('stacks nothing on the spring', () => {
     expect(fits(five, [], on(0, 1))).toBe('the spring');
     expect(fits(five, [], on(0, 1, 1))).toBe('the spring');
+  });
+
+  it('puts nothing on a dial, on the tier its wheel is on or the other', () => {
+    for (const tier of [0, 1] as const)
+      for (const size of [1, 2, 3, 4] as const) expect(fits(five, [], on(1, size, tier))).toBe('the dial');
+    // the same hole with no dial on it takes a wheel
+    expect(fits(bareFive, [], on(1, 1))).toBe(null);
+  });
+
+  it("goes by a dial's wheel as by any other: none runs into it, and its axle comes up through none", () => {
+    // the upper 3 at 3,4 is 3 from the hole at 0,4, and 4 from the one at 3,0
+    expect(fits(five, [], on(3, 1, 1))).toBe('hits a wheel');
+    expect(fits(bareFive, [], on(3, 1, 1))).toBe(null);
+    expect(fits(five, [], on(3, 1))).toBe(null);
+    expect(fits(five, [], on(2, 1, 1))).toBe(null);
+    // on the lower tier it is over the hole at 0,4 but for the gap
+    const low: Level = { ...five, dials: [dial(1, 1, 6, 0, 3)] };
+    expect(fits(low, [], on(3, 1, 1))).toBe('axle blocked');
   });
 
   it('holds one wheel on each of two tiers of an axle', () => {
@@ -270,13 +309,13 @@ describe('what fits', () => {
 
   it('refuses wheels that overlap on a tier', () => {
     expect(fits(pair(2, 2), [], on(1, 3))).toBe('hits a wheel');
-    expect(fits(five, [on(2, 2)], on(1, 3))).toBe('hits a wheel');
-    expect(fits(five, [on(2, 2, 1)], on(1, 3, 1))).toBe('hits a wheel');
+    expect(fits(bareFive, [on(2, 2)], on(1, 3))).toBe('hits a wheel');
+    expect(fits(bareFive, [on(2, 2, 1)], on(1, 3, 1))).toBe('hits a wheel');
   });
 
   it('lets wheels overlap from one tier to the other', () => {
     // 2 at 3,4 and 3 at 0,4 are 3 apart, on different tiers
-    expect(fits(six, [on(3, 2)], on(1, 3, 1))).toBe(null);
+    expect(fits(bareSix, [on(3, 2)], on(1, 3, 1))).toBe(null);
   });
 
   // Holes and sizes are whole numbers, so two wheels are never a quarter apart exactly: the square of what that
@@ -295,19 +334,22 @@ describe('what fits', () => {
     expect(fits(level, [on(1, 2)], on(3, 3))).toBe(null);
   });
 
-  it("covers no dial's axle on either tier, wheel or no wheel", () => {
-    const level = plate(
-      [
-        [0, 0],
+  it("covers no dial's axle on either tier, whichever its wheel is on", () => {
+    const level = (tier: Tier) =>
+      plate(
+        [
+          [0, 0],
+          [4, 3],
+          [4, 0],
+        ],
+        [dial(2, 1, 1, tier)],
         [4, 3],
-        [4, 0],
-      ],
-      [dial(2, 1, 1)],
-      [4, 3],
-    );
-    expect(fits(level, [], on(1, 3))).toBe('covers an axle');
-    expect(fits(level, [], on(1, 3, 1))).toBe('covers an axle');
-    expect(fits({ ...level, dials: [] }, [], on(1, 3))).toBe(null);
+      );
+    // where the two are on one tier, it is the wheel that it runs into first
+    expect(fits(level(1), [], on(1, 3))).toBe('covers an axle');
+    expect(fits(level(0), [], on(1, 3, 1))).toBe('covers an axle');
+    expect(fits(level(0), [], on(1, 3))).toBe('hits a wheel');
+    expect(fits({ ...level(1), dials: [] }, [], on(1, 3))).toBe(null);
   });
 
   it("covers the spring's axle on neither tier", () => {
@@ -322,7 +364,7 @@ describe('what fits', () => {
           [6, 6],
           [6 + x, 6 + y],
         ],
-        [dial(2, 1, 1)],
+        [dial(2, 1, 1, 1)],
         [7, 7],
       );
     // 3,1 off is 3.16: a 3 misses the axle by 0.16. 3,2 off is 3.6
@@ -559,7 +601,7 @@ describe('what a chain goes on', () => {
         [3, 4],
         [x, y],
       ],
-      [dial(2, 1, 1)],
+      [dial(2, 1, 1, 1)],
     );
 
   it('needs its runs a gap clear of every axle that reaches its tier', () => {
@@ -712,20 +754,21 @@ describe('the speeds of a chain', () => {
     expect(speeds(column, [on(3, 1), chain(1, 3)])).toEqual([fraction(1, 1), null, null, null]);
   });
 
-  // 1 and 2 are a 3-4-5 from nothing: two along from the spring and two up
+  // 1 and 2 are a 3-4-5 from nothing: two along from the spring and two up; the dial is two the other way
   const ring = plate(
     [
       [0, 0],
       [2, 0],
       [0, 2],
+      [-2, 0],
     ],
-    [dial(2, -1, 1)],
+    [dial(3, -1, 1)],
     [1, 1],
   );
   const loop = (upper: Size): Piece[] => [on(1, 1), on(2, 1), on(1, upper, 1), on(2, 1, 1), chain(1, 2, 1)];
 
   it('closes a ring where the speeds agree, and locks it where they do not', () => {
-    expect(speeds(ring, loop(1))).toEqual([fraction(1, 1), fraction(-1, 1), fraction(-1, 1)]);
+    expect(speeds(ring, loop(1))).toEqual([fraction(1, 1), fraction(-1, 1), fraction(-1, 1), fraction(-1, 1)]);
     expect(speeds(ring, loop(2))).toBe('locked');
     expect(solved(ring, loop(1))).toBe(true);
     expect(solved(ring, loop(2))).toBe(false);
@@ -733,8 +776,37 @@ describe('the speeds of a chain', () => {
 
   it('solves a level that nothing else would', () => {
     const level = { ...column, dials: [dial(1, 1, 1)] };
-    expect(solved(level, [on(1, 1)])).toBe(false);
-    expect(solved(level, [on(1, 1), chain(0, 1)])).toBe(true);
+    expect(solved(level, [])).toBe(false);
+    // straight from the spring's wheel to the dial's, with nothing put on for it
+    expect(fits(level, [], chain(0, 1))).toBe(null);
+    expect(solved(level, [chain(0, 1)])).toBe(true);
+  });
+});
+
+describe("where a level puts its dials' wheels", () => {
+  const two = (x: number, y: number, tier: Tier, size: Size, other: Tier = 0) =>
+    plate(
+      [
+        [0, 0],
+        [4, 4],
+        [4 + x, 4 + y],
+      ],
+      [dial(1, 1, 1, other, 2), dial(2, 1, 1, tier, size)],
+      [4, 4],
+    );
+
+  it('is well where they all stand, in each other or clear', () => {
+    expect(stands(five)).toBe(null);
+    expect(stands(plate([[0, 0]]))).toBe(null);
+    expect(stands(two(0, 4, 0, 2))).toBe(null);
+    expect(stands(two(0, 4, 1, 1))).toBe(null);
+  });
+
+  it('is not where one runs into another, or is over the axle of another or the spring', () => {
+    expect(stands(two(0, 3, 0, 2))).toBe('hits a wheel');
+    expect(stands(two(0, 2, 1, 1))).toBe('covers an axle');
+    expect(stands(two(0, 3, 1, 3))).toBe('covers an axle');
+    expect(stands(plate([[0, 0], [2, 0]], [dial(1, 1, 1, 1, 2)]))).toBe('covers an axle'); // prettier-ignore
   });
 });
 

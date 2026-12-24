@@ -16,6 +16,8 @@ import {
   fits,
   isChain,
   solved,
+  speeds,
+  stands,
   wheelsOf,
   type Chain,
   type Part,
@@ -68,7 +70,7 @@ function everyChain(level: Level): Chain[] {
  * How often someone who places parts blindly solves a level: any part from
  * what is left in the tray, anywhere it fits, until the level is solved or
  * nothing more will go on. A budget stops at its cap. A chain is one of the
- * parts from when there are two wheels it fits.
+ * parts whenever there are two wheels it fits, which the level's own may be.
  */
 export function luck(level: Level, tries = TRIES, random: Random = seeded(1)): number {
   const all = everyPart(level);
@@ -79,7 +81,7 @@ export function luck(level: Level, tries = TRIES, random: Random = seeded(1)): n
   for (let i = 0; i < tries; i++) {
     const placed: Piece[] = [];
     let can = all;
-    let links: Chain[] = [];
+    let links = level.chains ? chains.filter((c) => !fits(level, [], c)) : [];
     // wheels and then chains, so that a level with no chain draws the same numbers as before there were any
     while (can.length + links.length) {
       const at = Math.floor(random() * (can.length + links.length));
@@ -151,6 +153,16 @@ export function faults(levels: readonly Level[], figures: readonly Figures[], go
     if (best === undefined) fail('no answer');
     else if (level.tray.kind === 'budget' && level.tray.par < best + 1)
       fail(`par ${level.tray.par} is not at least one over the best, ${best}`);
+    const own = stands(level);
+    if (own) fail(`a dial's wheel cannot stand where it is: ${own}`);
+    // the spring's own hole is always turning
+    const bare = speeds(level, []);
+    if (bare === 'locked' || bare.some((speed, hole) => speed && hole)) fail('a dial turns with nothing put on');
+    const takes = new Set(everyPart(level, [0, 1], goes).map((p) => p.hole));
+    level.holes.forEach((_, hole) => {
+      if (hole && !takes.has(hole) && !level.dials.some((d) => d.hole === hole))
+        fail(`nothing the tray has can ever go at ${level.holes[hole].join(',')}`);
+    });
     const loop = loopAgainst(level, goes);
     if (loop) fail(`the teeth cannot line up with ${loop.map((p) => named(level, p)).join(', ')}`);
     return out;

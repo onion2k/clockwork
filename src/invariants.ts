@@ -18,6 +18,7 @@ import { UNDO_LIMIT, type Game } from './game';
 import { follow, TEETH } from './phase';
 import { asSaved, fromSaved, type SavedPiece } from './progress';
 import {
+  allWheels,
   chained,
   chainsOf,
   fits,
@@ -26,6 +27,7 @@ import {
   same,
   solved,
   speeds,
+  SPRING,
   wheelsOf,
   without,
   type Part,
@@ -36,7 +38,6 @@ import { holeAt } from './view';
 const TURN = Math.PI * 2;
 /** How far out of its gap a tooth may be, in teeth. */
 const CLOSE = 0.01;
-const SPRING: Part = { hole: 0, tier: 0, size: 1 };
 
 export function checkInvariants(game: Game): string[] {
   const out: string[] = [];
@@ -92,10 +93,10 @@ export function checkInvariants(game: Game): string[] {
   if (game.solved !== solved(level, game.placed)) out.push(`solved is ${game.solved}, and the plate says otherwise`);
 
   const angle = (p: Part) => (p.hole === SPRING.hole ? motion.spring : motion.angle(p.hole, p.tier));
-  const figures = [motion.spring, ...placed.map(angle), ...motion.dials.flatMap((d) => [d.hand, d.frame])];
+  const wheels = allWheels(level, game.placed);
+  const figures = [...wheels.map(angle), ...motion.dials.flatMap((d) => [d.hand, d.frame])];
   if (!figures.every(Number.isFinite)) out.push(`an angle is not a number: ${figures.join(', ')}`);
   else if (turning !== 'locked' && !game.locked) {
-    const wheels = [SPRING, ...placed];
     for (const a of wheels)
       for (const b of wheels) {
         const on = chained(chains, a, b);

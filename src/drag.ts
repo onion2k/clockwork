@@ -5,9 +5,9 @@
  * is what the picture needs to show of a hand at work.
  *
  * A press is on a size in the tray, a wheel on the plate, the chain in
- * either, or nothing. Moved far enough it is a drag, which carries what it is
- * on; let go where it is, a tap; held still on a stack, a look under its upper
- * wheel.
+ * either, or nothing. The spring's wheel and a dial's do not come up, and say
+ * so. Moved far enough it is a drag, which carries what it is on; let go where
+ * it is, a tap; held still on a stack, a look under its upper wheel.
  *
  * A chain is carried as a wheel is. Over the plate it shows itself round the
  * two wheels whose lane the finger is nearest, of all that would have it, and
@@ -17,7 +17,7 @@
 import type { Game, HeldWheel, Kind, Refused } from './game';
 import type { Point, Size } from './level';
 import { planTray, type TrayPlan } from './tray';
-import { chainsOf, isChain, runs, same, wheelsOf, type Chain, type Tier } from './train';
+import { allWheels, chainsOf, fixed, runs, same, type Chain, type Tier } from './train';
 import { DIAL_Z, HELD_Z, PLATE, TIER_Z, TRAY, UNIT, eyeFor, holeAt, inFront, pointAt, seenAt, type Eye } from './view';
 
 /** How far a pointer may move, in pixels, and still be a tap or a hold. */
@@ -49,7 +49,9 @@ type On =
       readonly hole: number;
       readonly tier: Tier;
       readonly stack: boolean;
-    };
+    }
+  /** A wheel that is the level's own, the spring's or a dial's, which does not come up. */
+  | { readonly kind: 'fixed' };
 
 interface Press {
   readonly id: number;
@@ -314,11 +316,12 @@ export class Hands {
     press.dragging = true;
     this.disarm();
     const { on } = press;
-    if (on) press.carrying = this.take(on, press.peeked) === null;
+    if (on?.kind === 'fixed') this.said = this.game.refuse('stays');
+    else if (on) press.carrying = this.take(on, press.peeked) === null;
     this.refresh();
   }
 
-  private take(on: On, peeked: boolean): Refused | null {
+  private take(on: Exclude<On, { kind: 'fixed' }>, peeked: boolean): Refused | null {
     const { game } = this;
     if (on.kind === 'tray') return game.take(on.size);
     if (on.kind === 'chain') return game.takeChain();
@@ -399,7 +402,8 @@ export class Hands {
     } else if (on?.kind === 'chain') {
       const { tier, from, to } = on.chain;
       this.said = game.moveChain({ tier: tier ? 0 : 1, from, to });
-    } else if (on) {
+    } else if (on?.kind === 'fixed') this.said = game.refuse('stays');
+    else if (on) {
       const { hole, tier } = on;
       this.said = game.move({ hole, tier }, { hole, tier: tier ? 0 : 1 });
     }
@@ -433,8 +437,8 @@ export class Hands {
   /** The tier of the highest wheel in a hole, or null where there is none. */
   private top(hole: number): Tier | null {
     let top: Tier | null = null;
-    for (const p of this.game.placed)
-      if (!isChain(p) && p.hole === hole && (top === null || p.tier > top)) top = p.tier;
+    for (const p of allWheels(this.game.level, this.game.placed))
+      if (p.hole === hole && (top === null || p.tier > top)) top = p.tier;
     return top;
   }
 
@@ -442,9 +446,9 @@ export class Hands {
     return pointAt(this.eye, x / this.width, y / this.height)[1] < TRAY.y + TRAY.h / 2;
   }
 
-  /** The size of the wheel in a hole, on a tier, of one that a chain is or would be round: the spring's is a 1. */
+  /** The size of the wheel in a hole, on a tier, of one that a chain is or would be round. */
   private sizeAt(hole: number, tier: Tier): Size {
-    return wheelsOf(this.game.placed).find((p) => p.hole === hole && p.tier === tier)?.size ?? 1;
+    return allWheels(this.game.level, this.game.placed).find((p) => p.hole === hole && p.tier === tier)?.size ?? 1;
   }
 
   /**
@@ -465,15 +469,17 @@ export class Hands {
   /**
    * The pair a carried chain aims at: of those whose loop is in reach, the one whose middle line is nearest. One it is
    * drawn round already has it as a hole has a wheel, until it is out of that one's keeping or another is nearer by
-   * as much as the keeping is longer than the reach. Of two the same but for their tier, a hint's comes first, and
-   * then the lower.
+   * as much as the keeping is longer than the reach. Of two as near as each other the lower comes first. But the two a
+   * hint shows have it anywhere near the line between them, or another chain that crosses there would be had instead.
    */
   private laneNear(x: number, y: number, over: Chain | null): Chain | null {
+    const shown = this.lanes.find((l) => this.hinted(l));
+    if (shown && this.fromLane(shown, x, y).middle <= TOUCH) return shown;
     let near: Chain | null = null,
       best = Infinity;
     for (const lane of this.lanes) {
       const { middle, outside } = this.fromLane(lane, x, y);
-      if (outside > AIM || middle > best || (middle === best && !this.hinted(lane))) continue;
+      if (outside > AIM || middle >= best) continue;
       near = lane;
       best = middle;
     }
@@ -565,13 +571,12 @@ export class Hands {
     for (const cell of cells) if (inCell(cell) && game.left(cell.size) > 0) return { kind: 'tray', size: cell.size };
     if (coil && inCell(coil) && game.left('chain') > 0) return { kind: 'tray', size: 'chain' };
 
-    const wheels = wheelsOf(game.placed);
-    const wheel = (hole: number, tier: Tier): On => ({
-      kind: 'wheel',
-      hole,
-      tier,
-      stack: wheels.filter((p) => p.hole === hole).length > 1,
-    });
+    const own = fixed(game.level),
+      wheels = allWheels(game.level, game.placed);
+    const wheel = (hole: number, tier: Tier): On =>
+      own.some((w) => w.hole === hole)
+        ? { kind: 'fixed' }
+        : { kind: 'wheel', hole, tier, stack: wheels.filter((p) => p.hole === hole).length > 1 };
     const near = this.holeNear(x, y, TOUCH);
     const top = near === null ? null : this.top(near);
     const [chain] = chainsOf(game.placed) as [Chain?];

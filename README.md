@@ -2,8 +2,9 @@
 
 A puzzle game about gear trains, for phones first and desktops too. A spring
 turns at a steady rate, and somewhere on the plate is a dial that has to
-turn at a rate of its own, one way or the other. You fit wheels into the
-holes between them until it does.
+turn at a rate of its own, one way or the other. Each has a wheel of its own
+that stays where it is, and you fit wheels into the holes between them until
+the dial turns as it should.
 
 A wheel's size is both how far it reaches and how it changes the speed, so
 the wheel that gives the right speed is often not the one that fits. Two
@@ -12,7 +13,7 @@ the answers are. Later on there is a chain, which joins two wheels however far
 apart and turns them the same way, where teeth can only reach the next wheel
 and turn it the other way.
 
-There are twenty-two levels, all open from the start. Play them at
+There are twenty-four levels, all open from the start. Play them at
 https://onion2k.github.io/clockwork/, on a phone or a desktop with WebGPU, or
 with `npm run dev`:
 
@@ -40,8 +41,9 @@ played, to a file in `sessions/`: what the pointer did, and what the game made
 of it. It is for finding out why something felt wrong, and stays on the machine
 it is played on.
 
-The plans are `plans/clockwork.md`, for the first ten levels, and
-`plans/chains.md`, for the rest: their parts are ticked as they land.
+The plans are `plans/clockwork.md`, for the game, `plans/chains.md`, for the
+chain, and `plans/dials.md`, for the wheel each dial has and the levels as they
+are now: their parts are ticked as they land.
 `plans/look/` is the approved look, as a page that was rendered, and
 `plans/rough/` the solvers and the search the levels were found with. Both are
 kept to be read, and neither is built or linted.

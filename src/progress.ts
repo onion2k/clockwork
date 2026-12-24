@@ -27,7 +27,7 @@ export function fromSaved(saved: SavedPiece): Piece {
 export interface Save {
   /** The level that is open. */
   at: string;
-  /** The fewest wheels each level has been solved with. */
+  /** The fewest wheels each level has been solved with: none, where a chain alone will do it. */
   solved: Record<string, number>;
   plates: Record<string, SavedPiece[]>;
   /** Whether the player has turned the sound off. */
@@ -102,7 +102,7 @@ function read(raw: unknown): Save {
   const from = Object.fromEntries(fields(raw));
   if (typeof from.at === 'string') save.at = from.at;
   save.solved = Object.fromEntries(
-    fields(from.solved).filter((entry): entry is [string, number] => whole(entry[1]) && entry[1] > 0),
+    fields(from.solved).filter((entry): entry is [string, number] => whole(entry[1]) && entry[1] >= 0),
   );
   save.plates = Object.fromEntries(
     fields(from.plates)

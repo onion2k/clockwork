@@ -4,21 +4,23 @@ import { LEVELS } from '../src/levels';
 import type { Level } from '../src/level';
 import { planTray } from '../src/tray';
 import { eyeFor, seenAt, TRAY } from '../src/view';
+import { level as named } from './plates';
 
-const named = (id: string) => LEVELS.find((l) => l.id === id)!;
 /** As much as a tray can have: every size, a full row of cups, and a chain. No level has it yet. */
 const FULLEST: Level = { ...named('two-hands'), id: 'fullest', chains: 1 };
+/** Three sizes and a chain. */
+const THREE: Level = { ...named('twice-the-speed'), chains: 1 };
 
 describe('the tray', () => {
   it('has a place for each size there is, smallest first, and a cup for each wheel', () => {
-    const { cells, cups, par } = planTray(named('fast-and-slow'));
+    const { cells, cups, par } = planTray(named('twice-the-speed'));
     expect(cells.map((c) => c.size)).toEqual([1, 2, 3]);
-    expect(cups.map((c) => c.size)).toEqual([1, 1, 1, 2, 2, 2, 3]);
+    expect(cups.map((c) => c.size)).toEqual([1, 1, 1, 2, 2, 3]);
     expect(par).toBe(null);
   });
 
   it('is laid out the same however its sizes are given, with the cups under their own wheel', () => {
-    const plan = planTray({ ...named('fast-and-slow'), tray: { kind: 'parts', sizes: [3, 1, 2, 1, 2] } });
+    const plan = planTray({ ...named('twice-the-speed'), tray: { kind: 'parts', sizes: [3, 1, 2, 1, 2] } });
     expect(plan.cells.map((c) => c.size)).toEqual([1, 2, 3]);
     expect(plan.cups.map((c) => c.size)).toEqual([1, 1, 2, 2, 3]);
     for (const { size, x } of plan.cells) {
@@ -49,8 +51,8 @@ describe('the tray', () => {
   });
 
   it('has a place for the chain after the wheels, with a cup of its own, and only where the level has one', () => {
-    expect(planTray(named('fast-and-slow')).chain).toBe(null);
-    const { cells, cups, chain } = planTray(named('three-times'));
+    expect(planTray(named('twice-the-speed')).chain).toBe(null);
+    const { cells, cups, chain } = planTray(THREE);
     expect(cells.map((c) => c.size)).toEqual([1, 2, 3]);
     expect(chain!.x).toBeGreaterThan(cells[2].x);
     expect(chain!.y).toBe(cells[2].y);
@@ -60,7 +62,7 @@ describe('the tray', () => {
   });
 
   it('draws what lies in it smaller where that has to stand closer, wheels and chain alike', () => {
-    const four = planTray(named('three-times')),
+    const four = planTray(THREE),
       five = planTray(FULLEST);
     expect(five.cellW).toBeLessThan(four.cellW);
     const share = five.cellW / four.cellW;

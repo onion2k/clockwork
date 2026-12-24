@@ -22,7 +22,7 @@ import { Progress } from './progress';
 import { seeded } from './random';
 import { Ladder } from './rungs';
 import { GameSound, LazySound } from './sound';
-import { chainsOf, isChain, runs, type Chain, type Piece, type Tier } from './train';
+import { chainsOf, isChain, runs, type Chain, type Part, type Piece, type Tier } from './train';
 import { planTray } from './tray';
 import { PLATE, TIER_Z, TRAY, across, between, eyeFor, holeAt, seenAt, UNIT, type Eye } from './view';
 import { words } from './words';
@@ -288,6 +288,14 @@ async function main() {
   /** The plate the light through a solved train was last worked out for. */
   let lit: readonly Piece[] | null = null;
   const drawn: typeof wheels = [];
+  const drawWheel = ({ hole, tier, size }: Part) => {
+    const wheel = wheels[drawn.length];
+    wheel.hole = hole;
+    wheel.tier = tier;
+    wheel.size = size;
+    wheel.angle = game.motion.angle(hole, tier);
+    drawn.push(wheel);
+  };
   const left = [0, 0, 0, 0];
   // and one chain to each place there can be one: on the plate, in the hand and in a hint
   type Writable<T> = { -readonly [K in keyof T]: T[K] };
@@ -296,17 +304,20 @@ async function main() {
     inHand = loop(),
     hinted = loop(),
     slack: { x: number; y: number; on: DrawnChain | null } = { x: 0, y: 0, on: null };
+  const measure = (into: Writable<DrawnChain>, { hole, tier, size }: Part) => {
+    if (tier !== into.tier) return;
+    if (hole === into.from) into.sizeFrom = size;
+    if (hole === into.to) into.sizeTo = size;
+  };
   /** A chain as it is drawn: with the sizes of its wheels as they are on the plate, and how far round the first is. */
   const drawChain = (into: Writable<DrawnChain>, { tier, from, to }: Chain): DrawnChain => {
     into.tier = tier;
     into.from = from;
     into.to = to;
+    // the spring's is a 1
     into.sizeFrom = into.sizeTo = 1;
-    for (const p of game.placed) {
-      if (isChain(p) || p.tier !== tier) continue;
-      if (p.hole === from) into.sizeFrom = p.size;
-      if (p.hole === to) into.sizeTo = p.size;
-    }
+    for (const d of game.level.dials) measure(into, d);
+    for (const p of game.placed) if (!isChain(p)) measure(into, p);
     into.angle = from === 0 ? game.motion.spring : game.motion.angle(from, tier);
     return into;
   };
@@ -335,18 +346,10 @@ async function main() {
     const { motion, placed } = game;
     drawn.length = 0;
     picture.chain = null;
-    for (const p of placed) {
-      if (isChain(p)) {
-        picture.chain = drawChain(onPlate, p);
-        continue;
-      }
-      const wheel = wheels[drawn.length];
-      wheel.hole = p.hole;
-      wheel.tier = p.tier;
-      wheel.size = p.size;
-      wheel.angle = motion.angle(wheel.hole, wheel.tier);
-      drawn.push(wheel);
-    }
+    for (const d of game.level.dials) drawWheel(d);
+    for (const p of placed)
+      if (isChain(p)) picture.chain = drawChain(onPlate, p);
+      else drawWheel(p);
     for (let size = 1; size <= 4; size++) left[size - 1] = game.left(size as Size);
     picture.level = game.level;
     picture.spring = motion.spring;

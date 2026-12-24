@@ -42,6 +42,8 @@ else does.
 
 ## The levels
 
+These were made again when a dial was given its own wheel: `dials.md`.
+
 Checked with a rough solver. _Random_ is how often placing parts blindly
 solves it. `x,y` are holes; the spring turns at 1.
 
