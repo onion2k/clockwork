@@ -168,9 +168,12 @@ export class Hands {
       this.drop();
       return;
     }
-    // where it is let go is where it last moved to
-    this.move(id, x, y);
-    // moving may have found that the level has gone, and the press with it
+    // A hand slips a little as it lets go. What is carried goes where it was last seen, and that slip moves nothing;
+    // further than that, where it is let go is where it last moved to.
+    const { carrying, touch, x: seenX, y: seenY } = this.press;
+    if (carrying && Math.hypot(x - seenX, y - seenY) <= (touch ? SLOP.finger : SLOP.mouse)) this.sync();
+    else this.move(id, x, y);
+    // either may have found that the level has gone, and the press with it
     const press = this.press as Press | null;
     if (!press) return;
     this.press = null;

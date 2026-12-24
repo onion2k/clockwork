@@ -238,6 +238,25 @@ describe('letting go where it is seen to go', () => {
     expect(game.placed).toEqual([on(1, 0, 2)]);
   });
 
+  it('goes where it was last seen, however the hand slips as it lets go', () => {
+    // kept over the hole by a hair, and slipping out of its keeping
+    const { game, hands } = rig();
+    hands.down(1, ...cell(game, 2), false);
+    hands.move(1, ...near(game, 1, 1.15));
+    hands.move(1, ...near(game, 1, 1.39));
+    expect(hands.over).toBe(1);
+    hands.up(1, ...near(game, 1, 1.41));
+    expect(game.placed).toEqual([on(1, 0, 2)]);
+    // and seen in the hand by a hair, and slipping into reach
+    const other = rig();
+    other.hands.down(1, ...cell(other.game, 2), false);
+    other.hands.move(1, ...near(other.game, 1, 1.21));
+    expect(other.hands.over).toBe(null);
+    other.hands.up(1, ...near(other.game, 1, 1.19));
+    expect(other.game.placed).toEqual([]);
+    expect(other.game.held).toBe(null);
+  });
+
   it('does not go to a hole from as far as it is kept over one, and is let go of beyond that', () => {
     const { game, hands } = rig();
     hands.down(1, ...cell(game, 2), false);
