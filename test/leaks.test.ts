@@ -6,20 +6,29 @@
  * when it is, and holds its tongue when it is not.
  */
 import { describe, expect, it } from 'vitest';
-import { WATCH, grew, sizes, trouble } from '../scripts/leaks';
-import { newGame } from './helpers';
+import { WATCH, grew, leakRun, sizes, trouble } from '../scripts/leaks';
+import { newGame, on } from './helpers';
 
 describe('what must stay bounded', () => {
   it('reads the sizes off a game, and has a ceiling for every one', () => {
     const { game } = newGame();
     const now = sizes(game);
-    for (const key of ['bodies', 'slots', 'save bytes', 'heap MB']) {
+    for (const key of ['wheels', 'undo', 'save bytes', 'heap MB']) {
       expect(Object.keys(now), `${key} measured`).toContain(key);
       expect(Number.isFinite(now[key])).toBe(true);
       expect(Object.keys(WATCH), `a ceiling for ${key}`).toContain(key);
     }
-    game.progress.deposit(1000);
-    expect(sizes(game)['save bytes']).toBeGreaterThan(now['save bytes']);
+    game.place(on(1, 0, 2));
+    const then = sizes(game);
+    expect(then.wheels).toBe(1);
+    expect(then.undo).toBe(1);
+    expect(then['save bytes']).toBeGreaterThan(now['save bytes']);
+  });
+
+  it('plays the autopilot and finds nothing growing in a few minutes', () => {
+    const run = leakRun({ seed: 1, minutes: 3 });
+    expect(run.problems).toEqual([]);
+    expect(Math.max(...run.samples['save bytes'])).toBeGreaterThan(50);
   });
 
   it('knows a size that grows from one that wanders', () => {
@@ -31,10 +40,10 @@ describe('what must stay bounded', () => {
   });
 
   it('reports a size over its ceiling, and a steady one still climbing', () => {
-    expect(trouble({ bodies: [10, 10, 10] })).toEqual([]);
-    expect(trouble({ bodies: [10, 10_000, 10] }).join('\n')).toMatch(/bodies went to 10000/);
+    expect(trouble({ wheels: [1, 2, 3] })).toEqual([]);
+    expect(trouble({ wheels: [1, 10_000, 1] }).join('\n')).toMatch(/wheels went to 10000/);
     expect(trouble({ 'heap MB': [10, 40, 70, 100, 130, 160, 190, 220, 250] }).join('\n')).toMatch(/grew all the way/);
     // a size that only ever climbs is held by its ceiling alone
-    expect(trouble({ slots: [1, 2, 3, 4, 5, 6, 7, 8, 9] })).toEqual([]);
+    expect(trouble({ undo: [1, 2, 3, 4, 5, 6, 7, 8, 9] })).toEqual([]);
   });
 });

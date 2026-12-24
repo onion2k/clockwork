@@ -28,22 +28,18 @@ export function watch(page: Page): string[] {
 /**
  * The game in the page, from a save if given (written before the page's own
  * scripts run, and only on the first load, so a reload keeps what was
- * played), and ready. `seed` makes chance the same from before the game is
- * built, and `paused` stops it before a frame of its own has run, so
- * everything after is the test's own stepping.
+ * played), and ready. `paused` stops it before a frame of its own has run,
+ * so everything after is the test's own stepping.
  */
-export async function start(page: Page, options: { save?: Partial<Save>; seed?: number; paused?: boolean } = {}) {
-  const { save, seed, paused } = options;
+export async function start(page: Page, options: { save?: Partial<Save>; paused?: boolean } = {}) {
+  const { save, paused } = options;
   if (save)
     await page.addInitScript((s) => {
       if (sessionStorage.getItem('game-test-seeded')) return;
       localStorage.setItem('clockwork-save-v1', JSON.stringify(s));
       sessionStorage.setItem('game-test-seeded', '1');
     }, save);
-  const query = new URLSearchParams();
-  if (seed !== undefined) query.set('seed', String(seed));
-  if (paused) query.set('paused', '1');
-  await page.goto(query.size ? `/?${query.toString()}` : '/');
+  await page.goto(paused ? '/?paused=1' : '/');
   await ready(page);
 }
 

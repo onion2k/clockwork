@@ -1,12 +1,13 @@
-/** What the tests share: a new game in memory, from a seed, with a note of every event it tells. */
-import { Game, type GameEvents } from '../src/game';
+/** What the tests share: a game in memory, from a save if there is one, with a note of every event it tells. */
+import { Game, type Content, type GameEvents } from '../src/game';
+import { readLevel, type Level } from '../src/level';
 import { Progress, memoryStore } from '../src/progress';
-import { seeded } from '../src/random';
+import type { Part, Tier } from '../src/train';
+import type { Size } from '../src/level';
 
 export const DT = 1 / 60;
-export const still = { throttle: 0, steer: 0 };
 
-export function newGame(seed = 1, json: string | null = null) {
+export function newGame(json: string | null = null, content?: Content) {
   const store = memoryStore(json);
   const told: string[] = [];
   const events: GameEvents = new Proxy(
@@ -15,14 +16,27 @@ export function newGame(seed = 1, json: string | null = null) {
       get:
         (_, name: string) =>
         (...args: unknown[]) =>
-          told.push(`${name} ${args.filter((a) => typeof a === 'number').join(' ')}`.trim()),
+          told.push([name, ...args.map((a) => (typeof a === 'string' ? a : JSON.stringify(a)))].join(' ')),
     },
   );
-  const game = new Game(new Progress(store), events, { random: seeded(seed) });
+  const game = new Game(new Progress(store), events, content);
   return { game, store, told };
 }
 
-/** Play `frames` frames still. */
-export function settle(game: Game, frames = 120) {
-  for (let f = 0; f < frames; f++) game.step(DT, still);
+export function play(game: Game, frames = 120) {
+  for (let f = 0; f < frames; f++) game.step(DT);
+}
+
+export const on = (hole: number, tier: Tier, size: Size): Part => ({ hole, tier, size });
+
+/** A level of the test's own: the spring at 0,0 and a dial wanting `n/d` two along. */
+export function small(n: number, d: number, extra: [number, number][] = [], id = 'small'): Level {
+  return readLevel({
+    id,
+    name: 'Small',
+    holes: [[0, 0], [2, 0], ...extra],
+    dials: [{ hole: 1, want: { n, d } }],
+    middle: [1, 0],
+    tray: { kind: 'budget', par: 4, cap: 8 },
+  });
 }

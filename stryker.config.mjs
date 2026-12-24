@@ -1,7 +1,6 @@
-// The logic is mutated and not the page: main.ts is the page, scene.ts,
-// meshes.ts, matrix.ts, picture.ts, cogs.ts, finishes.ts and lighting.ts its
-// picture, input.ts the browser's events and
-// debug.ts the test API, and none of them is held by a unit test. The rest is
+// The logic is mutated and not the page: main.ts is the page, matrix.ts,
+// picture.ts, cogs.ts, finishes.ts and lighting.ts its picture and debug.ts
+// the test API, and none of them is held by a unit test. The rest is
 // stepped headless, frame-cost.ts among them: it is the perf gate's measuring
 // arithmetic, with a clock of the test's own. The survivors are judged by
 // scripts/mutation-check.ts against mutation-baseline.json; break is the
@@ -12,14 +11,11 @@ export default {
   mutate: [
     'src/**/*.ts',
     '!src/main.ts',
-    '!src/scene.ts',
-    '!src/meshes.ts',
     '!src/matrix.ts',
     '!src/picture.ts',
     '!src/cogs.ts',
     '!src/finishes.ts',
     '!src/lighting.ts',
-    '!src/input.ts',
     '!src/debug.ts',
   ],
   incremental: true,

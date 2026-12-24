@@ -11,9 +11,10 @@
  *
  * The boot and the frame are this machine's, headless on its own GPU, and
  * both wobble from run to run; the tolerances were set by running it several
- * times first, and the frame is the least of many samples. The download is
- * the built bundle, gzipped, and does not wobble at all, so it is held to the
- * byte. How each is judged is in `judging.ts`, with its tests.
+ * times first. The frame is the least of many samples, and one that reads
+ * slow is measured again before it is believed. The download is the built
+ * bundle, gzipped, and does not wobble at all, so it is held to the byte. How
+ * each is judged is in `judging.ts`, with its tests.
  */
 import { execFileSync } from 'node:child_process';
 import { readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
@@ -26,6 +27,19 @@ import { moved as hasMoved, type Figures } from './judging';
 const BASELINE = 'smoke/perf-baseline.json';
 /** What the game may cost at all, on this machine, whatever it cost before. */
 export const BUDGET = { bootMs: 3000, frameMs: 8, bundleBytes: 400 * 1024 };
+
+/** How many times a frame that reads slow is measured, before it is believed. */
+const LOOKS = 5;
+
+/** The figures written down, or null where there are none, or they are about to be written again. */
+function written(): Partial<Figures> | null {
+  if (process.env.PERF_UPDATE) return null;
+  try {
+    return JSON.parse(readFileSync(BASELINE, 'utf8')) as Partial<Figures>;
+  } catch {
+    throw new Error('no baseline: run npm run perf:update first');
+  }
+}
 
 /** The built game's download: every script and stylesheet in dist/, gzipped, in bytes. */
 function bundleBytes(): number {
@@ -43,34 +57,39 @@ function bundleBytes(): number {
 test('boots, draws and downloads within budget, and as it did before', async ({ page }, info) => {
   test.setTimeout(180_000);
   const problems = watch(page);
+  const baseline = written();
   const bundle = bundleBytes();
-  await start(page, { seed: 11, paused: true });
+  await start(page, { paused: true });
   const boot = await page.evaluate(() => window.game!.bootMs);
-  // the standard view: the arena settled, seen from the look picture's camera
-  const frame = await page.evaluate(async () => {
+  // the standard view: the last level solved, which is the most there is on a plate
+  await page.evaluate(() => {
     const g = window.game!;
-    g.step(180);
-    g.look(0, 0, { azimuth: 0.9, polar: 0.95, radius: 90 });
-    g.step(1);
-    // the first measuring on a page just booted: it keeps the GPU drawing for a quarter of a second before it times
-    return g.measureFrame();
+    g.open(g.levels().at(-1)!.id);
+    g.restart();
+    for (const part of g.answers()[0]) g.place(part);
+    g.step(90);
   });
+  // Another program at work on the GPU doubles a frame for seconds at a time, and nothing ever makes one quicker than
+  // it is. So one that reads slow is measured again, a little later, and the least is what it costs: a frame that has
+  // truly grown slower reads slow every time.
+  let frame = Infinity;
+  for (let go = 0; go < LOOKS; go++) {
+    if (go) await page.waitForTimeout(1500);
+    // it keeps the GPU drawing for a quarter of a second before it times
+    frame = Math.min(frame, await page.evaluate(() => window.game!.measureFrame()));
+    const was = baseline?.frameMs;
+    if (was !== undefined && (frame <= was || !hasMoved('frameMs', was, frame))) break;
+  }
   const now: Figures = { bootMs: Math.round(boot), frameMs: Math.round(frame * 1000) / 1000, bundleBytes: bundle };
   info.annotations.push({ type: 'perf', description: JSON.stringify(now) });
   console.log(
     `perf: boot ${now.bootMs} ms, frame ${now.frameMs} ms, download ${now.bundleBytes} bytes (${(now.bundleBytes / 1024).toFixed(1)} kB)`,
   );
 
-  if (process.env.PERF_UPDATE) {
+  if (!baseline) {
     writeFileSync(BASELINE, `${JSON.stringify(now, null, 2)}\n`);
     console.log('perf baseline written');
   } else {
-    let baseline: Partial<Figures> = {};
-    try {
-      baseline = JSON.parse(readFileSync(BASELINE, 'utf8')) as Partial<Figures>;
-    } catch {
-      throw new Error('no baseline: run npm run perf:update first');
-    }
     const moved: string[] = [];
     for (const key of ['bootMs', 'frameMs', 'bundleBytes'] as const) {
       const was = baseline[key];

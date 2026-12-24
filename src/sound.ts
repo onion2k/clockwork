@@ -1,6 +1,6 @@
 /**
  * The sound is a package of its own, artshape-sound, which knows nothing of
- * balls or arenas: a patch is a handful of numbers, a song is a tempo and a
+ * gears or plates: a patch is a handful of numbers, a song is a tempo and a
  * pattern, and what the game hears is whichever it asks for by name. This is
  * the game's side of it: the two sounds the game makes and the music under
  * them. Everything in the game that makes a noise goes through here, so the
@@ -39,11 +39,13 @@ export class GameSound {
     this.music = new Player(this.audio, calm);
   }
 
-  banked() {
+  /** A level solved. It and the next are the template's patches still: the game's own are yet to be made. */
+  solved() {
     this.audio.play('bank');
   }
 
-  dropped() {
+  /** A wheel put on the plate. */
+  placed() {
     this.audio.play('drop');
   }
 
@@ -117,12 +119,12 @@ export class LazySound {
     void this.sound.resume();
   }
 
-  banked() {
-    this.sound?.banked();
+  solved() {
+    this.sound?.solved();
   }
 
-  dropped() {
-    this.sound?.dropped();
+  placed() {
+    this.sound?.placed();
   }
 
   step(dt: number) {

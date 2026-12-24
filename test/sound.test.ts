@@ -58,7 +58,7 @@ beforeEach(() => {
 });
 
 describe('the game sound', () => {
-  it('loads the bank and the drop, and a player on the calm song', () => {
+  it('loads the bank and the drop patches, and a player on the calm song', () => {
     new GameSound({ context });
     expect(asked.calls.filter((c) => c[0] === 'load').map((c) => c[1])).toEqual(['bank', 'drop']);
     expect(asked.calls.filter((c) => c[0] === 'player')).toEqual([['player', 90]]);
@@ -70,11 +70,11 @@ describe('the game sound', () => {
     expect(asked.calls[0]).toEqual(['audio', { context, random, volume: 0.3, muted: true }]);
   });
 
-  it('plays the bank for a bank and the drop for a drop', () => {
+  it('plays the bank patch for a solve and the drop patch for a part placed', () => {
     const sound = new GameSound({ context });
     asked.calls.length = 0;
-    sound.banked();
-    sound.dropped();
+    sound.solved();
+    sound.placed();
     expect(asked.calls).toEqual([
       ['play', 'bank'],
       ['play', 'drop'],
@@ -134,8 +134,8 @@ describe('the sound made on the first gesture', () => {
 
   it('is silent, and steps and plays nothing, before it is woken', () => {
     const { sound } = lazy();
-    sound.banked();
-    sound.dropped();
+    sound.solved();
+    sound.placed();
     sound.step(1 / 60);
     expect(asked.calls).toEqual([]);
     expect(sound.voices).toBe(0);
@@ -179,8 +179,8 @@ describe('the sound made on the first gesture', () => {
     const { sound } = lazy();
     sound.wake();
     asked.calls.length = 0;
-    sound.banked();
-    sound.dropped();
+    sound.solved();
+    sound.placed();
     sound.step(1 / 60);
     sound.mute(true);
     expect(asked.calls).toEqual([

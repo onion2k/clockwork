@@ -69,13 +69,13 @@ describe('the bench', () => {
   it('says when a scenario did not do what it is named for', () => {
     const rest: [number, number] = [0, 0],
       play: [number, number] = [0.25, 1];
-    expect(did({ frames: 1000, awake: 0 }, rest)).toBe(true);
-    expect(did({ frames: 1000, awake: 1 }, rest), 'a floor at rest with a ball rolling on it').toBe(false);
-    expect(did({ frames: 1000, awake: 0 }, play), 'an autopilot that never reached a ball').toBe(false);
-    expect(did({ frames: 1000, awake: 249 }, play)).toBe(false);
-    expect(did({ frames: 1000, awake: 250 }, play)).toBe(true);
-    expect(did({ frames: 1000, awake: 1000 }, play)).toBe(true);
-    expect(did({ frames: 0, awake: 0 }, rest), 'a run of no frames did nothing at all').toBe(false);
+    expect(did({ frames: 1000, doing: 0 }, rest)).toBe(true);
+    expect(did({ frames: 1000, doing: 1 }, rest), 'a solved train that stopped for one frame').toBe(false);
+    expect(did({ frames: 1000, doing: 0 }, play), 'a hint that never gave a step').toBe(false);
+    expect(did({ frames: 1000, doing: 249 }, play)).toBe(false);
+    expect(did({ frames: 1000, doing: 250 }, play)).toBe(true);
+    expect(did({ frames: 1000, doing: 1000 }, play)).toBe(true);
+    expect(did({ frames: 0, doing: 0 }, rest), 'a run of no frames did nothing at all').toBe(false);
   });
 });
 

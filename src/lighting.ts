@@ -23,7 +23,8 @@ export function light(ctx: Gpu, renderer: GameRenderer) {
     occlusionRadius: 6,
     occlusionDirect: 0.35,
     shadowSoftness: 2.2,
-    antialias: 'msaa',
+    // four samples a pixel cost two thirds of the frame, and left bright specks along the edges of the steel
+    antialias: 'fxaa',
     background: [0.004, 0.004, 0.005],
     falloffHalf: 200,
     spotSoftness: 0.026,

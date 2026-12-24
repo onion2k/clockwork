@@ -1,6 +1,6 @@
 # Clockwork: the first ten levels, playable
 
-State: building, part 4 of 9.
+State: building, part 5 of 9.
 
 ## Context
 
@@ -92,7 +92,7 @@ An answer counts only if every part in it is needed.
       or if answers or random figures move from their baseline.
       _Check:_ the table's figures come out again, and a level broken on purpose
       is seen to fail.
-- [ ] **4. The game without its picture.** `src/game.ts`: place, move, lift,
+- [x] **4. The game without its picture.** `src/game.ts`: place, move, lift,
       undo, restart, and time, which turns the axles. Whatever is placed can
       always be taken back. `src/progress.ts` keeps levels solved, best slots
       used, and what is on each plate. `src/hint.ts` takes the answer sharing
@@ -113,6 +113,8 @@ An answer counts only if every part in it is needed.
       _Check:_ the overlap test from `plans/look/check.js` over every answer,
       with its half-a-tooth-out case seen to fail; `look` pictures at 390x844
       and 1280x800; Chris sees both.
+      Settled by Chris on 2026-12-24: the dial is smaller than in the look that
+      was agreed, so that a wheel of 1 under it can be seen.
 - [ ] **6. The hands.** `src/drag.ts`: drag a part from the tray, drawn
       clear of the finger, or tap a part and then a ring. It lands on the tier
       where it meshes; if that is both or neither, the lowest it fits. A tap

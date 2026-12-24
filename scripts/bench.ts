@@ -4,9 +4,10 @@
  *   npm run bench              measure, and fail if any scenario has moved by more than the tolerance, either way
  *   npm run bench -- --update  write what it takes now as the new baseline, from two readings that agree
  *
- * Two scenarios: the floor at rest, which is what most frames are; and the
- * autopilot pushing balls in, which is what a busy frame is. A game adds a
- * scenario for each way its frames get costly.
+ * Two scenarios: a frame of the last level solved and turning, which is what
+ * most frames are; and a hint asked for on a full and wrong plate, which is
+ * the most work the game does at once. A game adds a scenario for each way
+ * its frames get costly.
  *
  * A time on one machine is not a time on another, or on the same one with
  * something else running. So each scenario is held to the baseline as a
@@ -17,7 +18,7 @@
  * worker of its own, and the run that counts is the one that took least
  * against its reference, since noise only ever makes a run slower. Each is
  * run for long enough that its time is well clear of anything else the
- * machine does in passing: a frame here costs a thousandth of a millisecond.
+ * machine does in passing: a frame here costs a ten-thousandth of a millisecond.
  * The milliseconds are reported too.
  *
  * It holds both ways, as every baseline here does: a frame gone faster is
@@ -27,10 +28,9 @@
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
-import { Autopilot } from '../src/autopilot';
 import { Game } from '../src/game';
 import { Progress, memoryStore } from '../src/progress';
-import { seeded } from '../src/random';
+import type { Tier } from '../src/train';
 import { AGREE, TOLERANCE, agreed, bestRatio, did, judge, type Seen } from './benching';
 
 const BASELINE = 'scripts/bench-baseline.json';
@@ -50,46 +50,56 @@ interface Result extends Seen {
 interface Scenario {
   name: string;
   frames: number;
-  /** The share of its frames a body is awake in, the least and the most, if it is doing what it is named for. */
-  awake: readonly [number, number];
-  /** The game as the timing starts, and what one timed frame of it is. */
-  setup: () => { game: Game; frame: () => void };
+  /** The share of its frames in which it does what it is named for, the least and the most. */
+  share: readonly [number, number];
+  /** What one timed frame is; true where it did what the scenario is named for. */
+  setup: () => () => boolean;
 }
 
-/** A game from a seed, settled. */
-function settled(seed: number): Game {
-  const game = new Game(new Progress(memoryStore()), {}, { random: seeded(seed) });
-  for (let f = 0; f < 180; f++) game.step(DT, { throttle: 0, steer: 0 });
+/** A new game at this level with a plate laid out. */
+function at(id: string): Game {
+  const game = new Game(new Progress(memoryStore()));
+  game.open(id);
   return game;
 }
 
 const SCENARIOS: Scenario[] = [
   {
-    name: 'the floor at rest',
-    // a frame at rest costs so little that six hundred of them were timed in half a millisecond, and the figure
-    // wobbled by a third from one run of the bench to the next
-    frames: 20000,
-    awake: [0, 0],
+    name: 'the last level solved and turning',
+    // a frame costs so little that a few thousand would be timed in under a millisecond, and the figure wobble
+    frames: 2_000_000,
+    share: [1, 1],
     setup: () => {
-      const game = settled(1);
-      return { game, frame: () => game.step(DT, { throttle: 0, steer: 0 }) };
+      const game = at(new Game(new Progress(memoryStore())).levels.at(-1)!.id);
+      for (const part of game.answers[game.level.id]?.[0] ?? []) game.place(part);
+      let hand = game.motion.dials[0].hand;
+      return () => {
+        game.step(DT);
+        // what the page reads each frame
+        let sum = game.motion.spring + game.motion.shake;
+        for (const { hole, tier } of game.placed) sum += game.motion.angle(hole, tier);
+        const now = game.motion.dials[0].hand;
+        const turned = now !== hand && Number.isFinite(sum);
+        hand = now;
+        return game.solved && turned;
+      };
     },
   },
   {
-    name: 'the autopilot pushing balls in',
-    // a few minutes of play and a couple of dozen balls banked: in ten seconds the autopilot banked one
-    frames: 12000,
-    awake: [0.25, 1],
+    name: 'a hint from a full and wrong plate on the eighth',
+    frames: 2000,
+    share: [1, 1],
     setup: () => {
-      const game = settled(1);
-      const pilot = new Autopilot(game);
-      return { game, frame: () => pilot.step(DT) };
+      const game = at('two-hands');
+      for (let hole = 1; hole < game.level.holes.length; hole++)
+        for (const tier of [0, 1] as Tier[]) game.place({ hole, tier, size: 1 });
+      return () => game.spent === 8 && !game.solved && game.hint() !== null;
     },
   },
 ];
 
 /**
- * The reference: typed-array arithmetic of the physics' own kind, a pass of
+ * The reference: typed-array arithmetic, a pass of
  * springs over a grid of points, the same work every time.
  */
 function reference(): number {
@@ -108,31 +118,24 @@ function reference(): number {
   return performance.now() - t;
 }
 
-/** Whether any body on the floor is awake. */
-function anyAwake(game: Game): boolean {
-  const { world } = game;
-  for (let i = 0; i < world.count; i++) if (world.alive[i] && !world.asleep[i]) return true;
-  return false;
-}
-
 function measure(s: Scenario): Result {
   // the reference warmed up first, so its first times are not the compiler's
   for (let k = 0; k < 3; k++) reference();
   const best = bestRatio(RUNS, reference, () => {
-    const { frame } = s.setup();
+    const frame = s.setup();
+    let doing = 0;
     const t = performance.now();
-    for (let f = 0; f < s.frames; f++) frame();
-    return (performance.now() - t) / s.frames;
+    for (let f = 0; f < s.frames; f++) if (frame()) doing++;
+    const ms = (performance.now() - t) / s.frames;
+    // counted so that the work cannot be thought away
+    if (doing < 0) throw new Error('unreachable');
+    return ms;
   });
-  // what the scenario did, counted on a run of its own: the same seed plays the same frames, and looking through
-  // the bodies after every one would be a good part of a frame that costs this little
-  const { game, frame } = s.setup();
-  let awake = 0;
-  for (let f = 0; f < s.frames; f++) {
-    frame();
-    if (anyAwake(game)) awake++;
-  }
-  return { ms: best.ms, relative: best.ratio, ref: best.ref, frames: s.frames, awake };
+  // what the scenario did, counted on a run of its own: the game does the same things every time
+  const frame = s.setup();
+  let doing = 0;
+  for (let f = 0; f < s.frames; f++) if (frame()) doing++;
+  return { ms: best.ms, relative: best.ratio, ref: best.ref, frames: s.frames, doing };
 }
 
 if (!isMainThread) {
@@ -162,9 +165,9 @@ async function main() {
   const results = await reading();
 
   // a scenario that did not do what it is named for is timed for nothing, and its figure is not worth keeping
-  const idle = SCENARIOS.filter((s, k) => !did(results[k], s.awake));
+  const idle = SCENARIOS.filter((s, k) => !did(results[k], s.share));
   for (const s of idle) {
-    const [least, most] = s.awake;
+    const [least, most] = s.share;
     console.error(
       `${s.name}: ${line(results[SCENARIOS.indexOf(s)])}, where it should be in ${least === most ? `${least * 100}%` : `${least * 100}% to ${most * 100}%`} of them`,
     );
@@ -241,7 +244,7 @@ async function main() {
 }
 
 function line(r: Result): string {
-  return `${r.ms.toPrecision(3)} ms a frame (${r.relative.toPrecision(3)} of the reference), a body awake in ${r.awake} of ${r.frames} frames`;
+  return `${r.ms.toPrecision(3)} ms a frame (${r.relative.toPrecision(3)} of the reference), doing what it is named for in ${r.doing} of ${r.frames} frames`;
 }
 
 /** To three figures: a frame here is a thousandth of a millisecond, and four decimal places kept one figure of it. */

@@ -1,37 +1,150 @@
+/** The rules that must always hold: each one is broken on purpose here and seen to be reported. */
 import { describe, expect, it } from 'vitest';
-import { ORIGIN_X, ORIGIN_Y } from '../src/arena';
 import { checkInvariants } from '../src/invariants';
-import { newGame, settle } from './helpers';
+import { UNDO_LIMIT } from '../src/game';
+import { readLevel } from '../src/level';
+import { TEETH } from '../src/phase';
+import type { Part } from '../src/train';
+import { newGame, on, play } from './helpers';
+
+/** A game with a train turning on the fourth level, to be broken. */
+function turning() {
+  const made = newGame();
+  made.game.open('two-on-one');
+  for (const p of [on(2, 0, 2), on(2, 1, 1), on(1, 1, 2)]) expect(made.game.place(p)).toBe(null);
+  play(made.game);
+  expect(checkInvariants(made.game)).toEqual([]);
+  return made.game;
+}
+
+const said = (game: ReturnType<typeof turning>) => checkInvariants(game).join('\n');
+/** Reaching past the game's own rules, which is what a bug would do. */
+const force = (game: object, key: string, value: unknown) => Object.assign(game, { [key]: value });
 
 describe('what must always hold', () => {
-  it('holds of a new game', () => {
+  it('holds of a new game, a solved one and a locked one', () => {
     const { game } = newGame();
-    settle(game);
+    expect(checkInvariants(game)).toEqual([]);
+    game.place(on(1, 0, 2));
+    expect(checkInvariants(game)).toEqual([]);
+    game.open('locked');
+    game.place(on(2, 0, 2));
+    game.place(on(1, 0, 3));
+    play(game);
     expect(checkInvariants(game)).toEqual([]);
   });
 
-  it('reports a ball in the rock, a ball that is not a number, and a bank that is', () => {
+  it('holds with the plate at its cap and the undo list at its limit', () => {
     const { game } = newGame();
-    settle(game);
-    const slot = [...Array(game.world.count).keys()].find((i) => game.world.alive[i])!;
-    const x = game.world.x[slot];
-    game.world.x[slot] = ORIGIN_X + 1;
-    game.world.y[slot] = ORIGIN_Y + 1;
-    expect(checkInvariants(game).join('\n')).toMatch(/in the rock/);
-    game.world.x[slot] = NaN;
-    expect(checkInvariants(game).join('\n')).toMatch(/not a number/);
-    game.world.x[slot] = x;
-    game.progress.save.bank = -1;
-    expect(checkInvariants(game).join('\n')).toMatch(/the bank is -1/);
+    game.open('two-hands');
+    for (const hole of [1, 2, 3, 4]) for (const tier of [0, 1] as const) game.place(on(hole, tier, 1));
+    expect(game.spent).toBe(8);
+    for (let i = 0; i < UNDO_LIMIT; i++) {
+      game.lift(4, 1);
+      game.place(on(4, 1, 1));
+    }
+    expect(game.undoDepth).toBe(UNDO_LIMIT);
+    expect(checkInvariants(game)).toEqual([]);
   });
 
-  it('reports a floor short of balls, and a sled off the floor', () => {
+  it('counts every size in a tray, and says nothing of a level with no answers on file', () => {
+    const l = readLevel({
+      id: 'big',
+      name: 'Big',
+      holes: [
+        [0, 0],
+        [0, 5],
+      ],
+      dials: [{ hole: 1, want: { n: -1, d: 4 } }],
+      middle: [0, 2.5],
+      tray: { kind: 'parts', sizes: [1] },
+    });
+    const { game } = newGame(JSON.stringify({ solved: { big: 1 } }), { levels: [l], answers: {} });
+    expect(checkInvariants(game)).toEqual([]);
+    force(game, 'placed', [on(1, 0, 4)]);
+    expect(said(game)).toMatch(/1 wheels of size 4, and the tray has 0/);
+  });
+
+  it('reports a part that does not fit with the others', () => {
+    const game = turning();
+    force(game, 'placed', [...game.placed, on(2, 0, 1)]);
+    expect(said(game)).toMatch(/does not fit/);
+  });
+
+  it('reports a tray overdrawn and a cap passed', () => {
+    const game = turning();
+    const three = [on(1, 0, 1), on(1, 1, 1), on(2, 0, 1)] as Part[];
+    force(game, 'placed', three);
+    expect(said(game)).toMatch(/the tray has/);
+    const { game: budget } = newGame();
+    budget.open('two-hands');
+    force(
+      budget,
+      'placed',
+      [1, 2, 3, 4, 5].flatMap((h) => [on(h, 0, 1), on(h, 1, 1)]),
+    );
+    expect(checkInvariants(budget).join('\n')).toMatch(/over the cap/);
+  });
+
+  it('reports locked and solved that are not what the plate says', () => {
+    const game = turning();
+    force(game, 'locked', true);
+    expect(said(game)).toMatch(/locked is true/);
+    force(game, 'locked', false);
+    force(game, 'solved', false);
+    expect(said(game)).toMatch(/solved is false/);
+  });
+
+  it('reports an angle that is not a finite number', () => {
+    const game = turning();
+    game.motion.spring = NaN;
+    expect(said(game)).toMatch(/not a number/);
+    const other = turning();
+    other.motion.dials[0].frame = Infinity;
+    expect(said(other)).toMatch(/not a number/);
+    const hand = turning();
+    hand.motion.dials[0].hand = NaN;
+    expect(said(hand)).toMatch(/not a number/);
+  });
+
+  it('reports a wheel out of its driver’s teeth', () => {
+    const game = turning();
+    const was = game.motion.angle.bind(game.motion);
+    game.motion.angle = (hole, tier) => was(hole, tier) + (hole === 2 && tier === 0 ? (0.1 * Math.PI) / TEETH : 0);
+    expect(said(game)).toMatch(/out of its teeth/);
+  });
+
+  it('reports the same of two wheels that nothing turns', () => {
     const { game } = newGame();
-    settle(game);
-    const slot = [...Array(game.world.count).keys()].find((i) => game.world.alive[i])!;
-    game.world.remove(slot);
-    expect(checkInvariants(game).join('\n')).toMatch(/balls/);
-    game.sled.x = 1e4;
-    expect(checkInvariants(game).join('\n')).toMatch(/off the floor/);
+    game.open('four-holes');
+    game.place(on(1, 1, 3));
+    game.place(on(2, 1, 1));
+    expect(checkInvariants(game)).toEqual([]);
+    const was = game.motion.angle.bind(game.motion);
+    game.motion.angle = (hole, tier) => was(hole, tier) + (hole === 2 ? (0.1 * Math.PI) / TEETH : 0);
+    expect(said(game)).toMatch(/out of its teeth/);
+  });
+
+  it('reports an undo list over its limit', () => {
+    const game = turning();
+    Object.defineProperty(game, 'undoDepth', { value: 201 });
+    expect(said(game)).toMatch(/undo/);
+  });
+
+  it('reports a save without the plate on the table', () => {
+    const game = turning();
+    game.progress.save.plates['two-on-one'] = [];
+    expect(said(game)).toMatch(/save/);
+    delete game.progress.save.plates['two-on-one'];
+    expect(said(game)).toMatch(/save/);
+    const at = turning();
+    at.progress.save.at = 'locked';
+    expect(said(at)).toMatch(/save/);
+  });
+
+  it('reports a level recorded as solved with fewer wheels than can solve it', () => {
+    const game = turning();
+    game.progress.save.solved['two-on-one'] = 2;
+    expect(said(game)).toMatch(/record/);
   });
 });

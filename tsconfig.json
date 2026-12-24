@@ -8,6 +8,7 @@
     "noUnusedParameters": true,
     "noEmit": true,
     "skipLibCheck": true,
+    "resolveJsonModule": true,
     "types": ["@webgpu/types", "vite/client"],
     "lib": ["ES2022", "DOM"]
   },
