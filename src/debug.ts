@@ -79,6 +79,8 @@ export interface SoundState {
 /** What the hands have going on, as they stand: see `drag.ts`. */
 export interface HandState {
   held: { size: Size; x: number; y: number; tier: Tier } | null;
+  /** The hole the wheel in the hand is drawn over, which it goes in if it is let go. */
+  over: number | null;
   rings: number[];
   armed: Size | null;
   peek: { hole: number; amount: number } | null;
@@ -229,8 +231,8 @@ export function createApi(host: DebugHost): GameApi {
 
     where: (hole) => host.where(hole),
     hand() {
-      const { held, rings, armed, peek, said } = host.hand();
-      return { held: held && { ...held }, rings: [...rings], armed, peek: peek && { ...peek }, said };
+      const { held, over, rings, armed, peek, said } = host.hand();
+      return { held: held && { ...held }, over, rings: [...rings], armed, peek: peek && { ...peek }, said };
     },
     inTray: (size) => host.inTray(size),
     extent: () => host.extent(),

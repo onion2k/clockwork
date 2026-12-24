@@ -7,7 +7,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { LEVELS } from '../src/levels';
 import type { Part } from '../src/train';
-import { LIFT, fingers, ready, start, watch, type At } from './game';
+import { fingers, ready, start, watch, type At } from './game';
 
 const PHONE = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true };
 
@@ -55,7 +55,7 @@ test.describe('on a phone', () => {
         const { hole, tier, size } = shown!.part;
         const from = await page.evaluate((s) => window.game!.inTray(s), size);
         const to = await page.evaluate((h) => window.game!.where(h), hole);
-        await touch.drag(from!, { x: to!.x, y: to!.y + LIFT });
+        await touch.drag(from!, to!);
         await step(page, 2);
         expect((await state(page)).placed, `${level.id}: it went where the hint showed`).toContainEqual({
           hole,
