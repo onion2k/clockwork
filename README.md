@@ -10,7 +10,7 @@ the wheel that gives the right speed is often not the one that fits. Two
 wheels on one axle turn together, on two tiers, and that is where most of
 the answers are.
 
-There are ten levels, all open from the start. Play them at
+There are fourteen levels, all open from the start. Play them at
 https://onion2k.github.io/clockwork/, on a phone or a desktop with WebGPU, or
 with `npm run dev`:
 
@@ -94,7 +94,7 @@ gates hold, and the edge cases a new thing has to meet. `.claude/settings.json` 
 
     src/game.ts        the game without the picture
     src/train.ts       the rules of a train of wheels
-    src/level.ts       what a level is; levels.ts has the ten
+    src/level.ts       what a level is; levels.ts has them all
     src/solve.ts       every answer to a level, written to answers.json
     src/hint.ts        the way from any plate to an answer
     src/motion.ts      how far round everything is

@@ -233,6 +233,9 @@ export class Motion {
    * can mesh two wheels whose teeth it cannot both meet, and the one it
    * reaches last gives: one that was held only by its axle. And a ring that
    * locks may have no way for all its teeth to meet, and is left jammed.
+   *
+   * A ring of an odd number that nothing turns is a third thing: it meets one
+   * way and no other, so the whole group is then turned to that.
    */
   private align(placed: readonly Part[], fresh: ReadonlySet<number>): void {
     const rank = ({ hole, tier }: Part) => {
@@ -241,6 +244,8 @@ export class Motion {
     };
     const rest = [...placed].sort((a, b) => rank(a) - rank(b));
     const settled: Part[] = [SPRING];
+    // where in the settled the group being walked begins
+    let begun = 0;
     // the settled are in the order they were reached, so the first that meshes is the one nearest the spring
     const driverOf = (part: Part) => settled.find((d) => meshes(this.level, d, part));
     while (rest.length) {
@@ -248,8 +253,39 @@ export class Motion {
       const [part] = rest.splice(Math.max(reached, 0), 1);
       const driver = driverOf(part);
       if (driver) this.base[keyOf(part.hole, part.tier)] += this.turnInto(driver, part);
+      else {
+        this.closeRing(settled.slice(begun));
+        begun = settled.length;
+      }
       settled.push(part);
     }
+    this.closeRing(settled.slice(begun));
+  }
+
+  /**
+   * A group, in the order it was reached, with two in it that mesh and go the same way round is a ring of an odd
+   * number, which stands still, or is locked. Turning its first on by so many teeth takes one of the two on by as
+   * many and the other's gaps back by them, so half of what they are out by is what closes it, and any other such
+   * ring in the group with it.
+   */
+  private closeRing(group: readonly Part[]): void {
+    // the spring's group is not to be moved: a ring of an odd number in it is locked
+    if (group[0] === SPRING) return;
+    const ahead = new Set<Part>(),
+      seen: Part[] = [];
+    for (const p of group) {
+      const driver = seen.find((d) => meshes(this.level, d, p));
+      if (!driver || !ahead.has(driver)) ahead.add(p);
+      seen.push(p);
+    }
+    for (const a of group)
+      for (const b of group) {
+        if (ahead.has(a) !== ahead.has(b) || !meshes(this.level, a, b)) continue;
+        const teeth = (this.turnInto(a, b) * b.size) / 2;
+        for (const p of group)
+          this.base[keyOf(p.hole, p.tier)] += (ahead.has(p) === ahead.has(a) ? teeth : -teeth) / p.size;
+        return;
+      }
   }
 
   private angleOf(part: Part): number {

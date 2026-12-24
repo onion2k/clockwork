@@ -199,6 +199,46 @@ describe('a wheel on the plate', () => {
     }
   });
 
+  it('that closes a ring of three, none of them turning, has the three meet, by a quarter of a tooth or less', () => {
+    // a 1, a 2 and a 3 about a 3-4-5, each in both of the others' teeth, and none of them reached by the spring
+    const l = level('twice-the-speed');
+    const ring = [on(1, 1, 2), on(2, 1, 1), on(5, 1, 3)];
+    for (const [i, j, k] of [
+      [0, 1, 2],
+      [0, 2, 1],
+      [1, 0, 2],
+      [1, 2, 0],
+      [2, 0, 1],
+      [2, 1, 0],
+    ]) {
+      // prettier-ignore
+      const motion = new Motion(l);
+      const two = [ring[i], ring[j]];
+      motion.set(two);
+      const was = two.map((p) => motion.angle(p.hole, p.tier));
+      motion.set([...two, ring[k]]);
+      expect(worst(motion, l, ring), `${i}${j}${k}`).toBeLessThan(0.001);
+      two.forEach((p, n) => {
+        const moved = Math.abs(motion.angle(p.hole, p.tier) - was[n]) / pitch(p.size);
+        expect(moved, `${i}${j}${k}`).toBeLessThanOrEqual(0.25 + 1e-9);
+      });
+      // and once they meet, nothing put on elsewhere moves them
+      const stand = ring.map((p) => motion.angle(p.hole, p.tier));
+      motion.set([...two, ring[k], on(3, 0, 1)]);
+      ring.forEach((p, n) => expect(motion.angle(p.hole, p.tier)).toBeCloseTo(stand[n], 9));
+    }
+  });
+
+  it('that closes a ring of three has what hangs on the ring meet as well', () => {
+    // the spring out of the way, a 1, a 2 and a 3 about a 3-4-5, and on the 2 a 1 with another 1 on that
+    const l = { ...level('twice-the-speed'), holes: [[20, 20], [0, 0], [3, 0], [0, 4], [3, -3], [3, -5]] as const }; // prettier-ignore
+    const hung = [on(1, 0, 1), on(2, 0, 2), on(4, 0, 1), on(5, 0, 1)];
+    const motion = new Motion(l);
+    motion.set(hung);
+    motion.set([...hung, on(3, 0, 3)]);
+    expect(worst(motion, l, [...hung, on(3, 0, 3)])).toBeLessThan(0.001);
+  });
+
   it('still lines up with every other after an hour', () => {
     const l = level('nothing-obvious');
     const motion = new Motion(l);

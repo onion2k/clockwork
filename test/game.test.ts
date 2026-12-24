@@ -964,9 +964,10 @@ describe('going on to the next level', () => {
     const { game } = newGame();
     expect(game.next()).toBe(true);
     expect(game.level.id).toBe('turn-back');
-    game.open('nothing-obvious');
+    const last = LEVELS.at(-1)!.id;
+    game.open(last);
     expect(game.next()).toBe(false);
-    expect(game.level.id).toBe('nothing-obvious');
+    expect(game.level.id).toBe(last);
   });
 });
 

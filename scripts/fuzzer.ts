@@ -30,7 +30,7 @@ import type { Size } from '../src/level';
 import { checkInvariants } from '../src/invariants';
 import { Progress, memoryStore } from '../src/progress';
 import { seeded } from '../src/random';
-import type { Part, Tier } from '../src/train';
+import { fits, speeds, type Part, type Tier } from '../src/train';
 import { planTray } from '../src/tray';
 import { TRAY, eyeFor, holeAt, seenAt } from '../src/view';
 
@@ -292,6 +292,21 @@ export function fuzz(seed: number, frames: number): FuzzResult {
           const part = pick(answer);
           game.place(part);
           did('answer', JSON.stringify(part));
+        },
+      ],
+      [
+        2,
+        () => {
+          // the wheel that locks the train, where there is one: chance alone hardly ever finds it
+          const jams = game.level.holes
+            .flatMap((_, hole) =>
+              ([0, 1] as const).flatMap((tier) => ([1, 2, 3, 4] as const).map((size) => ({ hole, tier, size }))),
+            )
+            .filter((p) => !fits(game.level, game.placed, p) && speeds(game.level, [...game.placed, p]) === 'locked');
+          if (!jams.length) return;
+          const part = pick(jams);
+          game.place(part);
+          did('jam', JSON.stringify(part));
         },
       ],
       [

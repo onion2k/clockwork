@@ -37,7 +37,7 @@ const part = (hole: number, tier: 0 | 1, size: 1 | 2 | 3 | 4): Part => ({ hole, 
 test.describe('on a phone', () => {
   test.use(PHONE);
 
-  test('all ten levels are solved by pressing Hint and doing what it shows, going on by Next', async ({ page }) => {
+  test('every level is solved by pressing Hint and doing what it shows, going on by Next', async ({ page }) => {
     test.setTimeout(180_000);
     const problems = watch(page);
     await start(page, { paused: true });
@@ -75,8 +75,8 @@ test.describe('on a phone', () => {
     }
     // from the last, Next is the list
     await expect(list(page)).toBeVisible();
-    await expect(list(page).locator('li button')).toHaveCount(10);
-    await expect(list(page).locator('li .mark.on:not(.par)')).toHaveCount(10);
+    await expect(list(page).locator('li button')).toHaveCount(LEVELS.length);
+    await expect(list(page).locator('li .mark.on:not(.par)')).toHaveCount(LEVELS.length);
     await expect(list(page).locator('li .mark.par')).toHaveCount(2);
     await expect(list(page).locator('li .mark.par.on')).toHaveCount(2);
     expect(problems).toEqual([]);
@@ -301,6 +301,18 @@ for (const viewport of SCREENS)
       expect(problems).toEqual([]);
     });
   });
+
+test('the list opens with the level being played on the screen, however far down it is', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await start(page, { paused: true });
+  for (const { id, name } of [LEVELS.at(-1)!, LEVELS[0]]) {
+    await set(page, id, []);
+    await button(page, 'Levels').click();
+    await expect(row(page, name)).toBeInViewport({ ratio: 1 });
+    await expect(row(page, name)).toBeFocused();
+    await button(page, 'Close').click();
+  }
+});
 
 test('the keys undo, ask for a hint, mute and put back, and only m works with the list open', async ({ page }) => {
   const problems = watch(page);

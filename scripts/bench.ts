@@ -4,7 +4,7 @@
  *   npm run bench              measure, and fail if any scenario has moved by more than the tolerance, either way
  *   npm run bench -- --update  write what it takes now as the new baseline, from two readings that agree
  *
- * Two scenarios: a frame of the last level solved and turning, which is what
+ * Two scenarios: a frame of the fullest level solved and turning, which is what
  * most frames are; and a hint asked for on a full and wrong plate, which is
  * the most work the game does at once. A game adds a scenario for each way
  * its frames get costly.
@@ -65,12 +65,15 @@ function at(id: string): Game {
 
 const SCENARIOS: Scenario[] = [
   {
-    name: 'the last level solved and turning',
+    name: 'the fullest level solved and turning',
     // a frame costs so little that a few thousand would be timed in under a millisecond, and the figure wobble
     frames: 2_000_000,
     share: [1, 1],
     setup: () => {
-      const game = at(new Game(new Progress(memoryStore())).levels.at(-1)!.id);
+      // the first with the most in its best answer, so that a level added after it moves nothing unless it is fuller
+      const { levels, answers } = new Game(new Progress(memoryStore()));
+      const full = (id: string) => answers[id]![0].length;
+      const game = at(levels.reduce((most, l) => (full(l.id) > full(most.id) ? l : most)).id);
       for (const part of game.answers[game.level.id]?.[0] ?? []) game.place(part);
       let hand = game.motion.dials[0].hand;
       return () => {

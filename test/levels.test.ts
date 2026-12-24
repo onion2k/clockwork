@@ -1,4 +1,4 @@
-/** The ten levels, their answers, and the gate that holds both: each way it can fail is made to happen. */
+/** The levels, their answers, and the gate that holds both: each way it can fail is made to happen. */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
@@ -23,8 +23,8 @@ const load = async () => (await import('../src/levels')).LEVELS;
 
 const file = JSON.parse(readFileSync('src/answers.json', 'utf8')) as Answers;
 
-describe('the ten levels', () => {
-  it('are the table, in order, each a level the reader takes', async () => {
+describe('the levels', () => {
+  it('are the tables, in order, each a level the reader takes', async () => {
     const LEVELS = await load();
     expect(LEVELS.map((l) => l.name)).toEqual([
       'First turn',
@@ -37,19 +37,37 @@ describe('the ten levels', () => {
       'Two hands',
       'Fast and slow',
       'Nothing obvious',
+      'Twice the speed',
+      'The long way',
+      'Crossing',
+      'Three quarters',
     ]);
     expect(LEVELS[0].id).toBe('first-turn');
     expect(LEVELS[2].id).toBe('big-in-the-middle');
     for (const level of LEVELS) expect(readLevel(level)).toEqual(level);
-    expect(LEVELS.map((l) => l.tray.kind === 'budget')).toEqual([0, 0, 0, 0, 0, 0, 1, 1, 0, 0].map(Boolean));
+    expect(LEVELS.map((l) => l.tray.kind === 'budget')).toEqual(
+      LEVELS.map((l) => ['Your own way', 'Two hands'].includes(l.name)),
+    );
   });
 
-  it("have the table's answers", async () => {
+  it("have the tables' answers", async () => {
     const LEVELS = await load();
     // 7 and 8 were searched to 6 parts only by the rough solver
-    expect(LEVELS.map((l) => answers(l, 6).length)).toEqual([1, 1, 1, 1, 1, 1, 3, 3, 2, 1]);
+    expect(LEVELS.map((l) => answers(l, 6).length)).toEqual([1, 1, 1, 1, 1, 1, 3, 3, 2, 1, 1, 1, 1, 1]);
     expect(answers(LEVELS[6])[0].length).toBe(3);
     expect(answers(LEVELS[7])[0].length).toBe(3);
+    expect(LEVELS.slice(10).map((l) => answers(l)[0].length)).toEqual([5, 5, 6, 6]);
+  });
+
+  it('are not to be had by luck after the tenth', async () => {
+    const LEVELS = await load();
+    for (const l of LEVELS.slice(10)) expect(luck(l), l.id).toBeLessThan(0.01);
+  });
+
+  it('has a shorter train for the long way, out of wheels its tray has not got', async () => {
+    const long = (await load())[11];
+    const any = { ...long, tray: { kind: 'budget', par: 4, cap: 5 } } as const;
+    expect(answers(any)[0].length).toBeLessThan(answers(long)[0].length);
   });
 
   it('have every answer in the file, each going on one part at a time and solving its level', async () => {
@@ -126,7 +144,7 @@ const rhombus = level({
 describe('the gate', () => {
   const judge = (...levels: Level[]) => faults(levels, levels.map(work));
 
-  it('passes the ten levels', async () => {
+  it('passes the levels', async () => {
     const LEVELS = await load();
     expect(faults(LEVELS, LEVELS.map(work))).toEqual([]);
   });

@@ -10,6 +10,7 @@ describe('the fuzzer', () => {
       'open',
       'place',
       'answer',
+      'jam',
       'lift',
       'move',
       'undo',

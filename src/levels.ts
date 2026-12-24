@@ -1,6 +1,6 @@
 /**
- * The first ten levels, as data, in the order they are played: the table in
- * plans/clockwork.md. Every one goes through the reader, so that a level that
+ * The levels, as data, in the order they are played: the tables in
+ * plans/clockwork.md and plans/chains.md. Every one goes through the reader, so that a level that
  * will not do stops the game, and the tests, by name.
  *
  * The holes are the spring's, then the dials', then the rest. A level is kept
@@ -154,5 +154,69 @@ export const LEVELS: readonly Level[] = [
     [[1, 1, 2]],
     [4, 5],
     parts(1, 1, 2, 2, 2, 3),
+  ),
+  level(
+    'Twice the speed',
+    [
+      [0, 3],
+      [1, 7],
+      [4, 7],
+      [2, 3],
+      [6, 6],
+      [4, 3],
+    ],
+    [[1, 2, 1]],
+    [3, 5],
+    parts(1, 1, 1, 2, 2, 3),
+  ),
+  level(
+    'The long way',
+    [
+      [1, 7],
+      [4, 7],
+      [1, 3],
+      [4, 3],
+      [1, 5],
+      [0, 1],
+    ],
+    [[1, 1, 2]],
+    [2, 4],
+    parts(1, 1, 2, 2, 2, 3),
+  ),
+  level(
+    'Crossing',
+    [
+      [0, 5],
+      [4, 2],
+      [4, 8],
+      [2, 5],
+      [0, 8],
+      [0, 2],
+      [4, 5],
+    ],
+    [
+      [1, -1, 2],
+      [2, 1, 2],
+    ],
+    [2, 5],
+    parts(1, 1, 1, 2, 2, 2),
+  ),
+  level(
+    'Three quarters',
+    [
+      [0, 2],
+      [4, 2],
+      [4, 6],
+      [1, 4],
+      [6, 2],
+      [2, 2],
+      [1, 6],
+    ],
+    [
+      [1, 1, 1],
+      [2, 3, 4],
+    ],
+    [3, 4],
+    parts(1, 1, 1, 2, 2, 3, 3),
   ),
 ];

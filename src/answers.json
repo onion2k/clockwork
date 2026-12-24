@@ -96,5 +96,43 @@
       { "hole": 3, "tier": 1, "size": 2 },
       { "hole": 4, "tier": 0, "size": 1 }
     ]
+  ],
+  "twice-the-speed": [
+    [
+      { "hole": 1, "tier": 1, "size": 1 },
+      { "hole": 2, "tier": 1, "size": 2 },
+      { "hole": 3, "tier": 0, "size": 1 },
+      { "hole": 5, "tier": 0, "size": 1 },
+      { "hole": 5, "tier": 1, "size": 2 }
+    ]
+  ],
+  "the-long-way": [
+    [
+      { "hole": 1, "tier": 1, "size": 2 },
+      { "hole": 2, "tier": 0, "size": 1 },
+      { "hole": 3, "tier": 0, "size": 2 },
+      { "hole": 3, "tier": 1, "size": 2 },
+      { "hole": 4, "tier": 0, "size": 1 }
+    ]
+  ],
+  "crossing": [
+    [
+      { "hole": 1, "tier": 1, "size": 2 },
+      { "hole": 2, "tier": 0, "size": 2 },
+      { "hole": 3, "tier": 0, "size": 1 },
+      { "hole": 3, "tier": 1, "size": 1 },
+      { "hole": 4, "tier": 0, "size": 2 },
+      { "hole": 6, "tier": 1, "size": 1 }
+    ]
+  ],
+  "three-quarters": [
+    [
+      { "hole": 1, "tier": 0, "size": 1 },
+      { "hole": 1, "tier": 1, "size": 3 },
+      { "hole": 2, "tier": 0, "size": 2 },
+      { "hole": 5, "tier": 0, "size": 1 },
+      { "hole": 6, "tier": 0, "size": 1 },
+      { "hole": 6, "tier": 1, "size": 2 }
+    ]
   ]
 }

@@ -103,7 +103,7 @@ it.
   how fast, and whether that solves the level. Every rule about wheels is in
   those two, and the solver and the game ask them. Speeds are exact fractions,
   never floats.
-- `src/levels.ts` is the ten levels as data, `src/solve.ts` finds every answer
+- `src/levels.ts` is the levels as data, `src/solve.ts` finds every answer
   to a level, and `src/hint.ts` the way from any plate to one. `npm run
 levels` works them through, and `-- --update` writes `src/answers.json`.
 - `src/motion.ts` is how far round everything is: the wheels in their teeth,
