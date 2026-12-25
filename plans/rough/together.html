@@ -25,6 +25,345 @@ h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 <script>
 "use strict";
 (() => {
+  // src/level.ts
+  var gcd = (a, b) => b ? gcd(b, a % b) : Math.abs(a);
+  function fraction(n, d) {
+    const g = gcd(n, d) * Math.sign(d);
+    return { n: n / g + 0, d: d / g };
+  }
+  function sameFraction(a, b) {
+    return a.n === b.n && a.d === b.d;
+  }
+  var TOYS = [
+    "bell",
+    "carousel",
+    "fan",
+    "train",
+    "fish",
+    "planets",
+    "butterfly",
+    "pump",
+    "music box",
+    "lighthouse",
+    "ship",
+    "owl"
+  ];
+  var ROOM_W = 8.2;
+  var ROOM_H = 10.6;
+  function inRoom(middle, hole, size) {
+    const slack = 1e-9;
+    return Math.abs(hole[0] - middle[0]) + size <= ROOM_W / 2 + slack && Math.abs(hole[1] - middle[1]) + size <= ROOM_H / 2 + slack;
+  }
+  var fields = (raw) => typeof raw === "object" && raw !== null ? raw : {};
+  var list = (raw) => Array.isArray(raw) ? raw : [];
+  var whole = (raw) => Number.isInteger(raw);
+  var isSize = (raw) => whole(raw) && raw >= 1 && raw <= 4;
+  function readHoles(raw, refuse) {
+    if (list(raw).length === 0) refuse("it has no holes");
+    const holes = list(raw).map((hole, i) => {
+      const [x, y] = list(hole);
+      if (list(hole).length !== 2 || !whole(x) || !whole(y)) refuse(`hole ${i} is not two whole numbers`);
+      return [x, y];
+    });
+    holes.forEach(([x, y], i) => {
+      for (let j = 0; j < i; j++) {
+        const [ox, oy] = holes[j];
+        if ((x - ox) ** 2 + (y - oy) ** 2 < 4) refuse(`holes ${j} and ${i} are less than 2 apart`);
+      }
+    });
+    return holes;
+  }
+  function readDials(raw, holes, refuse) {
+    if (list(raw).length === 0) refuse("it has no dials");
+    const taken = /* @__PURE__ */ new Set();
+    return list(raw).map((dial) => {
+      const { hole, want, tier, size } = fields(dial);
+      if (hole === 0) refuse("a dial is on the spring");
+      if (!whole(hole) || hole < 0 || hole >= holes) refuse("a dial is on a hole that is not there");
+      if (taken.has(hole)) refuse(`two dials are on hole ${hole}`);
+      taken.add(hole);
+      const { n, d } = fields(want);
+      if (!whole(n) || !whole(d) || n === 0 || d === 0)
+        refuse(`the wanted speed on hole ${hole} is not a fraction of whole numbers other than 0`);
+      if (tier !== 0 && tier !== 1) refuse(`the dial on hole ${hole} has a wheel on no tier`);
+      if (!isSize(size)) refuse(`the dial on hole ${hole} has a wheel that is not 1 to 4`);
+      return { hole, want: fraction(n, d), tier, size };
+    });
+  }
+  function readTray(raw, chains, refuse) {
+    const { kind, sizes, par, cap: cap2 } = fields(raw);
+    if (kind === "parts") {
+      if (list(sizes).length === 0 && !chains) refuse("its tray is empty");
+      return {
+        kind,
+        sizes: list(sizes).map((size) => isSize(size) ? size : refuse("a size in its tray is not 1 to 4"))
+      };
+    }
+    if (kind !== "budget") refuse("its tray is neither parts nor a budget");
+    if (!whole(par) || par <= 0) refuse("par is not a whole number above 0");
+    if (!whole(cap2) || cap2 <= 0) refuse("cap is not a whole number above 0");
+    if (cap2 < par) refuse("the cap is under par");
+    return { kind, par, cap: cap2 };
+  }
+  function readChains(raw, refuse) {
+    if (raw === void 0) return 0;
+    if (raw !== 0 && raw !== 1) refuse("it has chains other than 0 or 1");
+    return raw;
+  }
+  function readToy(raw, refuse) {
+    if (raw === void 0 || raw === null) return null;
+    return TOYS.find((kind) => kind === raw) ?? refuse("what it sets working is nothing there is");
+  }
+  function readLevel(raw) {
+    const { id, name, holes: rawHoles, dials, middle, tray, chains, tells = "", toy } = fields(raw);
+    if (typeof id !== "string" || id === "") throw new Error("a level with no id: it has no id");
+    const refuse = (why) => {
+      throw new Error(`level ${id}: ${why}`);
+    };
+    if (typeof name !== "string" || name === "") refuse("it has no name");
+    if (typeof tells !== "string") refuse("what it tells is not words");
+    const holes = readHoles(rawHoles, refuse);
+    const [mx, my] = list(middle);
+    if (list(middle).length !== 2 || !Number.isFinite(mx) || !Number.isFinite(my)) refuse("its middle is not a point");
+    const centre = [mx, my];
+    holes.forEach((hole, i) => {
+      if (!inRoom(centre, hole, 1)) refuse(`hole ${i} is outside the plate's room`);
+    });
+    const read2 = readDials(dials, holes.length, refuse);
+    const links = readChains(chains, refuse);
+    for (const { hole, size } of read2)
+      if (!inRoom(centre, holes[hole], size)) refuse(`the wheel of the dial on hole ${hole} is outside the plate's room`);
+    return {
+      id,
+      name,
+      holes,
+      dials: read2,
+      middle: centre,
+      tray: readTray(tray, links, refuse),
+      chains: links,
+      tells,
+      toy: readToy(toy, refuse)
+    };
+  }
+
+  // src/train.ts
+  var GAP = 0.25;
+  var isChain = (piece) => "from" in piece;
+  function wheelsOf(pieces) {
+    return pieces.filter((p) => !isChain(p));
+  }
+  function chainsOf(pieces) {
+    return pieces.filter(isChain);
+  }
+  function same(a, b) {
+    if (isChain(a) || isChain(b))
+      return isChain(a) && isChain(b) && a.tier === b.tier && a.from === b.from && a.to === b.to;
+    return a.hole === b.hole && a.tier === b.tier && a.size === b.size;
+  }
+  function without(pieces, off) {
+    const loose = (p) => isChain(p) && !isChain(off) && p.tier === off.tier && (p.from === off.hole || p.to === off.hole);
+    return pieces.filter((p) => p !== off && !loose(p));
+  }
+  var SPRING = { hole: 0, tier: 0, size: 1 };
+  var fixed = (level3) => [SPRING, ...level3.dials];
+  var allWheels = (level3, placed) => [...fixed(level3), ...wheelsOf(placed)];
+  function apart2(level3, a, b) {
+    const [ax, ay] = level3.holes[a];
+    const [bx, by] = level3.holes[b];
+    return (ax - bx) ** 2 + (ay - by) ** 2;
+  }
+  function within(level3, a, b, reach) {
+    return apart2(level3, a, b) < (reach + GAP) ** 2;
+  }
+  function meshes(level3, a, b) {
+    return a.tier === b.tier && apart2(level3, a.hole, b.hole) === (a.size + b.size) ** 2;
+  }
+  function reaches(level3, wheels, hole, tier) {
+    return hole === SPRING.hole || level3.dials.some((d) => d.hole === hole) || wheels.some((w) => w.hole === hole && w.tier >= tier);
+  }
+  function runs(level3, chain2, fromSize, toSize) {
+    const [ax, ay] = level3.holes[chain2.from];
+    const [bx, by] = level3.holes[chain2.to];
+    const long = Math.hypot(bx - ax, by - ay);
+    const ux = (bx - ax) / long;
+    const uy = (by - ay) / long;
+    const lean = (fromSize - toSize) / long;
+    const square = Math.sqrt(1 - lean * lean);
+    const run = (side) => {
+      const nx = lean * ux - side * square * uy;
+      const ny = lean * uy + side * square * ux;
+      return [ax + fromSize * nx, ay + fromSize * ny, bx + toSize * nx, by + toSize * ny];
+    };
+    return [run(1), run(-1)];
+  }
+  function away([px, py], [ax, ay, bx, by]) {
+    const dx = bx - ax;
+    const dy = by - ay;
+    const along = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy)));
+    return Math.hypot(px - ax - along * dx, py - ay - along * dy);
+  }
+  function crosses(level3, lanes, hole, reach) {
+    return lanes.some((run) => away(level3.holes[hole], run) < reach + GAP);
+  }
+  var wheelAt = (wheels, hole, tier) => wheels.find((w) => w.hole === hole && w.tier === tier);
+  function chainFits(level3, placed, chain2) {
+    const { tier, from, to } = chain2;
+    const there = (hole) => Number.isInteger(hole) && hole >= 0 && hole < level3.holes.length;
+    if (![0, 1].includes(tier) || !there(from) || !there(to) || from >= to) return "no hole";
+    const wheels = allWheels(level3, placed);
+    const a = wheelAt(wheels, from, tier);
+    const b = wheelAt(wheels, to, tier);
+    if (!a || !b) return "no wheels";
+    if (chainsOf(placed).some((c) => c.tier === tier && [c.from, c.to].some((h) => h === from || h === to)))
+      return "taken";
+    if (wheels.some((w) => meshes(level3, w, a) || meshes(level3, w, b))) return "in the teeth";
+    const lanes = runs(level3, chain2, a.size, b.size);
+    const others = wheels.filter((w) => w.tier === tier && w !== a && w !== b);
+    if (others.some((w) => crosses(level3, lanes, w.hole, w.size))) return "in the way";
+    if (level3.holes.some((_, k) => reaches(level3, wheels, k, tier) && crosses(level3, lanes, k, 0))) return "in the way";
+    return null;
+  }
+  function againstChains(level3, wheels, placed, part) {
+    for (const chain2 of placed) {
+      if (!isChain(chain2)) continue;
+      const a = wheelAt(wheels, chain2.from, chain2.tier);
+      const b = wheelAt(wheels, chain2.to, chain2.tier);
+      if (!a || !b) continue;
+      if (meshes(level3, part, a) || meshes(level3, part, b)) return "in the teeth";
+      if (chain2.tier > part.tier) continue;
+      const reach = chain2.tier === part.tier ? part.size : 0;
+      if (crosses(level3, runs(level3, chain2, a.size, b.size), part.hole, reach)) return "in the way";
+    }
+    return null;
+  }
+  function among(level3, wheels, part) {
+    const { hole, tier, size } = part;
+    if (wheels.some((w) => w.tier === tier && !meshes(level3, part, w) && within(level3, hole, w.hole, size + w.size)))
+      return "hits a wheel";
+    for (let k = 0; k < level3.holes.length; k++)
+      if (k !== hole && within(level3, hole, k, size) && reaches(level3, wheels, k, tier)) return "covers an axle";
+    if (wheels.some((w) => w.tier === 0 && w.hole !== hole && within(level3, hole, w.hole, w.size))) return "axle blocked";
+    return null;
+  }
+  function fits(level3, placed, piece) {
+    if (isChain(piece)) return chainFits(level3, placed, piece);
+    const { hole, tier, size } = piece;
+    if (!Number.isInteger(hole) || hole < 0 || hole >= level3.holes.length) return "no hole";
+    if (hole === SPRING.hole) return "the spring";
+    if (level3.dials.some((d) => d.hole === hole)) return "the dial";
+    const wheels = allWheels(level3, placed);
+    if (wheelAt(wheels, hole, tier)) return "taken";
+    if (!inRoom(level3.middle, level3.holes[hole], size)) return "off the plate";
+    return among(level3, wheels, piece) ?? againstChains(level3, wheels, placed, piece);
+  }
+  function chained(chains, a, b) {
+    return a.tier === b.tier && chains.some(
+      (c) => c.tier === a.tier && (c.from === a.hole && c.to === b.hole || c.from === b.hole && c.to === a.hole)
+    );
+  }
+  function speeds(level3, placed) {
+    const wheels = fixed(level3);
+    const chains = [];
+    for (const p of placed)
+      if (isChain(p)) chains.push(p);
+      else wheels.push(p);
+    const turning = level3.holes.map(() => null);
+    turning[SPRING.hole] = fraction(1, 1);
+    const reached = [SPRING.hole];
+    for (const hole of reached) {
+      const from = turning[hole];
+      for (const driver of wheels) {
+        if (driver.hole !== hole) continue;
+        for (const driven of wheels) {
+          const meshed = meshes(level3, driver, driven);
+          if (!meshed && !(chains.length && chained(chains, driver, driven))) continue;
+          const speed = fraction((meshed ? -from.n : from.n) * driver.size, from.d * driven.size);
+          const already = turning[driven.hole];
+          if (!already) {
+            turning[driven.hole] = speed;
+            reached.push(driven.hole);
+          } else if (!sameFraction(already, speed)) return "locked";
+        }
+      }
+    }
+    return turning;
+  }
+  function solved(level3, placed) {
+    const turning = speeds(level3, placed);
+    if (turning === "locked") return false;
+    return level3.dials.every(({ hole, want }) => {
+      const speed = turning[hole];
+      return speed !== null && sameFraction(speed, want);
+    });
+  }
+
+  // src/phase.ts
+  var TEETH = 16;
+  var TURN = Math.PI * 2;
+  function follow(level3, driver, phase, driven) {
+    const [ax, ay] = level3.holes[driver.hole];
+    const [bx, by] = level3.holes[driven.hole];
+    const a = Math.atan2(by - ay, bx - ax);
+    return a + Math.PI + ((a - phase) * TEETH * driver.size - Math.PI) / (TEETH * driven.size);
+  }
+
+  // src/view.ts
+  var UNIT = 10;
+  var TIER_Z = [5.2, 13];
+  var THICK = 3.4;
+  var DIAL_Z = TIER_Z[1] + THICK / 2 + 1.5;
+  var TOP_Z = DIAL_Z + 3;
+  var HELD_Z = TOP_Z + 4;
+  var PLATE = { x: 0, y: 24, w: 92, h: 116 };
+  var TILT = 17 * Math.PI / 180;
+  function onPlate({ middle }, x, y) {
+    return [PLATE.x + (x - middle[0]) * UNIT, PLATE.y + (y - middle[1]) * UNIT];
+  }
+  var holeAt = (level3, hole) => onPlate(level3, ...level3.holes[hole]);
+
+  // src/chain.ts
+  var TURN2 = Math.PI * 2;
+  var LINK = TURN2 * UNIT / TEETH;
+  var extra = (a, sizeA, b, sizeB) => Math.asin((sizeA - sizeB) * UNIT / Math.hypot(b[0] - a[0], b[1] - a[1]));
+  function loopLength(a, sizeA, b, sizeB) {
+    const over = extra(a, sizeA, b, sizeB);
+    const run = Math.hypot(b[0] - a[0], b[1] - a[1]) * Math.cos(over);
+    return 2 * run + sizeA * UNIT * (Math.PI + 2 * over) + sizeB * UNIT * (Math.PI - 2 * over);
+  }
+  var linksIn = (a, sizeA, b, sizeB) => 2 * Math.round(loopLength(a, sizeA, b, sizeB) / LINK / 2);
+  function followChain(a, sizeA, angle, b, sizeB) {
+    const pastB = Math.atan2(b[1] - a[1], b[0] - a[0]);
+    return pastB + (angle - pastB - Math.PI) * sizeA / sizeB;
+  }
+  var joint = { x: 0, y: 0 };
+  function layLinks(loop, lay) {
+    const { a, sizeA, b, sizeB, angle } = loop;
+    const over = extra(a, sizeA, b, sizeB), long = loopLength(a, sizeA, b, sizeB), n = linksIn(a, sizeA, b, sizeB);
+    const ra = sizeA * UNIT, rb = sizeB * UNIT, pastA = Math.atan2(a[1] - b[1], a[0] - b[0]);
+    const onA = ra * (Math.PI / 2 + over), run = Math.hypot(b[0] - a[0], b[1] - a[1]) * Math.cos(over), onB = rb * (Math.PI - 2 * over);
+    const out = pastA + Math.PI / 2 + over, back = pastA - Math.PI / 2 - over;
+    const from = (middle, r, at3, on) => {
+      joint.x = middle[0] + r * Math.cos(at3) - on * Math.sin(at3);
+      joint.y = middle[1] + r * Math.sin(at3) + on * Math.cos(at3);
+    };
+    const goTo = (links) => {
+      let s = links * long / n;
+      s -= Math.floor(s / long) * long;
+      if (s < onA) from(a, ra, pastA + s / ra, 0);
+      else if (s < onA + run) from(a, ra, out, s - onA);
+      else if (s < onA + run + onB) from(b, rb, out + (s - onA - run) / rb, 0);
+      else if (s < onA + 2 * run + onB) from(b, rb, back, s - onA - run - onB);
+      else from(a, ra, pastA + (s - long) / ra, 0);
+    };
+    const gone = (angle - pastA) * TEETH * sizeA / TURN2 + 0.5;
+    goTo(gone);
+    for (let i = 0; i < n; i++) {
+      const { x, y } = joint;
+      goTo(gone + i + 1);
+      lay((x + joint.x) / 2, (y + joint.y) / 2, Math.atan2(joint.y - y, joint.x - x), i % 2 === 0);
+    }
+  }
+
   // src/answers.json
   var answers_default = {
     "the-gap": [[{ hole: 2, tier: 0, size: 2 }]],
@@ -232,279 +571,6 @@ h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
       ]
     ]
   };
-
-  // src/level.ts
-  var SIZES = [1, 2, 3, 4];
-  var gcd = (a, b) => b ? gcd(b, a % b) : Math.abs(a);
-  function fraction(n, d) {
-    const g = gcd(n, d) * Math.sign(d);
-    return { n: n / g + 0, d: d / g };
-  }
-  function sameFraction(a, b) {
-    return a.n === b.n && a.d === b.d;
-  }
-  var TOYS = [
-    "bell",
-    "carousel",
-    "fan",
-    "train",
-    "fish",
-    "planets",
-    "butterfly",
-    "pump",
-    "music box",
-    "lighthouse",
-    "ship",
-    "owl"
-  ];
-  var ROOM_W = 8.2;
-  var ROOM_H = 10.6;
-  function inRoom(middle, hole, size) {
-    const slack = 1e-9;
-    return Math.abs(hole[0] - middle[0]) + size <= ROOM_W / 2 + slack && Math.abs(hole[1] - middle[1]) + size <= ROOM_H / 2 + slack;
-  }
-  var fields = (raw) => typeof raw === "object" && raw !== null ? raw : {};
-  var list = (raw) => Array.isArray(raw) ? raw : [];
-  var whole = (raw) => Number.isInteger(raw);
-  var isSize = (raw) => whole(raw) && raw >= 1 && raw <= 4;
-  function readHoles(raw, refuse) {
-    if (list(raw).length === 0) refuse("it has no holes");
-    const holes = list(raw).map((hole, i) => {
-      const [x, y] = list(hole);
-      if (list(hole).length !== 2 || !whole(x) || !whole(y)) refuse(`hole ${i} is not two whole numbers`);
-      return [x, y];
-    });
-    holes.forEach(([x, y], i) => {
-      for (let j = 0; j < i; j++) {
-        const [ox, oy] = holes[j];
-        if ((x - ox) ** 2 + (y - oy) ** 2 < 4) refuse(`holes ${j} and ${i} are less than 2 apart`);
-      }
-    });
-    return holes;
-  }
-  function readDials(raw, holes, refuse) {
-    if (list(raw).length === 0) refuse("it has no dials");
-    const taken = /* @__PURE__ */ new Set();
-    return list(raw).map((dial) => {
-      const { hole, want, tier, size } = fields(dial);
-      if (hole === 0) refuse("a dial is on the spring");
-      if (!whole(hole) || hole < 0 || hole >= holes) refuse("a dial is on a hole that is not there");
-      if (taken.has(hole)) refuse(`two dials are on hole ${hole}`);
-      taken.add(hole);
-      const { n, d } = fields(want);
-      if (!whole(n) || !whole(d) || n === 0 || d === 0)
-        refuse(`the wanted speed on hole ${hole} is not a fraction of whole numbers other than 0`);
-      if (tier !== 0 && tier !== 1) refuse(`the dial on hole ${hole} has a wheel on no tier`);
-      if (!isSize(size)) refuse(`the dial on hole ${hole} has a wheel that is not 1 to 4`);
-      return { hole, want: fraction(n, d), tier, size };
-    });
-  }
-  function readTray(raw, chains, refuse) {
-    const { kind, sizes, par, cap: cap2 } = fields(raw);
-    if (kind === "parts") {
-      if (list(sizes).length === 0 && !chains) refuse("its tray is empty");
-      return {
-        kind,
-        sizes: list(sizes).map((size) => isSize(size) ? size : refuse("a size in its tray is not 1 to 4"))
-      };
-    }
-    if (kind !== "budget") refuse("its tray is neither parts nor a budget");
-    if (!whole(par) || par <= 0) refuse("par is not a whole number above 0");
-    if (!whole(cap2) || cap2 <= 0) refuse("cap is not a whole number above 0");
-    if (cap2 < par) refuse("the cap is under par");
-    return { kind, par, cap: cap2 };
-  }
-  function readChains(raw, refuse) {
-    if (raw === void 0) return 0;
-    if (raw !== 0 && raw !== 1) refuse("it has chains other than 0 or 1");
-    return raw;
-  }
-  function readToy(raw, refuse) {
-    if (raw === void 0 || raw === null) return null;
-    return TOYS.find((kind) => kind === raw) ?? refuse("what it sets working is nothing there is");
-  }
-  function readLevel(raw) {
-    const { id, name, holes: rawHoles, dials, middle, tray, chains, tells = "", toy } = fields(raw);
-    if (typeof id !== "string" || id === "") throw new Error("a level with no id: it has no id");
-    const refuse = (why) => {
-      throw new Error(`level ${id}: ${why}`);
-    };
-    if (typeof name !== "string" || name === "") refuse("it has no name");
-    if (typeof tells !== "string") refuse("what it tells is not words");
-    const holes = readHoles(rawHoles, refuse);
-    const [mx, my] = list(middle);
-    if (list(middle).length !== 2 || !Number.isFinite(mx) || !Number.isFinite(my)) refuse("its middle is not a point");
-    const centre = [mx, my];
-    holes.forEach((hole, i) => {
-      if (!inRoom(centre, hole, 1)) refuse(`hole ${i} is outside the plate's room`);
-    });
-    const read2 = readDials(dials, holes.length, refuse);
-    const links = readChains(chains, refuse);
-    for (const { hole, size } of read2)
-      if (!inRoom(centre, holes[hole], size)) refuse(`the wheel of the dial on hole ${hole} is outside the plate's room`);
-    return {
-      id,
-      name,
-      holes,
-      dials: read2,
-      middle: centre,
-      tray: readTray(tray, links, refuse),
-      chains: links,
-      tells,
-      toy: readToy(toy, refuse)
-    };
-  }
-
-  // src/train.ts
-  var GAP = 0.25;
-  var isChain = (piece) => "from" in piece;
-  function wheelsOf(pieces) {
-    return pieces.filter((p) => !isChain(p));
-  }
-  function chainsOf(pieces) {
-    return pieces.filter(isChain);
-  }
-  function same(a, b) {
-    if (isChain(a) || isChain(b))
-      return isChain(a) && isChain(b) && a.tier === b.tier && a.from === b.from && a.to === b.to;
-    return a.hole === b.hole && a.tier === b.tier && a.size === b.size;
-  }
-  function without(pieces, off) {
-    const loose = (p) => isChain(p) && !isChain(off) && p.tier === off.tier && (p.from === off.hole || p.to === off.hole);
-    return pieces.filter((p) => p !== off && !loose(p));
-  }
-  var SPRING = { hole: 0, tier: 0, size: 1 };
-  var fixed = (level3) => [SPRING, ...level3.dials];
-  var allWheels = (level3, placed) => [...fixed(level3), ...wheelsOf(placed)];
-  function apart2(level3, a, b) {
-    const [ax, ay] = level3.holes[a];
-    const [bx, by] = level3.holes[b];
-    return (ax - bx) ** 2 + (ay - by) ** 2;
-  }
-  function within(level3, a, b, reach) {
-    return apart2(level3, a, b) < (reach + GAP) ** 2;
-  }
-  function meshes(level3, a, b) {
-    return a.tier === b.tier && apart2(level3, a.hole, b.hole) === (a.size + b.size) ** 2;
-  }
-  function reaches(level3, wheels, hole, tier) {
-    return hole === SPRING.hole || level3.dials.some((d) => d.hole === hole) || wheels.some((w) => w.hole === hole && w.tier >= tier);
-  }
-  function runs(level3, chain, fromSize, toSize) {
-    const [ax, ay] = level3.holes[chain.from];
-    const [bx, by] = level3.holes[chain.to];
-    const long = Math.hypot(bx - ax, by - ay);
-    const ux = (bx - ax) / long;
-    const uy = (by - ay) / long;
-    const lean = (fromSize - toSize) / long;
-    const square = Math.sqrt(1 - lean * lean);
-    const run = (side) => {
-      const nx = lean * ux - side * square * uy;
-      const ny = lean * uy + side * square * ux;
-      return [ax + fromSize * nx, ay + fromSize * ny, bx + toSize * nx, by + toSize * ny];
-    };
-    return [run(1), run(-1)];
-  }
-  function away([px, py], [ax, ay, bx, by]) {
-    const dx = bx - ax;
-    const dy = by - ay;
-    const along = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy)));
-    return Math.hypot(px - ax - along * dx, py - ay - along * dy);
-  }
-  function crosses(level3, lanes2, hole, reach) {
-    return lanes2.some((run) => away(level3.holes[hole], run) < reach + GAP);
-  }
-  var wheelAt = (wheels, hole, tier) => wheels.find((w) => w.hole === hole && w.tier === tier);
-  function chainFits(level3, placed, chain) {
-    const { tier, from, to } = chain;
-    const there = (hole) => Number.isInteger(hole) && hole >= 0 && hole < level3.holes.length;
-    if (![0, 1].includes(tier) || !there(from) || !there(to) || from >= to) return "no hole";
-    const wheels = allWheels(level3, placed);
-    const a = wheelAt(wheels, from, tier);
-    const b = wheelAt(wheels, to, tier);
-    if (!a || !b) return "no wheels";
-    if (chainsOf(placed).some((c) => c.tier === tier && [c.from, c.to].some((h) => h === from || h === to)))
-      return "taken";
-    if (wheels.some((w) => meshes(level3, w, a) || meshes(level3, w, b))) return "in the teeth";
-    const lanes2 = runs(level3, chain, a.size, b.size);
-    const others = wheels.filter((w) => w.tier === tier && w !== a && w !== b);
-    if (others.some((w) => crosses(level3, lanes2, w.hole, w.size))) return "in the way";
-    if (level3.holes.some((_, k) => reaches(level3, wheels, k, tier) && crosses(level3, lanes2, k, 0))) return "in the way";
-    return null;
-  }
-  function againstChains(level3, wheels, placed, part) {
-    for (const chain of placed) {
-      if (!isChain(chain)) continue;
-      const a = wheelAt(wheels, chain.from, chain.tier);
-      const b = wheelAt(wheels, chain.to, chain.tier);
-      if (!a || !b) continue;
-      if (meshes(level3, part, a) || meshes(level3, part, b)) return "in the teeth";
-      if (chain.tier > part.tier) continue;
-      const reach = chain.tier === part.tier ? part.size : 0;
-      if (crosses(level3, runs(level3, chain, a.size, b.size), part.hole, reach)) return "in the way";
-    }
-    return null;
-  }
-  function among(level3, wheels, part) {
-    const { hole, tier, size } = part;
-    if (wheels.some((w) => w.tier === tier && !meshes(level3, part, w) && within(level3, hole, w.hole, size + w.size)))
-      return "hits a wheel";
-    for (let k = 0; k < level3.holes.length; k++)
-      if (k !== hole && within(level3, hole, k, size) && reaches(level3, wheels, k, tier)) return "covers an axle";
-    if (wheels.some((w) => w.tier === 0 && w.hole !== hole && within(level3, hole, w.hole, w.size))) return "axle blocked";
-    return null;
-  }
-  function fits(level3, placed, piece) {
-    if (isChain(piece)) return chainFits(level3, placed, piece);
-    const { hole, tier, size } = piece;
-    if (!Number.isInteger(hole) || hole < 0 || hole >= level3.holes.length) return "no hole";
-    if (hole === SPRING.hole) return "the spring";
-    if (level3.dials.some((d) => d.hole === hole)) return "the dial";
-    const wheels = allWheels(level3, placed);
-    if (wheelAt(wheels, hole, tier)) return "taken";
-    if (!inRoom(level3.middle, level3.holes[hole], size)) return "off the plate";
-    return among(level3, wheels, piece) ?? againstChains(level3, wheels, placed, piece);
-  }
-  function chained(chains, a, b) {
-    return a.tier === b.tier && chains.some(
-      (c) => c.tier === a.tier && (c.from === a.hole && c.to === b.hole || c.from === b.hole && c.to === a.hole)
-    );
-  }
-  function speeds(level3, placed) {
-    const wheels = fixed(level3);
-    const chains = [];
-    for (const p of placed)
-      if (isChain(p)) chains.push(p);
-      else wheels.push(p);
-    const turning = level3.holes.map(() => null);
-    turning[SPRING.hole] = fraction(1, 1);
-    const reached = [SPRING.hole];
-    for (const hole of reached) {
-      const from = turning[hole];
-      for (const driver of wheels) {
-        if (driver.hole !== hole) continue;
-        for (const driven of wheels) {
-          const meshed = meshes(level3, driver, driven);
-          if (!meshed && !(chains.length && chained(chains, driver, driven))) continue;
-          const speed = fraction((meshed ? -from.n : from.n) * driver.size, from.d * driven.size);
-          const already = turning[driven.hole];
-          if (!already) {
-            turning[driven.hole] = speed;
-            reached.push(driven.hole);
-          } else if (!sameFraction(already, speed)) return "locked";
-        }
-      }
-    }
-    return turning;
-  }
-  function solved(level3, placed) {
-    const turning = speeds(level3, placed);
-    if (turning === "locked") return false;
-    return level3.dials.every(({ hole, want }) => {
-      const speed = turning[hole];
-      return speed !== null && sameFraction(speed, want);
-    });
-  }
 
   // src/hint.ts
   var has = (parts2, part) => parts2.some((p) => same(p, part));
@@ -962,40 +1028,6 @@ h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
       CHAIN
     )
   ];
-
-  // src/phase.ts
-  var TEETH = 16;
-  var TURN = Math.PI * 2;
-  function follow(level3, driver, phase, driven) {
-    const [ax, ay] = level3.holes[driver.hole];
-    const [bx, by] = level3.holes[driven.hole];
-    const a = Math.atan2(by - ay, bx - ax);
-    return a + Math.PI + ((a - phase) * TEETH * driver.size - Math.PI) / (TEETH * driven.size);
-  }
-
-  // src/view.ts
-  var UNIT = 10;
-  var TIER_Z = [5.2, 13];
-  var THICK = 3.4;
-  var DIAL_Z = TIER_Z[1] + THICK / 2 + 1.5;
-  var TOP_Z = DIAL_Z + 3;
-  var HELD_Z = TOP_Z + 4;
-  var DIAL_R = 9.4;
-  var PLATE = { x: 0, y: 24, w: 92, h: 116 };
-  var TILT = 17 * Math.PI / 180;
-  var hides = (z) => z * Math.tan(TILT) + 0.5;
-  function onPlate({ middle }, x, y) {
-    return [PLATE.x + (x - middle[0]) * UNIT, PLATE.y + (y - middle[1]) * UNIT];
-  }
-  var holeAt = (level3, hole) => onPlate(level3, ...level3.holes[hole]);
-
-  // src/chain.ts
-  var TURN2 = Math.PI * 2;
-  var LINK = TURN2 * UNIT / TEETH;
-  function followChain(a, sizeA, angle, b, sizeB) {
-    const pastB = Math.atan2(b[1] - a[1], b[0] - a[0]);
-    return pastB + (angle - pastB - Math.PI) * sizeA / sizeB;
-  }
 
   // src/motion.ts
   var SPRING_SPEED = -0.9;
@@ -1572,11 +1604,11 @@ h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
     }
     /** Those of them that would have the chain in the hand, or the tray's. */
     lanes() {
-      return this.pairs().filter((chain) => !this.whyNot(chain));
+      return this.pairs().filter((chain2) => !this.whyNot(chain2));
     }
     /** Why the chain does not go there; null where it does. */
-    whyNot(chain) {
-      return this.refusal(this.placed, chain);
+    whyNot(chain2) {
+      return this.refusal(this.placed, chain2);
     }
     /** The level with this id, with its plate as it was left; false, and nothing changed, where there is none. */
     open(id) {
@@ -1676,8 +1708,8 @@ h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
     hint() {
       this.putBack();
       this.hush();
-      const way2 = this.solved ? [] : steps(this.level, this.placed, this.answers[this.level.id] ?? []);
-      this.shown = way2.length ? way2[this.asked++ % way2.length] : null;
+      const way = this.solved ? [] : steps(this.level, this.placed, this.answers[this.level.id] ?? []);
+      this.shown = way.length ? way[this.asked++ % way.length] : null;
       return this.shown;
     }
     step(dt) {
@@ -1790,14 +1822,14 @@ h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
         for (const size of [1, 2, 3, 4])
           if (!fits(level3, [], { hole, tier, size })) candidates.push({ hole, tier, size });
     const clash2 = candidates.map((a) => candidates.map((b) => fits(level3, [a], b) !== null));
-    const piecesOf = ({ wheels, chain }) => {
+    const piecesOf = ({ wheels, chain: chain2 }) => {
       const placed = wheels.map((i) => candidates[i]);
-      return chain ? [...placed, chain] : placed;
+      return chain2 ? [...placed, chain2] : placed;
     };
     const found = [];
     const seen = /* @__PURE__ */ new Set();
     const grow = (train) => {
-      const { wheels: chosen, chain } = train;
+      const { wheels: chosen, chain: chain2 } = train;
       const placed = chosen.map((i) => candidates[i]);
       const pieces = piecesOf(train);
       const turning = speeds(level3, pieces);
@@ -1814,7 +1846,7 @@ h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
       };
       const link = (tier, a, b) => ({ tier, from: Math.min(a, b), to: Math.max(a, b) });
       const on = allWheels(level3, pieces).filter((w) => turning[w.hole]);
-      if (!chain && level3.chains) {
+      if (!chain2 && level3.chains) {
         for (const { hole, tier } of level3.dials)
           if (!turning[hole])
             for (const w of on) {
@@ -1830,9 +1862,9 @@ h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
           [...chosen, i].sort((a, b) => a - b),
           along
         );
-        if (!(chain && fits(level3, pieces, part)) && (turning[part.hole] || on.some((w) => meshes(level3, w, part))))
-          add(chain);
-        if (chain || !level3.chains) return;
+        if (!(chain2 && fits(level3, pieces, part)) && (turning[part.hole] || on.some((w) => meshes(level3, w, part))))
+          add(chain2);
+        if (chain2 || !level3.chains) return;
         for (const { hole } of on) {
           const to = link(part.tier, hole, part.hole);
           if (!fits(level3, [...placed, part], to)) add(to);
@@ -1845,140 +1877,6 @@ h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
       return a.length - b.length || a[differ] - b[differ];
     });
     return found.map(piecesOf);
-  }
-
-  // src/room.ts
-  var APART = 1.5;
-  var BORDER = 5.5;
-  var BUSH = 4.5;
-  var PLAQUE = { x: PLATE.x, y: PLATE.y - PLATE.h / 2 + 3.8, w: 20, h: 5.4, figure: 2.4 };
-  var CORNER = { x: PLATE.w / 2 - 9, y: PLATE.h / 2 - 9 };
-  var SCROLLS = [
-    [0, 0, 3.5],
-    [-8.4, 0, 4],
-    [0, -8.4, 4]
-  ];
-  function everyWheel(level3) {
-    const all = [...fixed(level3)];
-    for (let hole = 0; hole < level3.holes.length; hole++)
-      for (const tier of [0, 1])
-        for (const size of SIZES) if (!fits(level3, [], { hole, tier, size })) all.push({ hole, tier, size });
-    return all;
-  }
-  function largest(level3) {
-    const all = everyWheel(level3);
-    return all.filter((p) => !all.some((q) => q.hole === p.hole && q.tier === p.tier && q.size > p.size));
-  }
-  function fromLine([px, py], [ax, ay], [bx, by]) {
-    const dx = bx - ax, dy = by - ay, long = dx * dx + dy * dy;
-    const t = long ? Math.min(1, Math.max(0, ((px - ax) * dx + (py - ay) * dy) / long)) : 0;
-    return long2(px - ax - t * dx, py - ay - t * dy);
-  }
-  var long2 = (x, y) => Math.sqrt(x * x + y * y);
-  var ACROSS = Math.floor(PLATE.w - 2 * BORDER);
-  var UP = Math.floor(PLATE.h - 2 * BORDER);
-  var LEFT = PLATE.x - ACROSS / 2;
-  var FOOT = PLATE.y - UP / 2;
-  var Room = class {
-    /** How large a round each point has room for. */
-    free = new Float32Array((ACROSS + 1) * (UP + 1));
-    /** The room on the level's plate: inside its lines, and clear of its corners, its plaque and every wheel there could be. */
-    constructor(level3) {
-      this.over((x, y) => {
-        const fromX = Math.abs(x - PLATE.x), fromY = Math.abs(y - PLATE.y);
-        let most = Math.min(PLATE.w / 2 - BORDER - fromX, PLATE.h / 2 - BORDER - fromY);
-        for (const [dx, dy, r] of SCROLLS) most = Math.min(most, long2(fromX - CORNER.x - dx, fromY - CORNER.y - dy) - r);
-        const outX = Math.max(0, fromX - PLAQUE.w / 2), outY = Math.max(0, y - PLAQUE.y - PLAQUE.h / 2);
-        return Math.min(most, long2(outX, outY) - APART);
-      });
-      level3.holes.forEach((_, hole) => this.keepOff(holeAt(level3, hole), BUSH));
-      for (const { hole, size } of largest(level3)) this.keepOff(holeAt(level3, hole), size * UNIT + APART);
-    }
-    /** Leaves a round of the plate out of it. */
-    keepOff([x, y], r) {
-      this.over((a, b, was) => Math.min(was, long2(a - x, b - y) - r));
-    }
-    /** And whatever is within `r` of a line. */
-    keepOffLine(from, to, r) {
-      this.over((x, y, was) => Math.min(was, fromLine([x, y], from, to) - r));
-    }
-    /** Where a point is on the plate. */
-    at(k) {
-      return [LEFT + k % (ACROSS + 1), FOOT + Math.floor(k / (ACROSS + 1))];
-    }
-    /** The point with the most room. */
-    widest() {
-      let best = 0;
-      for (let k = 1; k < this.free.length; k++) if (this.free[k] > this.free[best]) best = k;
-      return best;
-    }
-    over(each) {
-      for (let j = 0, k = 0; j <= UP; j++)
-        for (let i = 0; i <= ACROSS; i++, k++) this.free[k] = each(LEFT + i, FOOT + j, this.free[k]);
-    }
-  };
-
-  // src/stand.ts
-  var MOST_ROOM = 17;
-  var CLEAR = 5.6;
-  var STEP = 4;
-  var TRIED = 600;
-  var CHAIN_WIDE = 2.5;
-  function lanes(level3) {
-    const out = [], own = fixed(level3);
-    if (!level3.chains) return out;
-    const could = (hole, tier) => {
-      const mine = own.find((p) => p.hole === hole);
-      if (mine) return mine.tier === tier ? [mine] : [];
-      return SIZES.map((size) => ({ hole, tier, size })).filter((p) => !fits(level3, [], p));
-    };
-    for (const tier of [0, 1])
-      for (let from = 0; from < level3.holes.length; from++)
-        for (let to = from + 1; to < level3.holes.length; to++)
-          for (const a of could(from, tier))
-            for (const b of could(to, tier)) {
-              const put = [a, b].filter((p) => !own.includes(p)), chain = { tier, from, to };
-              if (put.length === 2 && fits(level3, [a], b) || fits(level3, put, chain)) continue;
-              for (const [ax, ay, bx, by] of runs(level3, chain, a.size, b.size)) {
-                const [x, y] = onPlate(level3, ax, ay), [u, v] = onPlate(level3, bx, by), up = hides(TIER_Z[tier]);
-                out.push([
-                  [x, y + up],
-                  [u, v + up]
-                ]);
-              }
-            }
-    return out;
-  }
-  function way(level3, hole, to) {
-    const from = holeAt(level3, hole);
-    const clear = (a, b) => level3.holes.every((_, i) => i === hole || fromLine(holeAt(level3, i), a, b) >= CLEAR);
-    if (clear(from, to)) return [from, to];
-    let best = null, least = Infinity;
-    for (let x = PLATE.x - PLATE.w / 2 + 8; x <= PLATE.x + PLATE.w / 2 - 8; x += STEP)
-      for (let y = PLATE.y - PLATE.h / 2 + 8; y <= PLATE.y + PLATE.h / 2 - 8; y += STEP) {
-        const long = Math.hypot(x - from[0], y - from[1]) + Math.hypot(x - to[0], y - to[1]);
-        if (long < least && clear(from, [x, y]) && clear([x, y], to)) [best, least] = [[from, [x, y], to], long];
-      }
-    return best;
-  }
-  function stand(level3) {
-    if (!level3.toy) return null;
-    const room2 = new Room(level3);
-    for (const { hole, tier, size } of largest(level3)) {
-      const [x, y] = holeAt(level3, hole);
-      room2.keepOff([x, y + hides(TIER_Z[tier] + THICK / 2)], size * UNIT + APART / 2);
-    }
-    for (const { hole } of level3.dials) {
-      const [x, y] = holeAt(level3, hole);
-      room2.keepOff([x, y + hides(DIAL_Z)], DIAL_R + APART / 2);
-    }
-    for (const [from, to] of lanes(level3)) room2.keepOffLine(from, to, CHAIN_WIDE);
-    for (let i = 0; i < TRIED; i++) {
-      const k = room2.widest(), at3 = room2.at(k), shafts = level3.dials.map(({ hole }) => way(level3, hole, at3));
-      if (shafts.every((s) => s !== null)) return { x: at3[0], y: at3[1], r: Math.min(room2.free[k], MOST_ROOM), shafts };
-      room2.free[k] = -Infinity;
-    }
-    return null;
   }
 
   // plans/rough/together.ts
@@ -2024,214 +1922,249 @@ h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 <radialGradient id="grass" cx=".4" cy=".3" r=".9"><stop offset="0" stop-color="#5a8648"/><stop offset="1" stop-color="#2d4c2a"/></radialGradient>
 <radialGradient id="warm"><stop offset="0" stop-color="#ffd98a" stop-opacity=".55"/><stop offset=".7" stop-color="#ffc35e" stop-opacity=".22"/><stop offset="1" stop-color="#ffc35e" stop-opacity="0"/></radialGradient>
 <radialGradient id="glare"><stop offset="0" stop-color="#ff5a3c"/><stop offset=".35" stop-color="#ff3a20" stop-opacity=".6"/><stop offset="1" stop-color="#ff3a20" stop-opacity="0"/></radialGradient>
-<linearGradient id="gloss" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset=".35" stop-color="#fff" stop-opacity="0"/></linearGradient>
+<radialGradient id="fire" cy=".7"><stop offset="0" stop-color="#ffd36b"/><stop offset=".6" stop-color="#e8641c"/><stop offset="1" stop-color="#5a1a08"/></radialGradient>
 </defs>`;
   var set = (el, x, y, a = 0, k = 1) => el.setAttribute("transform", `translate(${f(x)} ${f(y)}) rotate(${f(a)})${k === 1 ? "" : ` scale(${f(k)})`}`);
   var show = (el, on) => el.setAttribute("visibility", on ? "visible" : "hidden");
-  function cakes(R, ratio) {
-    const HANDS = 6, reach = R * 0.44, pitch = TAU * reach / HANDS, roller = reach * ratio;
-    const cy = -R * 0.2, belt = cy + reach + R * 0.29, top = cy + reach + 3.6;
-    const N = 7, LOOSE = 26;
-    const cake = `<g data-cake visibility="hidden"><path d="M-10.5 0V-8.5Q-10.5 -10 -9 -10H9Q10.5 -10 10.5 -8.5V0Z" fill="#c98a4a"/><path d="M-10.5 -5.2H10.5V-3.2H-10.5Z" fill="#fff1d8"/><path d="M-11.3 -9Q-11.3 ${f(top - belt)} -8 ${f(top - belt)}H8Q11.3 ${f(top - belt)} 11.3 -9Q11.3 -6.6 9.4 -6.6T7 -8.4T4.6 -6.2T1.8 -8.2T-1.2 -5.8T-4 -8.2T-6.8 -6.4T-9.2 -8Q-11.3 -7 -11.3 -9Z" fill="#f7a8b8"/><path d="M-8.5 ${f(top - belt + 1.6)}H3" stroke="#ffd9e0" stroke-width="1.4" stroke-linecap="round"/><g data-on transform="translate(0 ${f(top - belt - 3.2)})" visibility="hidden"><use href="#cherry"/></g></g>`;
-    const back = `<rect x="${-R}" y="${-R}" width="${2 * R}" height="${2 * R}" fill="url(#room)"/><g fill="#0002">${[-3, -2, -1, 0, 1, 2, 3].map((i) => `<rect x="${i * 20 - 1}" y="${-R}" width="2" height="${R * 1.5}"/>`).join("")}</g><path d="M${-R} ${belt + 12}H${R}V${R}H${-R}Z" fill="#17232a"/>`;
-    const art = `
-    <g data-rollers>${[-1.15, 0, 1.15].map((i) => `<g transform="translate(${f(i * roller * 3)} ${f(belt + roller)})"><g data-roll><circle r="${f(roller)}" fill="url(#ruby)" stroke="#0008"/><path d="M${f(-roller * 0.75)} 0H${f(roller * 0.75)}M0 ${f(-roller * 0.75)}V${f(roller * 0.75)}" stroke="#ffc9c4" stroke-opacity=".75" stroke-width="1.6"/></g></g>`).join("")}</g>
-    <path d="M${-R} ${belt + 1.4}H${R}" stroke="#171310" stroke-width="3.4"/><path data-belt d="M${-R - 40} ${belt + 1.2}H${R + 40}" stroke="#8a7a66" stroke-width="1.6" stroke-dasharray="3 ${f(pitch / 4 - 3)}"/>
-    <g data-cakes>${cake.repeat(N)}</g>
-    <path d="M-9 ${-R}L-5.5 ${f(cy - reach - 9)}H5.5L9 ${-R}Z" fill="url(#brass)" stroke="#0007"/>
-    <g transform="translate(0 ${f(cy)})"><g data-star>${Array.from({ length: HANDS }, (_, i) => `<g transform="rotate(${i * 360 / HANDS})"><path d="M0 6V${f(reach - 6)}" stroke="#d7dde6" stroke-width="2.6"/><path d="M-4 ${f(reach - 1)}Q-4.6 ${f(reach - 6.5)} 0 ${f(reach - 6.5)}T4 ${f(reach - 1)}" fill="none" stroke="#d7dde6" stroke-width="2.2" stroke-linecap="round"/></g>`).join("")}</g>${cap("sapphire", 6)}</g>
-    <g data-held>${'<use href="#cherry" visibility="hidden"/>'.repeat(HANDS)}</g><g data-loose>${'<use href="#cherry" visibility="hidden"/>'.repeat(LOOSE)}</g>`;
+  var deg = (a) => a * 360 / TAU;
+  var turner = (name, metal, d, more = "", shade = 1) => `<linearGradient id="lit${name}" data-light="${name}" href="#${metal}"/>${shade ? `<g transform="translate(${3 * shade} ${6 * shade})"><path data-spin="${name}" d="${d}" fill="#000" fill-opacity=".42" fill-rule="evenodd"/></g>` : ""}<g data-spin="${name}"><path d="${d}" fill="url(#lit${name})" fill-rule="evenodd" stroke="#000" stroke-opacity=".6" stroke-width=".8"/>${more}</g>`;
+  var spin = (all, name, a) => {
+    all.querySelectorAll(`[data-spin="${name}"]`).forEach((el) => el.setAttribute("transform", `rotate(${f(deg(a))})`));
+    all.querySelector(`[data-light="${name}"]`)?.setAttribute("gradientTransform", `rotate(${f(-deg(a))} .5 .5)`);
+  };
+  var sprocket = (size) => teeth(size * 10 * S, 16 * size);
+  function chain(name, a, sizeA, b, sizeB) {
+    const loop = { a, sizeA, b, sizeB }, n = linksIn(a, loop.sizeA, b, loop.sizeB);
+    const points = [];
+    layLinks({ ...loop, angle: 0 }, (x, y) => points.push(`${f(X(x))} ${f(Y(y))}`));
+    const inner = '<rect x="-7.6" y="-2.7" width="15.2" height="5.4" rx="2.7" fill="#5d646e" stroke="#000a" stroke-width=".6"/>';
+    const outer = '<g><rect x="-10.4" y="-4.3" width="20.8" height="8.6" rx="4.3" fill="#b4bbc5" stroke="#000c" stroke-width=".8"/><path d="M-6 -2.4H6" stroke="#fff" stroke-opacity=".5" stroke-width="1"/><circle cx="-7.4" r="1.7" fill="#4a505a"/><circle cx="7.4" r="1.7" fill="#4a505a"/></g>';
+    let links = null;
+    return {
+      art: `<path d="M${points.join("L")}Z" transform="translate(3 7)" fill="none" stroke="#000" stroke-opacity=".38" stroke-width="8"/><g data-chain="${name}">${inner.repeat(n / 2)}${outer.repeat(n / 2)}</g>`,
+      /** With the first wheel at `angle`; and what the second is at for it. */
+      go(all, angle) {
+        links ??= [...all.querySelector(`[data-chain="${name}"]`).children];
+        let i = 0;
+        layLinks({ ...loop, angle }, (x, y, along, thin) => {
+          set(links[(thin ? 0 : n / 2) + (i >> 1)], X(x), Y(y), -deg(along));
+          i++;
+        });
+        return followChain(a, loop.sizeA, angle, b, loop.sizeB);
+      }
+    };
+  }
+  var RAISED = 5;
+  function cakes(world, spring, last2) {
+    const HANDS = 6, N = 7, LOOSE = 26, DRIVE = 0.625, BELT = 0.75, LONG = 14 * LINK;
+    const pitch = 4 * LINK * S, reach = 2 * BELT * 10 * S;
+    const end = world([spring[0], last2[1] - 3]), start = [end[0] - LONG, end[1]];
+    const drive = chain("drive", world(spring), DRIVE, end, DRIVE), belt = chain("belt", end, BELT, start, BELT);
+    const [cx, cy] = [X(world(last2)[0]), Y(world(last2)[1]) - RAISED];
+    const on = Y(end[1]) - BELT * 10 * S - 4.3 - cy, top = reach + 5.4, high = on - top;
+    const right = X(end[0]) - cx, left = X(start[0]) - cx, low = Y(end[1]) - cy;
+    const oven = left + 22, box = right + 33;
+    const cake = `<g data-cake visibility="hidden"><path d="M-19 0V${f(-high * 0.7)}H19V0Q19 0 17 0H-17Z" fill="#c98a4a" stroke="#0005" stroke-width=".7"/><path d="M-19 ${f(-high * 0.44)}H19V${f(-high * 0.27)}H-19Z" fill="#fff1d8"/><path d="M-20.5 ${f(-high * 0.6)}Q-21 ${f(-high)} -14 ${f(-high)}H14Q21 ${f(-high)} 20.5 ${f(-high * 0.6)}Q20 ${f(-high * 0.46)} 16.5 ${f(-high * 0.52)}T11.5 ${f(-high * 0.36)}T6 ${f(-high * 0.52)}T0 ${f(-high * 0.3)}T-6 ${f(-high * 0.52)}T-12 ${f(-high * 0.38)}T-17 ${f(-high * 0.52)}T-20.5 ${f(-high * 0.6)}Z" fill="#f7a8b8" stroke="#0004" stroke-width=".6"/><path d="M-14 ${f(-high + 3)}H5" stroke="#ffdfe6" stroke-width="2" stroke-linecap="round"/><g data-on transform="translate(0 ${f(-high - 5)})" visibility="hidden"><use href="#cherry"/></g></g>`;
+    const wall = `M${f(left - 36)} 62Q${f(left - 36)} 50 ${f(left - 24)} 50H${f(right + 72)}Q${f(right + 84)} 50 ${f(right + 84)} 62V${f(low + 27)}Q${f(right + 84)} ${f(low + 39)} ${f(right + 72)} ${f(low + 39)}H${f(left - 24)}Q${f(left - 36)} ${f(low + 39)} ${f(left - 36)} ${f(low + 27)}Z`;
+    const back = `<g transform="translate(${f(cx)} ${f(cy)})"><path d="${wall}" fill="url(#room)" stroke="url(#brass)" stroke-width="5"/><path data-warm d="${wall}" fill="#e08a2a" opacity="0" style="mix-blend-mode:screen"/><path d="${wall}" fill="none" stroke="#0008" stroke-width="1.2"/><path d="M${f(left)} ${f(low)}H${f(right)}" stroke="#0005" stroke-width="13" stroke-linecap="round"/></g>
+    ${belt.art}
+    <g transform="translate(${f(cx + left)} ${f(cy + low)})">${turner("idle", "steel", sprocket(BELT) + ring(9, 0, 0), "", 0)}${cap("steel", 6)}</g><g transform="translate(${f(cx + right)} ${f(cy + low)})">${turner("belt", "steel", sprocket(BELT), "", 0)}</g>
+    <g transform="translate(${f(cx)} ${f(cy)})"><path d="M${f(right + 24)} ${f(on)}H${f(right + 74)}V${f(on + 4)}H${f(right + 24)}Z" fill="url(#steel)" stroke="#0008"/><g data-cakes>${cake.repeat(N)}</g><g data-low>${'<use href="#cherry" visibility="hidden"/>'.repeat(LOOSE)}</g>
+      <path d="M${f(oven - 55)} ${f(on + 5)}V${f(on - 44)}Q${f(oven - 55)} ${f(on - 54)} ${f(oven - 45)} ${f(on - 54)}H${f(oven - 6)}Q${f(oven)} ${f(on - 54)} ${f(oven)} ${f(on - 48)}V${f(on - 30)}L${f(oven - 9)} ${f(on - 27)}V${f(on + 5)}Z" fill="url(#copper)" stroke="#000a"/><circle cx="${f(oven - 32)}" cy="${f(on - 26)}" r="13" fill="#1a0d08" stroke="url(#brass)" stroke-width="3"/><circle cx="${f(oven - 32)}" cy="${f(on - 26)}" r="10" fill="url(#fire)"/>
+      <path d="M${f(box)} ${f(on + 4)}V${f(on - 32)}L${f(box + 7)} ${f(on - 41)}H${f(box + 44)}V${f(on + 4)}Z" fill="#e9dcc3" stroke="#000a"/><path d="M${f(box + 7)} ${f(on - 41)}V${f(on + 4)}" stroke="#0003"/><path d="M${f(box + 21)} ${f(on - 41)}h9V${f(on + 4)}h-9Z" fill="#f08ca2"/></g>`;
+    const front = `${drive.art}<g transform="translate(${f(X(world(spring)[0]))} ${f(Y(world(spring)[1]))})">${turner("from", "brass", sprocket(DRIVE), "", 0.5)}</g><g transform="translate(${f(cx + right)} ${f(cy + low)})">${turner("to", "brass", sprocket(DRIVE), "", 0.5)}${cap("ruby", 8)}</g>
+    <g transform="translate(${f(cx)} ${f(cy)})"><path d="M${f(-reach - 58)} -40H${f(-reach - 16)}L${f(-reach - 24)} -18L${f(-reach - 5)} -9L${f(-reach - 9)} 0L${f(-reach - 38)} -8Z" fill="url(#brass)" stroke="#000a"/>${[[-52, -42], [-41, -44], [-30, -43], [-21, -42], [-47, -50], [-36, -52], [-26, -50]].map(([x, y]) => `<use href="#cherry" transform="translate(${f(-reach + x)} ${y})"/>`).join("")}
+      <g transform="translate(4 8)" opacity=".35"><path data-spin="star" d="${Array.from({ length: HANDS }, (_, i) => `M0 0L${at2(reach - 8, (i / HANDS + 0.25) * TAU)}`).join("")}" stroke="#000" stroke-width="6"/></g>
+      <g data-spin="star">${Array.from({ length: HANDS }, (_, i) => `<g transform="rotate(${i * 360 / HANDS})"><path d="M-3.6 8L-2.6 ${f(reach - 9)}H2.6L3.6 8Z" fill="#3f7fe8" stroke="#081a44" stroke-width=".9"/><path d="M-6.6 ${f(reach - 1)}Q-7.4 ${f(reach - 9.5)} 0 ${f(reach - 9.5)}T6.6 ${f(reach - 1)}" fill="none" stroke="#081a44" stroke-width="5" stroke-linecap="round"/><path d="M-6.6 ${f(reach - 1)}Q-7.4 ${f(reach - 9.5)} 0 ${f(reach - 9.5)}T6.6 ${f(reach - 1)}" fill="none" stroke="#e8edf4" stroke-width="3.2" stroke-linecap="round"/></g>`).join("")}</g>
+      <g data-held>${'<use href="#cherry" visibility="hidden"/>'.repeat(HANDS)}</g></g>`;
     let slip = 0.5, was = NaN, wasBelt = 0, next = 0;
-    const on = /* @__PURE__ */ new Map();
+    const topped = /* @__PURE__ */ new Map();
     const full = Array(HANDS).fill(true);
     const loose = Array.from({ length: LOOSE }, () => ({ live: false, x: 0, y: 0, vx: 0, vy: 0, down: false }));
     return {
       back,
-      art,
-      go(root, { spring, yours, right, dt }) {
-        const gone = spring * TAU * roller / pitch, hands = -yours * HANDS;
-        if (right) {
+      front,
+      go(all, { spring: a, last: b, right: so, dt }) {
+        const to = drive.go(all, a), idle = belt.go(all, to);
+        spin(all, "from", -a);
+        spin(all, "to", -to);
+        spin(all, "belt", -to);
+        spin(all, "idle", -idle);
+        const gone = -a / TAU * 3, hands = b / TAU * HANDS;
+        if (so) {
           const off = hands + slip - gone;
           slip -= (off - Math.round(off)) * (1 - Math.exp(-dt * 5));
         }
-        const now = hands + slip, before = Number.isNaN(was) ? now : was;
+        const now = hands + slip, before = Number.isNaN(was) || Math.abs(now - was) > 1 ? now : was;
         const speed = dt ? (now - before) * pitch / dt : 0, pace = dt ? (gone - wasBelt) * pitch / dt : 0;
         was = now;
         wasBelt = gone;
-        const knownCake = (n) => {
-          let c = on.get(n);
-          if (!c) on.set(n, c = { cherry: false, knock: 0 });
+        const cakeOf = (n) => {
+          let c = topped.get(n);
+          if (!c) topped.set(n, c = { cherry: false, knock: 0 });
           return c;
         };
         const lo = Math.min(before, now), hi = Math.max(before, now);
+        for (let k = Math.ceil(lo + 1.5 + 1e-9); k <= hi + 1.5; k++) full[mod(k, HANDS)] = true;
         for (let k = Math.ceil(lo + 1e-9); k <= hi; k++) {
-          const down = mod(k, HANDS), up = mod(k + HANDS / 2, HANDS);
-          full[up] = true;
+          const down = mod(k, HANDS);
           if (!full[down]) continue;
-          const n = Math.round(gone), x = (gone - n) * pitch, under = Math.abs(x) < 11.5;
+          const n = Math.round(gone), x = (gone - n) * pitch, under = Math.abs(x) < 21;
           full[down] = false;
-          if (right && under && Math.abs(x) < 3.5 && Math.abs(speed - pace) < pace * 0.35) {
-            knownCake(n).cherry = true;
+          if (so && under && Math.abs(x) < 6 && Math.abs(speed - pace) < pace * 0.35) {
+            cakeOf(n).cherry = true;
             continue;
           }
-          if (under) knownCake(n).knock = Math.sign(speed - pace) || 1;
-          const c = loose[next = (next + 1) % LOOSE];
-          const thrown = Math.max(-95, Math.min(95, speed * 1.1));
-          Object.assign(c, { live: true, down: false, x: 0, y: top - 3.6, vx: under ? thrown + Math.sign(speed - pace) * 14 : thrown * 0.5, vy: under ? -52 : 0 });
+          if (under) cakeOf(n).knock = Math.sign(speed - pace) || 1;
+          const thrown = Math.max(-150, Math.min(150, speed * 1.1));
+          Object.assign(loose[next = (next + 1) % LOOSE], { live: true, down: false, x: 0, y: top - 6, vx: under ? thrown + Math.sign(speed - pace) * 24 : thrown * 0.5, vy: under ? -85 : 0 });
         }
-        const star = root.querySelector("[data-star]");
-        star.setAttribute("transform", `rotate(${f(-now * 360 / HANDS)})`);
-        [...root.querySelector("[data-held]").children].forEach((el, i) => {
-          const a = (i - now) * TAU / HANDS;
+        spin(all, "star", -now * TAU / HANDS);
+        [...all.querySelector("[data-held]").children].forEach((el, i) => {
+          const c = (i - now) * TAU / HANDS;
           show(el, full[i]);
-          el.setAttribute("transform", `translate(${f(-Math.sin(a) * reach)} ${f(cy + Math.cos(a) * reach)})`);
+          set(el, -Math.sin(c) * reach, Math.cos(c) * reach);
         });
-        const first = Math.ceil(gone - R / pitch - 0.7);
-        [...root.querySelectorAll("[data-cake]")].forEach((el, i) => {
-          const n = first + mod(i - first, N), x = (gone - n) * pitch;
-          const c = knownCake(n);
-          show(el, Math.abs(x) < R + 14);
+        const first = Math.ceil(gone - (box + 24) / pitch);
+        [...all.querySelectorAll("[data-cake]")].forEach((el, i) => {
+          const n = first + mod(i - first, N), x = (gone - n) * pitch, c = cakeOf(n), seen = x > oven - 34 && x < box + 24;
+          show(el, seen);
           c.knock *= Math.exp(-dt * 5);
-          set(el, x, belt, c.knock * 16 * Math.cos(gone * 26));
-          show(el.querySelector("[data-on]"), c.cherry && Math.abs(x) < R + 14);
+          set(el, x, on, c.knock * 11 * Math.cos(gone * 26));
+          show(el.querySelector("[data-on]"), c.cherry && seen);
         });
-        for (const n of on.keys()) if (n < first - 2) on.delete(n);
-        [...root.querySelector("[data-loose]").children].forEach((el, i) => {
-          const c = loose[i];
+        for (const n of topped.keys()) if (n < first - 2) topped.delete(n);
+        [...all.querySelector("[data-low]").children].forEach((el, i) => {
+          const c = loose[i], floor = on - 5.4;
           if (c.live) {
             if (c.down) c.x += pace * dt;
             else {
-              c.vy += 330 * dt;
+              c.vy += 520 * dt;
               c.x += c.vx * dt;
               c.y += c.vy * dt;
-              if (c.y > belt - 3.4 && c.vy > 0) {
-                c.y = belt - 3.4;
-                if (c.vy > 60) {
+              if (c.y > floor && c.vy > 0) {
+                c.y = floor;
+                if (c.vy > 90) {
                   c.vy *= -0.35;
                   c.vx *= 0.5;
                 } else c.down = true;
               }
             }
-            if (Math.abs(c.x) > R + 6) c.live = false;
+            if (c.x < oven - 20 || c.x > box + 20) c.live = false;
           }
           show(el, c.live);
-          el.setAttribute("transform", `translate(${f(c.x)} ${f(c.y)})`);
+          set(el, c.x, c.y);
         });
-        root.querySelector("[data-belt]").setAttribute("stroke-dashoffset", f(-gone * pitch));
-        root.querySelectorAll("[data-roll]").forEach((el) => el.setAttribute("transform", `rotate(${f(spring * 360)})`));
       }
     };
   }
-  function trains(R, ratio) {
-    const r = R * 0.53, d = R * 0.34, cross = Math.acos(d / r);
-    const CARS = 3, long = 11.5 / r, body = CARS * long, room2 = 0.2;
-    const track = (x) => `<g transform="translate(${f(x)} 0)"><circle r="${f(r)}" fill="none" stroke="#5b4a35" stroke-width="9" stroke-dasharray="2.2 3.1"/>${[-2.7, 2.7].map((o) => `<circle r="${f(r + o)}" fill="none" stroke="#c4ccd4" stroke-width="1.2"/>`).join("")}</g>`;
-    const engine = (c, dark) => `<path d="M-5 -3.6H1.5Q6 -3.6 6 0T1.5 3.6H-5Z" fill="${c}" stroke="#0009" stroke-width=".7"/><rect x="-5.4" y="-4.2" width="4.6" height="8.4" rx="1" fill="${dark}" stroke="#0009" stroke-width=".7"/><circle cx="2.4" r="1.5" fill="#1a1512"/><circle cx="5.4" r="1.1" fill="#ffe9a8"/>`;
-    const wagon = (c) => `<rect x="-5" y="-3.7" width="10" height="7.4" rx="1.2" fill="${c}" stroke="#0009" stroke-width=".7"/><path d="M-3.4 0H3.4" stroke="#0004" stroke-width="3.4"/>`;
-    const train = (name, c, dark) => `<g data-${name}>${wagon(dark).replace(/^/, "<g>").concat("</g>").repeat(CARS - 1)}<g>${engine(c, dark)}</g></g>`;
-    const tree = (x, y2, k) => `<g transform="translate(${f(x * R)} ${f(y2 * R)}) scale(${k})"><circle cx="1.5" cy="2.5" r="6" fill="#0004"/><circle r="6" fill="#24502a"/><circle cx="-1.6" cy="-1.8" r="3" fill="#3f7a3c"/></g>`;
-    const back = `<rect x="${-R}" y="${-R}" width="${2 * R}" height="${2 * R}" fill="url(#grass)"/>${tree(-0.3, -0.02, 1)}${tree(0.36, 0.1, 0.9)}${tree(0.28, -0.14, 0.7)}${tree(-0.02, -0.78, 0.9)}${tree(0.1, 0.76, 1)}${tree(-0.12, 0.7, 0.7)}`;
-    const y = Math.sin(cross) * r;
-    const signal = (i) => `<g transform="translate(0 ${f((i ? 1 : -1) * (y + 15))})"><circle data-glare="${i}" r="19" fill="url(#glare)" opacity="0"/><rect x="-7.5" y="-4" width="15" height="8" rx="4" fill="#15110f" stroke="#c9a05a" stroke-width=".8"/><circle cx="-3.4" r="2.6" data-stop="${i}"/><circle cx="3.4" r="2.6" data-clear="${i}"/></g>`;
-    const art = `${track(-d)}${track(d)}${signal(0)}${signal(1)}${train("red", "#d8323a", "#8c1c22")}${train("blue", "#3f7fe8", "#1f4694")}<g data-puffs>${'<circle fill="#fff"/>'.repeat(5)}</g>`;
-    let slip = 0, seen = NaN, waits = 0, lag = 0;
-    const puffs = Array.from({ length: 5 }, () => ({ age: 9, x: 0, y: 0 }));
-    let puffed = 0, last2 = 0;
-    const onRed = [-cross, cross], onBlue = [Math.PI + cross, Math.PI - cross];
+  function trains(world, spring, last2) {
+    const RING = 1.375, R = RING * 10 * S, r = R * 0.76, d = r * 0.71, cross = Math.acos(d / r);
+    const CARS = 3, long = 13.2 / r, body = CARS * long, room2 = 0.16, reachOf = (1 + RING) * 10 * S;
     const from = (a, b) => mod(a - b + Math.PI, TAU) - Math.PI;
+    const lean = -1.55, tilt = -1.5;
+    const [sx, sy] = [X(world(spring)[0]), Y(world(spring)[1])];
+    const red = [sx + Math.cos(lean) * reachOf, sy + Math.sin(lean) * reachOf], blue = [red[0] + Math.cos(tilt) * 2 * d, red[1] + Math.sin(tilt) * 2 * d];
+    const plateOf = ([x, y2]) => [(x - 5) / S + PLATE.x - PLATE.w / 2, PLATE.y + PLATE.h / 2 - (y2 - 5) / S];
+    const pull = chain("pull", world(last2), 1, plateOf([blue[0], blue[1] + RAISED]), RING);
+    const [mx, my] = [(red[0] + blue[0]) / 2, (red[1] + blue[1]) / 2];
+    const sleepers = `<circle r="${f(r)}" fill="none" stroke="#6b5136" stroke-width="11" stroke-dasharray="${f(TAU * r / 60)} ${f(TAU * r / 30)}"/>`;
+    const rails = [-2.9, 2.9].map((o) => `<circle r="${f(r + o)}" fill="none" stroke="#000" stroke-opacity=".5" stroke-width="2.4"/><circle r="${f(r + o)}" fill="none" stroke="#dde3ea" stroke-width="1.3"/>`).join("");
+    const spot = ([x, y2], what) => `<g transform="translate(${f(x)} ${f(y2)})">${what}</g>`;
+    const tree = (x, y2, k) => `<g transform="translate(${f(x)} ${f(y2)}) scale(${k})"><circle cx="1.5" cy="2.5" r="6" fill="#0004"/><circle r="6" fill="#24502a"/><circle cx="-1.6" cy="-1.8" r="3" fill="#3f7a3c"/></g>`;
+    const wagon = (c) => `<g><rect x="-5.5" y="-4" width="11" height="8" rx="1.3" fill="${c}" stroke="#000a" stroke-width=".7"/><path d="M-3.6 0H3.6" stroke="#fff3" stroke-width="3.6"/></g>`;
+    const engine = (c, dark) => `<g><path d="M-5.5 -4H1.6Q6.6 -4 6.6 0T1.6 4H-5.5Z" fill="${c}" stroke="#000a" stroke-width=".7"/><rect x="-6" y="-4.7" width="5" height="9.4" rx="1" fill="${dark}" stroke="#000a" stroke-width=".7"/><circle cx="2.6" r="1.7" fill="#1a1512"/><circle cx="5.9" r="1.3" fill="#ffe9a8"/></g>`;
+    const train = (name, c, dark) => `<g data-train="${name}">${wagon(dark).repeat(CARS - 1)}${engine(c, dark)}</g>`;
+    const y = Math.sqrt(R * R - d * d) + 6;
+    const signal = (i) => `<g transform="translate(0 ${f(i ? y : -y)}) rotate(${f(-deg(tilt) + 90)})"><circle data-glare="${i}" r="21" fill="url(#glare)" opacity="0"/><rect x="-8.5" y="-4.6" width="17" height="9.2" rx="4.6" fill="#15110f" stroke="#c9a05a"/><circle cx="-3.9" r="3" data-stop="${i}"/><circle cx="3.9" r="3" data-clear="${i}"/></g>`;
+    const lawn = (grow, fill) => [red, blue].map((c) => spot(c, `<circle r="${f(R - 7 + grow)}" fill="${fill}"/>`)).join("");
+    const way = (c, name) => spot(c, `<circle r="${f(r)}" fill="none" stroke="#1d150d" stroke-width="12.5"/><g data-spin="${name}">${sleepers}</g>`);
+    const back = `${spot([red[0] + 3, red[1] + 7], `<circle r="${f(R - 2)}" fill="#0007"/>`)}${spot([blue[0] + 4, blue[1] + 10], `<circle r="${f(R - 2)}" fill="#0007"/>`)}
+    ${spot(red, turner("red", "brass", teeth(R, 16 * RING), "", 0))}${spot(blue, turner("blue", "steel", teeth(R, 16 * RING), "", 0))}`;
+    const front = `${pull.art}<g transform="translate(${f(X(world(last2)[0]))} ${f(Y(world(last2)[1]) - RAISED)})">${turner("pull", "steel", sprocket(1), "", 0.6)}</g>
+    ${lawn(1.6, "#15240f")}${lawn(0, "#437038")}<g data-warm opacity="0">${lawn(0, "#a8b04a")}</g>${way(red, "red")}${way(blue, "blue")}${spot(red, rails)}${spot(blue, rails)}
+    ${tree(red[0] - 11, red[1] + 9, 1.1)}${tree(red[0] + 7, red[1] + 15, 0.8)}${tree(red[0] + 14, red[1] + 2, 0.7)}${tree(blue[0] - 13, blue[1] - 8, 0.8)}${tree(blue[0] + 8, blue[1] - 14, 1.1)}
+    <g transform="translate(${f(mx)} ${f(my)}) rotate(${f(deg(tilt))})">${signal(0)}${signal(1)}${train("red", "#ee3d45", "#a3232b")}${train("blue", "#5b9bff", "#2756b8")}</g><g data-puffs>${'<circle fill="#fff"/>'.repeat(5)}</g>`;
+    const onRed = [-cross, cross], onBlue = [Math.PI + cross, Math.PI - cross], half = body / 2 + room2;
+    let at22 = Math.PI * 2, wasRed = NaN, wasBlue = NaN, held = -1, puffed = 0, glide = 0;
+    const puffs = Array.from({ length: 5 }, () => ({ age: 9, x: 0, y: 0 }));
     return {
       back,
-      art,
-      go(root, { spring, yours, right, dt }) {
-        const red = spring * TAU, blue = yours * TAU / Math.abs(ratio);
-        if (right) {
-          const off = from(blue + slip, -red);
-          slip -= off * (1 - Math.exp(-dt * 3));
-        }
-        const to = blue + slip + Math.PI;
-        const wanted = to - Math.PI;
-        if (Number.isNaN(seen)) seen = wanted;
-        const way2 = Math.sign(wanted - last2) || 1, pace = dt ? Math.abs(wanted - last2) / dt : 0;
-        last2 = wanted;
-        const redPace = 0.9 * QUICK, hurry = Math.max(pace * 2.2, 1.6);
-        let step = Math.min(Math.abs(wanted - seen), (Math.abs(wanted - seen) > 0.02 ? hurry : pace) * dt) * (Math.sign(wanted - seen) || 1);
-        if (Math.abs(wanted - seen) < 0.02) step = wanted - seen;
-        const half = body / 2;
-        waits = -1;
-        for (let i = 0; i < 2; i++) {
-          const ahead = from(onBlue[i], seen) * way2;
-          if (ahead < half + room2 || ahead > half + room2 + 0.12) continue;
-          const time = (body + 2 * room2) / Math.max(pace, hurry * 0.8), gap = from(onRed[i], red);
-          const clear = gap < -(half + room2) || gap > half + room2 + redPace * time;
-          if (!clear) {
-            waits = i;
-            step = 0;
+      front,
+      go(all, { spring: a, last: b, dt }) {
+        const ringBlue = -pull.go(all, b), n = 16 * RING;
+        const ringRed = lean + Math.PI - Math.PI / n + 16 / n * (lean + a);
+        spin(all, "red", ringRed);
+        spin(all, "blue", ringBlue);
+        spin(all, "pull", -b);
+        const turnRed = Number.isNaN(wasRed) || !dt ? 0 : ringRed - wasRed, turnBlue = Number.isNaN(wasBlue) || !dt ? 0 : from(ringBlue, wasBlue);
+        wasRed = ringRed;
+        wasBlue = ringBlue;
+        const place = ringRed - tilt, going = Math.sign(turnBlue), wayRed = Math.sign(turnRed) || -1;
+        const spare = held < 0 ? 0 : 0.12;
+        held = -1;
+        if (going)
+          for (let i = 0; i < 2; i++) {
+            const ahead = from(onBlue[i], at22) * going;
+            if (ahead < half || ahead > half + 0.1) continue;
+            const gap = from(onRed[i], place) * wayRed, travels = 2 * half * Math.min(3, Math.abs(turnRed / turnBlue));
+            if (gap > -half - spare && gap < half + travels + spare) held = i;
           }
-        }
-        lag = Math.abs(wanted - seen);
-        if (lag > TAU) seen += Math.sign(wanted - seen) * TAU;
-        seen += step;
-        const lay = (name, a, x, forward) => [...root.querySelector(`[data-${name}]`).children].forEach((el, i) => {
-          const b = a + forward * (i - (CARS - 1) / 2) * long;
-          set(el, x + r * Math.cos(b), r * Math.sin(b), b * 360 / TAU + forward * 90);
+        if (held < 0) at22 += turnBlue;
+        if (going) glide = turnBlue / dt;
+        else if (onBlue.some((c) => Math.abs(from(c, at22)) < half)) at22 += glide * dt;
+        const lay = (name, where, x) => [...all.querySelector(`[data-train="${name}"]`).children].forEach((el, i) => {
+          const c = where - (i - (CARS - 1) / 2) * long;
+          set(el, x + r * Math.cos(c), r * Math.sin(c), deg(c) - 90);
         });
-        lay("red", red, -d, 1);
-        lay("blue", seen, d, -1);
+        lay("red", place, -d);
+        lay("blue", at22, d);
         for (let i = 0; i < 2; i++) {
-          root.querySelector(`[data-stop="${i}"]`).setAttribute("fill", waits === i ? "#ff4a3a" : "#3a1512");
-          root.querySelector(`[data-glare="${i}"]`).setAttribute("opacity", waits === i ? "1" : "0");
-          root.querySelector(`[data-clear="${i}"]`).setAttribute("fill", waits === i ? "#12301a" : "#59e07a");
+          all.querySelector(`[data-stop="${i}"]`).setAttribute("fill", held === i ? "#ff4a3a" : "#3a1512");
+          all.querySelector(`[data-glare="${i}"]`).setAttribute("opacity", held === i ? "1" : "0");
+          all.querySelector(`[data-clear="${i}"]`).setAttribute("fill", held === i ? "#12301a" : "#59e07a");
         }
         puffed += dt;
-        if (waits >= 0 && puffed > 0.2) {
+        if (held >= 0 && puffed > 0.2) {
           puffed = 0;
-          const p = puffs.reduce((a, b2) => b2.age > a.age ? b2 : a), b = seen - long;
-          Object.assign(p, { age: 0, x: d + r * Math.cos(b), y: r * Math.sin(b) });
+          const p = puffs.reduce((p2, q) => q.age > p2.age ? q : p2), c = at22 - long + tilt;
+          Object.assign(p, { age: 0, x: blue[0] + r * Math.cos(c), y: blue[1] + r * Math.sin(c) });
         }
-        [...root.querySelector("[data-puffs]").children].forEach((el, i) => {
+        [...all.querySelector("[data-puffs]").children].forEach((el, i) => {
           const p = puffs[i];
           p.age += dt;
-          el.setAttribute("cx", f(p.x + p.age * 5));
-          el.setAttribute("cy", f(p.y - p.age * 13));
-          el.setAttribute("r", f(2.4 + p.age * 8));
-          el.setAttribute("opacity", f(Math.max(0, 0.75 - p.age)));
+          el.setAttribute("cx", f(p.x + p.age * 6));
+          el.setAttribute("cy", f(p.y - p.age * 15));
+          el.setAttribute("r", f(3 + p.age * 10));
+          el.setAttribute("opacity", f(Math.max(0, 0.8 - p.age)));
         });
       }
     };
   }
   var level2 = (id, holes, size, middle, sizes, n, d) => readLevel({ id, name: id, holes, dials: [{ hole: 1, want: { n, d }, tier: 1, size }], middle, tray: { kind: "parts", sizes }, chains: 0, toy: "bell" });
   var PUZZLES = [
-    { name: "A belt of cakes that the spring runs, and a wheel of hands with cherries that your cogs have to turn", level: level2("cakes", [[3, 3], [0, 3], [3, 0], [0, 0]], 1, [1.5, 3], [1, 2, 2], -1, 2), make: (R) => cakes(R, 0.5) },
-    { name: "Two trains on tracks that cross: the spring runs the red one, and your cogs have to run the blue one", level: level2("trains", [[0, 0], [4, 4], [4, 0], [2, 0]], 2, [3, 1.5], [1, 1, 2, 2, 3], -1, 1), make: (R) => trains(R, 1) }
+    { name: "A belt of cakes that the spring runs by a chain, and hands with cherries on the last cog, which your cogs have to turn", level: level2("cakes", [[3, 0], [0, 0], [3, 3], [0, 3]], 1, [1, 0.5], [1, 2, 2], -1, 2), make: cakes },
+    { name: "Two trains on toothed rings that cross: the spring turns the red one, and your cogs have to turn the blue one", level: level2("trains", [[0, 0], [4, 4], [4, 0], [2, 0]], 2, [2.9, 1.5], [1, 1, 2, 2, 3], -1, 1), make: trains }
   ];
   var still = matchMedia("(prefers-reduced-motion: reduce)").matches;
   var NS = "http://www.w3.org/2000/svg";
   var icon = (d) => `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="${d}"/></svg>`;
   function puzzle({ level: level3, name, make }, index) {
     const game = new Game(new Progress(memoryStore()), {}, { levels: [level3], answers: { [level3.id]: answers(level3, 5) } });
-    const place = stand(level3), R = place.r * S * 0.93, mech = make(R);
+    const world = ([x, y]) => [PLATE.x + (x - level3.middle[0]) * 10, PLATE.y + (y - level3.middle[1]) * 10];
+    const mech = make(world, level3.holes[0], level3.holes[1]);
     const own = (t) => t.replace(/id="(\w+)"/g, `id="$1${index}"`).replace(/url\(#(\w+)\)/g, `url(#$1${index})`).replace(/href="#(\w+)"/g, `href="#$1${index}"`);
-    const [cx, cy] = [X(place.x), Y(place.y)];
-    const spring = holeAt(level3, 0), out = holeAt(level3, 1);
-    const shaft = ([x, y], who) => {
-      const dx = cx - X(x), dy = cy - Y(y), long = Math.hypot(dx, dy) - place.r * S * 0.97;
-      return `<g transform="translate(${f(X(x))} ${f(Y(y))}) rotate(${f(Math.atan2(dy, dx) * 360 / TAU - 90)})"><rect x="-3" y="2" width="11" height="${f(long)}" fill="#0006"/><rect x="-5" width="10" height="${f(long)}" fill="url(#copper)" stroke="#0008" stroke-width=".6"/><g data-shaft="${who}"><path d="M0 0V${f(long)}" stroke="${who === "spring" ? "#ff8a7c" : "#8fc0ff"}" stroke-width="2.2"/><path d="M0 0V${f(long)}" stroke="${who === "spring" ? "#ff8a7c" : "#8fc0ff"}" stroke-width="2.2"/></g></g>`;
-    };
-    const bolts = Array.from({ length: 8 }, (_, i) => `<circle cx="${f(Math.cos(i / 8 * TAU + 0.2) * place.r * S)}" cy="${f(Math.sin(i / 8 * TAU + 0.2) * place.r * S)}" r="2.3" fill="#e0b56a" stroke="#0007" stroke-width=".6"/>`).join("");
     const screw = (x, y, a) => `<g transform="translate(${x} ${y}) rotate(${a})"><circle r="7" fill="url(#brass)" stroke="#000a"/><path d="M-5 0H5" stroke="#2a1c06" stroke-width="2"/></g>`;
     const foot = 5 + PLATE.h * S;
     const fig = document.createElement("figure");
     fig.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="group" aria-label="${name}">${own(`${DEFS}
-    <defs><g id="cherry"><circle r="3.5" fill="#d3142c"/><circle cx="-1.1" cy="-1.2" r="1" fill="#ffb3b3"/><path d="M.4 -3.2Q.8 -6 3 -7" fill="none" stroke="#4d7a2c" stroke-width="1"/></g><clipPath id="hole"><circle r="${f(R)}"/></clipPath></defs>
+    <defs><g id="cherry"><circle r="5.4" fill="#d3142c" stroke="#5c0512" stroke-width=".6"/><circle cx="-1.7" cy="-1.8" r="1.5" fill="#ffb3b3"/><path d="M.6 -5Q1.2 -9 4.4 -10.6" fill="none" stroke="#4d7a2c" stroke-width="1.5"/></g></defs>
     <rect x="5" y="5" width="${PLATE.w * S}" height="${PLATE.h * S}" rx="16" fill="url(#plate)" stroke="#000"/><rect x="13" y="13" width="${PLATE.w * S - 16}" height="${PLATE.h * S - 16}" rx="10" fill="none" stroke="#c9a05a" stroke-opacity=".5"/>${screw(28, 28, 20)}${screw(W - 28, 28, 80)}${screw(28, foot - 23, -35)}${screw(W - 28, foot - 23, 10)}
     <rect x="5" y="${TRAY.y}" width="350" height="${TRAY.h}" rx="14" fill="url(#baize)" stroke="#3b3733" stroke-width="3"/>
-    ${shaft(spring, "spring")}${shaft(out, "yours")}
-    <g data-holes></g>
-    <g transform="translate(${f(cx)} ${f(cy)})"><circle r="${f(place.r * S + 5)}" cx="3" cy="5" fill="#0007"/><g clip-path="url(#hole)"><g>${mech.back}</g><circle data-warm r="${f(R * 1.2)}" fill="url(#warm)" opacity="0"/><g data-mech>${mech.art}</g><circle r="${f(R)}" fill="url(#gloss)"/><circle r="${f(R - 1)}" fill="none" stroke="#000" stroke-opacity=".5" stroke-width="5"/></g><circle data-frame r="${f(place.r * S)}" fill="none" stroke="url(#brass)" stroke-width="${f(place.r * S * 0.12)}"/><circle r="${f(place.r * S * 1.06)}" fill="none" stroke="#0007"/>${bolts}</g>
-    <g data-low></g><g data-high></g><g data-caps></g><g data-tray></g><g data-hand></g><rect width="${W}" height="${H}" fill="#0000"/>`)}</svg><div><button id="back${index}" aria-label="Put every cog back">${icon("M8 2.5a5.5 5.5 0 1 1-5.2 3.7h1.9A3.7 3.7 0 1 0 8 4.3v2.2L4.4 3.4 8 .3z")}</button><button id="stop${index}"></button></div>`;
+    <g data-under>${mech.back}</g><g data-holes></g>
+    <g data-lower></g><g data-high></g><g data-over>${mech.front}</g><g data-caps></g><g data-tray></g><g data-hand></g><rect width="${W}" height="${H}" fill="#0000"/>`)}</svg><div><button id="back${index}" aria-label="Put every cog back">${icon("M8 2.5a5.5 5.5 0 1 1-5.2 3.7h1.9A3.7 3.7 0 1 0 8 4.3v2.2L4.4 3.4 8 .3z")}</button><button id="stop${index}"></button></div>`;
     document.getElementById("all").append(fig);
     const svg = fig.querySelector("svg"), layer = (n) => svg.querySelector(`[data-${n}]`);
-    const mechRoot = layer("mech");
     const turns = [];
     const made = (html) => {
       const g = document.createElementNS(NS, "g");
@@ -2247,12 +2180,12 @@ h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
       return { g, grad };
     };
     const turnTo = (g, grad, a) => {
-      const deg = f(-a * 360 / TAU);
-      g.querySelectorAll("[data-turn]").forEach((el) => el.setAttribute("transform", `rotate(${deg})`));
+      const deg2 = f(-a * 360 / TAU);
+      g.querySelectorAll("[data-turn]").forEach((el) => el.setAttribute("transform", `rotate(${deg2})`));
       grad?.setAttribute("gradientTransform", `rotate(${f(a * 360 / TAU)} .5 .5)`);
     };
     function lay() {
-      for (const n of ["low", "high", "caps", "holes"]) layer(n).replaceChildren();
+      for (const n of ["lower", "high", "caps", "holes"]) layer(n).replaceChildren();
       turns.length = 0;
       const own2 = fixed(level3);
       level3.holes.forEach((_, i) => {
@@ -2263,16 +2196,16 @@ h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
       });
       for (const p of [...own2, ...game.placed.filter((q) => "hole" in q)]) {
         const [x, y] = holeAt(level3, p.hole), { g, grad } = cogOf(p.size, p.tier ? "steel" : "brass");
-        g.setAttribute("transform", `translate(${f(X(x))} ${f(Y(y) - p.tier * 5)})`);
+        g.setAttribute("transform", `translate(${f(X(x))} ${f(Y(y) - p.tier * RAISED)})`);
         if (p.tier) g.querySelector("[data-shade]").setAttribute("transform", "translate(5 12)");
-        layer(p.tier ? "high" : "low").append(g);
+        layer(p.tier ? "high" : "lower").append(g);
         turns.push({ el: g, hole: p.hole, tier: p.tier, light: grad });
       }
       const tops = /* @__PURE__ */ new Map();
       for (const t of turns) tops.set(t.hole, Math.max(tops.get(t.hole) ?? 0, t.tier));
       for (const [hole, tier] of tops) {
         const [x, y] = holeAt(level3, hole), g = made(hole === 0 ? cap("ruby", 11) : hole === 1 ? cap("sapphire", 11) : cap("steel", 6));
-        g.setAttribute("transform", `translate(${f(X(x))} ${f(Y(y) - tier * 5)})`);
+        g.setAttribute("transform", `translate(${f(X(x))} ${f(Y(y) - tier * RAISED)})`);
         layer("caps").append(g);
       }
       layer("tray").replaceChildren();
@@ -2352,7 +2285,7 @@ h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
         }
         const on2 = [...game.placed].sort((a, b) => b.tier - a.tier || a.size - b.size).find((p) => {
           const [a, b] = holeAt(level3, p.hole);
-          return Math.hypot(X(a) - x, Y(b) - p.tier * 5 - y) < p.size * 10 * S + 3;
+          return Math.hypot(X(a) - x, Y(b) - p.tier * RAISED - y) < p.size * 10 * S + 3;
         });
         if (!on2) {
           armed = null;
@@ -2411,7 +2344,6 @@ h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
       lay();
       hand();
     });
-    const shafts = [...svg.querySelectorAll("[data-shaft]")];
     const me = {
       game,
       level: level3,
@@ -2421,19 +2353,11 @@ h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
       },
       step(dt) {
         game.step(dt * QUICK);
-        const { motion } = game, spring2 = -motion.spring / TAU, yours = -motion.dials[0].hand / TAU;
+        const { motion } = game, turned = motion.angle(1, level3.dials[0].tier);
         for (const { el, hole, tier, light } of turns) turnTo(el, light, hole === 0 ? motion.spring : motion.angle(hole, tier));
-        mech.go(mechRoot, { spring: spring2, yours, right: game.solved, dt });
-        for (const el of shafts) {
-          const a = (el.getAttribute("data-shaft") === "spring" ? spring2 : yours) * TAU * 1.5;
-          [...el.children].forEach((line, i) => {
-            const b = a + i * Math.PI, near = Math.cos(b);
-            line.setAttribute("transform", `translate(${f(Math.sin(b) * 4)} 0)`);
-            line.setAttribute("opacity", f(Math.max(0, near) * 0.9));
-          });
-        }
+        mech.go(svg, { spring: motion.spring, last: turned, right: game.solved, dt });
         glow += ((game.solved ? 1 : 0) - glow) * (1 - Math.exp(-dt * 3));
-        layer("warm").setAttribute("opacity", f(glow));
+        layer("warm").setAttribute("opacity", f(glow * 0.6));
       }
     };
     lay();
