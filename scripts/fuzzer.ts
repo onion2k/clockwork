@@ -189,7 +189,11 @@ export function fuzz(seed: number, frames: number): FuzzResult {
     const note = () => {
       if (game.held) count(happened, game.held.size === 'chain' ? 'chain taken' : 'taken');
       if (hands.armed) count(happened, hands.armed === 'chain' ? 'chain armed' : 'armed');
-      if (hands.peek) count(happened, 'peeked');
+      const looked = hands.peek;
+      if (looked) count(happened, 'peeked');
+      if (looked && game.level.dials.some((d) => d.hole === looked.hole)) count(happened, 'peeked at a dial');
+      if (game.level.dials.some((d) => d.over && game.motion.speed(d.hole, 0) && game.motion.speed(d.hole, 1)))
+        count(happened, 'a dial by both its wheels');
     };
     /** Each thing done with the hands is followed by the rules, and the hands are noted. */
     const finger = (what: string, about: unknown, go: () => void): string | void => {

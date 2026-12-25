@@ -11,9 +11,10 @@ the wheel that gives the right speed is often not the one that fits. Two
 wheels on one axle turn together, on two tiers, and that is where most of
 the answers are. Later on there is a chain, which joins two wheels however far
 apart and turns them the same way, where teeth can only reach the next wheel
-and turn it the other way.
+and turn it the other way. Last comes a dial with two wheels, one over the
+other, that turn apart: its hand goes halfway between them.
 
-There are twenty-four levels, all open from the start. Play them at
+There are thirty-two levels, all open from the start. Play them at
 https://onion2k.github.io/clockwork/, on a phone or a desktop with WebGPU, or
 with `npm run dev`:
 
@@ -45,8 +46,9 @@ of it. It is for finding out why something felt wrong, and stays on the machine
 it is played on.
 
 The plans are `plans/clockwork.md`, for the game, `plans/chains.md`, for the
-chain, and `plans/dials.md`, for the wheel each dial has and the levels as they
-are now: their parts are ticked as they land.
+chain, `plans/dials.md`, for the wheel each dial has and the first twenty-four
+levels as they are now, and `plans/differentials.md`, for the dial with two and
+the eight after them: their parts are ticked as they land.
 `plans/look/` is the approved look, as a page that was rendered, and
 `plans/rough/` the solvers and the search the levels were found with. Both are
 kept to be read, and neither is built or linted.

@@ -128,6 +128,27 @@ describe('what must always hold', () => {
     const hand = turning();
     hand.motion.dials[0].hand = NaN;
     expect(said(hand)).toMatch(/not a number/);
+    const turned = turning();
+    turned.motion.turned = () => NaN;
+    expect(said(turned)).toMatch(/not a number/);
+  });
+
+  it('reports a hand that does not go by its dial’s wheel, or between the two where it has two', () => {
+    const one = turning();
+    const was = one.motion.handSpeed(0);
+    one.motion.handSpeed = () => was / 2;
+    expect(said(one)).toMatch(/the hand on hole 3 goes at -0.25, and its wheels at -0.5/);
+    const { game: two } = newGame();
+    two.open('against');
+    for (const p of [on(2, 0, 1), on(2, 1, 1), on(3, 0, 1)]) expect(two.place(p)).toBe(null);
+    expect(checkInvariants(two)).toEqual([]);
+    two.step(1);
+    expect(checkInvariants(two)).toEqual([]);
+    two.motion.dials[0].hand += 0.1;
+    expect(said(two)).toMatch(/the hand on hole 1 is at 0.\d+, and not where its wheels have turned it/);
+    two.motion.dials[0].hand -= 0.1;
+    two.motion.handSpeed = () => 1 / 3;
+    expect(said(two)).toMatch(/the hand on hole 1 goes at 0.33\d*, and its wheels at -1, 0.33/);
   });
 
   it('reports a wheel out of its driver’s teeth', () => {

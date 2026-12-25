@@ -5,6 +5,7 @@ import { answers } from '../src/solve';
 import {
   chainsOf,
   fits,
+  handOf,
   isChain,
   solved,
   speeds,
@@ -26,7 +27,7 @@ const line = (pieces: readonly Piece[]) =>
 /** What each dial reads with these parts on: a speed, stopped, or the whole train locked. */
 function reads(level: Level, parts: readonly Piece[]) {
   const turning = speeds(level, parts);
-  return turning === 'locked' ? 'locked' : level.dials.map((d) => turning[d.hole]);
+  return turning === 'locked' ? 'locked' : level.dials.map((d) => handOf(level, turning, d));
 }
 
 /** Whether the tray holds these parts. */
@@ -314,5 +315,47 @@ describe('the answers with a chain', () => {
 
   it('hold no chain where the level has none', () => {
     for (const level of [square, named('four-holes')]) expect(answers(level).flatMap(chainsOf)).toEqual([]);
+  });
+});
+
+describe('the answers with a dial that has two wheels', () => {
+  const NAMES = ['halfway', 'against', 'pulled-apart', 'one-alone'];
+  // prettier-ignore
+  const FOUND: Record<string, string> = {
+    halfway: line([{ hole: 2, tier: 0, size: 2 }, { hole: 2, tier: 1, size: 1 }]),
+    against: line([{ hole: 2, tier: 0, size: 1 }, { hole: 2, tier: 1, size: 1 }, { hole: 3, tier: 0, size: 1 }]),
+    'pulled-apart': line([{ hole: 2, tier: 0, size: 1 }, { hole: 2, tier: 1, size: 1 }, { hole: 3, tier: 0, size: 2 }, { tier: 1, from: 1, to: 2 }]),
+    'one-alone': line([{ hole: 2, tier: 0, size: 1 }, { hole: 2, tier: 1, size: 2 }, { hole: 3, tier: 0, size: 1 }]),
+  };
+
+  it.each(NAMES)('are the one the rough solver found, on %s, and what a brute force finds', (name) => {
+    const level = named(name);
+    const found = answers(level);
+    expect(found.map(line)).toEqual([FOUND[name]]);
+    goesOn(level, found[0]);
+    expect(brute(level, 4)).toEqual([FOUND[name]]);
+  });
+
+  it('are those a brute force finds on a budget, by one of its wheels, by the other and by both', () => {
+    const base = named('against');
+    const turned = (answer: readonly Piece[]) => {
+      const turning = speeds(level, answer);
+      return turning === 'locked' ? '' : `${turning[1] ? 'lower' : ''}${turning[4] ? 'upper' : ''}`;
+    };
+    // whichever is asked for, so that each way of coming by a speed is there
+    const ways = new Set<string>();
+    const level: Level = { ...base, tray: { kind: 'budget', par: 3, cap: 4 }, chains: 1 };
+    // prettier-ignore
+    for (const [n, d] of [[-1, 3], [-1, 2], [1, 6], [1, 2]]) {
+      const wanting: Level = { ...level, dials: [{ ...base.dials[0], want: fraction(n, d) }] };
+      const found = answers(wanting);
+      expect(found.map(line).sort(), `${n}/${d}`).toEqual(brute(wanting, 4));
+      for (const a of found) {
+        goesOn(wanting, a);
+        expect(needed(wanting, a), line(a)).toBe(true);
+        ways.add(turned(a));
+      }
+    }
+    expect([...ways].sort()).toEqual(['lower', 'lowerupper', 'upper']);
   });
 });

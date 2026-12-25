@@ -553,6 +553,41 @@ describe('a tap', () => {
     }
   });
 
+  it('at a dial with two wheels, or at either of them, says that it stays, and is held to see the lower', () => {
+    const { game, hands } = rig('against');
+    const [x, y] = holeAt(game.level, 1);
+    // on its face, and on the upper wheel out past it
+    for (const at of [hole(game, 1, DIAL_Z), px(x + 25, y, TIER_Z[1])]) {
+      tap(hands, at);
+      expect(hands.said).toBe('stays');
+      hands.down(1, ...at, true);
+      for (let f = 0; f < 60; f++) hands.step(1 / 60);
+      expect(hands.peek).toEqual({ hole: 1, amount: 1 });
+      // looked at, it is not asked for, and pulled at, it stays
+      hands.up(1, ...at);
+      expect(hands.said).toBe(null);
+      for (let f = 0; f < 60; f++) hands.step(1 / 60);
+      expect(hands.peek).toBe(null);
+      hands.down(1, ...at, true);
+      for (let f = 0; f < 60; f++) hands.step(1 / 60);
+      hands.move(1, at[0], at[1] + 60);
+      expect([hands.said, game.held]).toEqual(['stays', null]);
+      for (let f = 0; f < 60; f++) hands.step(1 / 60);
+      expect(hands.peek).toBe(null);
+      hands.up(1, at[0], at[1] + 60);
+    }
+    expect(game.placed).toEqual([]);
+    // one with a single wheel has nothing under it to be seen, and nor has the spring
+    const { game: one, hands: other } = rig('four-holes');
+    for (const h of [0, 1]) {
+      other.down(1, ...hole(one, h), true);
+      for (let f = 0; f < 60; f++) other.step(1 / 60);
+      expect(other.peek).toBe(null);
+      other.up(1, ...hole(one, h));
+      expect(other.said).toBe('stays');
+    }
+  });
+
   it('on either dial of two says that it stays', () => {
     const { game, hands } = rig('two-hands');
     for (const h of [1, 2]) {
