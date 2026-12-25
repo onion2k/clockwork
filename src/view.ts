@@ -23,6 +23,8 @@ export const TIER_Z = [5.2, 13] as const,
 export const DIAL_Z = TIER_Z[1] + THICK / 2 + 1.5,
   TOP_Z = DIAL_Z + 3,
   HELD_Z = TOP_Z + 4;
+/** How far out a dial reaches, its bezel and all. */
+export const DIAL_R = 9.4;
 /** The two pieces everything stands on: their middles, and how wide and tall they are. */
 export const PLATE = { x: 0, y: 24, w: 92, h: 116 } as const,
   TRAY = { x: 0, y: -62, w: 92, h: 40 } as const;
@@ -45,11 +47,17 @@ export interface Eye {
   readonly aspect: number;
 }
 
-/** Where a hole of the level stands in the world. */
-export function holeAt(level: Level, hole: number): Point {
-  const [x, y] = level.holes[hole];
-  return [PLATE.x + (x - level.middle[0]) * UNIT, PLATE.y + (y - level.middle[1]) * UNIT];
+/**
+ * How far up the plate what stands `z` high is seen from where it is: the eye looks up the plate from its foot, so a
+ * thing hides what lies behind it. It is a little more at the plate's edges, which are seen aslant.
+ */
+export const hides = (z: number) => z * Math.tan(TILT) + 0.5;
+
+/** Where a point stands in the world that is measured as the level's holes are. */
+export function onPlate({ middle }: Level, x: number, y: number): Point {
+  return [PLATE.x + (x - middle[0]) * UNIT, PLATE.y + (y - middle[1]) * UNIT];
 }
+export const holeAt = (level: Level, hole: number): Point => onPlate(level, ...level.holes[hole]);
 
 /** How far back the eye has to be for a line across the plate to be seen no nearer an edge than `clear`. */
 function clearOf(y: number, clear: number): number {

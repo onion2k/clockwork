@@ -11,7 +11,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { format } from 'prettier';
 import { LEVELS } from '../src/levels';
 import { wheelsOf } from '../src/train';
-import { changes, faults, percent, work, type Answers, type Randoms } from './levels';
+import { changes, faults, idle, percent, work, type Answers, type Randoms } from './levels';
 
 const ANSWERS = 'src/answers.json';
 const BASELINE = 'scripts/levels-baseline.json';
@@ -41,7 +41,7 @@ async function main() {
       `${String(i + 1).padStart(2)} ${level.id.padEnd(18)} answers ${String(answers.length).padStart(3)}  best ${best}  random ${percent(random)}`,
     );
   });
-  const wrong = faults(LEVELS, figures);
+  const wrong = [...faults(LEVELS, figures), ...idle(LEVELS)];
   const moved = changes(LEVELS, figures, read<Answers>(ANSWERS), read<Randoms>(BASELINE));
   console.log(`(${((performance.now() - started) / 1000).toFixed(1)} s)`);
   for (const line of wrong) console.error(line);

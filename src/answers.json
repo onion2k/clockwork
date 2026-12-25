@@ -115,13 +115,13 @@
       { "hole": 7, "tier": 1, "size": 1 }
     ]
   ],
-  "big-wheels": [
+  "fair-wind": [
     [
-      { "hole": 2, "tier": 0, "size": 1 },
-      { "hole": 3, "tier": 0, "size": 3 },
-      { "hole": 3, "tier": 1, "size": 3 },
-      { "hole": 4, "tier": 0, "size": 1 },
-      { "hole": 6, "tier": 1, "size": 1 }
+      { "hole": 3, "tier": 0, "size": 1 },
+      { "hole": 3, "tier": 1, "size": 2 },
+      { "hole": 4, "tier": 0, "size": 2 },
+      { "hole": 5, "tier": 1, "size": 1 },
+      { "hole": 6, "tier": 0, "size": 2 }
     ]
   ],
   "linked": [[{ "tier": 0, "from": 0, "to": 1 }]],
@@ -155,52 +155,52 @@
       { "tier": 0, "from": 0, "to": 3 }
     ]
   ],
-  "the-short-cut": [
+  "odd-one-out": [
     [
-      { "hole": 2, "tier": 0, "size": 3 },
-      { "hole": 3, "tier": 0, "size": 1 },
-      { "hole": 3, "tier": 1, "size": 1 },
-      { "hole": 4, "tier": 0, "size": 1 },
-      { "tier": 1, "from": 1, "to": 3 }
-    ]
-  ],
-  "both-ways": [
-    [
-      { "hole": 3, "tier": 0, "size": 1 },
-      { "hole": 3, "tier": 1, "size": 1 },
-      { "hole": 4, "tier": 1, "size": 3 },
-      { "hole": 5, "tier": 1, "size": 1 },
-      { "tier": 0, "from": 0, "to": 3 }
-    ]
-  ],
-  "the-big-four": [
-    [
-      { "hole": 2, "tier": 0, "size": 1 },
-      { "hole": 3, "tier": 0, "size": 2 },
-      { "hole": 3, "tier": 1, "size": 2 },
-      { "hole": 5, "tier": 0, "size": 3 },
-      { "tier": 1, "from": 1, "to": 3 }
-    ]
-  ],
-  "hand-to-hand": [
-    [
-      { "hole": 2, "tier": 0, "size": 1 },
-      { "hole": 2, "tier": 1, "size": 1 },
       { "hole": 3, "tier": 0, "size": 1 },
       { "hole": 4, "tier": 0, "size": 2 },
-      { "hole": 5, "tier": 0, "size": 2 },
+      { "hole": 5, "tier": 0, "size": 1 },
+      { "hole": 5, "tier": 1, "size": 1 },
+      { "tier": 1, "from": 1, "to": 5 }
+    ]
+  ],
+  "far-and-wide": [
+    [
+      { "hole": 2, "tier": 1, "size": 2 },
+      { "hole": 4, "tier": 0, "size": 1 },
+      { "hole": 4, "tier": 1, "size": 1 },
+      { "hole": 5, "tier": 1, "size": 1 },
+      { "tier": 0, "from": 0, "to": 4 }
+    ]
+  ],
+  "night-shift": [
+    [
+      { "hole": 2, "tier": 0, "size": 1 },
+      { "hole": 2, "tier": 1, "size": 2 },
+      { "hole": 4, "tier": 0, "size": 1 },
+      { "hole": 5, "tier": 0, "size": 1 },
       { "tier": 1, "from": 1, "to": 2 }
     ]
   ],
-  "the-last-link": [
+  "the-long-way": [
     [
+      { "hole": 2, "tier": 0, "size": 2 },
       { "hole": 3, "tier": 0, "size": 1 },
+      { "hole": 3, "tier": 1, "size": 1 },
+      { "hole": 4, "tier": 0, "size": 1 },
+      { "hole": 5, "tier": 0, "size": 2 },
+      { "tier": 1, "from": 1, "to": 3 }
+    ]
+  ],
+  "last-of-all": [
+    [
+      { "hole": 3, "tier": 0, "size": 2 },
       { "hole": 3, "tier": 1, "size": 2 },
       { "hole": 4, "tier": 0, "size": 1 },
       { "hole": 4, "tier": 1, "size": 1 },
       { "hole": 5, "tier": 0, "size": 2 },
-      { "hole": 5, "tier": 1, "size": 2 },
-      { "tier": 0, "from": 3, "to": 5 }
+      { "hole": 5, "tier": 1, "size": 1 },
+      { "tier": 1, "from": 4, "to": 5 }
     ]
   ]
 }

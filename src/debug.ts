@@ -16,12 +16,13 @@
 import type { Hands } from './drag';
 import type { Game, Kind, Place, Refused } from './game';
 import type { Step } from './hint';
-import { checkInvariants, checkMachine } from './invariants';
+import { checkInvariants, checkMachine, checkToy } from './invariants';
 import type { WorkerState } from './install';
-import type { Size } from './level';
+import type { Size, ToyKind } from './level';
 import type { Reading } from './motion';
 import type { Rung } from './rungs';
 import { chainsOf, isChain, wheelsOf, type Chain, type Part, type Piece, type Tier } from './train';
+import type { Toy } from './toy';
 import type { Works } from './works';
 
 declare global {
@@ -127,6 +128,11 @@ export interface GameApi {
   /** What the machine round the puzzle says: its needle, its liquid, its lever and its light from 0 to 1, and how long since it let out steam. */
   machine(): { needle: number; liquid: number; lever: number; light: number; vented: number };
 
+  /** The level's toy: what it is, how far each dial has taken it, and its light from 0 to 1, down its shafts and in its lamps. */
+  toy(): { kind: ToyKind | null; turned: number[]; shafts: number; lamps: number };
+  /** The box the toy fills on the screen, its frame and all; null where the level has none. */
+  toyBox(): Box | null;
+
   /** As `Game` has them: the level opened, a wheel placed, lifted or moved, and why not where it was not. */
   open(id: string): boolean;
   place(piece: Piece): Refused | null;
@@ -196,6 +202,8 @@ export interface DebugHost {
   wake(): void;
   app(): AppState;
   machine(): Works;
+  toy(): Toy;
+  toyBox(): Box | null;
   rung(): Rung;
   slow(ms: number): void;
   events: string[];
@@ -251,11 +259,16 @@ export function createApi(host: DebugHost): GameApi {
       game.levels.map(({ id, name }) => ({ id, name, best: game.progress.save.solved[id] ?? (null as number | null) })),
     answers: (id) => (game.answers[id ?? game.level.id] ?? []).map((a) => a.map(copy)),
     events: () => host.events.splice(0),
-    invariants: () => [...checkInvariants(game), ...checkMachine(host.machine(), game)],
+    invariants: () => [...checkInvariants(game), ...checkMachine(host.machine(), game), ...checkToy(host.toy(), game)],
     machine() {
       const { needle, liquid, lever, light, vented } = host.machine();
       return { needle, liquid, lever, light, vented };
     },
+    toy() {
+      const { kind, turned, shafts, lamps } = host.toy();
+      return { kind, turned: [...turned], shafts, lamps };
+    },
+    toyBox: () => host.toyBox(),
 
     open: (id) => game.open(id),
     place: (part) => game.place(part),

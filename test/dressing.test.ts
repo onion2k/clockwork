@@ -2,13 +2,15 @@
 import { describe, expect, it, vi } from 'vitest';
 import { outerLink, pins } from '../src/cogs';
 import { Dressing } from '../src/dressing';
+import type { Level } from '../src/level';
 import { LEVELS } from '../src/levels';
 import type { Pool } from '../src/pool';
+import { Toy } from '../src/toy';
 import { PLATE, TIER_Z } from '../src/view';
 import { Works } from '../src/works';
 
-/** A little over what the machine took when it was made; the plate and the wheels on it are about as many again. */
-const MOST_DRAWN = 52_000;
+/** A little over what the machine and its toy took when the toys were made; the plate and the wheels on it are about as many again. */
+const MOST_DRAWN = 54_000;
 const height = ({ mesh }: Pool) => {
   let most = -Infinity;
   for (let i = 2; i < mesh.positions.length; i += 3) most = Math.max(most, mesh.positions[i]);
@@ -21,6 +23,17 @@ const LOWEST = (() => {
     for (let i = 2; i < mesh.positions.length; i += 3) least = Math.min(least, mesh.positions[i]);
   return TIER_Z[0] + least;
 })();
+
+/** The level's toy, its dials so far round and its lamps so bright. */
+const toyOf = (level: Level, over: number) => {
+  const toy = new Toy();
+  toy.opened(level);
+  toy.step(
+    level.dials.map((_, i) => ({ hand: over * (7.3 + i) })),
+    over * 9 - 1,
+  );
+  return toy;
+};
 
 describe('the machine as it is drawn', () => {
   it('lies under the lowest chain wherever it is on the plate, whatever it is doing', () => {
@@ -37,7 +50,7 @@ describe('the machine as it is drawn', () => {
           turned: over * 9,
         });
         for (const pool of dressing.pools) pool.count = 0;
-        dressing.write(works);
+        dressing.write(works, toyOf(level, over));
         for (const pool of [...pools, ...dressing.pools])
           for (let k = 0; k < pool.count; k++) {
             const m = pool.matrices.subarray(k * 16, k * 16 + 16);
@@ -54,7 +67,7 @@ describe('the machine as it is drawn', () => {
     const drawn = LEVELS.map((level, i) => {
       const { pools } = dressing.still(level, i + 1, LEVELS.length);
       for (const pool of dressing.pools) pool.count = 0;
-      dressing.write(new Works());
+      dressing.write(new Works(), toyOf(level, 1));
       return [...pools, ...dressing.pools].reduce((n, pool) => n + (pool.count * pool.mesh.indices.length) / 3, 0);
     });
     expect(Math.max(...drawn)).toBeLessThan(MOST_DRAWN);
@@ -62,18 +75,18 @@ describe('the machine as it is drawn', () => {
 
   it('has the room for everything on every plate: nothing is asked of a pool that is full', () => {
     const dressing = new Dressing();
-    const asked = dressing.pools.map((pool) => vi.spyOn(pool, pool.tints ? 'tint' : 'stretch'));
     LEVELS.forEach((level, i) => {
       dressing.still(level, i + 1, LEVELS.length);
-      dressing.pools.forEach((pool, k) => {
+      const asked = dressing.pools.map((pool) => {
         pool.count = 0;
-        asked[k].mockClear();
+        return vi.spyOn(pool, pool.tints ? 'tint' : 'stretch');
       });
-      dressing.write(new Works());
+      dressing.write(new Works(), toyOf(level, 1));
       expect(
         dressing.pools.map((pool) => pool.count),
         level.id,
       ).toEqual(asked.map((spy) => spy.mock.calls.length));
+      for (const spy of asked) spy.mockRestore();
     });
   });
 });

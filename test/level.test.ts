@@ -1,6 +1,6 @@
 /** The reader of levels: what it makes of a good one, and every way it turns a bad one away by name. */
 import { describe, expect, it } from 'vitest';
-import { fraction, readLevel, sameFraction } from '../src/level';
+import { fraction, readLevel, sameFraction, TOYS } from '../src/level';
 
 /** A level with nothing wrong with it, and one thing changed. */
 const raw = (change: Record<string, unknown> = {}) => ({
@@ -17,6 +17,7 @@ const raw = (change: Record<string, unknown> = {}) => ({
   tray: { kind: 'parts', sizes: [1, 2, 3] },
   chains: 0,
   tells: '',
+  toy: null,
   ...change,
 });
 
@@ -55,6 +56,12 @@ describe('reading a level', () => {
   it('has no chain where it says nothing of one, and keeps the one it says', () => {
     expect(readLevel(raw({ chains: undefined })).chains).toBe(0);
     expect(readLevel(raw({ chains: 1 })).chains).toBe(1);
+  });
+
+  it('sets nothing working where it says nothing of it, keeps what it says, and is refused one there is none of', () => {
+    expect(readLevel(raw({ toy: undefined })).toy).toBe(null);
+    for (const toy of TOYS) expect(readLevel(raw({ toy })).toy).toBe(toy);
+    refused(raw({ toy: 'rocket' }), /what it sets working is nothing there is/);
   });
 
   it('reads again as itself', () => {

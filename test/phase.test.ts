@@ -13,6 +13,7 @@ const plate = (holes: Point[]): Level => ({
   tray: { kind: 'parts', sizes: [1] },
   chains: 0,
   tells: '',
+  toy: null,
 });
 const on = (hole: number, size: Size, tier: Tier = 0): Part => ({ hole, size, tier });
 const TURN = Math.PI * 2;

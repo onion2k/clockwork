@@ -101,6 +101,7 @@ const square: Level = {
   tray: { kind: 'budget', par: 3, cap: 5 },
   chains: 0,
   tells: '',
+  toy: null,
 };
 
 describe('the answers', () => {

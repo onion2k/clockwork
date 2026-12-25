@@ -1,17 +1,22 @@
 /**
  * The machine round the puzzle, as it is drawn: what a level's plate is
- * dressed with, and the pipes, the tank and the gauge that stand about it.
+ * dressed with, the toy its dials drive, and the pipes, the tank and the gauge
+ * that stand about it.
  * What stands still is made again with the level; what moves is pools of a
  * fixed size, written each frame from what the machine is doing.
  */
 import type { Mesh } from 'artshape-render/mesh/types';
 import type { Vec3 } from 'artshape-render/geom/types';
-import { dress, PLAQUE, type Fitting } from './dress';
+import { dress, type Fitting } from './dress';
 import { FINISH, type Finish } from './finishes';
 import type { Level } from './level';
 import * as shape from './ornaments';
 import { ROUND } from './ornaments';
 import { Pool, type Colour } from './pool';
+import { PLAQUE } from './room';
+import { stand } from './stand';
+import type { Toy } from './toy';
+import { Toys } from './toys';
 import { roman } from './words';
 import type { Works } from './works';
 
@@ -75,8 +80,9 @@ export class Dressing {
   private readonly liquids = new Pool(shape.liquid(1), FINISH.liquid, 3);
   private readonly lips = new Pool(shape.lip(1), FINISH.bubble, 3);
   private readonly bubbles = new Pool(shape.bubble(), FINISH.bubble, BUBBLES);
-  /** What moves, in the order the renderer is given it. */
-  readonly pools: readonly Pool[] = [
+  private readonly toys = new Toys();
+  /** What moves on every level. */
+  private readonly always: readonly Pool[] = [
     this.works,
     this.small,
     this.balances,
@@ -89,6 +95,8 @@ export class Dressing {
     this.lips,
     this.bubbles,
   ];
+  /** What moves on the open one, in the order the renderer is given it: another level has another toy. */
+  pools: readonly Pool[] = [...this.always, ...this.toys.pools];
 
   private fittings: readonly Fitting[] = [];
   private tubes: readonly Tube[] = [];
@@ -114,9 +122,11 @@ export class Dressing {
 
   /** What of it stands still on this level, which is the `number`th of `of`, and the rounds its panes want cut out. */
   still(level: Level, number: number, of: number): { pools: Pool[]; panes: Vec3[] } {
-    this.fittings = dress(level, of > 1 ? (number - 1) / (of - 1) : 1);
+    const at = stand(level);
+    this.fittings = dress(level, of > 1 ? (number - 1) / (of - 1) : 1, at);
     const { parts } = this,
-      pools: Pool[] = [...this.round];
+      pools: Pool[] = [...this.round, ...this.toys.still(level, at)];
+    this.pools = [...this.always, ...this.toys.pools];
     const only = (kind: Fitting['kind']) => this.fittings.filter((f) => f.kind === kind);
     const put = (mesh: Mesh, finish: Finish, on: readonly Fitting[], z = 0) => {
       if (!on.length) return;
@@ -178,11 +188,14 @@ export class Dressing {
     plaque.add(PLAQUE.x, PLAQUE.y, 0);
     figures.add(PLAQUE.x, PLAQUE.y, 0);
     pools.push(plaque, figures);
-    return { pools, panes: panes.map(({ x, y, r }): Vec3 => [x, y, r * shape.PANE]) };
+    // the toy is let into a round of the plate as the glass is
+    const rounds = at ? [...panes, at] : panes;
+    return { pools, panes: rounds.map(({ x, y, r }): Vec3 => [x, y, r * shape.PANE]) };
   }
 
   /** Everything of it that moves, where it is this frame. */
-  write(works: Works) {
+  write(works: Works, toy: Toy) {
+    this.toys.write(toy);
     for (const f of this.fittings) {
       const { kind, x, y, r, chance } = f,
         k = r / ROUND;

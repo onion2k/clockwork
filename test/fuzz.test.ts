@@ -4,7 +4,7 @@ import { fuzz } from '../scripts/fuzzer';
 
 describe('the fuzzer', () => {
   it('plays a seed through without breaking a rule, and does everything a player can', () => {
-    const r = fuzz(2, 40_000);
+    const r = fuzz(7, 40_000);
     expect(r.failure, JSON.stringify(r.failure)).toBe(null);
     for (const action of [
       'open',
@@ -48,6 +48,8 @@ describe('the fuzzer', () => {
       'put back',
       'let go over a hole',
       'offered the other tier',
+      // the level's toy, brought to a beat that is heard
+      'toy',
     ])
       expect(r.happened[came], came).toBeGreaterThan(0);
     for (const came of ['chain taken', 'chain dropped', 'chain armed', 'let go round two wheels'])

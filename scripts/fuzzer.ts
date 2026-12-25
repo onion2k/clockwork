@@ -26,8 +26,8 @@
 import { Hands } from '../src/drag';
 import { Game, type GameEvents, type Place } from '../src/game';
 import type { Step } from '../src/hint';
-import type { Size } from '../src/level';
-import { checkInvariants, checkMachine } from '../src/invariants';
+import type { Level, Size } from '../src/level';
+import { checkInvariants, checkMachine, checkToy } from '../src/invariants';
 import { Progress, memoryStore } from '../src/progress';
 import { seeded } from '../src/random';
 import {
@@ -43,6 +43,7 @@ import {
   type Part,
   type Tier,
 } from '../src/train';
+import { Toy } from '../src/toy';
 import { planTray } from '../src/tray';
 import { PLATE, TIER_Z, TRAY, UNIT, eyeFor, holeAt, seenAt } from '../src/view';
 import { Works } from '../src/works';
@@ -120,6 +121,9 @@ export function fuzz(seed: number, frames: number): FuzzResult {
     let hands = new Hands(game);
     // the machine round the puzzle, which is told how the plate stands and is never opened anew but by the game's word
     const works = new Works();
+    // and the level's toy, which is another's as soon as another is open
+    const toy = new Toy();
+    let toyOf: Level | null = null;
     const fingers: { id: number; x: number; y: number }[] = [];
     /** The plate as it was when the wheel in the hand was taken, which is what a reload must give. */
     let before = '[]';
@@ -498,8 +502,11 @@ export function fuzz(seed: number, frames: number): FuzzResult {
       game.step(DT);
       hands.step(DT);
       works.step(DT, game, game.motion.spring);
+      if (toyOf !== game.level) toy.opened((toyOf = game.level));
+      toy.step(game.motion.dials, game.solvedFor);
+      for (const rang of toy.rang) if (rang) count(happened, 'toy');
       if (acted || frame % CHECK_EVERY === 0) {
-        const problems = [...checkInvariants(game), ...checkMachine(works, game)];
+        const problems = [...checkInvariants(game), ...checkMachine(works, game), ...checkToy(toy, game)];
         if (problems.length) return fail(problems);
       }
     }

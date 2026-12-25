@@ -18,7 +18,8 @@ wheels in one hole that did not. However it is drawn it looks like a mistake.
 - **What is in one hole turns as one.** Nothing that comes after may break that.
 - **If halfway between two speeds is ever wanted again,** each wheel is on an axle of its own, side by
   side, with a dial between them that has no wheel. It has not been tried.
-- **Writing the speeds on the wheels** was wanted all the same, as a hint to be turned on and off.
+- **Writing the speeds on the wheels** is not wanted. It was for differentials, and plain wheels and
+  chains can be read by looking at them.
 
 ## What it is
 

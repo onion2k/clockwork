@@ -11,6 +11,7 @@ import { checkPatch } from 'artshape-sound/patch';
 import { bank } from 'artshape-sound/patches';
 import { render } from 'artshape-sound/synth';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { TOYS } from '../src/level';
 import { seeded } from '../src/random';
 
 const asked = vi.hoisted(() => ({ calls: [] as unknown[][] }));
@@ -56,9 +57,10 @@ beforeEach(() => {
 });
 
 describe('the game sound', () => {
-  it('loads its own six sounds and no music', () => {
+  it('loads its own six sounds, one for each kind of toy, and no music', () => {
     new GameSound({ context });
     expect(asked.calls.filter((c) => c[0] === 'load').map((c) => c[1])).toEqual([
+      ...TOYS,
       'place',
       'lift',
       'tick',
@@ -96,6 +98,18 @@ describe('the game sound', () => {
     sound.turn(0);
     sound.lifted();
     expect(played()).toEqual([['lift'], ['place'], ['lift']]);
+  });
+
+  it('plays a toy at the note it is told, as many times in a frame as there are dials to drive it', () => {
+    const sound = made();
+    sound.toy('bell', 0);
+    sound.toy('bell', -12);
+    sound.toy('owl', 12);
+    expect(played()).toEqual([
+      ['bell', 1],
+      ['bell', 0.5],
+      ['owl', 2],
+    ]);
   });
 
   it('resumes the context, mutes and unmutes, and keeps the volume across it', () => {
@@ -202,6 +216,14 @@ describe('how loud the sounds are', () => {
     for (const name of ['place', 'lift', 'refused']) expect(read[name].seconds, name).toBeLessThan(0.15);
   });
 
+  it('are quietest of the toys, which are heard for as long as a plate is looked at', () => {
+    const read = readings();
+    for (const kind of TOYS) {
+      expect(read[kind].peak, kind).toBeLessThan(read.place.peak / 2);
+      expect(read[kind].seconds, kind).toBeLessThan(1.6);
+    }
+  });
+
   it('keeps the chime it had, and lifts a little higher than it places', () => {
     expect(PATCHES.solved).toEqual(bank);
     expect(PATCHES.lift.frequency).toBeGreaterThan(PATCHES.place.frequency);
@@ -227,6 +249,7 @@ describe('the sound made on the first gesture', () => {
     sound.lifted();
     sound.locked();
     sound.refused();
+    sound.toy('fan', 0);
     sound.turn(0);
     sound.turn(-TOOTH);
   };
@@ -291,6 +314,7 @@ describe('the sound made on the first gesture', () => {
       ['play', 'lift'],
       ['play', 'locked'],
       ['play', 'refused'],
+      ['play', 'fan'],
       ['play', 'tick'],
       ['mute', true],
     ]);

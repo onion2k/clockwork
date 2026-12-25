@@ -16,14 +16,14 @@ import { LINK } from './chain';
 import { finished } from './finishes';
 import type { Size } from './level';
 import { rounds, toothOutline } from './teeth';
-import { THICK, TIER_Z, UNIT } from './view';
+import { DIAL_R, THICK, TIER_Z, UNIT } from './view';
 
 export { THICK, TIER_Z };
 
 const TAU = Math.PI * 2;
 
 /** How far out a dial reaches, bezel and all: inside the teeth of the smallest wheel, so that one can be seen under it. */
-export const DIAL = 9.4;
+export const DIAL = DIAL_R;
 
 // ---- the few ways of making a shape ----
 
