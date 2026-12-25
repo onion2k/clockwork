@@ -26,6 +26,7 @@ export default defineConfig({
     watch: { ignored: [...CHECKS, ...packages.map((p) => `!**/node_modules/${p}/**`)] },
     fs: { allow: ['.', ...packages.map(at)] },
   },
-  optimizeDeps: { exclude: packages },
+  // the game's page alone is read for what it needs: a sketch in `plans/look` is kept as it was, and calls for what has gone
+  optimizeDeps: { entries: ['index.html'], exclude: packages },
   plugins: [sessions(), worker()],
 });
