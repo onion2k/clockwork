@@ -113,7 +113,30 @@ What was found, by `rough/mech-facing.mjs`, which goes through every small layou
   under it fill its gaps. What is under it has to be dark, or of another size.
 - **Not settled:** what turns it. A tap on a wheel moves it to the other tier.
 
-## What the figures rest on
+## Something to set going
+
+Chris likes both of those as the start of good puzzles, and finds them short of a
+reason "more than just completing the puzzle". So a level may have a figure to bring to
+life, as the old mechanical toys do. Two are drawn, to be tried by touch
+(`rough/figures.html`):
+
+- **A man who waves,** which was Chris's own thought. A rod goes from a pin on the
+  swinging wheel to his elbow. Jammed, he stands with his arm out and looks sorry.
+- **Two smiths at one anvil,** each with a hammer that a cam of four steps lifts and
+  drops. They strike in turn, or their hammers clash.
+
+What was found in drawing them:
+
+- **The figure is the dial.** What is wanted needs no gold frame: a wave, or a blow
+  each. What is wrong is seen in it too, and is worth seeing.
+- **A figure is hung on its wheel at one place,** so a wheel that swings has to swing
+  between the same two places every time. While a stepper is out, the arm goes back
+  to the end that the next push starts from.
+
+**Not settled:** which levels have one; where it stands, since the stage as drawn takes
+two fifths of the plate; and how it is made in the game, which is not drawn flat.
+
+## What the numbers rest on
 
 - `rough/mech-search.mjs`, over `rough/mech-engine.mjs`, for 20 to 30 seconds a
   run, looking for plates with the one answer and nothing else that will do it.
