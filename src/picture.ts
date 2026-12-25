@@ -447,9 +447,3 @@ function furniture() {
     bar: shape.parBar(),
   };
 }
-
-/** What the sun's shadow is fitted to: the plate and the tray, and everything that stands on them. */
-export const PLATE_BOX = {
-  min: [-PLATE.w / 2 - 4, TRAY.y - TRAY.h / 2 - 4, -10] as [number, number, number],
-  max: [PLATE.w / 2 + 4, PLATE.y + PLATE.h / 2 + 4, HELD_Z + 4] as [number, number, number],
-};

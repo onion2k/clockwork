@@ -97,12 +97,14 @@ test('says so where there is no WebGPU', async ({ page }) => {
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, hasTouch: true, isMobile: true });
 
-  test('a slow one gives up a little at a time, and every rung still draws the plate', async ({ page }, info) => {
+  test('a slow one gives up a little at a time, every rung still draws the plate, and what made nothing quicker is taken back', async ({
+    page,
+  }, info) => {
     const problems = watch(page);
     await start(page, { paused: true });
     const wide = () => page.locator('#view').evaluate((c: HTMLCanvasElement) => c.width);
     const seen: [number, boolean, boolean, number][] = [];
-    for (let rung = 0; rung < 5; rung++) {
+    for (let rung = 0; rung < 4; rung++) {
       const { scale, occlusion, air } = await page.evaluate(() => {
         window.game!.step(1);
         return window.game!.rung();
@@ -111,18 +113,17 @@ test.describe('on a phone', () => {
       const shot = await page.screenshot();
       await info.attach(`rung ${rung}`, { body: shot, contentType: 'image/png' });
       expect(content(shot).spread, `variety in the picture at rung ${rung}`).toBeGreaterThan(15);
-      // a slow machine's frames, until it has had enough of them
+      // a slow machine's frames, no quicker for anything it gives up, until it has had enough of them
       await page.evaluate(() => {
         const was = JSON.stringify(window.game!.rung());
-        for (let i = 0; i < 100 && JSON.stringify(window.game!.rung()) === was; i++) window.game!.slow(40);
+        for (let i = 0; i < 300 && JSON.stringify(window.game!.rung()) === was; i++) window.game!.slow(40);
       });
     }
     expect(seen).toEqual([
       [2, true, true, 780],
-      [1.5, true, true, 585],
+      [2, false, false, 780],
       [1.5, false, false, 585],
-      [1, false, false, 390],
-      [1, false, false, 390],
+      [2, true, true, 780],
     ]);
     // what a finger will be read by is in the screen's own points, and does not move with the pixels
     expect((await page.evaluate(() => window.game!.where(0)))!.x).toBeLessThan(390);

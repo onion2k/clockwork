@@ -7,7 +7,6 @@ import type { Gpu } from 'artshape-render/gpu/context';
 import { LightPool } from 'artshape-render/game/lights';
 import type { GameRenderer } from 'artshape-render/game/renderer';
 import { bakeEnvironment } from 'artshape-render/render/env';
-import { PLATE_BOX } from './picture';
 import { PLATE, type Vec3 } from './view';
 
 const LAMP: Vec3 = [-94, 95, 150];
@@ -32,7 +31,8 @@ export function light(ctx: Gpu, renderer: GameRenderer) {
   renderer.post = { bloom: 0.16, threshold: 1.25, knee: 0.5, vignette: 0.55, grain: 0.012, tone: 'filmic', dither: 1 };
   const env = bakeEnvironment(ctx, 'dusk', { size: 256, mips: 7 });
   renderer.setEnvironment(env.specular, env.brdf, env.mips);
-  renderer.setSunShadow(PLATE_BOX);
+  // there is no sun, and a map of its shadow is drawn and read for nothing: it was a seventh of the frame
+  renderer.setSunShadow(null);
   const lamps = new LightPool(2);
   const aim: Vec3 = [PLATE.x - LAMP[0], 8 - LAMP[1], -LAMP[2]],
     far = Math.hypot(...aim);
