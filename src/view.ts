@@ -29,8 +29,9 @@ export const DIAL_R = 9.4;
 export const PLATE = { x: 0, y: 24, w: 92, h: 116 } as const,
   TRAY = { x: 0, y: -62, w: 92, h: 40 } as const;
 
-const FOV = 22,
-  TILT = (17 * Math.PI) / 180;
+const FOV = 22;
+/** How far the eye leans from straight over the plate. */
+export const TILT = (17 * Math.PI) / 180;
 /** What has to be seen, across and up, with room round it for the buttons and the line of words. */
 const ACROSS = 100,
   UP = 186;

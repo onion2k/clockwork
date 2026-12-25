@@ -8,6 +8,7 @@ import type { Part } from '../src/train';
 import { roman, words, type Telling } from '../src/words';
 import { chain, on } from './helpers';
 import { level } from './plates';
+import { LEVELS } from '../src/levels';
 
 // with nothing to tell, so that what is said of a bare plate is what is read off it
 const exact: Level = { ...level('first-turn'), tells: '' };
@@ -63,6 +64,9 @@ const two = (a: [number, number], b: [number, number]) =>
     middle: [2, 2],
     tray: { kind: 'budget', par: 4, cap: 8 },
   });
+
+/** One with a rig, which has a blue wheel and no dial. */
+const RIGGED: Level = { ...LEVELS.find((l) => l.rig)!, tells: '' };
 
 const ADD: Step = { do: 'add', part: on(1, 0, 2) };
 const LIFT: Step = { do: 'lift', part: on(1, 0, 2) };
@@ -226,5 +230,24 @@ describe('the level’s number', () => {
       'X',
       'XIV',
     ]);
+  });
+});
+
+describe('what is said on a level with a rig', () => {
+  it.each([
+    ['still', 'Blue wheel: still'],
+    ['backwards', 'Blue wheel: backwards'],
+    ['slow', 'Blue wheel: too slow'],
+    ['fast', 'Blue wheel: too fast'],
+    ['right', ''],
+  ] as const)('is of its last wheel and of no dial, where that is %s', (reading, line) => {
+    expect(say({ level: RIGGED, readings: [reading] })).toBe(line);
+  });
+
+  it('is that nothing goes on that wheel, and on any other that nothing goes on a dial', () => {
+    expect(say({ level: RIGGED, said: 'the dial' })).toBe('Nothing goes on the blue wheel');
+    expect(say({ said: 'the dial' })).toBe('Nothing goes on a dial');
+    // and of anything else what is said on every level
+    expect(say({ level: RIGGED, said: 'taken' })).toBe('There is a wheel there already');
   });
 });

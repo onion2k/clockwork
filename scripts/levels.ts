@@ -10,6 +10,7 @@
 import type { Level, Size } from '../src/level';
 import { linesUp } from '../src/phase';
 import { seeded, type Random } from '../src/random';
+import { amiss } from '../src/seat';
 import { answers } from '../src/solve';
 import { LEAST_ROOM, stand } from '../src/stand';
 import {
@@ -172,10 +173,11 @@ export function faults(levels: readonly Level[], figures: readonly Figures[], go
 
 /**
  * What is wrong with what the levels set working: a level that has nothing for its dials to drive, or none of the room
- * for it. Slid along its plate, or turned on it, a level is the same puzzle, and often has the room it had not.
+ * for it, or a rig that is over something, or whose chains are not seen. Slid along its plate, or turned on it, a level is the same puzzle, and often has the room it had not.
  */
 export function idle(levels: readonly Level[]): string[] {
   return levels.flatMap((level) => {
+    if (level.rig) return amiss(level).map((why) => `${level.id}: ${why}`);
     if (!level.toy) return [`${level.id}: its dials set nothing working`];
     const at = stand(level);
     if (!at) return [`${level.id}: there is no place for the ${level.toy}`];

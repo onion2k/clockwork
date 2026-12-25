@@ -35,6 +35,27 @@ function worst(motion: Motion, at: Level, placed: readonly Part[]): number {
   return out;
 }
 
+describe('how fast a dial’s own wheel turns', () => {
+  it('is against the spring, and the way it does; still where nothing turns it, and where the train is locked', () => {
+    const at = level('first-turn'),
+      motion = new Motion(at);
+    motion.set([]);
+    expect(motion.turning(0)).toBe(0);
+    for (const one of PLATES) {
+      const all = answers(one, 5);
+      if (!all.length) continue;
+      const m = new Motion(one);
+      m.set(all[0]);
+      one.dials.forEach(({ want }, i) => expect(m.turning(i), one.id).toBeCloseTo(want.n / want.d, 9));
+    }
+    const locks = LEVELS.find((l) => l.id === 'odd-and-even')!,
+      jammed = new Motion(locks);
+    jammed.set([on(2, 0, 1), on(4, 0, 1), on(3, 0, 2)]);
+    expect(speeds(locks, [on(2, 0, 1), on(4, 0, 1), on(3, 0, 2)])).toBe('locked');
+    expect(jammed.turning(0)).toBe(0);
+  });
+});
+
 describe('the spring', () => {
   it('turns clockwise at a steady 0.9 radians a second', () => {
     expect(SPRING_SPEED).toBe(-0.9);

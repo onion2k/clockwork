@@ -4,13 +4,25 @@
  * the reader, so that a level that will not do stops the game, and the tests,
  * by name.
  *
- * Each has a toy, which its dials drive: plans/mechanisms.md says which was given which.
+ * Each sets something going: a toy, which its dials drive, by plans/mechanisms.md; or a rig, half of which
+ * the spring drives and half the last wheel, by plans/machines.md. Where a rig stands was found by search
+ * too, and `amiss` in seat.ts holds that it is clear of everything there could be on the plate.
  *
  * The holes are the spring's, then the dials', then the rest. A level is kept
  * in the save by its id, which is made from its name, so a level that is
  * renamed is a new level to an old save.
  */
-import { readLevel, type Level, type Point, type Size, type Tier, type ToyKind, type Tray } from './level';
+import {
+  readLevel,
+  type Level,
+  type Point,
+  type RigPlan,
+  type Size,
+  type Step,
+  type Tier,
+  type ToyKind,
+  type Tray,
+} from './level';
 
 /** A dial's hole, the speed wanted of it as a top and a bottom, and the tier and size of the wheel it comes with. */
 type Want = [hole: number, n: number, d: number, tier: Tier, size: Size];
@@ -27,7 +39,7 @@ function level(
   dials: Want[],
   middle: Point,
   tray: Tray,
-  toy: ToyKind,
+  drives: ToyKind | RigPlan,
   more: More = {},
 ): Level {
   return readLevel({
@@ -37,7 +49,8 @@ function level(
     dials: dials.map(([hole, n, d, tier, size]) => ({ hole, want: { n, d }, tier, size })),
     middle,
     tray,
-    toy,
+    toy: typeof drives === 'string' ? drives : null,
+    rig: typeof drives === 'string' ? null : drives,
     ...more,
   });
 }
@@ -47,34 +60,52 @@ const parts = (...sizes: Size[]): Tray => ({ kind: 'parts', sizes });
 const CHAIN: More = { chains: 1 };
 const budget: Tray = { kind: 'budget', par: 4, cap: 8 };
 
+/** A step of a rig's drive, from so many teeth to so many, to a wheel that is here. */
+const chain = (from: number, to: number, at: Point): Step => ({ by: 'chain', from, to, at });
+const teeth = (from: number, to: number, at: Point): Step => ({ by: 'teeth', from, to, at });
+
 export const LEVELS: readonly Level[] = [
   level(
     'The gap',
     [
       [0, 0],
-      [3, 4],
-      [3, 0],
+      [-4, 3],
+      [0, 3],
     ],
     [[1, 1, 2, 0, 2]],
-    [2, 2],
+    [-2, -0.25],
     parts(2),
-    'bell',
+    {
+      kind: 'cakes',
+      scale: 1.1,
+      hands: 6,
+      apart: 3,
+      sprocket: 8,
+      long: 10,
+      belt: [chain(12, 8, [-4.4, -4.1])],
+      star: [chain(8, 6, [-4.15, -1.47]), teeth(8, 8, [-3.05, -1.43])],
+    },
     { tells: 'Drag the wheel into the hole' },
   ),
   level(
     'Round about',
     [
-      [3, 4],
-      [5, 1],
-      [5, 4],
-      [1, 1],
-      [1, 4],
+      [3, -4],
+      [5, -1],
+      [5, -4],
+      [1, -1],
+      [1, -4],
     ],
     [[1, -1, 2, 0, 2]],
-    [3, 3.5],
+    [3, -4.25],
     parts(1, 2),
-    'carousel',
-    { tells: 'Keep the white hand in the gold frame' },
+    {
+      kind: 'trains',
+      scale: 0.9,
+      red: [chain(8, 8, [0.2, -6.83]), teeth(16, 22, [2.08, -7.85])],
+      blue: [chain(12, 6, [5.31, -7.78]), teeth(16, 22, [3.25, -7.21])],
+    },
+    { tells: 'Neither train should have to stop' },
   ),
   level(
     'Odd and even',
@@ -89,7 +120,7 @@ export const LEVELS: readonly Level[] = [
     [3, 5],
     parts(1, 1, 2),
     'fan',
-    { tells: 'Each wheel turns the next the other way' },
+    { tells: 'Keep the white hand in the gold frame' },
   ),
   level(
     'Piggyback',
@@ -117,6 +148,7 @@ export const LEVELS: readonly Level[] = [
     [2, 3.5],
     parts(1, 1, 2),
     'fish',
+    { tells: 'Each wheel turns the next the other way' },
   ),
   level(
     'Which on which',
@@ -280,22 +312,36 @@ export const LEVELS: readonly Level[] = [
       [0, 6],
     ],
     [[1, 1, 2, 0, 2]],
-    [0, 3],
+    [-2, 4.25],
     parts(),
-    'planets',
+    {
+      kind: 'cakes',
+      scale: 0.95,
+      hands: 6,
+      apart: 3,
+      sprocket: 8,
+      long: 7,
+      belt: [chain(12, 8, [-5.27, 2.85])],
+      star: [chain(8, 6, [-4.63, 6.55]), teeth(12, 12, [-4.34, 5.16])],
+    },
     { ...CHAIN, tells: 'Drag the chain round both wheels' },
   ),
   level(
     'High wire',
     [
-      [2, 7],
-      [2, 1],
-      [2, 4],
+      [-7, 2],
+      [-1, 2],
+      [-4, 2],
     ],
     [[1, -1, 2, 1, 1]],
-    [2, 4],
+    [-4, -1],
     parts(1, 2),
-    'butterfly',
+    {
+      kind: 'trains',
+      scale: 1.1,
+      red: [chain(8, 8, [-6.63, -2.05]), teeth(14, 24, [-4.86, -3.97])],
+      blue: [chain(12, 6, [-1.24, -3.73]), teeth(14, 24, [-3.67, -2.78])],
+    },
     { ...CHAIN, tells: 'A chain can go on the upper wheels' },
   ),
   level(
@@ -411,18 +457,23 @@ export const LEVELS: readonly Level[] = [
   level(
     'Last of all',
     [
-      [6, 5],
-      [4, 7],
-      [4, 3],
-      [1, 7],
-      [6, 3],
-      [1, 3],
+      [-6, 5],
+      [-4, 7],
+      [-4, 3],
+      [-1, 7],
+      [-6, 3],
+      [-1, 3],
       [0, 1],
     ],
     [[1, -2, 1, 1, 1]],
-    [3, 4],
+    [-3, 3.75],
     parts(1, 1, 1, 2, 2, 2),
-    'ship',
+    {
+      kind: 'trains',
+      scale: 0.6,
+      red: [chain(8, 8, [-5.69, 0.02]), teeth(14, 22, [-4.38, -0.31])],
+      blue: [chain(6, 12, [-2.31, -0.59]), teeth(14, 22, [-3.58, -0.12])],
+    },
     CHAIN,
   ),
 ];

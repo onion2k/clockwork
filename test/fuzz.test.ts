@@ -50,6 +50,8 @@ describe('the fuzzer', () => {
       'offered the other tier',
       // the level's toy, brought to a beat that is heard
       'toy',
+      // and its rig, brought into step
+      'rig',
     ])
       expect(r.happened[came], came).toBeGreaterThan(0);
     for (const came of ['chain taken', 'chain dropped', 'chain armed', 'let go round two wheels'])

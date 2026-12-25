@@ -79,20 +79,31 @@ function way(level: Level, hole: number, to: Point): Point[] | null {
   return best;
 }
 
-/** Where there is the most room that is always seen and every dial's shaft can come to; null for a level with no toy, or no such place. */
-export function stand(level: Level): Stand | null {
-  if (!level.toy) return null;
+/**
+ * The room on a level's plate that is always seen: clear of every wheel there could be and of what it hides, and of every
+ * chain too, unless only what is hidden is asked about: a chain is seen past.
+ */
+export function seen(level: Level, chains = true): Room {
   const room = new Room(level);
   // the eye looks up the plate from its foot, so what stands high hides what is behind it
   for (const { hole, tier, size } of largest(level)) {
     const [x, y] = holeAt(level, hole);
     room.keepOff([x, y + hides(TIER_Z[tier] + THICK / 2)], size * UNIT + APART / 2);
   }
-  for (const { hole } of level.dials) {
-    const [x, y] = holeAt(level, hole);
-    room.keepOff([x, y + hides(DIAL_Z)], DIAL_R + APART / 2);
-  }
-  for (const [from, to] of lanes(level)) room.keepOffLine(from, to, CHAIN_WIDE);
+  // a level with a rig has no dial that is seen
+  if (!level.rig)
+    for (const { hole } of level.dials) {
+      const [x, y] = holeAt(level, hole);
+      room.keepOff([x, y + hides(DIAL_Z)], DIAL_R + APART / 2);
+    }
+  if (chains) for (const [from, to] of lanes(level)) room.keepOffLine(from, to, CHAIN_WIDE);
+  return room;
+}
+
+/** Where there is the most room that is always seen and every dial's shaft can come to; null for a level with no toy, or no such place. */
+export function stand(level: Level): Stand | null {
+  if (!level.toy) return null;
+  const room = seen(level);
   for (let i = 0; i < TRIED; i++) {
     const k = room.widest(),
       at = room.at(k),

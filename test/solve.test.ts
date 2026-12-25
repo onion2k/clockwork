@@ -102,6 +102,7 @@ const square: Level = {
   chains: 0,
   tells: '',
   toy: null,
+  rig: null,
 };
 
 describe('the answers', () => {

@@ -17,7 +17,7 @@
 import { Audio } from 'artshape-sound/audio';
 import { DEFAULT_PATCH, type Patch } from 'artshape-sound/patch';
 import { bank } from 'artshape-sound/patches';
-import type { ToyKind } from './level';
+import type { RigPlan, ToyKind } from './level';
 import { TEETH } from './phase';
 
 /** A small dry metal click: a wheel put on. */
@@ -168,8 +168,25 @@ const TOYS = {
   },
 } as const satisfies Readonly<Record<ToyKind, Patch>>;
 
+/** What a rig is heard to do once it is in step: a cherry set on a cake, and a train that has come round. */
+const RIGS = {
+  cakes: {
+    ...DEFAULT_PATCH,
+    wave: 'sine',
+    frequency: 620,
+    slide: 420,
+    attack: 0,
+    sustain: 0.02,
+    release: 0.12,
+    punch: 0.4,
+    volume: 0.13,
+  },
+  trains: { ...TOYS.train, volume: 0.05 },
+} as const satisfies Readonly<Record<RigPlan['kind'], Patch>>;
+
 export const PATCHES = {
   ...TOYS,
+  ...RIGS,
   place,
   // the same, a little higher and softer: a wheel taken off
   lift: { ...place, frequency: 2700, punch: 0.3, volume: 0.2, noise: 0.2 },
@@ -278,6 +295,11 @@ export class GameSound {
     this.audio.play(kind, { pitch: 2 ** (note / 12) });
   }
 
+  /** The level's rig, in step, at what it is for. */
+  rig(kind: RigPlan['kind']) {
+    this.audio.play(kind);
+  }
+
   /**
    * The spring stands at this angle, told once a frame: a tick as each tooth goes by. It goes clockwise, so its
    * teeth go down one at a time; a spring that stands makes none, and nor does a leap, which is more than one.
@@ -378,6 +400,9 @@ export class LazySound {
 
   toy(kind: ToyKind, note: number) {
     this.sound?.toy(kind, note);
+  }
+  rig(kind: RigPlan['kind']) {
+    this.sound?.rig(kind);
   }
 
   turn(spring: number) {

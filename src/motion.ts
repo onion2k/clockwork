@@ -135,6 +135,11 @@ export class Motion {
     return this.base[k] + this.speed[k] * (this.spring - this.since[k]);
   }
 
+  /** How fast a dial's axle goes for the spring's one: nothing where it is still, or all is locked. */
+  turning(dial: number): number {
+    return this.handSpeed[dial];
+  }
+
   reading(dial: number): Reading {
     return this.readings[dial];
   }

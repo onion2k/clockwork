@@ -4,6 +4,7 @@ import { dress, KINDS, type Fitting } from '../src/dress';
 import { SIZES, type Level } from '../src/level';
 import { LEVELS } from '../src/levels';
 import { fromLine, PLAQUE } from '../src/room';
+import { seat } from '../src/seat';
 import { stand } from '../src/stand';
 import { fits, fixed } from '../src/train';
 import { holeAt, PLATE, UNIT } from '../src/view';
@@ -85,10 +86,36 @@ describe('what a plate is dressed with', () => {
     });
   });
 
+  it('leaves a level’s rig its room, and the ports its chains are seen through', () => {
+    let tried = 0;
+    for (const level of LEVELS) {
+      const at = seat(level);
+      if (!at) continue;
+      for (const f of dress(level, FULL)) {
+        tried++;
+        const what = `${level.id}: the ${f.kind}`;
+        for (const o of [...at.rounds, ...(at.sweep ? [at.sweep] : [])])
+          expect(apart(f, [o.x, o.y]) - f.r - o.r, what).toBeGreaterThanOrEqual(1);
+        for (const o of at.boxes) {
+          const out = Math.hypot(
+            Math.max(0, Math.abs(f.x - o.x) - o.w / 2),
+            Math.max(0, Math.abs(f.y - o.y) - o.h / 2),
+          );
+          expect(out - f.r, what).toBeGreaterThanOrEqual(1);
+        }
+        for (const { from, to, r } of at.ports)
+          expect(fromLine([f.x, f.y], from, to) - f.r - Math.max(...r), what).toBeGreaterThanOrEqual(1);
+      }
+    }
+    expect(tried).toBeGreaterThan(10);
+  });
+
   it('leaves the level’s toy its room, and the shafts that run to it', () => {
     let near = Infinity;
     for (const level of LEVELS) {
-      const { x, y, r, shafts } = stand(level)!;
+      const at = stand(level);
+      if (!at) continue;
+      const { x, y, r, shafts } = at;
       for (const f of dress(level, FULL)) {
         expect(apart(f, [x, y]) - f.r - r, `${level.id}: the ${f.kind}`).toBeGreaterThanOrEqual(1);
         for (const shaft of shafts)
@@ -130,7 +157,7 @@ describe('what a plate is dressed with', () => {
 
   it('is little on the first plates and more on the last, and begins with glass where there is the room', () => {
     const many = LEVELS.map((level) => dress(level, rich(level)).length);
-    // the first of all has its toy, and nothing else to wonder at
+    // the first of all has what it sets going, and nothing else to wonder at
     expect(many.slice(0, 3)).toEqual([0, 0, 0]);
     expect(Math.max(...many)).toBe(4);
     expect(many.at(-1)).toBe(4);

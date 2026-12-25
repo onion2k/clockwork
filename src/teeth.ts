@@ -35,8 +35,8 @@ function tooth(teeth: number): Vec2[] {
   return [...flank.map(([radius, angle]): Vec2 => [radius, -angle]), ...flank.reverse()];
 }
 
-/** The outline of a wheel of this size, counter-clockwise, its first tooth's middle on +x. */
-export function toothOutline(size: Size): Vec2[] {
+/** The outline of a wheel of this size, or of any that comes to a whole number of teeth, counter-clockwise, its first tooth's middle on +x. */
+export function toothOutline(size: number): Vec2[] {
   const teeth = size * TEETH,
     one = tooth(teeth),
     out: Vec2[] = [];

@@ -99,6 +99,7 @@ describe('the levels', () => {
       'round-about',
       'odd-and-even',
       'piggyback',
+      'up-and-over',
       'anything-goes',
       'left-over',
       'linked',
@@ -113,7 +114,8 @@ describe('the levels', () => {
     for (const l of LEVELS.slice(9, CHAINED)) expect(luck(l), l.id).toBeLessThan(0.02);
     // the first five with a chain are there to show what it does, and have little else on them
     for (const l of LEVELS.slice(CHAINED + 5)) expect(luck(l), l.id).toBeLessThan(0.02);
-  });
+    // under a second, and forty times that where the mutation gate has every line of the solver counted
+  }, 180_000);
 
   it('have every answer in the file, each going on one part at a time and solving its level', async () => {
     const LEVELS = await load();
@@ -147,6 +149,7 @@ const level = (change: Partial<Level> = {}): Level => ({
   chains: 0,
   tells: '',
   toy: null,
+  rig: null,
   ...change,
 });
 
@@ -198,7 +201,7 @@ describe('the gate', () => {
   it('passes the levels', async () => {
     const LEVELS = await load();
     expect(faults(LEVELS, LEVELS.map(work))).toEqual([]);
-  });
+  }, 180_000);
 
   it('fails a level with no answer', () => {
     expect(judge(level({ tray: { kind: 'parts', sizes: [1] } }))).toEqual(['one: no answer']);
@@ -376,5 +379,16 @@ describe('what the levels set working', () => {
     expect(idle([level({ toy: 'owl' }), full])).toEqual([
       expect.stringMatching(new RegExp(`^${full.id}: the owl has room for \\d\\.\\d, and 9 is the least$`)),
     ]);
+  });
+
+  it('is refused where a rig is over a hole, by the name of the level and what is wrong', async () => {
+    const wire = (await load()).find((l) => l.id === 'high-wire')!,
+      { rig } = wire;
+    if (rig?.kind !== 'trains') throw new Error('no trains');
+    const up = (run: typeof rig.red) => run.map((s) => ({ ...s, at: [s.at[0], s.at[1] + 3] as [number, number] }));
+    expect(idle([wire])).toEqual([]);
+    const over = idle([{ ...wire, rig: { ...rig, red: up(rig.red), blue: up(rig.blue) } }]);
+    expect(over.length).toBeGreaterThan(0);
+    for (const line of over) expect(line).toMatch(/^high-wire: .+/);
   });
 });

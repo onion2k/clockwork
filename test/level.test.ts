@@ -18,6 +18,7 @@ const raw = (change: Record<string, unknown> = {}) => ({
   chains: 0,
   tells: '',
   toy: null,
+  rig: null,
   ...change,
 });
 

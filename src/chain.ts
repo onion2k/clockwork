@@ -13,7 +13,7 @@
  * round, so its links are drawn longer or shorter by the hair that closes it,
  * which nobody sees: what they would see is a gap.
  */
-import type { Point, Size } from './level';
+import type { Point } from './level';
 import { TEETH } from './phase';
 import { UNIT } from './view';
 
@@ -23,12 +23,15 @@ export const LINK = (TURN * UNIT) / TEETH;
 /** The most links a loop can have in the plate's room. */
 export const MOST_LINKS = 80;
 
-/** A loop as it stands: where the two wheels are, what size, and how far round the first of them is. */
+/**
+ * A loop as it stands: where the two wheels are, what size, and how far round the first of them is. A wheel of the
+ * player's is a whole size, and one of a rig's is any number of teeth.
+ */
 export interface Loop {
   readonly a: Point;
-  readonly sizeA: Size;
+  readonly sizeA: number;
   readonly b: Point;
-  readonly sizeB: Size;
+  readonly sizeB: number;
   readonly angle: number;
 }
 
@@ -41,21 +44,21 @@ export interface Joint {
 }
 
 /** How much more than half of the first wheel the chain is on, on each side: less than none, where it is the smaller. */
-const extra = (a: Point, sizeA: Size, b: Point, sizeB: Size) =>
+const extra = (a: Point, sizeA: number, b: Point, sizeB: number) =>
   Math.asin(((sizeA - sizeB) * UNIT) / Math.hypot(b[0] - a[0], b[1] - a[1]));
 
-export function loopLength(a: Point, sizeA: Size, b: Point, sizeB: Size): number {
+export function loopLength(a: Point, sizeA: number, b: Point, sizeB: number): number {
   const over = extra(a, sizeA, b, sizeB);
   const run = Math.hypot(b[0] - a[0], b[1] - a[1]) * Math.cos(over);
   return 2 * run + sizeA * UNIT * (Math.PI + 2 * over) + sizeB * UNIT * (Math.PI - 2 * over);
 }
 
 /** How many links it has: the even number that needs the least stretching. */
-export const linksIn = (a: Point, sizeA: Size, b: Point, sizeB: Size): number =>
+export const linksIn = (a: Point, sizeA: number, b: Point, sizeB: number): number =>
   2 * Math.round(loopLength(a, sizeA, b, sizeB) / LINK / 2);
 
 /** The angle of the second wheel that puts its teeth in the chain, with the first at `angle`. */
-export function followChain(a: Point, sizeA: Size, angle: number, b: Point, sizeB: Size): number {
+export function followChain(a: Point, sizeA: number, angle: number, b: Point, sizeB: number): number {
   // from each, the way straight on past it from the other
   const pastB = Math.atan2(b[1] - a[1], b[0] - a[0]);
   return pastB + ((angle - pastB - Math.PI) * sizeA) / sizeB;
