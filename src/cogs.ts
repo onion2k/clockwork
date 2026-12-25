@@ -28,17 +28,17 @@ export const DIAL = 9.4;
 // ---- the few ways of making a shape ----
 
 /** A shape turned on a lathe, from [radius, height]: run so that the stuff of it is on the left, or it is made inside out. */
-const turned = (points: Vec2[], segments = 72): Mesh =>
+export const turned = (points: Vec2[], segments = 72): Mesh =>
   revolve({ points, sharp: points.map(() => false) }, { segments });
 
 /** A wire bent round a closed line that lies flat at `z`. */
-const wire = (line: Vec2[], thick: number, z = 0, around = 8): Mesh =>
+export const wire = (line: Vec2[], thick: number, z = 0, around = 8): Mesh =>
   sweep(
     line.map(([x, y]): Vec3 => [x, y, z]),
     { profile: circle(thick, around), closed: true },
   );
 
-const roundRect = (w: number, h: number, r: number, corner = 12): Vec2[] => {
+export const roundRect = (w: number, h: number, r: number, corner = 12): Vec2[] => {
   const middles: Vec2[] = [
     [w / 2 - r, h / 2 - r],
     [r - w / 2, h / 2 - r],
@@ -54,13 +54,13 @@ const roundRect = (w: number, h: number, r: number, corner = 12): Vec2[] => {
 };
 
 /** A round hole to be cut out of something, wound the way a hole is. */
-const cut = (x: number, y: number, r: number, segments = 40): Vec2[] =>
+export const cut = (x: number, y: number, r: number, segments = 40): Vec2[] =>
   circleOutline(r, segments)
     .map(([a, b]): Vec2 => [a + x, b + y])
     .reverse();
 
 /** A mesh turned by `angle` about its middle and then moved; the mesh itself is changed. */
-function moved(mesh: Mesh, x: number, y: number, angle = 0): Mesh {
+export function moved(mesh: Mesh, x: number, y: number, angle = 0): Mesh {
   const c = Math.cos(angle),
     s = Math.sin(angle),
     p = mesh.positions,
@@ -261,12 +261,20 @@ export const ruby = (): Mesh =>
 
 // ---- the plate and the tray ----
 
-/** The plate with the level's holes cut in it, each from the plate's own middle. Its face is at nought. */
-export const plate = (w: number, h: number, holes: readonly Vec2[]): Mesh =>
-  finished(
+/** Finished, and worn along what is not its face: its edges, and where it is cut. */
+function handled(mesh: Mesh, face: number, edge: number): Mesh {
+  const cap = mesh.cap;
+  finished(mesh, face, edge);
+  for (let v = 0; v < mesh.positions.length / 3; v++) if (!cap?.[v]) mesh.surface![v * 8 + 4] = 0.5;
+  return mesh;
+}
+
+/** The plate with the level's holes cut in it, and its panes, each from the plate's own middle. Its face is at nought. */
+export const plate = (w: number, h: number, holes: readonly Vec2[], panes: readonly Vec3[] = []): Mesh =>
+  handled(
     extrude({
       outline: roundRect(w, h, 9, 14),
-      holes: holes.map(([x, y]) => cut(x, y, 2.5)),
+      holes: [...holes.map(([x, y]) => cut(x, y, 2.5)), ...panes.map(([x, y, r]) => cut(x, y, r, 72))],
       thickness: 6,
       bevel: 1.1,
     }),
@@ -280,7 +288,7 @@ export const inlay = (w: number, h: number): Mesh =>
 
 /** The tray's frame, and the bed of it that the wheels lie on. */
 export const trayFrame = (w: number, h: number): Mesh =>
-  finished(
+  handled(
     extrude({
       outline: roundRect(w, h, 9, 14),
       holes: [roundRect(w - 9, h - 9, 5).reverse()],

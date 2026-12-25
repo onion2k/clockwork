@@ -27,7 +27,7 @@ import { Hands } from '../src/drag';
 import { Game, type GameEvents, type Place } from '../src/game';
 import type { Step } from '../src/hint';
 import type { Size } from '../src/level';
-import { checkInvariants } from '../src/invariants';
+import { checkInvariants, checkMachine } from '../src/invariants';
 import { Progress, memoryStore } from '../src/progress';
 import { seeded } from '../src/random';
 import {
@@ -45,6 +45,7 @@ import {
 } from '../src/train';
 import { planTray } from '../src/tray';
 import { PLATE, TIER_Z, TRAY, UNIT, eyeFor, holeAt, seenAt } from '../src/view';
+import { Works } from '../src/works';
 
 const DT = 1 / 60;
 /** How many frames between checks, when nothing has just been done. */
@@ -117,6 +118,8 @@ export function fuzz(seed: number, frames: number): FuzzResult {
     ];
     let screen = SCREENS[0];
     let hands = new Hands(game);
+    // the machine round the puzzle, which is told how the plate stands and is never opened anew but by the game's word
+    const works = new Works();
     const fingers: { id: number; x: number; y: number }[] = [];
     /** The plate as it was when the wheel in the hand was taken, which is what a reload must give. */
     let before = '[]';
@@ -498,8 +501,9 @@ export function fuzz(seed: number, frames: number): FuzzResult {
       }
       game.step(DT);
       hands.step(DT);
+      works.step(DT, game, game.motion.spring);
       if (acted || frame % CHECK_EVERY === 0) {
-        const problems = checkInvariants(game);
+        const problems = [...checkInvariants(game), ...checkMachine(works, game)];
         if (problems.length) return fail(problems);
       }
     }

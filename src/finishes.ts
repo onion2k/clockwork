@@ -21,6 +21,8 @@ export interface Finish {
 const BRUSHED = 1,
   FAN = 2,
   CAST = 3;
+/** The plate's own marks are one tile over the whole of it, so that no scratch is on it twice. */
+export const PLATE_TILE = 128;
 /** One tile of the dial's engine turning is a whole dial, with its middle at the tile's corner, which is where the dial's own middle is. */
 const FAN_TILE = 19;
 /** And so with a wheel's turning marks, in a tile that has room for its teeth. */
@@ -45,7 +47,16 @@ export const FINISH = {
   plate: {
     albedo: [0.055, 0.06, 0.07],
     roughness: 0.42,
-    surface: { metal: 1, relief: BRUSHED, scale: 1 / 70, slope: 0.5, cavity: 0.4 },
+    surface: {
+      metal: 1,
+      relief: BRUSHED,
+      scale: 1 / PLATE_TILE,
+      slope: 0.42,
+      cavity: 0.5,
+      space: 'local',
+      // black over brass, gone at the edges where hands and years have been at it
+      worn: { colour: [0.42, 0.25, 0.1], metal: 1, roughness: 0.34, amount: 0.75 },
+    },
   },
   /** The empty cups: dark, so that a stud in one is seen to be there. */
   iron: { albedo: [0.05, 0.045, 0.04], roughness: 0.5, surface: { metal: 1 } },
@@ -78,6 +89,48 @@ export const FINISH = {
   ruby: { albedo: [0.62, 0.008, 0.03], roughness: 0.25, surface: { metal: 0.55, coat: 1, coatRoughness: 0.03 } },
   ivory: { albedo: [0.8, 0.74, 0.62], roughness: 0.35, surface: { coat: 0.8, coatRoughness: 0.12 } },
   dark: { albedo: [0.006, 0.005, 0.004], roughness: 1, surface: {} },
+  // ---- the machine round the puzzle: older, darker and duller than anything that is played with ----
+  bronze: {
+    albedo: [0.3, 0.165, 0.07],
+    roughness: 0.42,
+    surface: { metal: 1, relief: CAST, scale: 1 / 22, slope: 0.35, cavity: 0.55 },
+  },
+  pipe: {
+    albedo: [0.4, 0.15, 0.07],
+    roughness: 0.4,
+    surface: { metal: 1, relief: CAST, scale: 1 / 26, slope: 0.3, cavity: 0.7 },
+  },
+  /** What a lever moves over: bare metal, so that the lever is seen on it. */
+  bare: {
+    albedo: [0.2, 0.19, 0.18],
+    roughness: 0.45,
+    surface: { metal: 1, relief: CAST, scale: 1 / 30, slope: 0.05, cavity: 0.6 },
+  },
+  works: { albedo: [0.5, 0.3, 0.12], roughness: 0.34, surface: { metal: 1 } },
+  /** What shines behind the works. Its colour is written each frame, and with it how bright it is. */
+  ember: { albedo: [1, 0.36, 0.08], roughness: 1, surface: { metal: 0, glow: 1 } },
+  glint: { albedo: [0.3, 0.36, 0.4], roughness: 1, surface: { metal: 0, glow: 0.6 } },
+  cream: {
+    albedo: [0.5, 0.42, 0.29],
+    roughness: 0.5,
+    surface: { coat: 0.6, coatRoughness: 0.1, relief: CAST, scale: 1 / 30, slope: 0.1, cavity: 0.55 },
+  },
+  /** What a number is on, and the number. */
+  plaque: { albedo: [0.018, 0.015, 0.013], roughness: 0.45, surface: { coat: 0.5, coatRoughness: 0.2 } },
+  figure: { albedo: [0.62, 0.4, 0.16], roughness: 0.5, surface: { metal: 0.35 } },
+  ink: { albedo: [0.014, 0.012, 0.012], roughness: 0.45, surface: {} },
+  warning: { albedo: [0.4, 0.03, 0.015], roughness: 0.5, surface: {} },
+  // no coat here is as fine as the ruby's: on a thing this small the lamp in it is one pixel, and the bloom smears that
+  /** A tube with nothing in it, and what is in it. Neither is seen through: the one is drawn round the other. */
+  glass: { albedo: [0.01, 0.016, 0.015], roughness: 0.12, surface: { coat: 1, coatRoughness: 0.22 } },
+  liquid: {
+    albedo: [0.02, 0.3, 0.11],
+    roughness: 0.16,
+    surface: { metal: 0.9, coat: 0.5, coatRoughness: 0.22, glow: 0.62 },
+  },
+  bubble: { albedo: [0.16, 0.55, 0.3], roughness: 0.25, surface: { coat: 1, coatRoughness: 0.3, glow: 0.9 } },
+  /** A gem's colour is its own, and written each frame with how brightly it is lit. */
+  gem: { albedo: [0.1, 0.1, 0.1], roughness: 0.2, surface: { metal: 0.5, coat: 1, coatRoughness: 0.18, glow: 1 } },
   /** What is drawn to be read and not to be a thing: it gives light of its own. */
   lit: { albedo: [1, 0.46, 0.08], roughness: 1, surface: { metal: 0, glow: 1.1 } },
   /** Told from the gold of a train come right and the blue of a hint, and seen on brass as well as on steel. */
@@ -139,6 +192,56 @@ function lathe(size: Size, random: Random): Relief {
   return reliefOf(SIDE, height, MARK / (Math.PI * tile));
 }
 
+/** How many scratches there are on a plate, and how many stains. */
+const SCRATCHES = 110,
+  STAINS = 16;
+
+/**
+ * Years of use, put on brushed metal: scratches with bright floors, and stains that take its shine. `height` is changed,
+ * and what comes back is how rough each place is.
+ */
+function use(height: Float32Array, uneven: Float32Array, random: Random): Float32Array {
+  const rough = Float32Array.from(height, (h, o) => 1 - h + (uneven[o] - 0.55) * 0.9),
+    wrap = SIDE - 1;
+  for (let n = 0; n < STAINS; n++) {
+    const x = random() * SIDE,
+      y = random() * SIDE,
+      r = 24 + 80 * random() ** 2,
+      deep = 0.1 + 0.16 * random();
+    for (let j = -Math.ceil(r * 1.3); j <= r * 1.3; j++)
+      for (let i = -Math.ceil(r * 1.3); i <= r * 1.3; i++) {
+        const o = ((Math.floor(y) + j) & wrap) * SIDE + ((Math.floor(x) + i) & wrap);
+        // its edge wanders, and is soft: it lies on the metal and is not cut in it
+        const out = (Math.hypot(i, j) / r) * (0.7 + 0.55 * uneven[o]);
+        if (out > 1) continue;
+        const left = (0.55 + 0.45 * rise(0.4, 0.8, out)) * (1 - rise(0.62, 1, out));
+        height[o] -= deep * left;
+        rough[o] += 0.8 * left;
+      }
+  }
+  let lean = 0;
+  for (let n = 0; n < SCRATCHES; n++) {
+    let x = random() * SIDE,
+      y = random() * SIDE;
+    // some come together, as from one slip
+    if (random() < 0.6) lean = random() * Math.PI * 2;
+    let way = lean + (random() - 0.5) * 0.12;
+    const long = 14 + 200 * random() ** 3,
+      bend = (random() - 0.5) * 0.006,
+      deep = 0.18 + 0.5 * random() ** 2;
+    for (let k = 0; k < long; k++) {
+      way += bend;
+      x += Math.cos(way);
+      y += Math.sin(way);
+      const cut = deep * Math.sin((Math.PI * k) / long);
+      const o = (Math.floor(y) & wrap) * SIDE + (Math.floor(x) & wrap);
+      height[o] += cut * 0.3;
+      rough[o] -= cut * 1.6;
+    }
+  }
+  return rough;
+}
+
 export function reliefs(random: Random): Relief[] {
   const all = SIDE * SIDE;
   const brushed = new Float32Array(all),
@@ -182,8 +285,9 @@ export function reliefs(random: Random): Relief[] {
       }
     }
   }
+  const rough = use(brushed, cast, random);
   return [
-    reliefOf(SIDE, brushed, 0.0022),
+    reliefOf(SIDE, brushed, 0.0022, rough),
     reliefOf(SIDE, fan, 0.012),
     reliefOf(SIDE, cast, 0.004),
     ...SIZES.map((size) => lathe(size, random)),

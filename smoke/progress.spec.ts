@@ -24,6 +24,8 @@ async function play(page: Page, frames: number, stage: string) {
 
 const place = (page: Page, part: Piece) => page.evaluate((p) => window.game!.place(p), part);
 const state = (page: Page) => page.evaluate(() => window.game!.state());
+/** What the machine round the puzzle says of how the plate stands. */
+const machine = (page: Page) => page.evaluate(() => window.game!.machine());
 const events = (page: Page) => page.evaluate(() => window.game!.events());
 
 test('the first level solved, another locked, freed and solved, one with a chain, and a dial with two wheels', async ({
@@ -33,11 +35,19 @@ test('the first level solved, another locked, freed and solved, one with a chain
   await start(page, { paused: true });
   expect((await state(page)).level).toBe('the-gap');
   await play(page, 60, 'starting');
+  const resting = await machine(page);
+  expect([resting.lever, resting.light]).toEqual([0, 0]);
 
   for (const part of (await page.evaluate(() => window.game!.answers()))[0]) expect(await place(page, part)).toBe(null);
   await play(page, 90, 'solving the first');
   expect((await state(page)).solved).toBe(true);
   expect((await state(page)).readings).toEqual(['right']);
+  // the machine has woken: its lever over, its gems lit, more in its tank, and the steam let out as it came right
+  const awake = await machine(page);
+  expect(Math.min(awake.lever, awake.light)).toBeGreaterThan(0.9);
+  expect(awake.liquid).toBeGreaterThan(resting.liquid + 0.3);
+  expect(awake.needle).toBeGreaterThan(resting.needle + 0.3);
+  expect(awake.vented).toBeLessThan(2);
   expect(await events(page)).toContain('solved the-gap 1 best');
   expect((await page.evaluate(() => window.game!.levels()))[0].best).toBe(1);
 
@@ -54,6 +64,7 @@ test('the first level solved, another locked, freed and solved, one with a chain
   const jammed = await state(page);
   expect(jammed.locked).toBe(true);
   expect(jammed.readings).toEqual(['locked']);
+  expect((await machine(page)).needle).toBeGreaterThan(0.84);
   await play(page, 60, 'standing locked');
   expect((await state(page)).spring).toBe(jammed.spring);
 

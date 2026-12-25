@@ -8,6 +8,7 @@
  * number, and on a plate that is not locked every two wheels that mesh are in
  * each other's teeth, and every two on a chain in its links, turning or not. A
  * dial's hand goes with its wheel, or between the two where it has two.
+ * The machine round the puzzle never says what is not so.
  * The undo list is within its limit. The save has the plate that is on the
  * table, and no record better than can be.
  *
@@ -36,6 +37,7 @@ import {
   type Tier,
 } from './train';
 import { holeAt } from './view';
+import { RED, type Plate, type Works } from './works';
 
 const TURN = Math.PI * 2;
 /** How far out of its gap a tooth may be, in teeth. */
@@ -161,5 +163,20 @@ export function checkInvariants(game: Game): string[] {
     if (record !== undefined && best !== undefined && record < best)
       out.push(`the record on ${id} is ${record} wheels, and no answer has fewer than ${best}`);
   }
+  return out;
+}
+
+/**
+ * What the machine round the puzzle must always say: everything it has is somewhere from nought to one, and its needle
+ * goes to the red for a train that is locked and for nothing else.
+ */
+export function checkMachine(works: Works, { locked }: Plate): string[] {
+  const out: string[] = [];
+  for (const what of ['needle', 'liquid', 'lever', 'light'] as const)
+    if (!(works[what] >= 0 && works[what] <= 1)) out.push(`the machine's ${what} stands at ${works[what]}`);
+  if (!Number.isFinite(works.turned + works.bubbles)) out.push('the machine has turned by what is no number');
+  const { settled, needle } = works;
+  if (settled && locked !== needle >= RED)
+    out.push(`the needle is ${needle >= RED ? 'in' : 'out of'} the red, with the train ${locked ? '' : 'not '}locked`);
   return out;
 }

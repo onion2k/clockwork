@@ -1,7 +1,7 @@
 /**
  * What a slower machine gives up so that the train still turns smoothly, and
  * when. Each rung draws less than the one above it: first fewer pixels than
- * the screen has, then no soft dark in the corners, then a pixel to a point.
+ * the screen has, then no soft dark in the corners and nothing in the air, then a pixel to a point.
  *
  * It is judged by how long the GPU takes over a frame and never by how often
  * one is shown. A phone saving its battery shows thirty a second whatever
@@ -12,13 +12,15 @@ export interface Rung {
   readonly scale: number;
   /** Whether the soft dark where things meet is drawn. */
   readonly occlusion: boolean;
+  /** Whether there is steam and dust in the air. */
+  readonly air: boolean;
 }
 
 export const RUNGS: readonly Rung[] = [
-  { scale: 2, occlusion: true },
-  { scale: 1.5, occlusion: true },
-  { scale: 1.5, occlusion: false },
-  { scale: 1, occlusion: false },
+  { scale: 2, occlusion: true, air: true },
+  { scale: 1.5, occlusion: true, air: true },
+  { scale: 1.5, occlusion: false, air: false },
+  { scale: 1, occlusion: false, air: false },
 ];
 
 /** The longest the GPU may take over a frame, in milliseconds: a sixtieth of a second, less a little for the rest. */

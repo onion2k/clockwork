@@ -105,6 +105,26 @@ test.describe('on a phone', () => {
     expect(problems).toEqual([]);
   });
 
+  test('the machine as a plate comes right: steam out, the lever going over and the liquid going up', async ({
+    page,
+  }) => {
+    const problems = watch(page);
+    await start(page, { paused: true });
+    await bare(page);
+    const machine = await page.evaluate(() => {
+      const g = window.game!;
+      g.open('quick-step');
+      g.restart();
+      g.step(60);
+      for (const part of g.answers()[0]) g.place(part);
+      g.step(30);
+      return g.machine();
+    });
+    expect(machine.vented).toBeLessThan(0.6);
+    await expect(page.locator('#view')).toHaveScreenshot('machine-wakes-phone.png', TOLERANCE);
+    expect(problems).toEqual([]);
+  });
+
   test('a chain in the hand, round the two wheels it would go on', async ({ page }) => {
     const problems = watch(page);
     await scene(page, 'the-big-four');
@@ -157,6 +177,29 @@ test.describe('on a phone', () => {
     await expect(page.locator('#view')).toHaveScreenshot('held-phone.png', TOLERANCE);
     expect(problems).toEqual([]);
   });
+});
+
+test('a train that has locked, and the machine with its needle in the red', async ({ page }) => {
+  const problems = watch(page);
+  await start(page, { paused: true });
+  await bare(page);
+  const { locked } = await page.evaluate(() => {
+    const g = window.game!;
+    g.open('odd-and-even');
+    g.restart();
+    g.step(60);
+    for (const [hole, size] of [
+      [2, 1],
+      [4, 1],
+      [3, 2],
+    ] as const)
+      g.place({ hole, tier: 0, size });
+    g.step(75);
+    return g.state();
+  });
+  expect(locked).toBe(true);
+  await expect(page.locator('#view')).toHaveScreenshot('machine-locked.png', TOLERANCE);
+  expect(problems).toEqual([]);
 });
 
 test.describe('a wheel in the hand, and those it would meet', () => {

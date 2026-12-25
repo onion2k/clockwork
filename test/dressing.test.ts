@@ -1,0 +1,79 @@
+/** The machine as it is drawn: that nothing of it stands in the way of what is played with. */
+import { describe, expect, it, vi } from 'vitest';
+import { outerLink, pins } from '../src/cogs';
+import { Dressing } from '../src/dressing';
+import { LEVELS } from '../src/levels';
+import type { Pool } from '../src/pool';
+import { PLATE, TIER_Z } from '../src/view';
+import { Works } from '../src/works';
+
+/** A little over what the machine took when it was made; the plate and the wheels on it are about as many again. */
+const MOST_DRAWN = 52_000;
+const height = ({ mesh }: Pool) => {
+  let most = -Infinity;
+  for (let i = 2; i < mesh.positions.length; i += 3) most = Math.max(most, mesh.positions[i]);
+  return most;
+};
+/** The least height a chain on the lower tier hangs at, which is lower than any wheel. */
+const LOWEST = (() => {
+  let least = Infinity;
+  for (const mesh of [outerLink(), pins()])
+    for (let i = 2; i < mesh.positions.length; i += 3) least = Math.min(least, mesh.positions[i]);
+  return TIER_Z[0] + least;
+})();
+
+describe('the machine as it is drawn', () => {
+  it('lies under the lowest chain wherever it is on the plate, whatever it is doing', () => {
+    const dressing = new Dressing(),
+      tops = new Map<Pool, number>();
+    const top = (pool: Pool) => tops.get(pool) ?? tops.set(pool, height(pool)).get(pool)!;
+    LEVELS.forEach((level, i) => {
+      const { pools } = dressing.still(level, i + 1, LEVELS.length);
+      for (const over of [0, 0.5, 1]) {
+        const works = Object.assign(new Works(), {
+          lever: over,
+          light: over,
+          liquid: 0.3 + 0.6 * over,
+          turned: over * 9,
+        });
+        for (const pool of dressing.pools) pool.count = 0;
+        dressing.write(works);
+        for (const pool of [...pools, ...dressing.pools])
+          for (let k = 0; k < pool.count; k++) {
+            const m = pool.matrices.subarray(k * 16, k * 16 + 16);
+            // what is round the plate is under nothing: nothing is ever put there
+            if (Math.abs(m[12] - PLATE.x) > PLATE.w / 2 || Math.abs(m[13] - PLATE.y) > PLATE.h / 2) continue;
+            expect(m[14] + m[10] * top(pool), `${level.id}: ${pools.indexOf(pool)}`).toBeLessThan(LOWEST);
+          }
+      }
+    });
+  });
+
+  it('is drawn with few enough triangles for a phone, on the fullest plate there is', () => {
+    const dressing = new Dressing();
+    const drawn = LEVELS.map((level, i) => {
+      const { pools } = dressing.still(level, i + 1, LEVELS.length);
+      for (const pool of dressing.pools) pool.count = 0;
+      dressing.write(new Works());
+      return [...pools, ...dressing.pools].reduce((n, pool) => n + (pool.count * pool.mesh.indices.length) / 3, 0);
+    });
+    expect(Math.max(...drawn)).toBeLessThan(MOST_DRAWN);
+  });
+
+  it('has the room for everything on every plate: nothing is asked of a pool that is full', () => {
+    const dressing = new Dressing();
+    const asked = dressing.pools.map((pool) => vi.spyOn(pool, pool.tints ? 'tint' : 'stretch'));
+    LEVELS.forEach((level, i) => {
+      dressing.still(level, i + 1, LEVELS.length);
+      dressing.pools.forEach((pool, k) => {
+        pool.count = 0;
+        asked[k].mockClear();
+      });
+      dressing.write(new Works());
+      expect(
+        dressing.pools.map((pool) => pool.count),
+        level.id,
+      ).toEqual(asked.map((spy) => spy.mock.calls.length));
+    });
+  });
+});
