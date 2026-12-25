@@ -13,6 +13,8 @@ import { UNIT } from './view';
 /** How tall a tooth stands out of its pitch circle, and what every other length of it is told in. */
 export const MODULE = (2 * UNIT) / TEETH;
 const PRESSURE = Math.PI / 9,
+  /** How far inside its pitch circle a tooth's root is. */
+  ROOT = 1.25 * MODULE,
   /** How much of a tooth's width is taken off it, as an angle of its own pitch: the play. */
   PLAY = 0.22;
 
@@ -22,7 +24,7 @@ const involute = (angle: number) => Math.tan(angle) - angle;
 function tooth(teeth: number): Vec2[] {
   const pitch = (teeth * MODULE) / 2,
     base = pitch * Math.cos(PRESSURE),
-    root = pitch - 1.25 * MODULE,
+    root = pitch - ROOT,
     tip = pitch + MODULE;
   const half = (radius: number) =>
     (Math.PI / 2 - PLAY) / teeth + involute(PRESSURE) - involute(Math.acos(Math.min(1, base / radius)));
@@ -44,4 +46,20 @@ export function toothOutline(size: Size): Vec2[] {
       out.push([radius * Math.cos(a), radius * Math.sin(a)]);
     }
   return out;
+}
+
+/** How far out each part of a wheel ends: the hub, the disc its spokes grow from, the ring they run into, which begins there, and the teeth's roots. */
+export interface Rounds {
+  readonly hub: number;
+  readonly disc: number;
+  readonly ring: number;
+  readonly root: number;
+}
+
+export function rounds(size: Size): Rounds {
+  const R = size * UNIT,
+    root = R - ROOT;
+  // the smallest has no room for spokes, and is ring from its hub outward
+  if (size === 1) return { hub: 3.2, disc: 3.2, ring: 3.2, root };
+  return { hub: 4.4, disc: Math.max(5.2, R * 0.27), ring: R - 5.6, root };
 }

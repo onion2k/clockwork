@@ -4,28 +4,43 @@
  * be done when its turn comes.
  */
 import type { Level } from './level';
-import { fits, solved, speeds, type Part } from './train';
+import { chainsOf, fits, isChain, same, solved, speeds, wheelsOf, without, type Piece } from './train';
 
 export interface Step {
   readonly do: 'add' | 'lift';
-  readonly part: Part;
+  readonly part: Piece;
 }
 
-const same = (a: Part, b: Part) => a.hole === b.hole && a.tier === b.tier && a.size === b.size;
-const has = (parts: readonly Part[], part: Part) => parts.some((p) => same(p, part));
+const has = (parts: readonly Piece[], part: Piece) => parts.some((p) => same(p, part));
 
 /** Whether the tray, or the cap, has one more of this to give. */
-function room({ tray }: Level, placed: readonly Part[], { size }: Part): boolean {
-  if (tray.kind === 'budget') return placed.length < tray.cap;
-  return placed.filter((p) => p.size === size).length < tray.sizes.filter((s) => s === size).length;
+function room({ tray, chains }: Level, placed: readonly Piece[], part: Piece): boolean {
+  if (isChain(part)) return chainsOf(placed).length < chains;
+  const wheels = wheelsOf(placed);
+  if (tray.kind === 'budget') return wheels.length < tray.cap;
+  return wheels.filter((p) => p.size === part.size).length < tray.sizes.filter((s) => s === part.size).length;
 }
 
-const goes = (level: Level, placed: readonly Part[], part: Part) =>
+const goes = (level: Level, placed: readonly Piece[], part: Piece) =>
   !fits(level, placed, part) && room(level, placed, part);
 
+/** The wheels a chain is round, or would be, of those on the plate; a wheel has none. */
+const ownOf = (now: readonly Piece[], piece: Piece) =>
+  isChain(piece) ? wheelsOf(now).filter((w) => w.tier === piece.tier && [piece.from, piece.to].includes(w.hole)) : [];
+
+/**
+ * Whether a piece on the plate keeps another off it. A chain is of no use to ask about by itself, so either is asked
+ * about with its own wheels, and one that has not both of them yet is not kept off: it waits. What a chain's wheel
+ * keeps off, the chain is found to as well, but the wheel comes before it on the plate and so is found first.
+ */
+function clash(level: Level, now: readonly Piece[], on: Piece, off: Piece): boolean {
+  const why = fits(level, [...ownOf(now, off), ...ownOf(now, on), on], off);
+  return why !== null && why !== 'no wheels';
+}
+
 /** The answer with the most parts already on the plate; then the fewest left to add; then the first. */
-function nearest(placed: readonly Part[], answers: readonly (readonly Part[])[]): readonly Part[] {
-  let best: readonly Part[] = [],
+function nearest(placed: readonly Piece[], answers: readonly (readonly Piece[])[]): readonly Piece[] {
+  let best: readonly Piece[] = [],
     most = -1,
     least = Infinity;
   for (const answer of answers) {
@@ -41,18 +56,19 @@ function nearest(placed: readonly Part[], answers: readonly (readonly Part[])[])
 }
 
 /** Every step from this plate to the answer nearest it, in an order in which each can be done; empty when it is solved. */
-export function steps(level: Level, placed: readonly Part[], answers: readonly (readonly Part[])[]): Step[] {
+export function steps(level: Level, placed: readonly Piece[], answers: readonly (readonly Piece[])[]): Step[] {
   const answer = nearest(placed, answers);
   const out: Step[] = [];
   let now = [...placed];
   while (!solved(level, now)) {
     const missing = answer.filter((p) => !has(now, p));
-    const can = missing.filter((p) => goes(level, now, p));
+    // a chain waits for the answer's own wheels: round a wrong one it would only come off again with it
+    const can = missing.filter((p) => goes(level, now, p) && ownOf(now, p).every((w) => has(answer, w)));
     if (can.length) {
       // one that will turn first, so that the train is built outward from the spring
       const turns = can.find((p) => {
         const turning = speeds(level, [...now, p]);
-        return turning !== 'locked' && turning[p.hole] !== null;
+        return turning !== 'locked' && (isChain(p) || turning[p.hole] !== null);
       });
       const part = turns ?? can[0];
       out.push({ do: 'add', part });
@@ -61,14 +77,23 @@ export function steps(level: Level, placed: readonly Part[], answers: readonly (
     }
     const spare = now.filter((p) => !has(answer, p));
     if (!spare.length) break;
-    const without = (w: Part) => now.filter((p) => p !== w);
-    // in the way of a missing part: first what clashes with one, then what has taken what the tray, or the cap, is
-    // short of, which at a full budget is every wheel there is
-    const clashes = (w: Part) => missing.some((m) => fits(level, [w], m) !== null);
-    const holds = (w: Part) => missing.some((m) => !room(level, now, m) && room(level, without(w), m));
+    // in the way of a missing part: first what clashes with one, then what has itself taken what the tray, or the
+    // cap, is short of, which at a full budget is every wheel there is
+    const clashes = (w: Piece) => missing.some((m) => clash(level, now, w, m));
+    const holds = (w: Piece) =>
+      missing.some(
+        (m) =>
+          !room(level, now, m) &&
+          room(
+            level,
+            now.filter((p) => p !== w),
+            m,
+          ),
+      );
     const part = spare.find(clashes) ?? spare.find(holds) ?? spare[0];
     out.push({ do: 'lift', part });
-    now = without(part);
+    // a wheel takes its chain with it
+    now = without(now, part);
   }
   return out;
 }

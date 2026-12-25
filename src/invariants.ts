@@ -2,39 +2,63 @@
  * What must always be true of the game, however it has been played: the
  * rules that, broken, are a bug whatever the feature was.
  *
- * Every part fits with the others there, and no wheel is lost or doubled
- * between the plate, the hand and the tray.
+ * Every wheel fits with the others there, and the chain with them all, and
+ * neither is lost or doubled between the plate, the hand and the tray.
  * Locked and solved are what the rules say of the plate. Every angle is a
  * number, and on a plate that is not locked every two wheels that mesh are in
- * each other's teeth, turning or not. The undo list is within its limit. The
- * save has the plate that is on the table, and no record better than can be.
+ * each other's teeth, and every two on a chain in its links, turning or not.
+ * The undo list is within its limit. The save has the plate that is on the
+ * table, and no record better than can be.
  *
  * Checked by the fuzzer after everything it does, by the test API on asking,
  * and by the unit tests. Each broken rule is a line saying what and where.
  */
+import { followChain } from './chain';
 import { UNDO_LIMIT, type Game } from './game';
 import { follow, TEETH } from './phase';
-import type { SavedPart } from './progress';
-import { fits, meshes, solved, speeds, type Part } from './train';
+import { asSaved, fromSaved, type SavedPiece } from './progress';
+import {
+  allWheels,
+  chained,
+  chainsOf,
+  fits,
+  isChain,
+  meshes,
+  same,
+  solved,
+  speeds,
+  SPRING,
+  wheelsOf,
+  without,
+  type Part,
+  type Piece,
+} from './train';
+import { holeAt } from './view';
 
 const TURN = Math.PI * 2;
 /** How far out of its gap a tooth may be, in teeth. */
 const CLOSE = 0.01;
-const SPRING: Part = { hole: 0, tier: 0, size: 1 };
 
 export function checkInvariants(game: Game): string[] {
   const out: string[] = [];
-  const { level, placed, motion, progress } = game;
-  const name = ({ hole, tier, size }: Part) => `a ${size} at hole ${hole} tier ${tier}`;
+  const { level, motion, progress } = game;
+  const placed = wheelsOf(game.placed),
+    chains = chainsOf(game.placed);
+  const name = (p: Piece) =>
+    isChain(p)
+      ? `the chain from hole ${p.from} to hole ${p.to} tier ${p.tier}`
+      : `a ${p.size} at hole ${p.hole} tier ${p.tier}`;
 
-  placed.forEach((part, i) => {
+  // a wheel is asked about without the chain, which would come off with it, and the chain with every wheel on
+  for (const piece of game.placed) {
     const why = fits(
       level,
-      placed.filter((_, k) => k !== i),
-      part,
+      placed.filter((p) => p !== piece),
+      piece,
     );
-    if (why) out.push(`${name(part)} does not fit: ${why}`);
-  });
+    if (why) out.push(`${name(piece)} does not fit: ${why}`);
+  }
+  if (game.spent !== placed.length) out.push(`${game.spent} are spent, and ${placed.length} wheels are on the plate`);
 
   // every wheel is on the plate, in the hand or in the tray, and in only one of them
   const { tray } = level;
@@ -42,7 +66,7 @@ export function checkInvariants(game: Game): string[] {
   for (const size of [1, 2, 3, 4] as const) {
     const budget = tray.kind === 'budget';
     const used = placed.filter((p) => budget || p.size === size).length,
-      inHand = held && (budget || held.size === size) ? 1 : 0,
+      inHand = held && held.size !== 'chain' && (budget || held.size === size) ? 1 : 0,
       has = budget ? tray.cap : tray.sizes.filter((s) => s === size).length,
       left = game.left(size);
     const what = budget ? 'wheels' : `wheels of size ${size}`;
@@ -54,50 +78,68 @@ export function checkInvariants(game: Game): string[] {
       );
     if (budget) break;
   }
-  const from = held?.from;
-  if (from && placed.some((p) => p.hole === from.hole && p.tier === from.tier))
+  const chainHeld = held?.size === 'chain' ? 1 : 0;
+  if (chains.length + chainHeld + game.left('chain') !== level.chains || game.left('chain') < 0)
+    out.push(
+      `${chains.length} chains on the plate, ${chainHeld} in the hand and ${game.left('chain')} left, and the tray holds ${level.chains}`,
+    );
+  // what is in the hand, as it was on the plate, and as the save still has it
+  const from: Piece | null = !held?.from ? null : held.size === 'chain' ? held.from : { ...held.from, size: held.size };
+  if (from && !isChain(from) && placed.some((p) => p.hole === from.hole && p.tier === from.tier))
     out.push(`the wheel from hole ${from.hole} tier ${from.tier} is in the hand and on the plate`);
 
-  const turning = speeds(level, placed);
+  const turning = speeds(level, game.placed);
   if (game.locked !== (turning === 'locked')) out.push(`locked is ${game.locked}, and the plate says otherwise`);
-  if (game.solved !== solved(level, placed)) out.push(`solved is ${game.solved}, and the plate says otherwise`);
+  if (game.solved !== solved(level, game.placed)) out.push(`solved is ${game.solved}, and the plate says otherwise`);
 
   const angle = (p: Part) => (p.hole === SPRING.hole ? motion.spring : motion.angle(p.hole, p.tier));
-  const figures = [motion.spring, ...placed.map(angle), ...motion.dials.flatMap((d) => [d.hand, d.frame])];
+  const wheels = allWheels(level, game.placed);
+  const figures = [...wheels.map(angle), ...motion.dials.flatMap((d) => [d.hand, d.frame])];
   if (!figures.every(Number.isFinite)) out.push(`an angle is not a number: ${figures.join(', ')}`);
   else if (turning !== 'locked' && !game.locked) {
-    const wheels = [SPRING, ...placed];
     for (const a of wheels)
       for (const b of wheels) {
-        if (!meshes(level, a, b)) continue;
+        const on = chained(chains, a, b);
+        if (!on && !meshes(level, a, b)) continue;
         const pitch = TURN / (TEETH * b.size);
-        const gap = follow(level, a, angle(a), b) - angle(b);
+        const to = on
+          ? followChain(holeAt(level, a.hole), a.size, angle(a), holeAt(level, b.hole), b.size)
+          : follow(level, a, angle(a), b);
+        const gap = to - angle(b);
         const off = Math.abs(gap - Math.round(gap / pitch) * pitch) / pitch;
-        if (off > CLOSE) out.push(`${name(b)} is ${off.toFixed(2)} of a tooth out of its teeth with ${name(a)}`);
+        if (off > CLOSE)
+          out.push(
+            `${name(b)} is ${off.toFixed(2)} of a tooth out of ${on ? 'the chain' : 'its teeth'} with ${name(a)}`,
+          );
       }
+  }
+
+  const { offered } = game;
+  if (offered) {
+    const tapped = placed.find((p) => p.hole === offered.hole && p.size === offered.size && p.tier !== offered.tier);
+    const why = tapped && fits(level, without(game.placed, tapped), offered);
+    if (!tapped) out.push(`offered ${name(offered)}, and there is none to tap`);
+    else if (why) out.push(`offered ${name(offered)}, which does not go there: ${why}`);
   }
 
   if (game.undoDepth > UNDO_LIMIT) out.push(`the undo list is ${game.undoDepth} long, over ${UNDO_LIMIT}`);
 
   const { save } = progress;
-  const plates: Partial<Record<string, SavedPart[]>> = save.plates;
+  const plates: Partial<Record<string, SavedPiece[]>> = save.plates;
   const records: Partial<Record<string, number>> = save.solved;
-  const kept = (plates[level.id] ?? []).map(([hole, tier, size]) => `${hole} ${tier} ${size}`);
-  // with a wheel off the plate and in the hand, the save still has it where it was
-  if (from) {
-    const i = kept.indexOf(`${from.hole} ${from.tier} ${held.size}`);
-    if (i < 0)
-      out.push(`the save has not the ${held.size} that is in the hand, at hole ${from.hole} tier ${from.tier}`);
-    else kept.splice(i, 1);
-  }
-  const saved = kept.join();
-  const table = placed.map((p) => `${p.hole} ${p.tier} ${p.size}`).join();
+  const text = (pieces: readonly Piece[]) => pieces.map((p) => asSaved(p).join(' ')).join();
+  const kept = (plates[level.id] ?? []).map(fromSaved);
+  // with something off the plate and in the hand, the save still has it where it was, and the chain that was on it
+  const was = from && kept.find((p) => same(p, from));
+  if (from && !was) out.push(`the save has not what is in the hand, ${name(from)}`);
+  const saved = text(was ? without(kept, was) : kept);
+  const table = text(game.placed);
   if (save.at !== level.id) out.push(`the save is at ${save.at}, with ${level.id} on the table`);
   if (saved !== table) out.push(`the save has [${saved}], and the table [${table}]`);
 
   for (const { id } of game.levels) {
     const record = records[id],
-      best = game.answers[id]?.[0]?.length;
+      best = game.fewest(id);
     if (record !== undefined && best !== undefined && record < best)
       out.push(`the record on ${id} is ${record} wheels, and no answer has fewer than ${best}`);
   }

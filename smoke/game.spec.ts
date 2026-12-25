@@ -73,7 +73,7 @@ test('keeps the plate and the level across a reload', async ({ page }) => {
   const before = await page.evaluate(() => {
     const g = window.game!;
     g.pause();
-    g.open('four-holes');
+    g.open('piggyback');
     g.place({ hole: 2, tier: 0, size: 2 });
     g.step(1);
     return g.state();
@@ -81,7 +81,7 @@ test('keeps the plate and the level across a reload', async ({ page }) => {
   await page.reload();
   await expect.poll(() => page.evaluate(() => window.game?.ready ?? false), { timeout: 60_000 }).toBe(true);
   const after = await page.evaluate(() => window.game!.state());
-  expect(after.level).toBe('four-holes');
+  expect(after.level).toBe('piggyback');
   expect(after.placed).toEqual(before.placed);
   expect(problems).toEqual([]);
 });

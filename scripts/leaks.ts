@@ -1,6 +1,6 @@
 /**
  * A long game played through, watching the things that must not keep
- * growing: the wheels on the plate, the undo list, the save, and the heap.
+ * growing: the wheels on the plate and the chains, the undo list, the save, and the heap.
  *
  * A map that is added to and never emptied does not throw, break a rule, or
  * move any gate's figure. It shows up an hour into a game as a machine that
@@ -29,6 +29,8 @@ const DT = 1 / 60;
 export const WATCH: Partial<Record<string, { ceiling: number; steady?: boolean }>> = {
   // two tiers to each of the most holes a level is drawn with
   wheels: { ceiling: 18 },
+  // one to a level that has one
+  chains: { ceiling: 1 },
   undo: { ceiling: UNDO_LIMIT },
   // every level's plate full, and its record
   'save bytes': { ceiling: 4_000 },
@@ -40,6 +42,7 @@ export const WATCH: Partial<Record<string, { ceiling: number; steady?: boolean }
 export function sizes(game: Game): Record<string, number> {
   return {
     wheels: game.spent,
+    chains: game.placed.length - game.spent,
     undo: game.undoDepth,
     'save bytes': JSON.stringify(game.progress.save).length,
     'heap MB': Math.round(process.memoryUsage().heapUsed / 1e5) / 10,

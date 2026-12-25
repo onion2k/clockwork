@@ -17,6 +17,8 @@ export interface PageState {
   canClear: boolean;
   canHint: boolean;
   next: boolean;
+  /** Whether it is solved, which the line is gold for. */
+  won: boolean;
   muted: boolean;
 }
 
@@ -75,6 +77,7 @@ export class Page {
     if (was.canUndo !== state.canUndo) this.undo.disabled = !(was.canUndo = state.canUndo);
     if (was.canClear !== state.canClear) this.clear.disabled = !(was.canClear = state.canClear);
     if (was.canHint !== state.canHint) this.hint.disabled = !(was.canHint = state.canHint);
+    if (was.won !== state.won) this.line.classList.toggle('won', (was.won = state.won));
     if (was.next !== state.next) this.next.hidden = !(was.next = state.next);
     if (was.muted !== state.muted) this.sound.setAttribute('aria-pressed', String(!(was.muted = state.muted)));
   }

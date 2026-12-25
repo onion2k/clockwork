@@ -14,13 +14,13 @@
  * that is not here does not compile.
  */
 import type { Hands } from './drag';
-import type { Game, Place, Refused } from './game';
+import type { Game, Kind, Place, Refused } from './game';
 import type { Step } from './hint';
 import { checkInvariants } from './invariants';
 import type { Size } from './level';
 import type { Reading } from './motion';
 import type { Rung } from './rungs';
-import type { Part, Tier } from './train';
+import { chainsOf, isChain, wheelsOf, type Chain, type Part, type Piece, type Tier } from './train';
 
 declare global {
   interface Window {
@@ -34,9 +34,12 @@ export interface GameState {
   frame: number;
   paused: boolean;
   level: string;
+  /** The wheels on the plate, and the chain where there is one. */
   placed: Part[];
-  /** How many of each size the tray still has, 1 to 4. */
+  chain: Chain | null;
+  /** How many of each size the tray still has, 1 to 4, and how many chains. */
   left: number[];
+  chainLeft: number;
   spent: number;
   locked: boolean;
   solved: boolean;
@@ -44,7 +47,8 @@ export interface GameState {
   readings: Reading[];
   spring: number;
   wheels: (Part & { angle: number })[];
-  dials: { hole: number; hand: number; frame: number }[];
+  /** Each dial, and the wheel under it, which is the level's and is not among those placed. */
+  dials: (Part & { angle: number; hand: number; frame: number })[];
   /** The step a hint is showing, or null. */
   shown: Step | null;
 }
@@ -79,10 +83,15 @@ export interface SoundState {
 /** What the hands have going on, as they stand: see `drag.ts`. */
 export interface HandState {
   held: { size: Size; x: number; y: number; tier: Tier } | null;
+  /** The chain in the hand, and the two wheels it is drawn round, which it goes round if it is let go. */
+  heldChain: { x: number; y: number; on: Chain | null } | null;
   /** The hole the wheel in the hand is drawn over, which it goes in if it is let go. */
   over: number | null;
+  /** The tier it goes to there, and the wheels it would meet, which are lit. */
+  going: Tier | null;
+  links: Part[];
   rings: number[];
-  armed: Size | null;
+  armed: Kind | null;
   peek: { hole: number; amount: number } | null;
   said: Refused | null;
 }
@@ -102,7 +111,7 @@ export interface GameApi {
   state(): GameState;
   levels(): LevelState[];
   /** Every answer to a level, the open one's unless another is named. */
-  answers(id?: string): Part[][];
+  answers(id?: string): Piece[][];
   /** What has happened since this was last asked, a line each: "placed 1 0 2". */
   events(): string[];
   /** The rules that must always hold, broken; empty when all is well. */
@@ -110,8 +119,11 @@ export interface GameApi {
 
   /** As `Game` has them: the level opened, a wheel placed, lifted or moved, and why not where it was not. */
   open(id: string): boolean;
-  place(part: Part): Refused | null;
+  place(piece: Piece): Refused | null;
   lift(hole: number, tier: Tier): Refused | null;
+  /** The chain taken off, and put round another two wheels. */
+  unchain(): Refused | null;
+  moveChain(to: Chain): Refused | null;
   move(from: Place, to: Place): Refused | null;
   undo(): boolean;
   restart(): boolean;
@@ -126,13 +138,18 @@ export interface GameApi {
   /** Stands in for the first gesture, which the API drives none of: makes the context, once. */
   wake(): void;
 
-  /** Where the middle of a hole is on the screen, in CSS pixels; null for a hole that is not there. */
-  where(hole: number): { x: number; y: number } | null;
+  /**
+   * Where the middle of a hole is on the screen, in CSS pixels, or of the line between two wheels; null for a hole
+   * that is not there.
+   */
+  where(target: number | Chain): { x: number; y: number } | null;
+  /** The middle of a run of the chain that is on the plate, which is where a finger takes it; null with none on. */
+  onChain(): { x: number; y: number } | null;
   hand(): HandState;
   /** The boxes the plate and the tray fill on the screen. */
   extent(): { plate: Box; tray: Box };
-  /** The middle of this size's cell in the tray on the screen, in CSS pixels; null where there is none. */
-  inTray(size: Size): { x: number; y: number } | null;
+  /** The middle of this size's cell in the tray, or the chain's, in CSS pixels; null where there is none. */
+  inTray(kind: Kind): { x: number; y: number } | null;
   /**
    * What drawing a frame of the scene as it stands costs, in milliseconds, once the GPU has been kept drawing for
    * `warm` of them: a quarter of a second unless told otherwise, which is what one that sat idle while the page
@@ -156,10 +173,11 @@ export interface DebugHost {
   simulate(dt: number): void;
   draw(dt: number): void;
   frame(): number;
-  where(hole: number): { x: number; y: number } | null;
+  where(target: number | Chain): { x: number; y: number } | null;
+  onChain(): { x: number; y: number } | null;
   hand(): Hands;
   extent(): { plate: Box; tray: Box };
-  inTray(size: Size): { x: number; y: number } | null;
+  inTray(kind: Kind): { x: number; y: number } | null;
   measureFrame(warm?: number): Promise<number>;
   sound(): SoundState;
   mute(on: boolean): void;
@@ -171,7 +189,9 @@ export interface DebugHost {
 
 export function createApi(host: DebugHost): GameApi {
   const { game } = host;
-  const copy = ({ hole, tier, size }: Part): Part => ({ hole, tier, size });
+  const wheel = ({ hole, tier, size }: Part): Part => ({ hole, tier, size });
+  const link = ({ tier, from, to }: Chain): Chain => ({ tier, from, to });
+  const copy = (piece: Piece): Piece => (isChain(piece) ? link(piece) : wheel(piece));
   return {
     version: 1,
     get ready() {
@@ -189,20 +209,27 @@ export function createApi(host: DebugHost): GameApi {
 
     state() {
       const { motion } = game;
+      const placed = wheelsOf(game.placed),
+        [chain] = chainsOf(game.placed) as [Chain?];
       return {
         t: game.t,
         frame: host.frame(),
         paused: host.paused(),
         level: game.level.id,
-        placed: game.placed.map(copy),
+        placed: placed.map(wheel),
+        chain: chain ? link(chain) : null,
         left: [1, 2, 3, 4].map((s) => game.left(s as Size)),
+        chainLeft: game.left('chain'),
         spent: game.spent,
         locked: game.locked,
         solved: game.solved,
         readings: game.level.dials.map((_, i) => game.reading(i)),
         spring: motion.spring,
-        wheels: game.placed.map((p) => ({ ...copy(p), angle: motion.angle(p.hole, p.tier) })),
-        dials: motion.dials.map(({ hole, hand, frame }) => ({ hole, hand, frame })),
+        wheels: placed.map((p) => ({ ...wheel(p), angle: motion.angle(p.hole, p.tier) })),
+        dials: game.level.dials.map((d, i) => {
+          const { hand, frame } = motion.dials[i];
+          return { ...wheel(d), angle: motion.angle(d.hole, d.tier), hand, frame };
+        }),
         shown: game.shown && { do: game.shown.do, part: copy(game.shown.part) },
       };
     },
@@ -215,6 +242,8 @@ export function createApi(host: DebugHost): GameApi {
     open: (id) => game.open(id),
     place: (part) => game.place(part),
     lift: (hole, tier) => game.lift(hole, tier),
+    unchain: () => game.unchain(),
+    moveChain: (to) => game.moveChain(to),
     move: (from, to) => game.move(from, to),
     undo: () => game.undo(),
     restart: () => game.restart(),
@@ -229,12 +258,23 @@ export function createApi(host: DebugHost): GameApi {
     mute: (on) => host.mute(on),
     wake: () => host.wake(),
 
-    where: (hole) => host.where(hole),
+    where: (target) => host.where(target),
+    onChain: () => host.onChain(),
     hand() {
-      const { held, over, rings, armed, peek, said } = host.hand();
-      return { held: held && { ...held }, over, rings: [...rings], armed, peek: peek && { ...peek }, said };
+      const { held, heldChain, over, going, links, rings, armed, peek, said } = host.hand();
+      return {
+        held: held && { ...held },
+        heldChain: heldChain && { ...heldChain },
+        over,
+        going,
+        links: links.map((p) => ({ ...p })),
+        rings: [...rings],
+        armed,
+        peek: peek && { ...peek },
+        said,
+      };
     },
-    inTray: (size) => host.inTray(size),
+    inTray: (kind) => host.inTray(kind),
     extent: () => host.extent(),
     measureFrame: (warm) => host.measureFrame(warm),
     rung: () => ({ ...host.rung() }),

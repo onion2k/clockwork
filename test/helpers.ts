@@ -2,12 +2,14 @@
 import { Game, type Content, type GameEvents } from '../src/game';
 import { readLevel, type Level } from '../src/level';
 import { Progress, memoryStore } from '../src/progress';
-import type { Part, Tier } from '../src/train';
+import { PLATE_CONTENT } from './plates';
+import type { Chain, Part, Tier } from '../src/train';
 import type { Size } from '../src/level';
 
 export const DT = 1 / 60;
 
-export function newGame(json: string | null = null, content?: Content) {
+/** On the tests' own plates, unless others are given. */
+export function newGame(json: string | null = null, content: Content = PLATE_CONTENT) {
   const store = memoryStore(json);
   const told: string[] = [];
   const events: GameEvents = new Proxy(
@@ -29,14 +31,19 @@ export function play(game: Game, frames = 120) {
 
 export const on = (hole: number, tier: Tier, size: Size): Part => ({ hole, tier, size });
 
-/** A level of the test's own: the spring at 0,0 and a dial wanting `n/d` two along. */
+/**
+ * A level of the test's own: the spring at 0,0, a hole two along, and beyond it a dial on a 1 that wants the wheel in
+ * that hole to go at `n/d`, were it a 1.
+ */
 export function small(n: number, d: number, extra: [number, number][] = [], id = 'small'): Level {
   return readLevel({
     id,
     name: 'Small',
-    holes: [[0, 0], [2, 0], ...extra],
-    dials: [{ hole: 1, want: { n, d } }],
+    holes: [[0, 0], [2, 0], [2, 2], ...extra],
+    dials: [{ hole: 2, want: { n: -n, d }, tier: 0, size: 1 }],
     middle: [1, 0],
     tray: { kind: 'budget', par: 4, cap: 8 },
   });
 }
+
+export const chain = (from: number, to: number, tier: Tier = 0): Chain => ({ tier, from, to });

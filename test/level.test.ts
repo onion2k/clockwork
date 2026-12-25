@@ -12,13 +12,18 @@ const raw = (change: Record<string, unknown> = {}) => ({
     [3, 0],
     [0, 4],
   ],
-  dials: [{ hole: 1, want: { n: 1, d: 6 } }],
+  dials: [{ hole: 1, want: { n: 1, d: 6 }, tier: 1, size: 1 }],
   middle: [2, 2],
   tray: { kind: 'parts', sizes: [1, 2, 3] },
+  chains: 0,
+  tells: '',
   ...change,
 });
 
-const wanting = (n: unknown, d: unknown) => raw({ dials: [{ hole: 1, want: { n, d } }] });
+/** One thing of its dial changed. */
+const dialled = (change: Record<string, unknown>) =>
+  raw({ dials: [{ hole: 1, want: { n: 1, d: 6 }, tier: 1, size: 1, ...change }] });
+const wanting = (n: unknown, d: unknown) => dialled({ want: { n, d } });
 const holed = (...holes: unknown[]) => raw({ holes: [[0, 0], [3, 4], ...holes] });
 
 /** The level is refused, by its name, for this reason. */
@@ -45,6 +50,28 @@ describe('a fraction', () => {
 describe('reading a level', () => {
   it('reads a good one as it is written', () => {
     expect(readLevel(raw())).toEqual(raw());
+  });
+
+  it('has no chain where it says nothing of one, and keeps the one it says', () => {
+    expect(readLevel(raw({ chains: undefined })).chains).toBe(0);
+    expect(readLevel(raw({ chains: 1 })).chains).toBe(1);
+  });
+
+  it('reads again as itself', () => {
+    for (const chains of [undefined, 0, 1]) {
+      const once = readLevel(raw({ chains }));
+      expect(readLevel(once)).toEqual(once);
+    }
+  });
+
+  it('has nothing to tell where it says nothing, and refuses what is not words', () => {
+    expect(readLevel(raw({ tells: undefined })).tells).toBe('');
+    expect(readLevel(raw({ tells: 'Turn it' })).tells).toBe('Turn it');
+    for (const tells of [1, null, ['Turn it']]) refused(raw({ tells }), /what it tells is not words/);
+  });
+
+  it('refuses chains other than 0 or 1', () => {
+    for (const chains of [2, -1, 0.5, '1', true, null]) refused(raw({ chains }), /it has chains other than 0 or 1/);
   });
 
   it('takes a hole whose size 1 reaches right to the edge of the room', () => {
@@ -97,16 +124,16 @@ describe('reading a level', () => {
   });
 
   it('refuses a dial on the spring', () => {
-    refused(raw({ dials: [{ hole: 0, want: { n: 1, d: 1 } }] }), /a dial is on the spring/);
+    refused(dialled({ hole: 0 }), /a dial is on the spring/);
   });
 
   it('refuses a dial on a hole that is not there', () => {
     for (const hole of [4, -1, 1.5, '1', undefined])
-      refused(raw({ dials: [{ hole, want: { n: 1, d: 1 } }] }), /a dial is on a hole that is not there/);
+      refused(dialled({ hole }), /a dial is on a hole that is not there/);
   });
 
   it('refuses two dials on one hole', () => {
-    const dial = { hole: 1, want: { n: 1, d: 6 } };
+    const [dial] = raw().dials;
     refused(raw({ dials: [dial, dial] }), /two dials are on hole 1/);
   });
 
@@ -120,7 +147,28 @@ describe('reading a level', () => {
       [1, undefined],
     ])
       refused(wanting(n, d), /wanted speed/);
-    refused(raw({ dials: [{ hole: 1 }] }), /wanted speed/);
+    refused(dialled({ want: undefined }), /wanted speed/);
+  });
+
+  it('takes a dial with a wheel of any size on either tier, and keeps just that of it', () => {
+    for (const tier of [0, 1])
+      for (const size of [1, 2, 3])
+        expect(readLevel(dialled({ tier, size, colour: 'red' })).dials).toEqual([
+          { hole: 1, want: { n: 1, d: 6 }, tier, size },
+        ]);
+  });
+
+  it('refuses a dial with no wheel, or with one that is on no tier or of no size there is', () => {
+    for (const tier of [undefined, 2, -1, '0', true])
+      refused(dialled({ tier }), /the dial on hole 1 has a wheel on no tier/);
+    for (const size of [undefined, 0, 5, 1.5, '2'])
+      refused(dialled({ size }), /the dial on hole 1 has a wheel that is not 1 to 4/);
+  });
+
+  it("refuses a dial's wheel that would be outside the plate's room", () => {
+    // at 3,4 a 3 reaches 7 up, and the room ends at 7.3; a 4 would be past it
+    expect(() => readLevel(dialled({ size: 3 }))).not.toThrow();
+    refused(dialled({ size: 4 }), /the wheel of the dial on hole 1 is outside the plate's room/);
   });
 
   it('takes every size from 1 to 4 in a tray', () => {
@@ -134,6 +182,11 @@ describe('reading a level', () => {
 
   it('refuses an empty tray of parts', () => {
     for (const sizes of [[], undefined]) refused(raw({ tray: { kind: 'parts', sizes } }), /tray is empty/);
+  });
+
+  it('takes one with no wheels in it where there is a chain', () => {
+    const tray = { kind: 'parts', sizes: [] };
+    expect(readLevel(raw({ tray, chains: 1 })).tray).toEqual(tray);
   });
 
   it('refuses a par or cap that is not a whole number above 0', () => {

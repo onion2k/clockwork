@@ -41,13 +41,14 @@ export class Lines {
 
 /** What is in the hand, and where the last thing done left the plate. */
 function hand(game: GameApi) {
-  const { held, over, armed, said, peek } = game.hand();
-  return { held: held && [held.size, held.tier], over, armed, said, peek: peek?.hole ?? null };
+  const { held, heldChain, over, armed, said, peek } = game.hand();
+  const chain = heldChain && { on: heldChain.on };
+  return { held: held && [held.size, held.tier], chain, over, armed, said, peek: peek?.hole ?? null };
 }
 function plate(game: GameApi) {
-  const { level, placed, locked, solved } = game.state();
+  const { level, placed, chain, locked, solved } = game.state();
   const line = document.querySelector('#line')?.textContent;
-  return { level, placed: placed.map((p) => [p.hole, p.tier, p.size]), locked, solved, line };
+  return { level, placed: placed.map((p) => [p.hole, p.tier, p.size]), chain, locked, solved, line };
 }
 
 const under = (e: Event, what: string) => (e.target instanceof Element ? e.target.closest(what) : null);
@@ -75,9 +76,11 @@ function record(game: GameApi) {
       lines.add('move', { ...at, buttons: e.buttons, ...hand(game) });
       return;
     }
-    if (e.type !== 'pointerdown') down.delete(e.pointerId);
+    // a capture may be lost before the up is heard, and the order they come in is what is wanted then
+    if (e.type === 'pointerup' || e.type === 'pointercancel') down.delete(e.pointerId);
     const on = under(e, 'button, canvas')?.id;
-    lines.add(e.type.replace('pointer', ''), { ...at, button: e.button, on, ...hand(game), ...plate(game) });
+    const { button, buttons } = e;
+    lines.add(e.type.replace('pointer', ''), { ...at, button, buttons, on, ...hand(game), ...plate(game) });
   };
   for (const type of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'lostpointercapture'] as const)
     addEventListener(type, pointer);

@@ -4,14 +4,20 @@
  * nothing of the page: what it works on is the game, and what it gives back
  * is what the picture needs to show of a hand at work.
  *
- * A press is on a size in the tray, a wheel on the plate, or nothing. Moved
- * far enough it is a drag, which carries a wheel; let go where it is, a tap;
- * held still on a stack, a look under its upper wheel.
+ * A press is on a size in the tray, a wheel on the plate, the chain in
+ * either, or nothing. The spring's wheel and a dial's do not come up, and say
+ * so. Moved far enough it is a drag, which carries what it is on; let go where
+ * it is, a tap; held still on a stack, a look under its upper wheel.
+ *
+ * A chain is carried as a wheel is. Over the plate it shows itself round the
+ * two wheels whose lane the finger is nearest, of all that would have it, and
+ * goes round those when it is let go: there is no such thing as a chain on one
+ * wheel, waiting for the other.
  */
-import type { Game, Refused } from './game';
-import type { Size } from './level';
-import { CELL_W, planTray, type TrayPlan } from './tray';
-import type { Tier } from './train';
+import type { Game, HeldWheel, Kind, Refused } from './game';
+import type { Point, Size } from './level';
+import { planTray, type TrayPlan } from './tray';
+import { allWheels, chainsOf, fixed, runs, same, type Chain, type Part, type Tier } from './train';
 import { DIAL_Z, HELD_Z, PLATE, TIER_Z, TRAY, UNIT, eyeFor, holeAt, inFront, pointAt, seenAt, type Eye } from './view';
 
 /** How far a pointer may move, in pixels, and still be a tap or a hold. */
@@ -29,13 +35,23 @@ const LIFT = 40;
 const TOUCH = 10,
   AIM = 12,
   KEEP = 14;
+/** How near a run of the chain a press is on it: enough of a finger's width either way, on the smallest screen. */
+const RUN = 6;
 /** How long a press on a stack is still before the upper wheel lifts, and how long the lifting takes. */
 const HOLD = 0.35,
   PEEK = 0.2;
 
 type On =
-  | { readonly kind: 'tray'; readonly size: Size }
-  | { readonly kind: 'wheel'; readonly hole: number; readonly tier: Tier; readonly stack: boolean };
+  | { readonly kind: 'tray'; readonly size: Kind }
+  | { readonly kind: 'chain'; readonly chain: Chain }
+  | {
+      readonly kind: 'wheel';
+      readonly hole: number;
+      readonly tier: Tier;
+      readonly stack: boolean;
+    }
+  /** A wheel that is the level's own, the spring's or a dial's, which does not come up. */
+  | { readonly kind: 'fixed' };
 
 interface Press {
   readonly id: number;
@@ -47,12 +63,15 @@ interface Press {
   y: number;
   on: On | null;
   dragging: boolean;
-  /** Whether it has carried a wheel off, and the hole that wheel aims at. */
+  /** Whether it has carried something off, and the hole, or the two wheels, that aims at. */
   carrying: boolean;
   aim: number | null;
+  lane: Chain | null;
   still: number;
   peeked: boolean;
 }
+
+const NONE: readonly Part[] = [];
 
 interface Held {
   size: Size;
@@ -61,18 +80,36 @@ interface Held {
   tier: Tier;
 }
 
+/** How far a point is from the line between two others, and how far along that the nearest of it is, from 0 to 1. */
+function toLine([x, y]: Point, [ax, ay]: Point, [bx, by]: Point): { along: number; away: number } {
+  const dx = bx - ax,
+    dy = by - ay;
+  const along = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy)));
+  return { along, away: Math.hypot(x - ax - along * dx, y - ay - along * dy) };
+}
+
 export class Hands {
   /** With reduced motion asked for, the upper wheel of a stack is lifted and put back without easing. */
   calm = false;
-  /** The size in the tray that has been tapped, to be placed by a tap. */
-  armed: Size | null = null;
+  /** What in the tray has been tapped, to be placed by a tap. */
+  armed: Kind | null = null;
+  /** The first of the two wheels an armed chain is to go round, where the one tapped could go with several. */
+  private first: number | null = null;
   /** Why the last thing done did not go on, until the next press. */
   said: Refused | null = null;
-  /** The holes the wheel in the hand, or the armed size, would go in. */
+  /** The holes what is in the hand, or is armed, would go in: of a chain, those of the wheels it would go round. */
   readonly rings: number[] = [];
+  /** Every pair of wheels that would have the chain in the hand, or armed. */
+  private lanes: readonly Chain[] = [];
   // one of each, written into: nothing is made each frame
   private readonly carried: Held = { size: 1, x: 0, y: 0, tier: 0 };
+  private readonly slack: { x: number; y: number; on: Chain | null } = {
+    x: 0,
+    y: 0,
+    on: null,
+  };
   private snapped = false;
+  private met: readonly Part[] = NONE;
   private readonly lifted = { hole: 0, amount: 0 };
   /**
    * The pointers that are down, which is a handful at most. Only one that comes down alone starts a press, so after
@@ -97,12 +134,31 @@ export class Hands {
 
   /** The wheel being carried, as the picture draws it. */
   get held(): Held | null {
-    return this.press?.carrying && this.game.held ? this.carried : null;
+    const held = this.press?.carrying && this.game.held;
+    return held && held.size !== 'chain' ? this.carried : null;
+  }
+
+  /** The chain being carried: where the finger has it, and the two wheels it is drawn round and will go on. */
+  get heldChain(): {
+    readonly x: number;
+    readonly y: number;
+    readonly on: Chain | null;
+  } | null {
+    return this.press?.carrying && this.game.held?.size === 'chain' ? this.slack : null;
   }
 
   /** The hole the wheel in the hand is drawn over, and goes in if it is let go; null where it is over none. */
   get over(): number | null {
     return this.held && this.snapped ? this.press!.aim : null;
+  }
+
+  /** The tier it goes to there; and the wheels it would turn there, or be turned by. */
+  get going(): Tier | null {
+    return this.over === null ? null : this.carried.tier;
+  }
+
+  get links(): readonly Part[] {
+    return this.over === null ? NONE : this.met;
   }
 
   /** The stack being looked into. */
@@ -143,6 +199,7 @@ export class Hands {
       dragging: false,
       carrying: false,
       aim: null,
+      lane: null,
       still: 0,
       peeked: false,
     };
@@ -168,15 +225,34 @@ export class Hands {
       this.drop();
       return;
     }
-    // where it is let go is where it last moved to
-    this.move(id, x, y);
-    // moving may have found that the level has gone, and the press with it
+    // A hand slips a little as it lets go. What is carried goes where it was last seen, and that slip moves nothing;
+    // further than that, where it is let go is where it last moved to.
+    const { carrying, touch, x: seenX, y: seenY } = this.press;
+    if (carrying && Math.hypot(x - seenX, y - seenY) <= (touch ? SLOP.finger : SLOP.mouse)) this.sync();
+    else this.move(id, x, y);
+    // either may have found that the level has gone, and the press with it
     const press = this.press as Press | null;
     if (!press) return;
     this.press = null;
-    if (press.carrying) this.said = this.game.drop(press.aim);
+    if (press.carrying) this.said = this.letGo(press);
     else if (!press.dragging && !press.peeked) this.tap(press);
     this.refresh();
+  }
+
+  /** A pointer is up, and where was not heard: it was let go where it was last seen, since that is what was drawn. */
+  gone(id: number) {
+    const { x, y } = this.press ?? { x: 0, y: 0 };
+    this.up(id, x, y);
+  }
+
+  private letGo(press: Press): Refused | null {
+    const { game } = this;
+    if (game.held?.size !== 'chain') return game.drop(press.aim);
+    if (press.lane) return game.drop(press.lane);
+    // over the plate and round nothing, it says why of the two wheels it was nearest
+    const why = this.inTray(press.x, press.y) ? null : this.noLane(press.x, press.y);
+    game.drop(null);
+    return why && game.refuse(why);
   }
 
   /** Every pointer is gone: what is held goes back. */
@@ -217,12 +293,14 @@ export class Hands {
     if (game.level !== this.level) {
       this.level = game.level;
       this.tray = planTray(game.level);
-      this.armed = null;
+      this.disarm();
       this.lifted.amount = 0;
       // a press begun on the level that was is nothing on this one
       this.press = null;
     }
-    if (this.armed !== null && game.left(this.armed) <= 0) this.armed = null;
+    if (this.armed !== null && game.left(this.armed) <= 0) this.disarm();
+    // the wheel it was to go round first may have gone
+    this.first = null;
     this.refresh();
   }
 
@@ -231,31 +309,60 @@ export class Hands {
     const { game } = this;
     this.seen = game.placed;
     this.rings.length = 0;
+    this.lanes = [];
     const size = this.press?.carrying ? game.held?.size : this.armed;
     if (!size) return;
+    if (size === 'chain') {
+      this.lanes = game.lanes();
+      const { first } = this;
+      for (const { from, to } of this.lanes)
+        for (const hole of [from, to])
+          if (hole !== first && (first === null || from === first || to === first) && !this.rings.includes(hole))
+            this.rings.push(hole);
+      return;
+    }
     for (let hole = 0; hole < game.level.holes.length; hole++)
       if (typeof game.landing(size, hole) === 'number') this.rings.push(hole);
   }
 
-  /** A press moved far enough is a drag, and takes up the wheel it was on. */
+  private disarm() {
+    this.armed = this.first = null;
+  }
+
+  /** A press moved far enough is a drag, and takes up what it was on. */
   private begin(press: Press) {
     press.dragging = true;
-    this.armed = null;
+    this.disarm();
     const { on } = press;
-    if (on) {
-      // from under a lifted wheel it is the lower one that comes, since that is what the finger is on
-      const why = on.kind === 'tray' ? this.game.take(on.size) : this.game.takeOff(on.hole, press.peeked ? 0 : on.tier);
-      press.carrying = why === null;
-    }
+    if (on?.kind === 'fixed') this.said = this.game.refuse('stays');
+    else if (on) press.carrying = this.take(on, press.peeked) === null;
     this.refresh();
   }
 
-  /** The carried wheel where the finger has it, or over the hole it aims at, where that will have it. */
+  private take(on: Exclude<On, { kind: 'fixed' }>, peeked: boolean): Refused | null {
+    const { game } = this;
+    if (on.kind === 'tray') return game.take(on.size);
+    if (on.kind === 'chain') return game.takeChain();
+    // from under a lifted wheel it is the lower one that comes, since that is what the finger is on
+    return game.takeOff(on.hole, peeked ? 0 : on.tier);
+  }
+
+  /** What is carried where the finger has it, or over the hole, or round the wheels, it aims at, where they will have it. */
   private carry(press: Press) {
-    const { size, from } = this.game.held!;
+    const held = this.game.held!;
     const { x } = press;
     const lift = press.touch ? this.lift : 0;
     const y = press.y - lift;
+    if (held.size === 'chain') {
+      press.lane = this.laneNear(x, press.y - lift / 2, press.lane);
+      this.slack.on = press.lane;
+      [this.slack.x, this.slack.y] = pointAt(this.eye, x / this.width, y / this.height, HELD_Z);
+      return;
+    }
+    this.carryWheel(press, held, x, y, lift);
+  }
+
+  private carryWheel(press: Press, { size, from }: HeldWheel, x: number, y: number, lift: number) {
     press.aim = this.aimAt(x, press.y - lift / 2, this.over);
     let tier: Tier | Refused | null = null;
     // over the hole it came from it goes back as it was, whatever else it might fit
@@ -269,6 +376,7 @@ export class Hands {
       held.x = p.x;
       held.y = p.y;
       held.tier = tier;
+      this.met = this.game.links({ hole: press.aim!, tier, size });
     } else {
       [held.x, held.y] = pointAt(this.eye, x / this.width, y / this.height, HELD_Z);
       held.tier = from?.tier ?? 0;
@@ -291,31 +399,147 @@ export class Hands {
     const { game } = this;
     const { on } = press;
     if (on?.kind === 'tray') {
-      this.armed = this.armed === on.size ? null : on.size;
+      const again = this.armed === on.size;
+      this.disarm();
+      if (!again) this.armed = on.size;
+      const why = this.armed === 'chain' ? this.nowhere() : null;
+      if (why) this.said = game.refuse(why);
       return;
     }
-    if (this.armed !== null) {
+    if (this.armed === 'chain') this.tapChain(press.x0, press.y0);
+    else if (this.armed !== null) {
       const hole = this.holeNear(press.x0, press.y0, TOUCH);
       if (hole === null) {
-        this.armed = null;
+        this.disarm();
         return;
       }
       const size = this.armed;
       const tier = game.landing(size, hole);
-      this.said = typeof tier === 'string' ? game.refuse(tier) : game.place({ hole, tier, size });
+      if (typeof tier === 'string') this.said = game.refuse(tier);
+      else {
+        this.said = game.place({ hole, tier, size });
+        game.letGo({ hole, tier });
+      }
       // a budget stays armed while it has room, since any size may be taken again
-      if (!this.said && (game.level.tray.kind !== 'budget' || game.left(size) <= 0)) this.armed = null;
-    } else if (on) {
+      if (!this.said && (game.level.tray.kind !== 'budget' || game.left(size) <= 0)) this.disarm();
+    } else if (on?.kind === 'chain') {
+      const { tier, from, to } = on.chain;
+      this.said = game.moveChain({ tier: tier ? 0 : 1, from, to });
+    } else if (on?.kind === 'fixed') this.said = game.refuse('stays');
+    else if (on) {
       const { hole, tier } = on;
       this.said = game.move({ hole, tier }, { hole, tier: tier ? 0 : 1 });
     }
   }
 
+  /**
+   * A tap with the chain armed. Between two wheels, it goes round those; on one that could go with only one other, it
+   * goes round the two; and on one that could go with several, the next tap says which.
+   */
+  private tapChain(x: number, y: number) {
+    const { game, first } = this;
+    const hole = this.holeNear(x, y, TOUCH);
+    const on = this.lanes.filter(({ from, to }) => hole === from || hole === to);
+    const both = on.filter(({ from, to }) => first !== null && (first === from || first === to));
+    const others = new Set(on.map(({ from, to }) => (from === hole ? to : from)));
+    if (hole !== null && others.size > 1 && !both.length) {
+      this.first = hole;
+      return;
+    }
+    const these = both.length ? both : on;
+    const lane = these.length ? (these.find((l) => this.hinted(l)) ?? these[0]) : this.laneNear(x, y, null);
+    if (lane) this.said = game.place(lane);
+    else {
+      const why = this.inTray(x, y) ? null : this.noLane(x, y);
+      // where there is somewhere for it to go, a tap elsewhere only puts it down
+      if (why && !this.lanes.length) this.said = game.refuse(why);
+    }
+    this.disarm();
+  }
+
   /** The tier of the highest wheel in a hole, or null where there is none. */
   private top(hole: number): Tier | null {
     let top: Tier | null = null;
-    for (const p of this.game.placed) if (p.hole === hole && (top === null || p.tier > top)) top = p.tier;
+    for (const p of allWheels(this.game.level, this.game.placed))
+      if (p.hole === hole && (top === null || p.tier > top)) top = p.tier;
     return top;
+  }
+
+  private inTray(x: number, y: number): boolean {
+    return pointAt(this.eye, x / this.width, y / this.height)[1] < TRAY.y + TRAY.h / 2;
+  }
+
+  /** The size of the wheel in a hole, on a tier, of one that a chain is or would be round. */
+  private sizeAt(hole: number, tier: Tier): Size {
+    return allWheels(this.game.level, this.game.placed).find((p) => p.hole === hole && p.tier === tier)?.size ?? 1;
+  }
+
+  /**
+   * How far a point of the screen is from the line between two wheels, and how far outside a chain round them. It is
+   * told on the lower tier's plane whichever they are on, so that two over the same two holes are as near as each other.
+   */
+  private fromLane({ tier, from, to }: Chain, x: number, y: number): { middle: number; outside: number } {
+    const { level } = this.game;
+    const p = pointAt(this.eye, x / this.width, y / this.height, TIER_Z[0]);
+    const a = holeAt(level, from),
+      b = holeAt(level, to);
+    const { along, away } = toLine(p, a, b);
+    const ra = this.sizeAt(from, tier),
+      rb = this.sizeAt(to, tier);
+    return { middle: away, outside: away - (ra + (rb - ra) * along) * UNIT };
+  }
+
+  /**
+   * The pair a carried chain aims at: of those whose loop is in reach, the one whose middle line is nearest. One it is
+   * drawn round already has it as a hole has a wheel, until it is out of that one's keeping or another is nearer by
+   * as much as the keeping is longer than the reach. Of two as near as each other the lower comes first. But the two a
+   * hint shows have it anywhere near the line between them, or another chain that crosses there would be had instead.
+   */
+  private laneNear(x: number, y: number, over: Chain | null): Chain | null {
+    const shown = this.lanes.find((l) => this.hinted(l));
+    if (shown && this.fromLane(shown, x, y).middle <= TOUCH) return shown;
+    let near: Chain | null = null,
+      best = Infinity;
+    for (const lane of this.lanes) {
+      const { middle, outside } = this.fromLane(lane, x, y);
+      if (outside > AIM || middle >= best) continue;
+      near = lane;
+      best = middle;
+    }
+    const still = over && this.lanes.find((l) => same(l, over));
+    if (!still) return near;
+    const { middle, outside } = this.fromLane(still, x, y);
+    if (outside > KEEP) return near;
+    return near === null || middle - best <= KEEP - AIM ? still : near;
+  }
+
+  private hinted(lane: Chain): boolean {
+    const part = this.game.shown?.part;
+    return !!part && same(part, lane);
+  }
+
+  /** Why the chain can go nowhere on the plate as it is, of the first two wheels there are; null where it can. */
+  private nowhere(): Refused | null {
+    const { game } = this;
+    const whys = game.pairs().map((pair) => game.whyNot(pair));
+    return whys.includes(null) ? null : (whys[0] ?? 'no wheels');
+  }
+
+  /** Why the chain does not go where it is let go: of the two wheels nearest, or that there are no two. */
+  private noLane(x: number, y: number): Refused | null {
+    const { game } = this;
+    let why: Refused = 'no wheels',
+      best = Infinity,
+      any = false;
+    for (const lane of game.pairs()) {
+      any = true;
+      const { middle, outside } = this.fromLane(lane, x, y);
+      if (outside > AIM || middle >= best) continue;
+      best = middle;
+      why = game.whyNot(lane) ?? why;
+    }
+    // away from every pair there is, it has only been put down
+    return any && best === Infinity ? null : why;
   }
 
   /** How far, on the screen's point read at height `z`, from a place on the plate. */
@@ -350,29 +574,47 @@ export class Hands {
     return near;
   }
 
+  /** How far a point of the screen is from the nearer run of a chain on the plate. */
+  private fromRuns(chain: Chain, x: number, y: number): number {
+    const { level } = this.game;
+    const [px, py] = pointAt(this.eye, x / this.width, y / this.height, TIER_Z[chain.tier]);
+    // the runs are in the level's own sizes, and so is the point
+    const p: Point = [(px - PLATE.x) / UNIT + level.middle[0], (py - PLATE.y) / UNIT + level.middle[1]];
+    const both = runs(level, chain, this.sizeAt(chain.from, chain.tier), this.sizeAt(chain.to, chain.tier));
+    return UNIT * Math.min(...both.map(([ax, ay, bx, by]) => toLine(p, [ax, ay], [bx, by]).away));
+  }
+
   /** What a press here is on. */
   private under(x: number, y: number): On | null {
     const { game } = this;
     const [wx, wy] = pointAt(this.eye, x / this.width, y / this.height);
-    for (const cell of this.tray.cells)
-      if (Math.abs(wx - cell.x) <= CELL_W / 2 && Math.abs(wy - TRAY.y) <= TRAY.h / 2 && game.left(cell.size) > 0)
-        return { kind: 'tray', size: cell.size };
+    const { cells, chain: coil, cellW } = this.tray;
+    const inCell = (cell: { readonly x: number }) =>
+      Math.abs(wx - cell.x) <= cellW / 2 && Math.abs(wy - TRAY.y) <= TRAY.h / 2;
+    for (const cell of cells) if (inCell(cell) && game.left(cell.size) > 0) return { kind: 'tray', size: cell.size };
+    if (coil && inCell(coil) && game.left('chain') > 0) return { kind: 'tray', size: 'chain' };
 
-    const wheel = (hole: number, tier: Tier): On => ({
-      kind: 'wheel',
-      hole,
-      tier,
-      stack: game.placed.filter((p) => p.hole === hole).length > 1,
-    });
+    const own = fixed(game.level),
+      wheels = allWheels(game.level, game.placed);
+    const wheel = (hole: number, tier: Tier): On =>
+      own.some((w) => w.hole === hole)
+        ? { kind: 'fixed' }
+        : { kind: 'wheel', hole, tier, stack: wheels.filter((p) => p.hole === hole).length > 1 };
     const near = this.holeNear(x, y, TOUCH);
     const top = near === null ? null : this.top(near);
-    if (top !== null) return wheel(near!, top);
+    const [chain] = chainsOf(game.placed) as [Chain?];
+    const run = chain ? this.fromRuns(chain, x, y) : Infinity;
+    // a chain over a wheel is what is seen there, unless the finger is nearer the wheel's middle
+    if (top !== null && !(chain && chain.tier > top && run < RUN && run < this.fromHole(near!, x, y)))
+      return wheel(near!, top);
 
     // or else the topmost disc under the finger, each read at the height it stands at; two on a tier never overlap
-    for (const tier of [1, 0] as const)
-      for (const p of game.placed)
+    for (const tier of [1, 0] as const) {
+      for (const p of wheels)
         if (p.tier === tier && this.away(x, y, TIER_Z[tier], holeAt(game.level, p.hole)) <= p.size * UNIT)
           return wheel(p.hole, tier);
+      if (chain?.tier === tier && run <= RUN) return { kind: 'chain', chain };
+    }
     return null;
   }
 }

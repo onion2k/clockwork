@@ -4,7 +4,7 @@
  *   npm run bench              measure, and fail if any scenario has moved by more than the tolerance, either way
  *   npm run bench -- --update  write what it takes now as the new baseline, from two readings that agree
  *
- * Two scenarios: a frame of the last level solved and turning, which is what
+ * Two scenarios: a frame of the fullest level solved and turning, which is what
  * most frames are; and a hint asked for on a full and wrong plate, which is
  * the most work the game does at once. A game adds a scenario for each way
  * its frames get costly.
@@ -30,7 +30,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { Game } from '../src/game';
 import { Progress, memoryStore } from '../src/progress';
-import type { Tier } from '../src/train';
+import { wheelsOf, type Tier } from '../src/train';
 import { AGREE, TOLERANCE, agreed, bestRatio, did, judge, type Seen } from './benching';
 
 const BASELINE = 'scripts/bench-baseline.json';
@@ -65,19 +65,24 @@ function at(id: string): Game {
 
 const SCENARIOS: Scenario[] = [
   {
-    name: 'the last level solved and turning',
+    name: 'the fullest level solved and turning',
     // a frame costs so little that a few thousand would be timed in under a millisecond, and the figure wobble
     frames: 2_000_000,
     share: [1, 1],
     setup: () => {
-      const game = at(new Game(new Progress(memoryStore())).levels.at(-1)!.id);
+      // the first with the most in its best answer, so that a level added after it moves nothing unless it is fuller
+      const { levels, answers } = new Game(new Progress(memoryStore()));
+      const full = (id: string) => answers[id]![0].length;
+      const game = at(levels.reduce((most, l) => (full(l.id) > full(most.id) ? l : most)).id);
       for (const part of game.answers[game.level.id]?.[0] ?? []) game.place(part);
+      // sorted from any chain once, so that what is timed is the game and not the asking
+      const wheels = wheelsOf(game.placed);
       let hand = game.motion.dials[0].hand;
       return () => {
         game.step(DT);
         // what the page reads each frame
         let sum = game.motion.spring + game.motion.shake;
-        for (const { hole, tier } of game.placed) sum += game.motion.angle(hole, tier);
+        for (const { hole, tier } of wheels) sum += game.motion.angle(hole, tier);
         const now = game.motion.dials[0].hand;
         const turned = now !== hand && Number.isFinite(sum);
         hand = now;
@@ -86,11 +91,11 @@ const SCENARIOS: Scenario[] = [
     },
   },
   {
-    name: 'a hint from a full and wrong plate on the eighth',
+    name: 'a hint from a full and wrong plate on a budget',
     frames: 2000,
     share: [1, 1],
     setup: () => {
-      const game = at('two-hands');
+      const game = at('anything-goes');
       for (let hole = 1; hole < game.level.holes.length; hole++)
         for (const tier of [0, 1] as Tier[]) game.place({ hole, tier, size: 1 });
       return () => game.spent === 8 && !game.solved && game.hint() !== null;

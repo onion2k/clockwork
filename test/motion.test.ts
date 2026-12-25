@@ -1,24 +1,30 @@
 /** How far round everything is: the wheels in their teeth, the hands, and the frames that go round after them. */
 import { describe, expect, it } from 'vitest';
+import { followChain } from '../src/chain';
 import { LEVELS } from '../src/levels';
 import { Motion, SPRING_SPEED } from '../src/motion';
 import { follow, TEETH } from '../src/phase';
 import { seeded } from '../src/random';
 import { answers } from '../src/solve';
-import { fits, meshes, speeds, type Part } from '../src/train';
-import { DT, on, small } from './helpers';
+import { allWheels, fits, meshes, speeds, SPRING, wheelsOf, type Part } from '../src/train';
+import { holeAt } from '../src/view';
+import type { Level } from '../src/level';
+import { DT, chain, on, small } from './helpers';
+import { level, PLATES } from './plates';
 
 const TURN = Math.PI * 2;
 const pitch = (size: number) => TURN / (TEETH * size);
 const wrap = (a: number, period: number) => a - Math.round(a / period) * period;
-const level = (id: string) => LEVELS.find((l) => l.id === id)!;
-const SPRING = on(0, 0, 1);
+/** The levels there are, and the tests' own plates. */
+const EVERY: readonly Level[] = [...LEVELS, ...PLATES];
+/** A plate with its dials taken away, so that a wheel may go in any hole. */
+const bare = (id: string): Level => ({ ...level(id), dials: [] });
 
 /** How far out of each other's teeth, in teeth, the wheels that mesh are, turning or not: the worst pair of them. */
-function worst(motion: Motion, at: (typeof LEVELS)[number], placed: readonly Part[]): number {
+function worst(motion: Motion, at: Level, placed: readonly Part[]): number {
   // a locked ring can have no way for every pair to meet, and is jammed for that
   if (speeds(at, placed) === 'locked') return 0;
-  const wheels = [SPRING, ...placed];
+  const wheels = allWheels(at, placed);
   const angle = (p: Part) => (p.hole === 0 ? motion.spring : motion.angle(p.hole, p.tier));
   let out = 0;
   for (const a of wheels)
@@ -69,28 +75,38 @@ describe('a wheel on the plate', () => {
     expect(motion.angle(2, 0) - was).toBeCloseTo(0.45, 12);
   });
 
-  it('that is stacked on a turning axle keeps the angle it has', () => {
+  it('that is stacked on a turning axle keeps the angle it has, but for the teeth of a dial that stands', () => {
+    // the dial of this one is on the lower tier, and nothing is there for the upper wheel to meet
+    const clear = new Motion(level('your-own-way'));
+    clear.set([on(2, 0, 1)]);
+    for (let f = 0; f < 37; f++) clear.step(DT);
+    clear.set([on(2, 0, 1), on(2, 1, 1)]);
+    expect(clear.angle(2, 1)).toBeCloseTo(0, 12);
+    // here it goes in the dial's, and it is the one that gives
     const motion = new Motion(at);
     motion.set([on(2, 0, 2)]);
     for (let f = 0; f < 37; f++) motion.step(DT);
+    const stood = motion.angle(1, 1);
     motion.set([on(2, 0, 2), on(2, 1, 1)]);
-    expect(motion.angle(2, 1)).toBeCloseTo(0, 12);
+    expect(motion.angle(1, 1)).toBe(stood);
+    expect(Math.abs(motion.angle(2, 1))).toBeLessThanOrEqual(pitch(1) / 2 + 1e-9);
   });
 
   it('that nothing turns stands where it is', () => {
     const motion = new Motion(at);
-    motion.set([on(1, 1, 3)]);
+    motion.set([on(3, 0, 1)]);
     for (let f = 0; f < 60; f++) motion.step(DT);
+    expect(motion.angle(3, 0)).toBe(0);
+    // nor does the dial's own, that has been there from the start
     expect(motion.angle(1, 1)).toBe(0);
   });
 
   it('that nothing turns is still put into the teeth of the one beside it, which does not move', () => {
     const motion = new Motion(at);
-    const pair = [on(1, 1, 3), on(2, 1, 1)];
-    motion.set(pair.slice(0, 1));
-    motion.set(pair);
+    // the one beside it is the dial's
+    motion.set([on(2, 1, 1)]);
     expect(motion.angle(1, 1)).toBe(0);
-    expect(worst(motion, at, pair)).toBeLessThan(0.01);
+    expect(worst(motion, at, [on(2, 1, 1)])).toBeLessThan(0.01);
   });
 
   it('that locks the train goes into the teeth it reaches first, and moves nothing', () => {
@@ -114,18 +130,18 @@ describe('a wheel on the plate', () => {
 
   it('lifted out of the middle leaves what it drove standing where it stopped', () => {
     const motion = new Motion(at);
-    const all = [on(2, 0, 2), on(2, 1, 1), on(1, 1, 3)];
-    motion.set(all);
+    motion.set([on(2, 0, 2), on(2, 1, 1)]);
     for (let f = 0; f < 100; f++) motion.step(DT);
     const stopped = motion.angle(1, 1);
-    motion.set([all[0], all[2]]);
+    expect(Math.abs(stopped)).toBeGreaterThan(0.1);
+    motion.set([on(2, 0, 2)]);
     for (let f = 0; f < 100; f++) motion.step(DT);
     expect(motion.angle(1, 1)).toBeCloseTo(stopped, 9);
   });
 
   it('put into a running train jumps no more than half a tooth, and those in it not at all', () => {
-    for (const [i, l] of LEVELS.entries())
-      for (const answer of answers(l, 4).slice(0, 3))
+    for (const [i, l] of EVERY.entries())
+      for (const answer of answers(l, 4).slice(0, 3).map(wheelsOf))
         for (let seed = 1; seed <= 6; seed++) {
           const random = seeded(seed * 100 + i);
           const order = [...answer].sort(() => random() - 0.5);
@@ -134,10 +150,12 @@ describe('a wheel on the plate', () => {
           for (const part of order) {
             for (let f = Math.floor(random() * 80); f > 0; f--) motion.step(DT);
             const turning = speeds(l, placed);
-            const before = placed.map((p) => motion.angle(p.hole, p.tier));
+            // the dials' own wheels as much as those put on
+            const there = [...l.dials, ...placed];
+            const before = there.map((p) => motion.angle(p.hole, p.tier));
             placed.push(part);
             motion.set(placed);
-            placed.slice(0, -1).forEach((p, k) => {
+            there.forEach((p, k) => {
               if (turning !== 'locked' && turning[p.hole])
                 expect(motion.angle(p.hole, p.tier), `${l.id} ${k} did not move`).toBeCloseTo(before[k], 9);
               else
@@ -153,7 +171,7 @@ describe('a wheel on the plate', () => {
   });
 
   it('that closes a ring through two stacks has the stacked one give, by no more than half a tooth', () => {
-    const l = level('your-own-way');
+    const l = bare('your-own-way');
     // the spring turns the lower of hole 2, which the upper wheels carry round to the lower of hole 1
     const before = [on(2, 0, 1), on(2, 1, 1), on(3, 1, 1), on(1, 1, 3), on(1, 0, 3)];
     const motion = new Motion(l);
@@ -177,7 +195,7 @@ describe('a wheel on the plate', () => {
 
   it('keeps every pair in its teeth, however the plate is put together and taken apart', () => {
     const random = seeded(9);
-    for (const l of LEVELS) {
+    for (const l of EVERY) {
       const motion = new Motion(l);
       let placed: Part[] = [];
       for (let op = 0; op < 3000; op++) {
@@ -199,10 +217,50 @@ describe('a wheel on the plate', () => {
     }
   });
 
+  it('that closes a ring of three, none of them turning, has the three meet, by a quarter of a tooth or less', () => {
+    // a 1, a 2 and a 3 about a 3-4-5, each in both of the others' teeth, and none of them reached by the spring
+    const l = bare('twice-the-speed');
+    const ring = [on(1, 1, 2), on(2, 1, 1), on(5, 1, 3)];
+    for (const [i, j, k] of [
+      [0, 1, 2],
+      [0, 2, 1],
+      [1, 0, 2],
+      [1, 2, 0],
+      [2, 0, 1],
+      [2, 1, 0],
+    ]) {
+      // prettier-ignore
+      const motion = new Motion(l);
+      const two = [ring[i], ring[j]];
+      motion.set(two);
+      const was = two.map((p) => motion.angle(p.hole, p.tier));
+      motion.set([...two, ring[k]]);
+      expect(worst(motion, l, ring), `${i}${j}${k}`).toBeLessThan(0.001);
+      two.forEach((p, n) => {
+        const moved = Math.abs(motion.angle(p.hole, p.tier) - was[n]) / pitch(p.size);
+        expect(moved, `${i}${j}${k}`).toBeLessThanOrEqual(0.25 + 1e-9);
+      });
+      // and once they meet, nothing put on elsewhere moves them
+      const stand = ring.map((p) => motion.angle(p.hole, p.tier));
+      motion.set([...two, ring[k], on(3, 0, 1)]);
+      ring.forEach((p, n) => expect(motion.angle(p.hole, p.tier)).toBeCloseTo(stand[n], 9));
+    }
+  });
+
+  it('that closes a ring of three has what hangs on the ring meet as well', () => {
+    // the spring out of the way, a 1, a 2 and a 3 about a 3-4-5, and on the 2 a 1 with another 1 on that
+    const l = { ...bare('twice-the-speed'), holes: [[20, 20], [0, 0], [3, 0], [0, 4], [3, -3], [3, -5]] as const }; // prettier-ignore
+    const hung = [on(1, 0, 1), on(2, 0, 2), on(4, 0, 1), on(5, 0, 1)];
+    const motion = new Motion(l);
+    motion.set(hung);
+    motion.set([...hung, on(3, 0, 3)]);
+    expect(worst(motion, l, [...hung, on(3, 0, 3)])).toBeLessThan(0.001);
+  });
+
   it('still lines up with every other after an hour', () => {
     const l = level('nothing-obvious');
     const motion = new Motion(l);
-    const placed = [...answers(l)[0]];
+    const placed = wheelsOf(answers(l)[0]);
     motion.set(placed);
     for (let f = 0; f < 60 * 3600; f++) motion.step(DT);
     expect(worst(motion, l, placed)).toBeLessThan(0.001);
@@ -210,15 +268,15 @@ describe('a wheel on the plate', () => {
 });
 
 describe('a wheel that goes and comes back', () => {
-  const at = level('four-holes');
-  const all = [on(2, 0, 2), on(2, 1, 1), on(1, 1, 3)];
-  /** The dial's wheel, turned and then left standing at an angle of its own. */
+  const at = level('your-own-way');
+  const all = [on(2, 0, 1), on(2, 1, 1), on(3, 1, 1)];
+  /** The last wheel, turned and then left standing at an angle of its own. */
   const stood = () => {
     const motion = new Motion(at);
     motion.set(all);
     for (let f = 0; f < 100; f++) motion.step(DT);
     motion.set([all[2]]);
-    expect(Math.abs(motion.angle(1, 1))).toBeGreaterThan(0.1);
+    expect(Math.abs(motion.angle(3, 1))).toBeGreaterThan(0.1);
     return motion;
   };
 
@@ -226,13 +284,13 @@ describe('a wheel that goes and comes back', () => {
     const motion = stood();
     motion.set([]);
     motion.set([all[2]]);
-    expect(motion.angle(1, 1)).toBe(0);
+    expect(motion.angle(3, 1)).toBe(0);
   });
 
   it('as does one of another size put in its place', () => {
     const motion = stood();
-    motion.set([on(1, 1, 2)]);
-    expect(motion.angle(1, 1)).toBe(0);
+    motion.set([on(3, 1, 2)]);
+    expect(motion.angle(3, 1)).toBe(0);
   });
 });
 
@@ -255,7 +313,7 @@ describe('a dial', () => {
 
   it('has a hand that never jumps when the plate changes', () => {
     const motion = new Motion(level('two-hands'));
-    const answer = answers(level('two-hands'))[0];
+    const answer = wheelsOf(answers(level('two-hands'))[0]);
     const random = seeded(3);
     let placed: Part[] = [];
     for (let op = 0; op < 60; op++) {
@@ -271,18 +329,18 @@ describe('a dial', () => {
     const motion = new Motion(at);
     motion.set([on(1, 0, 1)]);
     for (let f = 0; f < 60; f++) motion.step(DT);
-    expect(motion.dials[0].hand).toBeCloseTo(0.9, 12);
+    expect(motion.dials[0].hand).toBeCloseTo(-0.9, 12);
   });
 
   it('has a frame that goes round at the wanted speed from wherever it is, locked or not', () => {
     const motion = new Motion(small(-2, 1));
     for (let f = 0; f < 60; f++) motion.step(DT);
-    expect(motion.dials[0].frame).toBeCloseTo(1.8, 12);
+    expect(motion.dials[0].frame).toBeCloseTo(-1.8, 12);
     const l = level('locked');
     const stuck = new Motion(l);
     stuck.set([on(2, 0, 2), on(1, 0, 3)]);
     for (let f = 0; f < 60; f++) stuck.step(DT);
-    expect(stuck.dials[0].frame).toBeCloseTo(-0.3, 12);
+    expect(stuck.dials[0].frame).toBeCloseTo(0.9, 12);
   });
 
   it('has a frame that lies on the hand within a second of the reading coming right, and stays', () => {
@@ -301,17 +359,17 @@ describe('a dial', () => {
   });
 
   it('turns its hand at a fraction of the spring, and reads fractions against fractions', () => {
-    const far = new Motion(level('first-turn'));
-    far.set([on(1, 0, 2)]);
+    const far = new Motion(level('four-holes'));
+    far.set([on(2, 0, 2), on(2, 1, 1)]);
     for (let f = 0; f < 60; f++) far.step(DT);
-    expect(far.dials[0].hand).toBeCloseTo(0.45, 12);
+    expect(far.dials[0].hand).toBeCloseTo(-0.15, 12);
     expect(far.reading(0)).toBe('right');
   });
 
   it('reads slow where the fraction wanted is the greater', () => {
-    const l = { ...level('first-turn'), dials: [{ hole: 1, want: { n: -3, d: 4 } }] };
-    const motion = new Motion(l);
-    motion.set([on(1, 0, 2)]);
+    const l = level('four-holes');
+    const motion = new Motion({ ...l, dials: [{ ...l.dials[0], want: { n: 1, d: 5 } }] });
+    motion.set([on(2, 0, 2), on(2, 1, 1)]);
     expect(motion.reading(0)).toBe('slow');
   });
 
@@ -331,7 +389,7 @@ describe('a dial', () => {
     const motion = new Motion(small(-2, 1));
     motion.set([on(1, 0, 1)]);
     for (let f = 0; f < 60; f++) motion.step(DT);
-    expect(motion.dials[0].frame - motion.dials[0].hand).toBeCloseTo(0.9, 9);
+    expect(motion.dials[0].frame - motion.dials[0].hand).toBeCloseTo(-0.9, 9);
   });
 
   it('is eased round the shorter way', () => {
@@ -341,7 +399,7 @@ describe('a dial', () => {
     const gap = wrap(motion.dials[0].hand - motion.dials[0].frame, TURN);
     const was = motion.dials[0].frame;
     motion.step(DT);
-    expect(Math.sign(motion.dials[0].frame - was - 0.9 * DT)).toBe(Math.sign(gap));
+    expect(Math.sign(motion.dials[0].frame - was + 0.9 * DT)).toBe(Math.sign(gap));
   });
 
   it('with reduced motion is put on the hand at once', () => {
@@ -427,5 +485,63 @@ describe('a locked train', () => {
       calm.step(DT);
       expect(calm.shake).toBe(0);
     }
+  });
+});
+
+describe('two wheels on a chain', () => {
+  const at = level('upstairs');
+  const wheels = [on(1, 1, 2), on(3, 0, 2), on(3, 1, 1)];
+  const link = chain(1, 3, 1);
+  /** How far out of the chain the wheel at its far end is, in teeth. */
+  const out = (motion: Motion) => {
+    const to = followChain(holeAt(at, 1), 2, motion.angle(1, 1), holeAt(at, 3), 1);
+    return Math.abs(wrap(to - motion.angle(3, 1), pitch(1))) / pitch(1);
+  };
+
+  it('turn the same way, by their sizes', () => {
+    const motion = new Motion(at);
+    motion.set([...wheels, link]);
+    const was = [motion.angle(3, 1), motion.angle(1, 1), motion.dials[0].hand];
+    for (let f = 0; f < 60; f++) motion.step(DT);
+    // the spring turns the 2 back at half its speed, and with it the 1 above, which turns the dial's 2 at half that
+    expect(motion.angle(3, 1) - was[0]).toBeCloseTo(0.45, 12);
+    expect(motion.angle(1, 1) - was[1]).toBeCloseTo(0.225, 12);
+    expect(motion.dials[0].hand - was[2]).toBeCloseTo(0.225, 12);
+    expect(motion.reading(0)).toBe('right');
+  });
+
+  it('have their teeth in it from the moment it goes on, and after an hour, neither jumping more than half a tooth', () => {
+    for (const before of [0, 7, 31, 100]) {
+      const motion = new Motion(at);
+      motion.set(wheels);
+      for (let f = 0; f < before; f++) motion.step(DT);
+      const was = [motion.angle(3, 1), motion.angle(1, 1)];
+      motion.set([...wheels, link]);
+      expect(motion.angle(3, 1), 'the one that was turning').toBe(was[0]);
+      expect(Math.abs(motion.angle(1, 1) - was[1])).toBeLessThanOrEqual(pitch(2) / 2 + 1e-9);
+      expect(out(motion)).toBeLessThan(1e-6);
+      for (let f = 0; f < 216_000; f++) motion.step(DT);
+      expect(out(motion)).toBeLessThan(1e-6);
+    }
+  });
+
+  it('have their teeth in it when nothing turns them, and stand', () => {
+    const motion = new Motion(at);
+    motion.set([wheels[0], wheels[2], link]);
+    expect(out(motion)).toBeLessThan(1e-6);
+    const was = motion.angle(1, 1);
+    for (let f = 0; f < 60; f++) motion.step(DT);
+    expect(motion.angle(1, 1)).toBe(was);
+  });
+
+  it('leave the far one standing where it stopped when the chain comes off', () => {
+    const motion = new Motion(at);
+    motion.set([...wheels, link]);
+    for (let f = 0; f < 45; f++) motion.step(DT);
+    const was = motion.angle(1, 1);
+    motion.set(wheels);
+    for (let f = 0; f < 45; f++) motion.step(DT);
+    expect(motion.angle(1, 1)).toBe(was);
+    expect(motion.reading(0)).toBe('still');
   });
 });

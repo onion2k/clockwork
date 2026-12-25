@@ -2,27 +2,37 @@
 
 A puzzle game about gear trains, for phones first and desktops too. A spring
 turns at a steady rate, and somewhere on the plate is a dial that has to
-turn at a rate of its own, one way or the other. You fit wheels into the
-holes between them until it does.
+turn at a rate of its own, one way or the other. Each has a wheel of its own
+that stays where it is, and you fit wheels into the holes between them until
+the dial turns as it should.
 
 A wheel's size is both how far it reaches and how it changes the speed, so
 the wheel that gives the right speed is often not the one that fits. Two
 wheels on one axle turn together, on two tiers, and that is where most of
-the answers are.
+the answers are. Later on there is a chain, which joins two wheels however far
+apart and turns them the same way, where teeth can only reach the next wheel
+and turn it the other way.
 
-There are ten levels, all open from the start. Play them at
+There are twenty-four levels, all open from the start. Play them at
 https://onion2k.github.io/clockwork/, on a phone or a desktop with WebGPU, or
 with `npm run dev`:
 
 - **Put a wheel on:** drag it from the tray to a hole, or tap its size and then
-  a hole. Dragging a wheel back to the tray takes it off. A tap on a wheel
-  moves it to the other tier, and holding a stack lifts the upper wheel to show
-  what is under it.
+  a hole. It goes to the tier where it meets the most wheels; while it is over a
+  hole those are lit, and the line says whether it goes on top or underneath.
+  Dragging a wheel off the plate takes it off. A tap on a wheel moves it to the
+  other tier, and holding a stack lifts the upper wheel to show what is under
+  it.
+- **Put a chain on:** drag it from the tray to between two wheels, or tap it and
+  then between them, or on one and then the other. It shows which two it would
+  go round. Drag it off by either run, and tap a run to move it to the other
+  tier. It comes off with a wheel it is on.
 - **Above the plate:** the list of levels, the level's number and name, and a
-  hint, which shows one wheel to put on or take off.
+  hint, which shows one thing to put on or take off.
 - **Under it:** a line that says what is wrong with each dial, that the train
-  is locked, why a wheel would not go on, or that it is solved; _Next_ once it
-  is; undo, and clear the plate.
+  is locked, which tier a wheel goes to and that a tap would move it, why a
+  thing would not go on, or that it is solved; _Next_ once it is; undo, and
+  clear the plate.
 - **In the list:** a gold mark for a level solved, a ruby for one solved with
   fewer wheels than its par, and the sound, on or off.
 - **Keys:** Ctrl or Cmd and Z undoes, `h` asks for a hint, `m` mutes, Escape
@@ -34,9 +44,11 @@ played, to a file in `sessions/`: what the pointer did, and what the game made
 of it. It is for finding out why something felt wrong, and stays on the machine
 it is played on.
 
-The plan is in `plans/clockwork.md`: its parts are ticked as they land.
+The plans are `plans/clockwork.md`, for the game, `plans/chains.md`, for the
+chain, and `plans/dials.md`, for the wheel each dial has and the levels as they
+are now: their parts are ticked as they land.
 `plans/look/` is the approved look, as a page that was rendered, and
-`plans/rough/` the solver the ten levels were first checked with. Both are
+`plans/rough/` the solvers and the search the levels were found with. Both are
 kept to be read, and neither is built or linted.
 
 Started from
@@ -93,11 +105,13 @@ gates hold, and the edge cases a new thing has to meet. `.claude/settings.json` 
 ## Layout
 
     src/game.ts        the game without the picture
-    src/train.ts       the rules of a train of wheels
-    src/level.ts       what a level is; levels.ts has the ten
+    src/train.ts       the rules of a train of wheels and chains
+    src/level.ts       what a level is; levels.ts has them all
     src/solve.ts       every answer to a level, written to answers.json
     src/hint.ts        the way from any plate to an answer
     src/motion.ts      how far round everything is
+    src/arrival.ts     when the light of a solved train is on each wheel and dial
+    src/chain.ts       how a chain lies round two wheels, and where each link is
     src/drag.ts        the hands: what a finger or a mouse does
     src/main.ts        the wiring: pointers, presses, keys, the picture each frame, the sound
     src/picture.ts     the plate as it is drawn (cogs, finishes, lighting, view, tray)

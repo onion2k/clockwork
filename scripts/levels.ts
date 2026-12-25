@@ -11,27 +11,40 @@ import type { Level, Size } from '../src/level';
 import { linesUp } from '../src/phase';
 import { seeded, type Random } from '../src/random';
 import { answers } from '../src/solve';
-import { fits, solved, type Part, type Tier } from '../src/train';
+import {
+  chainsOf,
+  fits,
+  isChain,
+  solved,
+  speeds,
+  stands,
+  wheelsOf,
+  type Chain,
+  type Part,
+  type Piece,
+  type Refusal,
+  type Tier,
+} from '../src/train';
 
 /** `src/answers.json`: every answer to every level, by its id. */
-export type Answers = Record<string, Part[][]>;
+export type Answers = Record<string, Piece[][]>;
 /** `scripts/levels-baseline.json`: the share of random tries that solve each level. */
 export type Randoms = Record<string, number>;
 
 export interface Figures {
-  answers: Part[][];
+  answers: Piece[][];
   random: number;
 }
 
-/** What says whether a part goes on: the rules', and a test's own where it wants a plate the room would not hold. */
-export type Fits = typeof fits;
+/** What says whether a wheel goes on: the rules', and a test's own where it wants a plate the room would not hold. */
+export type Fits = (level: Level, placed: readonly Part[], part: Part) => Refusal | null;
 
 /** How many times a level is tried at random: enough for the figure to mean something to a tenth of a percent or so. */
 export const TRIES = 6000;
 
 const SIZES: Size[] = [1, 2, 3, 4];
 
-/** Whether the tray holds all of these at once. */
+/** Whether the tray holds all of these wheels at once. */
 function held({ tray }: Level, parts: readonly Part[]): boolean {
   if (tray.kind === 'budget') return parts.length <= tray.cap;
   return SIZES.every((s) => parts.filter((p) => p.size === s).length <= tray.sizes.filter((t) => t === s).length);
@@ -46,27 +59,44 @@ function everyPart(level: Level, tiers: readonly Tier[] = [0, 1], goes: Fits = f
   );
 }
 
+/** Every chain there could be: either tier, between any two holes. Which of them will go on is for the rules. */
+function everyChain(level: Level): Chain[] {
+  return ([0, 1] as Tier[]).flatMap((tier) =>
+    level.holes.flatMap((_, from) => level.holes.map((_, to) => ({ tier, from, to })).slice(from + 1)),
+  );
+}
+
 /**
  * How often someone who places parts blindly solves a level: any part from
  * what is left in the tray, anywhere it fits, until the level is solved or
- * nothing more will go on. A budget stops at its cap.
+ * nothing more will go on. A budget stops at its cap. A chain is one of the
+ * parts whenever there are two wheels it fits, which the level's own may be.
  */
 export function luck(level: Level, tries = TRIES, random: Random = seeded(1)): number {
   const all = everyPart(level);
-  // whether two parts can be on together does not depend on anything else, so it is asked once for each pair
+  const chains = everyChain(level);
+  // whether two wheels can be on together does not depend on anything else, so it is asked once for each pair
   const goes = new Map(all.map((a) => [a, new Set(all.filter((b) => !fits(level, [a], b)))]));
   let hits = 0;
   for (let i = 0; i < tries; i++) {
-    const placed: Part[] = [];
+    const placed: Piece[] = [];
     let can = all;
-    while (can.length) {
-      const part = can[Math.floor(random() * can.length)];
-      placed.push(part);
+    let links = level.chains ? chains.filter((c) => !fits(level, [], c)) : [];
+    // wheels and then chains, so that a level with no chain draws the same numbers as before there were any
+    while (can.length + links.length) {
+      const at = Math.floor(random() * (can.length + links.length));
+      const piece = at < can.length ? can[at] : links[at - can.length];
+      placed.push(piece);
       if (solved(level, placed)) {
         hits++;
         break;
       }
-      can = can.filter((p) => goes.get(part)!.has(p) && held(level, [...placed, p]));
+      const wheels = wheelsOf(placed);
+      // a chain on has its say about every wheel still to come, once: nothing put on later changes what it says
+      can = isChain(piece)
+        ? can.filter((p) => !fits(level, placed, p))
+        : can.filter((p) => goes.get(piece)!.has(p) && held(level, [...wheels, p]));
+      links = chainsOf(placed).length < level.chains ? chains.filter((c) => !fits(level, placed, c)) : [];
     }
   }
   return hits / tries;
@@ -103,8 +133,13 @@ export function work(level: Level): Figures {
   return { answers: answers(level), random: luck(level) };
 }
 
-const named = (level: Level, { hole, tier, size }: Part) =>
-  `a ${size} at ${level.holes[hole].join(',')} ${tier ? 'upper' : 'lower'}`;
+export function named(level: Level, piece: Piece): string {
+  const at = (hole: number) => level.holes[hole].join(',');
+  const what = isChain(piece)
+    ? `a chain from ${at(piece.from)} to ${at(piece.to)}`
+    : `a ${piece.size} at ${at(piece.hole)}`;
+  return `${what} ${piece.tier ? 'upper' : 'lower'}`;
+}
 
 /** What is wrong with the levels themselves, whatever was written down before: none of these may be written over. */
 export function faults(levels: readonly Level[], figures: readonly Figures[], goes: Fits = fits): string[] {
@@ -112,11 +147,22 @@ export function faults(levels: readonly Level[], figures: readonly Figures[], go
     const out: string[] = [];
     const fail = (why: string) => out.push(`${level.id}: ${why}`);
     if (levels.findIndex((l) => l.id === level.id) !== i) fail('two levels share this id');
-    // the answers come fewest parts first
-    const best = figures[i].answers.at(0)?.length;
+    // the answers come fewest wheels first, and par and the cap are of wheels
+    const first = figures[i].answers.at(0);
+    const best = first && wheelsOf(first).length;
     if (best === undefined) fail('no answer');
     else if (level.tray.kind === 'budget' && level.tray.par < best + 1)
       fail(`par ${level.tray.par} is not at least one over the best, ${best}`);
+    const own = stands(level);
+    if (own) fail(`a dial's wheel cannot stand where it is: ${own}`);
+    // the spring's own hole is always turning
+    const bare = speeds(level, []);
+    if (bare === 'locked' || bare.some((speed, hole) => speed && hole)) fail('a dial turns with nothing put on');
+    const takes = new Set(everyPart(level, [0, 1], goes).map((p) => p.hole));
+    level.holes.forEach((_, hole) => {
+      if (hole && !takes.has(hole) && !level.dials.some((d) => d.hole === hole))
+        fail(`nothing the tray has can ever go at ${level.holes[hole].join(',')}`);
+    });
     const loop = loopAgainst(level, goes);
     if (loop) fail(`the teeth cannot line up with ${loop.map((p) => named(level, p)).join(', ')}`);
     return out;
@@ -136,9 +182,10 @@ export function changes(
   const out = levels.flatMap(({ id }, i) => {
     const lines: string[] = [];
     const now = figures[i];
-    const before = was[id] as Part[][] | undefined;
-    // compared part by part, so that how the file is laid out, or the order of a part's fields, is no change
-    const text = (set: Part[][]) => JSON.stringify(set.map((a) => a.map((p) => [p.hole, p.tier, p.size])));
+    const before = was[id] as Piece[][] | undefined;
+    // compared piece by piece, so that how the file is laid out, or the order of a piece's fields, is no change
+    const figured = (p: Piece) => (isChain(p) ? ['chain', p.tier, p.from, p.to] : [p.hole, p.tier, p.size]);
+    const text = (set: Piece[][]) => JSON.stringify(set.map((a) => a.map(figured)));
     if (!before || text(before) !== text(now.answers)) {
       const same = before?.length === now.answers.length ? ', and not the same ones' : '';
       lines.push(`${id}: answers ${before?.length ?? 'none'} -> ${now.answers.length}${same}`);

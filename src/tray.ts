@@ -4,7 +4,8 @@
  * the finger is read by it, so the two cannot disagree.
  *
  * In a tray of parts, the cups under a wheel are the wheels of that size, a
- * stud in each one that is still there. In a budget any wheel may be taken
+ * stud in each one that is still there, and the chain lies past the biggest
+ * with a cup of its own. In a budget any wheel may be taken
  * any number of times, and one row of cups is the most that may be spent: a
  * stud goes in for each wheel on the plate, and a bar stands across the row
  * at par.
@@ -23,48 +24,63 @@ export interface Cell {
 export interface Cup {
   readonly x: number;
   readonly y: number;
-  /** The size it counts, or null where it counts any. */
-  readonly size: Size | null;
+  /** What it counts: a size, the chain, or any wheel where it is null. */
+  readonly size: Size | 'chain' | null;
 }
 
 export interface TrayPlan {
   readonly cells: readonly Cell[];
+  /** Where the chain lies, on a level that has one, and how much smaller than it is it is drawn there. */
+  readonly chain: { readonly x: number; readonly y: number; readonly scale: number } | null;
+  /** How wide each cell is, the chain's among them. */
+  readonly cellW: number;
   readonly cups: readonly Cup[];
   /** Where the bar at par stands; null in a tray of parts. */
   readonly par: { readonly x: number; readonly y: number } | null;
 }
 
-/** Room for four wheels side by side, which is every size there is. */
-export const CELL_W = 21,
-  WHEEL_Y = TRAY.y + 4,
+/** Room for four wheels side by side, which is every size there is; a chain as well has them stand closer. */
+const CELL_W = 21,
+  CELLS_W = 4 * CELL_W;
+export const WHEEL_Y = TRAY.y + 4,
   CUP_Y = TRAY.y - 11.6;
 
 export function planTray(level: Level): TrayPlan {
   const { tray } = level;
   const sizes: Size[] = tray.kind === 'budget' ? [1, 2, 3, 4] : [...new Set(tray.sizes)].sort((a, b) => a - b);
+  const things = sizes.length + level.chains,
+    cellW = Math.min(CELL_W, CELLS_W / things);
+  const at = (i: number) => TRAY.x + (i - (things - 1) / 2) * cellW;
   const cells = sizes.map((size, i): Cell => ({
     size,
-    x: TRAY.x + (i - (sizes.length - 1) / 2) * CELL_W,
+    x: at(i),
     y: WHEEL_Y,
-    r: 3.5 + 1.5 * size,
+    r: ((3.5 + 1.5 * size) * cellW) / CELL_W,
   }));
+  const chain = level.chains ? { x: at(sizes.length), y: WHEEL_Y, scale: (0.74 * cellW) / CELL_W } : null;
   if (tray.kind === 'budget') {
     // the cups before par stand a little apart from those past it, with the bar between
     const step = Math.min(8.6, 74 / tray.cap),
       across = (tray.cap - 1) * step;
-    const at = (i: number) => TRAY.x - across / 2 + i * step + (i < tray.par ? -1.2 : 1.2);
+    const cup = (i: number) => TRAY.x - across / 2 + i * step + (i < tray.par ? -1.2 : 1.2);
     return {
       cells,
-      cups: Array.from({ length: tray.cap }, (_, i) => ({ x: at(i), y: CUP_Y, size: null })),
-      par: { x: (at(tray.par - 1) + at(tray.par)) / 2, y: CUP_Y },
+      chain,
+      cellW,
+      cups: Array.from({ length: tray.cap }, (_, i) => ({ x: cup(i), y: CUP_Y, size: null })),
+      par: { x: (cup(tray.par - 1) + cup(tray.par)) / 2, y: CUP_Y },
     };
   }
+  const cups: Cup[] = cells.flatMap(({ size, x }) => {
+    const n = tray.sizes.filter((s) => s === size).length;
+    return Array.from({ length: n }, (_, i) => ({ x: x + (i - (n - 1) / 2) * 4.4, y: CUP_Y, size }));
+  });
+  if (chain) cups.push({ x: chain.x, y: CUP_Y, size: 'chain' });
   return {
     cells,
-    cups: cells.flatMap(({ size, x }) => {
-      const n = tray.sizes.filter((s) => s === size).length;
-      return Array.from({ length: n }, (_, i) => ({ x: x + (i - (n - 1) / 2) * 4.4, y: CUP_Y, size }));
-    }),
+    chain,
+    cellW,
+    cups,
     par: null,
   };
 }

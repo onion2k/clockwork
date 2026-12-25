@@ -9,8 +9,21 @@
  * this way they cannot.
  */
 import type { Level } from './level';
+import { followChain } from './chain';
 import { follow, TEETH } from './phase';
-import { meshes, speeds, type Part, type Tier } from './train';
+import {
+  chained,
+  chainsOf,
+  meshes,
+  speeds,
+  SPRING,
+  wheelsOf,
+  type Chain,
+  type Part,
+  type Piece,
+  type Tier,
+} from './train';
+import { holeAt } from './view';
 
 /** How fast the spring turns, in radians a second: clockwise, which is down, angles being counter-clockwise. */
 export const SPRING_SPEED = -0.9;
@@ -37,8 +50,6 @@ const SHAKE = TURN / TEETH / 3,
   TWITCH_EVERY = 1.2,
   TWITCH = 0.12;
 
-const SPRING: Part = { hole: 0, tier: 0, size: 1 };
-
 /** A difference brought within half a period either way. */
 const wrap = (value: number, period: number) => value - Math.round(value / period) * period;
 
@@ -62,10 +73,11 @@ export class Motion {
   locked = false;
   readonly dials: DialMotion[];
   private lockedFor = 0;
-  private readings: Reading[];
-  private handSpeed: number[];
-  private handBase: number[];
-  private handSince: number[];
+  // to each dial, and written with the first plate
+  private readonly readings: Reading[] = [];
+  private readonly handSpeed: number[] = [];
+  private readonly handBase: number[] = [];
+  private readonly handSince: number[] = [];
   // one place for a wheel to each hole and tier, sized once; a size of 0 is no wheel there
   private readonly size: number[];
   private readonly base: number[];
@@ -82,10 +94,8 @@ export class Motion {
     this.speed = Array<number>(places).fill(0);
     this.inTrain = Array<boolean>(places).fill(false);
     this.dials = level.dials.map(({ hole }) => ({ hole, hand: 0, frame: 0 }));
-    this.handSpeed = level.dials.map(() => 0);
-    this.handBase = level.dials.map(() => 0);
-    this.handSince = level.dials.map(() => 0);
-    this.readings = level.dials.map(() => 'still');
+    // the dials' own wheels are there before anything is put on
+    this.set([]);
   }
 
   snapshot(): Snapshot {
@@ -139,9 +149,13 @@ export class Motion {
     return at < 0 ? 0 : (SHAKE / 2) * Math.sin((at / TWITCH) * TURN);
   }
 
-  /** The plate is now `placed`: every wheel is put into the teeth of those it meshes with, and turns if they do. */
-  set(placed: readonly Part[]): void {
-    const turning = speeds(this.level, placed);
+  /**
+   * The plate is now `pieces`: every wheel is put into the teeth of those it meshes with, and of the chain it is on,
+   * and turns if they do.
+   */
+  set(pieces: readonly Piece[]): void {
+    const turning = speeds(this.level, pieces);
+    const placed = [...this.level.dials, ...wheelsOf(pieces)];
     this.locked = turning === 'locked';
     if (!this.locked) this.lockedFor = 0;
 
@@ -158,14 +172,10 @@ export class Motion {
         fresh.add(k);
       } else this.rest(k, this.angle(hole, tier));
     }
-    for (let k = 0; k < this.size.length; k++)
-      if (!here.has(k)) {
-        this.size[k] = 0;
-        this.rest(k, 0);
-        this.inTrain[k] = false;
-      }
+    // what is put here next is new, whatever its size
+    for (let k = 0; k < this.size.length; k++) if (!here.has(k)) this.size[k] = 0;
 
-    this.align(placed, fresh);
+    this.align(placed, chainsOf(pieces), fresh);
     if (turning !== 'locked')
       for (const { hole, tier } of placed) {
         const speed = turning[hole];
@@ -223,42 +233,83 @@ export class Motion {
    * anything turns it, since two that stood in each other would be seen to.
    *
    * It is a walk outward from the spring, from each wheel to the ones it
-   * meshes with, and each is turned to the tooth nearest where it stands,
-   * which for one already there is no turn at all. Where nothing more meshes
-   * the walk begins again from a wheel that keeps its angle. What was turning
-   * is always taken before what was not, and what was on the plate before
-   * what has just gone on, so that it is the newcomer that gives.
+   * meshes with or is chained to, and each is turned to the tooth nearest
+   * where it stands, which for one already there is no turn at all. Where
+   * nothing more is joined the walk begins again from a wheel that keeps its
+   * angle. What was turning is always taken before what was not, and what was
+   * on the plate before what has just gone on, so that it is the newcomer
+   * that gives.
    *
    * Two cannot be met by that. A wheel that closes a ring through two stacks
    * can mesh two wheels whose teeth it cannot both meet, and the one it
    * reaches last gives: one that was held only by its axle. And a ring that
    * locks may have no way for all its teeth to meet, and is left jammed.
+   *
+   * A ring of an odd number that nothing turns is a third thing: it meets one
+   * way and no other, so the whole group is then turned to that.
    */
-  private align(placed: readonly Part[], fresh: ReadonlySet<number>): void {
+  private align(placed: readonly Part[], chains: readonly Chain[], fresh: ReadonlySet<number>): void {
     const rank = ({ hole, tier }: Part) => {
       const k = keyOf(hole, tier);
       return this.inTrain[k] ? 0 : fresh.has(k) ? 2 : 1;
     };
     const rest = [...placed].sort((a, b) => rank(a) - rank(b));
     const settled: Part[] = [SPRING];
+    // where in the settled the group being walked begins
+    let begun = 0;
     // the settled are in the order they were reached, so the first that meshes is the one nearest the spring
-    const driverOf = (part: Part) => settled.find((d) => meshes(this.level, d, part));
+    const driverOf = (part: Part) => settled.find((d) => meshes(this.level, d, part) || chained(chains, d, part));
     while (rest.length) {
       const reached = rest.findIndex(driverOf);
       const [part] = rest.splice(Math.max(reached, 0), 1);
       const driver = driverOf(part);
       if (driver) this.base[keyOf(part.hole, part.tier)] += this.turnInto(driver, part);
+      else {
+        this.closeRing(settled.slice(begun));
+        begun = settled.length;
+      }
       settled.push(part);
     }
+    this.closeRing(settled.slice(begun));
+  }
+
+  /**
+   * A group, in the order it was reached, with two in it that mesh and go the same way round is a ring of an odd
+   * number, which stands still, or is locked. Turning its first on by so many teeth takes one of the two on by as
+   * many and the other's gaps back by them, so half of what they are out by is what closes it, and any other such
+   * ring in the group with it.
+   */
+  private closeRing(group: readonly Part[]): void {
+    // the spring's group is not to be moved: a ring of an odd number in it is locked
+    if (group[0] === SPRING) return;
+    const ahead = new Set<Part>(),
+      seen: Part[] = [];
+    for (const p of group) {
+      const driver = seen.find((d) => meshes(this.level, d, p));
+      if (!driver || !ahead.has(driver)) ahead.add(p);
+      seen.push(p);
+    }
+    for (const a of group)
+      for (const b of group) {
+        if (ahead.has(a) !== ahead.has(b) || !meshes(this.level, a, b)) continue;
+        const teeth = (this.turnInto(a, b) * b.size) / 2;
+        for (const p of group)
+          this.base[keyOf(p.hole, p.tier)] += (ahead.has(p) === ahead.has(a) ? teeth : -teeth) / p.size;
+        return;
+      }
   }
 
   private angleOf(part: Part): number {
     return part.hole === SPRING.hole ? this.spring : this.angle(part.hole, part.tier);
   }
 
-  /** The least turn that puts `driven`'s teeth in `driver`'s gaps: never more than half a tooth. */
+  /** The least turn that puts `driven`'s teeth in `driver`'s gaps, or on its chain: never more than half a tooth. */
   private turnInto(driver: Part, driven: Part): number {
-    const to = follow(this.level, driver, this.angleOf(driver), driven);
+    const { level } = this;
+    const at = this.angleOf(driver);
+    const to = meshes(level, driver, driven)
+      ? follow(level, driver, at, driven)
+      : followChain(holeAt(level, driver.hole), driver.size, at, holeAt(level, driven.hole), driven.size);
     return wrap(to - this.angleOf(driven), TURN / (TEETH * driven.size));
   }
 }

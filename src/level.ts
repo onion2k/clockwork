@@ -6,6 +6,7 @@
 
 /** The size of a wheel, which is its radius; a wheel of size n has 16n teeth. */
 export type Size = 1 | 2 | 3 | 4;
+export const SIZES: readonly Size[] = [1, 2, 3, 4];
 export type Point = readonly [x: number, y: number];
 
 /** Always in lowest terms, d > 0. */
@@ -28,9 +29,15 @@ export function sameFraction(a: Fraction, b: Fraction): boolean {
   return a.n === b.n && a.d === b.d;
 }
 
+/** 0 is the lower. */
+export type Tier = 0 | 1;
+
+/** A dial, and the wheel that is under it from the start, which is the level's and not the player's. */
 export interface Dial {
   readonly hole: number;
   readonly want: Fraction;
+  readonly tier: Tier;
+  readonly size: Size;
 }
 
 export type Tray =
@@ -47,6 +54,10 @@ export interface Level {
   /** Where the plate's room is centred. */
   readonly middle: Point;
   readonly tray: Tray;
+  /** How many chains the tray has, beside its wheels. */
+  readonly chains: 0 | 1;
+  /** What a new player needs told of it, said while its plate is bare; empty on most. */
+  readonly tells: string;
 }
 
 // The room is here rather than with the other rules in train.ts, which hands it on, because the reader needs it and
@@ -97,7 +108,7 @@ function readDials(raw: unknown, holes: number, refuse: Refuse): Dial[] {
   if (list(raw).length === 0) refuse('it has no dials');
   const taken = new Set<number>();
   return list(raw).map((dial): Dial => {
-    const { hole, want } = fields(dial);
+    const { hole, want, tier, size } = fields(dial);
     if (hole === 0) refuse('a dial is on the spring');
     if (!whole(hole) || hole < 0 || hole >= holes) refuse('a dial is on a hole that is not there');
     if (taken.has(hole)) refuse(`two dials are on hole ${hole}`);
@@ -105,14 +116,17 @@ function readDials(raw: unknown, holes: number, refuse: Refuse): Dial[] {
     const { n, d } = fields(want);
     if (!whole(n) || !whole(d) || n === 0 || d === 0)
       refuse(`the wanted speed on hole ${hole} is not a fraction of whole numbers other than 0`);
-    return { hole, want: fraction(n, d) };
+    if (tier !== 0 && tier !== 1) refuse(`the dial on hole ${hole} has a wheel on no tier`);
+    if (!isSize(size)) refuse(`the dial on hole ${hole} has a wheel that is not 1 to 4`);
+    return { hole, want: fraction(n, d), tier, size };
   });
 }
 
-function readTray(raw: unknown, refuse: Refuse): Tray {
+/** A tray may have no wheels in it where it has a chain. */
+function readTray(raw: unknown, chains: 0 | 1, refuse: Refuse): Tray {
   const { kind, sizes, par, cap } = fields(raw);
   if (kind === 'parts') {
-    if (list(sizes).length === 0) refuse('its tray is empty');
+    if (list(sizes).length === 0 && !chains) refuse('its tray is empty');
     return {
       kind,
       sizes: list(sizes).map((size) => (isSize(size) ? size : refuse('a size in its tray is not 1 to 4'))),
@@ -125,14 +139,22 @@ function readTray(raw: unknown, refuse: Refuse): Tray {
   return { kind, par, cap };
 }
 
+/** A level written before there were chains says nothing of them, and has none. */
+function readChains(raw: unknown, refuse: Refuse): 0 | 1 {
+  if (raw === undefined) return 0;
+  if (raw !== 0 && raw !== 1) refuse('it has chains other than 0 or 1');
+  return raw;
+}
+
 /** A level from data that has not been looked at yet; throws, naming the level, where it will not do. */
 export function readLevel(raw: unknown): Level {
-  const { id, name, holes: rawHoles, dials, middle, tray } = fields(raw);
+  const { id, name, holes: rawHoles, dials, middle, tray, chains, tells = '' } = fields(raw);
   if (typeof id !== 'string' || id === '') throw new Error('a level with no id: it has no id');
   const refuse: Refuse = (why) => {
     throw new Error(`level ${id}: ${why}`);
   };
   if (typeof name !== 'string' || name === '') refuse('it has no name');
+  if (typeof tells !== 'string') refuse('what it tells is not words');
   const holes = readHoles(rawHoles, refuse);
   const [mx, my] = list(middle);
   if (list(middle).length !== 2 || !Number.isFinite(mx) || !Number.isFinite(my)) refuse('its middle is not a point');
@@ -140,12 +162,18 @@ export function readLevel(raw: unknown): Level {
   holes.forEach((hole, i) => {
     if (!inRoom(centre, hole, 1)) refuse(`hole ${i} is outside the plate's room`);
   });
+  const read = readDials(dials, holes.length, refuse);
+  const links = readChains(chains, refuse);
+  for (const { hole, size } of read)
+    if (!inRoom(centre, holes[hole], size)) refuse(`the wheel of the dial on hole ${hole} is outside the plate's room`);
   return {
     id,
     name,
     holes,
-    dials: readDials(dials, holes.length, refuse),
+    dials: read,
     middle: centre,
-    tray: readTray(tray, refuse),
+    tray: readTray(tray, links, refuse),
+    chains: links,
+    tells,
   };
 }

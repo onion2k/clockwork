@@ -153,6 +153,10 @@
     line-height: 1.2;
     color: var(--ink);
     text-shadow: 0 1px 3px #000;
+    transition: color 0.4s;
+  }
+  #line.won {
+    color: var(--gold);
   }
   #next {
     height: 48px;
@@ -176,16 +180,23 @@
     color: inherit;
     overflow-y: auto;
     overscroll-behavior: contain;
+    /* a row brought into view stops under what closes the list, and not behind it */
+    scroll-padding-top: calc(env(safe-area-inset-top) + 90px);
   }
   #levels .in {
     width: min(100%, 420px);
     min-height: 100%;
     margin: 0 auto;
-    padding: calc(env(safe-area-inset-top) + 18px) var(--edge) calc(env(safe-area-inset-bottom) + 18px);
+    padding: 0 var(--edge) calc(env(safe-area-inset-bottom) + 18px);
     display: flex;
     flex-direction: column;
   }
   #levels .top {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    padding: calc(env(safe-area-inset-top) + 18px) 0 14px;
+    background: #080706;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -197,7 +208,7 @@
   }
   ol {
     list-style: none;
-    margin: 14px 0 0;
+    margin: 0;
     padding: 0;
     border-top: 1px solid var(--line);
   }

@@ -2,19 +2,23 @@
  * The solver: every train that solves a level, with nothing in it that could
  * be left out. The levels gate counts them, and a hint is one of them.
  *
- * It builds outward from the spring, a part at a time, since a wheel nothing
+ * It builds outward from the spring, a wheel at a time, since a wheel nothing
  * turns is never needed. That misses no answer for being built in the wrong
- * order. Everything `fits` refuses is either about one part alone or about two
- * of them, and it refuses those two whichever goes on first: a set of parts
- * goes on in any order or in none. And every wheel of an answer is turned by
- * the spring, so there is an order in which each goes onto an axle already
- * turning, or meshes with a wheel on one.
+ * order. Everything `fits` refuses of a wheel is either about one piece alone
+ * or about two of them, and it refuses those two whichever goes on first, so
+ * wheels go on in any order or in none. A chain needs its two wheels and then
+ * refuses in the same way, so a set of pieces that fits still fits with any of
+ * them left out. And every wheel of an answer is turned by the spring, so
+ * there is an order in which each goes onto an axle already turning, meshes
+ * with a wheel on one, or comes with a chain from one.
+ *
+ * A chain is only ever put on together with the wheel it carries the turning
+ * to, or round a dial's, which is there already, while that stands still. One
+ * put between two axles that both turn already gives neither anything new,
+ * then or later, and could always be left out of an answer.
  */
 import type { Level, Size } from './level';
-import { fits, meshes, solved, speeds, type Part, type Tier } from './train';
-
-/** The spring's wheel, which the first part placed has to mesh with. */
-const SPRING: Part = { hole: 0, tier: 0, size: 1 };
+import { allWheels, fits, meshes, solved, speeds, type Chain, type Part, type Piece, type Tier } from './train';
 
 /** How many of each size there are to place; a budget has a slot for any size, so its only limit is the total. */
 function stock({ tray }: Level): Record<Size, number> {
@@ -22,8 +26,17 @@ function stock({ tray }: Level): Record<Size, number> {
   return { 1: of(1), 2: of(2), 3: of(3), 4: of(4) };
 }
 
-/** Every train of at most `most` parts from the level's tray that solves it, with no part in it that is not needed. */
-export function answers(level: Level, most?: number): Part[][] {
+/** A set of wheels, by their numbers among the candidates, and the chain on them where there is one. */
+interface Train {
+  readonly wheels: readonly number[];
+  readonly chain: Chain | null;
+}
+
+/**
+ * Every train of at most `most` wheels from the level's tray that solves it, with no piece in it that is not needed.
+ * An answer lists its wheels and then its chain, and so goes on in the order it is listed.
+ */
+export function answers(level: Level, most?: number): Piece[][] {
   const whole = level.tray.kind === 'budget' ? level.tray.cap : level.tray.sizes.length;
   const limit = Math.min(most ?? whole, whole);
   const left = stock(level);
@@ -38,39 +51,71 @@ export function answers(level: Level, most?: number): Part[][] {
   // which pairs cannot both be on, worked out once: it is all there is to know of whether a set fits
   const clash = candidates.map((a) => candidates.map((b) => fits(level, [a], b) !== null));
 
-  const found: number[][] = [];
+  const piecesOf = ({ wheels, chain }: Train): Piece[] => {
+    const placed: Piece[] = wheels.map((i) => candidates[i]);
+    return chain ? [...placed, chain] : placed;
+  };
+
+  const found: Train[] = [];
   const seen = new Set<string>();
-  const grow = (chosen: readonly number[]): void => {
+  const grow = (train: Train): void => {
+    const { wheels: chosen, chain } = train;
     const placed = chosen.map((i) => candidates[i]);
-    const turning = speeds(level, placed);
+    const pieces = piecesOf(train);
+    const turning = speeds(level, pieces);
     // a locked train stays locked, whatever is added to it
     if (turning === 'locked') return;
-    if (solved(level, placed)) {
-      // Taking a part out can stop a dial but cannot give it another speed, so a part is needed where the level is
+    if (solved(level, pieces)) {
+      // Taking a piece out can stop a dial but cannot give it another speed, so a piece is needed where the level is
       // no longer solved without it. Whatever is added to a solved train is not needed, so it is grown no further.
-      if (placed.every((_, i) => !solved(level, [...placed.slice(0, i), ...placed.slice(i + 1)])))
-        found.push([...chosen]);
+      // A chain left short of a wheel turns nothing, so a wheel taken out takes its chain with it.
+      if (pieces.every((_, i) => !solved(level, [...pieces.slice(0, i), ...pieces.slice(i + 1)]))) found.push(train);
       return;
     }
+    /** Looked at once, whichever of the many orders a set of pieces is reached by. */
+    const go = (wheels: readonly number[], link: Chain | null) => {
+      const key = `${wheels.join()}${JSON.stringify(link)}`;
+      if (seen.has(key)) return;
+      seen.add(key);
+      grow({ wheels, chain: link });
+    };
+    const link = (tier: Tier, a: number, b: number): Chain => ({ tier, from: Math.min(a, b), to: Math.max(a, b) });
+    // the wheels that turn, a dial's among them once it does: what goes on next is turned by one of these
+    const on = allWheels(level, pieces).filter((w) => turning[w.hole]);
+    if (!chain && level.chains)
+      for (const { hole, tier } of level.dials)
+        if (!turning[hole])
+          for (const w of on) {
+            const to = link(tier, w.hole, hole);
+            if (!fits(level, placed, to)) go(chosen, to);
+          }
     if (chosen.length >= limit) return;
     candidates.forEach((part, i) => {
       if (placed.filter((p) => p.size === part.size).length >= left[part.size]) return;
       if (chosen.some((j) => clash[j][i])) return;
-      if (!turning[part.hole] && ![SPRING, ...placed].some((w) => meshes(level, w, part))) return;
-      const next = [...chosen, i].sort((a, b) => a - b);
-      // one set of parts is reached by many orders, and is looked at once
-      const key = next.join();
-      if (seen.has(key)) return;
-      seen.add(key);
-      grow(next);
+      const add = (along: Chain | null) =>
+        go(
+          [...chosen, i].sort((a, b) => a - b),
+          along,
+        );
+      // the matrix has settled the wheels, so only a chain already on is left to ask about
+      if (!(chain && fits(level, pieces, part)) && (turning[part.hole] || on.some((w) => meshes(level, w, part))))
+        add(chain);
+      if (chain || !level.chains) return;
+      for (const { hole } of on) {
+        const to = link(part.tier, hole, part.hole);
+        if (!fits(level, [...placed, part], to)) add(to);
+      }
     });
   };
-  grow([]);
+  grow({ wheels: [], chain: null });
 
-  // fewest parts first, then by the parts themselves: the candidates are in order, so their numbers will do
-  found.sort((a, b) => {
+  // Fewest wheels first, then by the wheels themselves: the candidates are in order, so their numbers will do. A
+  // train with a chain never has the wheels of one without, which would be solved already and leave the chain not
+  // needed. Two that differ only in their chain compare as nothing and stay in the order they were come upon.
+  found.sort(({ wheels: a }, { wheels: b }) => {
     const differ = a.findIndex((i, k) => i !== b[k]);
     return a.length - b.length || a[differ] - b[differ];
   });
-  return found.map((set) => set.map((i) => candidates[i]));
+  return found.map(piecesOf);
 }

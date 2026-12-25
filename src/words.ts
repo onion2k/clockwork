@@ -1,15 +1,19 @@
 /**
  * What is said on the line under the plate, and the figures a level is
  * numbered with. There is one line, and the first of these that there is is
- * on it: why the last thing did not go on, what a hint is showing, that it is
- * solved, that it is locked, and what is wrong with the dials. No figures.
+ * on it: why the last thing did not go on, which tier the wheel in the hand
+ * goes to, what a hint is showing, that it is solved, that it is locked, that
+ * the wheel just let go can be tapped to the other tier, what a new player
+ * needs told while the plate is bare, and what is wrong with the dials. No
+ * figures.
  *
  * It is asked every frame, so every line it can give is made already.
  */
 import type { Refused } from './game';
 import type { Step } from './hint';
-import type { Level } from './level';
+import type { Level, Tier } from './level';
 import type { Reading } from './motion';
+import { isChain, type Part } from './train';
 
 /** What the line is read off: a `Game` is one. */
 export interface Telling {
@@ -19,6 +23,9 @@ export interface Telling {
   readonly solved: boolean;
   readonly spent: number;
   readonly locked: boolean;
+  /** Whether there is anything to say of the two tiers yet; and the wheel just let go, as a tap would have it. */
+  readonly tiered: boolean;
+  readonly offered: Part | null;
   reading(dial: number): Reading;
 }
 
@@ -29,10 +36,24 @@ const REFUSED: Partial<Record<Refused, string>> = {
   'covers an axle': 'It would cover an axle',
   'axle blocked': 'Another wheel covers that hole',
   'the spring': 'Nothing goes on the spring',
+  'the dial': 'Nothing goes on a dial',
+  stays: 'That wheel stays where it is',
   'none left': 'There are none of those left',
+  // each is said of a chain that would not go on, and of a wheel that would not for a chain that is
+  'no wheels': 'A chain goes round two wheels',
+  'in the teeth': 'A chained wheel can touch no other',
+  'in the way': 'The chain needs a clear way',
 };
 /** A budget gives any size, so what has run out is room for wheels and not wheels of a size. */
 const FULL = 'The plate takes no more wheels';
+
+/** What a hint says of a wheel, and of a chain. */
+const WHEEL = { add: 'This one goes here', lift: 'Take this one off' },
+  CHAIN = { add: 'The chain goes round these', lift: 'Take the chain off' };
+
+/** What is said of the lower tier and of the upper: of a wheel on its way there, and of one that a tap takes there. */
+const GOES = ['Goes underneath', 'Goes on top'] as const,
+  TAPPED = ['Tap it to move it down', 'Tap it to move it up'] as const;
 
 /** A dial that is not as it should be; one that is right, or locked with all the rest, has nothing said of it. */
 const WRONG: Record<Reading, string> = {
@@ -79,15 +100,19 @@ function dials(game: Telling): string {
   return (sideways ? SIDEWAYS : UPRIGHT)[first][second];
 }
 
-export function words(game: Telling): string {
+/** The line as the game stands, with a wheel in the hand `going` to this tier, or to none. */
+export function words(game: Telling, going: Tier | null): string {
   const { level, said, shown } = game;
   if (said) {
     const line = said === 'none left' && level.tray.kind === 'budget' ? FULL : REFUSED[said];
     if (line) return line;
   }
-  if (shown) return shown.do === 'add' ? 'This one goes here' : 'Take this one off';
+  if (going !== null && game.tiered) return GOES[going];
+  if (shown) return (isChain(shown.part) ? CHAIN : WHEEL)[shown.do];
   if (game.solved) return level.tray.kind === 'budget' && game.spent < level.tray.par ? 'Solved, under par' : 'Solved';
   if (game.locked) return 'Locked';
+  if (game.offered) return TAPPED[game.offered.tier];
+  if (level.tells && game.spent === 0) return level.tells;
   return dials(game);
 }
 

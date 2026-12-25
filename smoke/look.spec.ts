@@ -54,7 +54,7 @@ async function scene(page: Page, id: string) {
 test.describe('what it looks like', () => {
   test('a plate, solved and turning', async ({ page }) => {
     const problems = watch(page);
-    await scene(page, 'four-holes');
+    await scene(page, 'which-on-which');
     await expect(page.locator('#view')).toHaveScreenshot('plate.png', TOLERANCE);
     expect(problems).toEqual([]);
   });
@@ -64,7 +64,7 @@ test.describe('what it looks like', () => {
     test.skip(!['none', 'missing'].includes(info.config.updateSnapshots), 'the pictures are being written');
     // the gate held to itself: a button a fifth the size of a thumb, which a tolerance of a five-hundredth of the
     // pixels let through, and let through four times over in a game copied from here
-    await scene(page, 'four-holes');
+    await scene(page, 'which-on-which');
     await page.evaluate(() => {
       const button = document.createElement('button');
       button.textContent = 'Go';
@@ -86,8 +86,39 @@ test.describe('on a phone', () => {
 
   test('a plate with two dials', async ({ page }) => {
     const problems = watch(page);
-    await scene(page, 'two-hands');
+    await scene(page, 'left-over');
     await expect(page.locator('#view')).toHaveScreenshot('plate-phone.png', TOLERANCE);
+    expect(problems).toEqual([]);
+  });
+
+  test('a chain round two wheels of an upper tier, turning', async ({ page }) => {
+    const problems = watch(page);
+    await scene(page, 'hand-to-hand');
+    await expect(page.locator('#view')).toHaveScreenshot('chain-phone.png', TOLERANCE);
+    expect(problems).toEqual([]);
+  });
+
+  test('a chain in the hand, round the two wheels it would go on', async ({ page }) => {
+    const problems = watch(page);
+    await scene(page, 'the-big-four');
+    const { from, to } = await page.evaluate(() => {
+      const g = window.game!;
+      g.unchain();
+      g.step(1);
+      return { from: g.inTray('chain')!, to: g.where({ tier: 1, from: 1, to: 3 })! };
+    });
+    const touch = await page.context().newCDPSession(page);
+    for (const [type, at] of [
+      ['touchStart', from],
+      ['touchMove', to],
+    ] as const)
+      await touch.send('Input.dispatchTouchEvent', { type, touchPoints: [at] });
+    const hand = await page.evaluate(() => {
+      window.game!.step(1);
+      return window.game!.hand();
+    });
+    expect(hand.heldChain?.on).toEqual({ tier: 1, from: 1, to: 3 });
+    await expect(page.locator('#view')).toHaveScreenshot('held-chain-phone.png', TOLERANCE);
     expect(problems).toEqual([]);
   });
 
@@ -95,15 +126,15 @@ test.describe('on a phone', () => {
     const problems = watch(page);
     await start(page, { paused: true });
     await bare(page);
-    // the last level with two wheels of its answer on, and a third carried to where it goes
+    // two wheels of its answer on, and a third carried to where it goes
     const { from, to } = await page.evaluate(() => {
       const g = window.game!;
-      g.open('nothing-obvious');
+      g.open('big-wheels');
       g.restart();
-      g.place({ hole: 2, tier: 0, size: 1 });
-      g.place({ hole: 1, tier: 1, size: 2 });
+      g.place({ hole: 4, tier: 0, size: 1 });
+      g.place({ hole: 6, tier: 1, size: 1 });
       g.step(90);
-      return { from: g.inTray(2)!, to: g.where(3)! };
+      return { from: g.inTray(3)!, to: g.where(3)! };
     });
     const touch = await page.context().newCDPSession(page);
     const send = (type: 'touchStart' | 'touchMove', at: { x: number; y: number }) =>
@@ -114,11 +145,41 @@ test.describe('on a phone', () => {
       window.game!.step(1);
       return window.game!.hand();
     });
-    expect(hand.held?.size).toBe(2);
+    expect(hand.held?.size).toBe(3);
     expect(hand.rings).toContain(3);
     await expect(page.locator('#view')).toHaveScreenshot('held-phone.png', TOLERANCE);
     expect(problems).toEqual([]);
   });
+});
+
+test.describe('a wheel in the hand, and those it would meet', () => {
+  for (const [tier, plate] of [
+    ['on top', [0, 1]],
+    ['underneath', [0]],
+  ] as const)
+    test(tier, async ({ page }) => {
+      const problems = watch(page);
+      await start(page, { paused: true });
+      await bare(page);
+      const { from, to } = await page.evaluate((tiers) => {
+        const g = window.game!;
+        g.open('up-and-over');
+        g.restart();
+        for (const tier of tiers) g.place({ hole: 3, tier, size: 1 });
+        g.step(90);
+        return { from: g.inTray(2)!, to: g.where(4)! };
+      }, plate);
+      await page.mouse.move(from.x, from.y);
+      await page.mouse.down();
+      await page.mouse.move(to.x, to.y, { steps: 4 });
+      const hand = await page.evaluate(() => {
+        window.game!.step(1);
+        return window.game!.hand();
+      });
+      expect(hand.links).toHaveLength(tier === 'on top' ? 2 : 1);
+      await expect(page.locator('#view')).toHaveScreenshot(`meets-${tier.replace(' ', '-')}.png`, TOLERANCE);
+      expect(problems).toEqual([]);
+    });
 });
 
 /** The page with the plate under it, as it is met: the buttons, the words and the list. */
@@ -128,30 +189,30 @@ test.describe('the page round the plate', () => {
   test.describe('on a phone', () => {
     test.use({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
 
-    test('two hands, one dial right and one wrong', async ({ page }) => {
+    test('two dials, one right and one wrong', async ({ page }) => {
       const problems = watch(page);
       await start(page, { paused: true });
       const readings = await page.evaluate(
         (parts) => {
           const g = window.game!;
-          g.open('two-hands');
+          g.open('left-over');
           g.restart();
           for (const p of parts) g.place(p);
           g.step(90);
           return g.state().readings;
         },
-        [part(1, 0, 1), part(1, 1, 1), part(4, 0, 1)],
+        [part(4, 0, 1), part(5, 0, 1)],
       );
       expect(readings).toEqual(['right', 'still']);
-      await expect(page.locator('#line')).toHaveText('Upper dial: still');
+      await expect(page.locator('#line')).toHaveText('Lower dial: still');
       await expect(page).toHaveScreenshot('page-phone.png', TOLERANCE);
       expect(problems).toEqual([]);
     });
 
     test('the list of levels, some solved and one under par', async ({ page }) => {
       const problems = watch(page);
-      const solved = { 'first-turn': 1, 'turn-back': 2, 'big-in-the-middle': 2, 'your-own-way': 3, 'two-hands': 4 };
-      await start(page, { paused: true, save: { at: 'locked', solved } });
+      const solved = { 'the-gap': 1, 'round-about': 2, 'odd-and-even': 2, 'anything-goes': 3, 'opposite-ways': 4 };
+      await start(page, { paused: true, save: { at: 'piggyback', solved } });
       await page.getByRole('button', { name: 'Levels', exact: true }).tap();
       await expect(page.locator('#levels')).toBeVisible();
       await expect(page).toHaveScreenshot('levels-phone.png', TOLERANCE);
@@ -164,7 +225,7 @@ test.describe('the page round the plate', () => {
     await start(page, { paused: true });
     await page.evaluate(() => {
       const g = window.game!;
-      g.open('four-holes');
+      g.open('which-on-which');
       g.restart();
       for (const p of g.answers()[0]) g.place(p);
       g.step(90);

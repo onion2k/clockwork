@@ -12,9 +12,10 @@ import { extrude } from 'artshape-render/mesh/extrude';
 import { revolve } from 'artshape-render/mesh/revolve';
 import { sweep } from 'artshape-render/mesh/sweep';
 import { mergeMeshes, type Mesh } from 'artshape-render/mesh/types';
+import { LINK } from './chain';
 import { finished } from './finishes';
 import type { Size } from './level';
-import { toothOutline } from './teeth';
+import { rounds, toothOutline } from './teeth';
 import { THICK, TIER_Z, UNIT } from './view';
 
 export { THICK, TIER_Z };
@@ -95,9 +96,7 @@ const spoke = (start: number, u: number, inner: number, outer: number): Vec2 => 
 function openings(size: Size): { holes: Vec2[][]; ridges: Vec3[][] } {
   // the smallest has no room for spokes, and one round hole
   if (size === 1) return { holes: [cut(5.15, 0, 1.25, 24)], ridges: [] };
-  const R = size * UNIT,
-    inner = Math.max(5.2, R * 0.27),
-    outer = R - 5.6;
+  const { disc: inner, ring: outer } = rounds(size);
   const half = (u: number, r: number) => (1.55 + 0.75 * (1 - u) + 2 * (2 * u - 1) ** 6) / r;
   const holes: Vec2[][] = [],
     ridges: Vec3[][] = [];
@@ -143,7 +142,7 @@ export function wheel(size: Size): Mesh {
     for (const path of ridges)
       parts.push(finished(sweep(path, { profile: circle(0.42, 10), caps: true, taper: (t) => 1.25 - 0.45 * t })));
   }
-  const h = size > 1 ? 4.4 : 3.2;
+  const h = rounds(size).hub;
   const hub: Vec2[] = [
     [h, T - 0.2],
     [h, T + 0.45],
@@ -158,6 +157,66 @@ export function wheel(size: Size): Mesh {
 
 /** A wheel drawn as a line round its teeth: what a hint shows, and what is left where a wheel is lifted aside. */
 export const wheelLine = (size: Size): Mesh => finished(wire(toothOutline(size), 0.3, 0, 6), 1, 1, 1);
+
+// ---- the chain ----
+
+/** How far out a link's plate goes round its joint, how narrow it is between, and how thick it is. */
+const CHEEK = 1.2,
+  WAIST = 0.72,
+  CHEEK_THICK = 0.36;
+
+/** A link's plate, along x, from joint to joint and round each. */
+function cheek(): Vec2[] {
+  const half = LINK / 2,
+    // where the round of an end gives way to the waist
+    a = Math.PI - Math.asin(WAIST / CHEEK) - 0.25;
+  const end = Array.from({ length: 15 }, (_, i): Vec2 => {
+    const at = -a + (2 * a * i) / 14;
+    return [half + CHEEK * Math.cos(at), CHEEK * Math.sin(at)];
+  });
+  return [...end, [0, WAIST], ...end.map(([x, y]): Vec2 => [-x, -y]), [0, -WAIST]];
+}
+
+/** Something standing at each of a link's two joints. */
+const atJoints = (make: () => Mesh): Mesh[] => [moved(make(), -LINK / 2, 0), moved(make(), LINK / 2, 0)];
+/** Its plates at `z` over and under the wheel it is on. */
+const cheeks = (z: number): Mesh[] =>
+  [z, -z].map((at) => {
+    const plate = finished(extrude({ outline: cheek(), thickness: CHEEK_THICK, bevel: 0.1 }), 1, 0.7);
+    for (let i = 2; i < plate.positions.length; i += 3) plate.positions[i] += at;
+    return plate;
+  });
+
+/**
+ * The two links a chain is made of by turns, each about its own middle and that of the wheel's thickness. The inner
+ * has the rollers that lie between the teeth, and the outer goes over it, with the pins through both.
+ */
+export const innerLink = (): Mesh =>
+  mergeMeshes([
+    ...cheeks(THICK / 2 + 0.22),
+    ...atJoints(() => finished(extrude({ outline: circleOutline(0.95, 20), thickness: THICK }))),
+  ]);
+export const outerLink = (): Mesh => mergeMeshes(cheeks(THICK / 2 + 0.6));
+export const pins = (): Mesh =>
+  mergeMeshes(
+    atJoints(() => {
+      const top = THICK / 2 + 0.78;
+      return finished(
+        turned(
+          [
+            [0.62, top - 0.2],
+            [0.62, top + 0.06],
+            [0.45, top + 0.17],
+            [0, top + 0.2],
+          ],
+          20,
+        ),
+      );
+    }),
+  );
+/** A link drawn as a line of light, for a hint. */
+export const linkLine = (): Mesh =>
+  finished(extrude({ outline: roundRect(LINK * 0.72, 0.7, 0.34, 4), thickness: 0.3 }), 1, 1, 1);
 
 /** An axle standing up through the plate to `z`. */
 export const axle = (z: number, r = 1.7): Mesh =>
@@ -446,3 +505,5 @@ export const parBar = (): Mesh =>
 /** What is lit round a hole that the part in the hand would go in, and round a dial. */
 export const ring = (): Mesh => finished(wire(circleOutline(5.6, 72), 0.5, 0, 10), 1, 1, 1);
 export const dialRing = (): Mesh => finished(wire(circleOutline(DIAL + 1.4, 96), 0.5, 0, 10), 1, 1, 1);
+/** The rim of a dial alight, once it is turned as it should be: it lies along the top of the bezel. */
+export const dialLight = (): Mesh => finished(wire(circleOutline(FACE + 0.55, 96), 0.5, 1.05, 10), 1, 1, 1);

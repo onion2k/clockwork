@@ -6,6 +6,7 @@
  * artshape-render. It makes the sound's context on the first gesture. There
  * is no game logic here.
  */
+import { arrivals } from './arrival';
 import { FULL_ECONOMY, GameRenderer } from 'artshape-render/game/renderer';
 import { createContext } from 'artshape-render/gpu/context';
 import { createApi } from './debug';
@@ -16,14 +17,14 @@ import { Game, type GameEvents } from './game';
 import type { Size } from './level';
 import { light } from './lighting';
 import { Page, type PageState } from './page';
-import { PlateScene, type Picture } from './picture';
+import { PlateScene, type DrawnChain, type Picture } from './picture';
 import { Progress } from './progress';
 import { seeded } from './random';
 import { Ladder } from './rungs';
 import { GameSound, LazySound } from './sound';
-import type { Tier } from './train';
+import { chainsOf, isChain, runs, type Chain, type Part, type Piece, type Tier } from './train';
 import { planTray } from './tray';
-import { PLATE, TRAY, across, between, eyeFor, holeAt, seenAt, type Eye } from './view';
+import { PLATE, TIER_Z, TRAY, across, between, eyeFor, holeAt, seenAt, UNIT, type Eye } from './view';
 import { words } from './words';
 
 /** What the renderer is sized for: two lamps, and next to no effects or particles. */
@@ -79,18 +80,19 @@ async function main() {
     muted: progress.save.muted,
     make: (options) => new GameSound({ context: new AudioContext(), ...options }),
   });
+  const piece = (p: Piece) => (isChain(p) ? `chain ${p.tier} ${p.from} ${p.to}` : `${p.hole} ${p.tier} ${p.size}`);
   const events: GameEvents = {
     opened(id) {
       log(`opened ${id}`);
       renderer.setStatic(scene.still(game.level));
     },
     placed(part) {
-      log(`placed ${part.hole} ${part.tier} ${part.size}`);
+      log(`placed ${piece(part)}`);
       sound.placed();
       log('sound place');
     },
     lifted(part) {
-      log(`lifted ${part.hole} ${part.tier} ${part.size}`);
+      log(`lifted ${piece(part)}`);
       sound.lifted();
       log('sound lift');
     },
@@ -176,16 +178,18 @@ async function main() {
     canClear: false,
     canHint: true,
     next: false,
+    won: false,
     muted: sound.muted,
   };
   const present = () => {
     round.number = game.levels.indexOf(game.level) + 1;
     round.name = game.level.name;
-    round.line = words(game);
+    round.line = words(game, hands.going);
     round.canUndo = game.undoDepth > 0;
     round.canClear = game.spent > 0;
     round.canHint = !game.solved;
     round.next = game.onward;
+    round.won = game.solved;
     round.muted = sound.muted;
     page.show(round);
   };
@@ -244,6 +248,13 @@ async function main() {
 
   // ---- the pointers, read ----
 
+  /**
+   * The button is up, and no up has said so: it came up where the page could not hear of it, or behind a move, as some
+   * mice send it. To a player it is a letting go like any other.
+   */
+  const gone = (e: PointerEvent) => {
+    if (down.delete(e.pointerId)) hands.gone(e.pointerId);
+  };
   canvas.addEventListener('pointerdown', (e) => {
     e.preventDefault();
     if (e.pointerType === 'mouse' && e.button !== 0) return;
@@ -253,8 +264,7 @@ async function main() {
   });
   canvas.addEventListener('pointermove', (e) => {
     if (!down.has(e.pointerId)) return;
-    // the button came up where the page could not hear of it
-    if (e.pointerType === 'mouse' && !e.buttons) cancel();
+    if (e.pointerType === 'mouse' && !e.buttons) gone(e);
     else hands.move(e.pointerId, ...at(e));
   });
   canvas.addEventListener('pointerup', (e) => {
@@ -262,9 +272,12 @@ async function main() {
     if (down.delete(e.pointerId)) hands.up(e.pointerId, ...at(e));
   });
   canvas.addEventListener('pointercancel', cancel);
-  // the capture goes after every up too, and by then the pointer is no longer down
+  // The capture goes after every up too, and by then the pointer is no longer down. Where it goes first, the button is
+  // up all the same, and the up is only late; with the button still down, something else has taken the pointer.
   canvas.addEventListener('lostpointercapture', (e) => {
-    if (down.has(e.pointerId)) cancel();
+    if (!down.has(e.pointerId)) return;
+    if (e.buttons) cancel();
+    else gone(e);
   });
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
   // the focus going is no reason to end one: the pointer is still the canvas's, and its up still comes here
@@ -281,19 +294,60 @@ async function main() {
     size: 1,
     angle: 0,
   }));
+  /** The plate the light through a solved train was last worked out for. */
+  let lit: readonly Piece[] | null = null;
   const drawn: typeof wheels = [];
+  const drawWheel = ({ hole, tier, size }: Part) => {
+    const wheel = wheels[drawn.length];
+    wheel.hole = hole;
+    wheel.tier = tier;
+    wheel.size = size;
+    wheel.angle = game.motion.angle(hole, tier);
+    drawn.push(wheel);
+  };
   const left = [0, 0, 0, 0];
+  // and one chain to each place there can be one: on the plate, in the hand and in a hint
+  type Writable<T> = { -readonly [K in keyof T]: T[K] };
+  const loop = (): Writable<DrawnChain> => ({ tier: 0, from: 0, to: 0, sizeFrom: 1, sizeTo: 1, angle: 0 });
+  const onPlate = loop(),
+    inHand = loop(),
+    hinted = loop(),
+    slack: { x: number; y: number; on: DrawnChain | null } = { x: 0, y: 0, on: null };
+  const measure = (into: Writable<DrawnChain>, { hole, tier, size }: Part) => {
+    if (tier !== into.tier) return;
+    if (hole === into.from) into.sizeFrom = size;
+    if (hole === into.to) into.sizeTo = size;
+  };
+  /** A chain as it is drawn: with the sizes of its wheels as they are on the plate, and how far round the first is. */
+  const drawChain = (into: Writable<DrawnChain>, { tier, from, to }: Chain): DrawnChain => {
+    into.tier = tier;
+    into.from = from;
+    into.to = to;
+    // the spring's is a 1
+    into.sizeFrom = into.sizeTo = 1;
+    for (const d of game.level.dials) measure(into, d);
+    for (const p of game.placed) if (!isChain(p)) measure(into, p);
+    into.angle = from === 0 ? game.motion.spring : game.motion.angle(from, tier);
+    return into;
+  };
   const picture: { -readonly [K in keyof Picture]: Picture[K] } = {
     level: game.level,
     wheels: drawn,
+    chain: null,
     spring: 0,
     dials: game.motion.dials,
     held: null,
+    links: [],
+    heldChain: null,
     rings: [],
     hint: null,
+    hintChain: null,
     armed: null,
     peek: null,
     left,
+    chainLeft: false,
+    solvedFor: -1,
+    arrivals: [],
     used: 0,
     shake: 0,
   };
@@ -301,25 +355,39 @@ async function main() {
   function upload() {
     const { motion, placed } = game;
     drawn.length = 0;
-    for (let i = 0; i < placed.length; i++) {
-      const wheel = wheels[i];
-      wheel.hole = placed[i].hole;
-      wheel.tier = placed[i].tier;
-      wheel.size = placed[i].size;
-      wheel.angle = motion.angle(wheel.hole, wheel.tier);
-      drawn.push(wheel);
-    }
+    picture.chain = null;
+    for (const d of game.level.dials) drawWheel(d);
+    for (const p of placed)
+      if (isChain(p)) picture.chain = drawChain(onPlate, p);
+      else drawWheel(p);
     for (let size = 1; size <= 4; size++) left[size - 1] = game.left(size as Size);
     picture.level = game.level;
     picture.spring = motion.spring;
     picture.dials = motion.dials;
-    picture.hint = game.shown?.part ?? null;
+    const hint = game.shown?.part ?? null;
+    picture.hint = hint && !isChain(hint) ? hint : null;
+    picture.hintChain = hint && isChain(hint) ? drawChain(hinted, hint) : null;
     picture.held = hands.held;
+    picture.links = hands.links;
+    const held = hands.heldChain;
+    picture.heldChain = held && slack;
+    if (held) {
+      slack.x = held.x;
+      slack.y = held.y;
+      slack.on = held.on && drawChain(inHand, held.on);
+    }
+    picture.chainLeft = game.left('chain') > 0;
+    // with less motion asked for the light does not run, and is only there
+    picture.solvedFor = game.solved && game.calm ? Infinity : game.solvedFor;
+    if (game.solved && lit !== game.placed) {
+      lit = game.placed;
+      picture.arrivals = arrivals(game.level, lit);
+    }
     picture.rings = hands.rings;
     picture.armed = hands.armed;
     picture.peek = hands.peek;
     // the wheel in the hand is out of the tray
-    picture.used = game.spent + (game.held ? 1 : 0);
+    picture.used = game.spent + (hands.held ? 1 : 0);
     picture.shake = motion.shake;
     scene.write(picture, eye);
     for (let i = 0; i < scene.pools.length; i++) {
@@ -390,6 +458,12 @@ async function main() {
 
   // ?paused=1 starts the game stopped where it was built, so a test sees the same plate every run: no frame of its
   // own has run, and every one after is the test's, of a length it chose
+  /** Where on the screen a place on the plate is seen, in CSS pixels. */
+  const onScreen = (x: number, y: number, z = 0) => {
+    const [u, v] = seenAt(eye, x, y, z);
+    const box = canvas.getBoundingClientRect();
+    return { x: box.left + u * box.width, y: box.top + v * box.height };
+  };
   let paused = new URLSearchParams(location.search).has('paused');
   let ready = false;
   let bootMs = 0;
@@ -404,20 +478,26 @@ async function main() {
     simulate,
     draw,
     frame: () => frames,
-    where(hole) {
-      if (!game.level.holes[hole]) return null;
-      const [x, y] = holeAt(game.level, hole);
-      const [u, v] = seenAt(eye, x, y);
-      const box = canvas.getBoundingClientRect();
-      return { x: box.left + u * box.width, y: box.top + v * box.height };
+    where(target) {
+      const holes = typeof target === 'number' ? [target, target] : [target.from, target.to];
+      if (holes.some((hole) => !game.level.holes[hole])) return null;
+      const [[ax, ay], [bx, by]] = holes.map((hole) => holeAt(game.level, hole));
+      return onScreen((ax + bx) / 2, (ay + by) / 2, typeof target === 'number' ? 0 : TIER_Z[target.tier]);
+    },
+    onChain() {
+      const [chain] = chainsOf(game.placed) as [Chain?];
+      if (!chain) return null;
+      const { sizeFrom, sizeTo } = drawChain(loop(), chain);
+      const [[ax, ay, bx, by]] = runs(game.level, chain, sizeFrom, sizeTo);
+      const { middle } = game.level;
+      const at = (a: number, b: number, k: 0 | 1) => ((a + b) / 2 - middle[k]) * UNIT;
+      return onScreen(PLATE.x + at(ax, bx, 0), PLATE.y + at(ay, by, 1), TIER_Z[chain.tier]);
     },
     hand: () => hands,
-    inTray(size) {
-      const cell = planTray(game.level).cells.find((c) => c.size === size);
-      if (!cell) return null;
-      const [u, v] = seenAt(eye, cell.x, TRAY.y);
-      const box = canvas.getBoundingClientRect();
-      return { x: box.left + u * box.width, y: box.top + v * box.height };
+    inTray(kind) {
+      const { cells, chain } = planTray(game.level);
+      const cell = kind === 'chain' ? chain : cells.find((c) => c.size === kind);
+      return cell ? onScreen(cell.x, TRAY.y) : null;
     },
     extent() {
       const box = canvas.getBoundingClientRect();

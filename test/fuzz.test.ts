@@ -4,18 +4,23 @@ import { fuzz } from '../scripts/fuzzer';
 
 describe('the fuzzer', () => {
   it('plays a seed through without breaking a rule, and does everything a player can', () => {
-    const r = fuzz(4, 20_000);
+    const r = fuzz(2, 40_000);
     expect(r.failure, JSON.stringify(r.failure)).toBe(null);
     for (const action of [
       'open',
       'place',
       'answer',
+      'jam',
       'lift',
       'move',
       'undo',
       'restart',
       'hint',
       'hint by hand',
+      'chain',
+      'move chain',
+      'unchain',
+      'chain hint by hand',
       'reload',
       'follow',
     ])
@@ -23,9 +28,29 @@ describe('the fuzzer', () => {
     for (const event of ['opened', 'placed', 'lifted', 'refused', 'locked', 'freed', 'solved'])
       expect(r.happened[event], event).toBeGreaterThan(0);
     // the hand: everything a finger can do, and what came of it
-    for (const action of ['press', 'drag', 'hold', 'letgo', 'second', 'offscreen', 'cancel', 'reload mid-drag'])
+    for (const action of [
+      'press',
+      'drag',
+      'hold',
+      'letgo',
+      'unheard',
+      'second',
+      'offscreen',
+      'cancel',
+      'reload mid-drag',
+    ])
       expect(r.done[action], action).toBeGreaterThan(0);
-    for (const came of ['taken', 'dropped', 'armed', 'peeked', 'put back', 'let go over a hole'])
+    for (const came of [
+      'taken',
+      'dropped',
+      'armed',
+      'peeked',
+      'put back',
+      'let go over a hole',
+      'offered the other tier',
+    ])
+      expect(r.happened[came], came).toBeGreaterThan(0);
+    for (const came of ['chain taken', 'chain dropped', 'chain armed', 'let go round two wheels'])
       expect(r.happened[came], came).toBeGreaterThan(0);
   });
 

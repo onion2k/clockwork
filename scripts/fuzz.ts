@@ -1,8 +1,8 @@
 /**
  * The monkey, over many seeds side by side: see `fuzzer.ts`.
  *
- *   npm run fuzz                         seeds 1-12, 4000 frames each
- *   npm run fuzz -- --seeds 1-50 --frames 10000
+ *   npm run fuzz                         seeds 1-12, 60000 frames each
+ *   npm run fuzz -- --seeds 1-50 --frames 50000
  *   npm run fuzz -- --seed 17            one seed again, with what was done before it went wrong
  *
  * Fails, and says how to play the failure again, if any seed breaks a rule
@@ -29,7 +29,7 @@ async function main() {
   const one = value('seed');
   const range = (value('seeds') ?? '1-12').split('-').map(Number);
   const seeds = one !== undefined ? [+one] : Array.from({ length: range[1] - range[0] + 1 }, (_, k) => range[0] + k);
-  const frames = +(value('frames') ?? 4000);
+  const frames = +(value('frames') ?? 60_000);
   const started = performance.now();
   const queue = [...seeds];
   const results: FuzzResult[] = [];

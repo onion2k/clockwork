@@ -2,15 +2,16 @@
 import { describe, expect, it } from 'vitest';
 import type { Refused } from '../src/game';
 import type { Step } from '../src/hint';
-import { readLevel, type Level } from '../src/level';
-import { LEVELS } from '../src/levels';
+import { readLevel, type Level, type Tier } from '../src/level';
 import type { Reading } from '../src/motion';
+import type { Part } from '../src/train';
 import { roman, words, type Telling } from '../src/words';
-import { on } from './helpers';
+import { chain, on } from './helpers';
+import { level } from './plates';
 
-const level = (id: string) => LEVELS.find((l) => l.id === id)!;
-const exact = level('first-turn');
-const budget = level('your-own-way');
+// with nothing to tell, so that what is said of a bare plate is what is read off it
+const exact: Level = { ...level('first-turn'), tells: '' };
+const budget: Level = { ...level('your-own-way'), tells: '' };
 
 interface Given {
   level?: Level;
@@ -20,18 +21,34 @@ interface Given {
   spent?: number;
   locked?: boolean;
   readings?: Reading[];
+  offered?: Part | null;
+  tiered?: boolean;
+  /** The tier what is in the hand would go to. */
+  going?: Tier | null;
 }
-const say = ({ level: l = exact, readings = ['still'], said = null, shown = null, ...rest }: Given = {}) =>
-  words({
-    level: l,
-    said,
-    shown,
-    solved: false,
-    spent: 0,
-    locked: false,
-    reading: (i) => readings[i],
-    ...rest,
-  } satisfies Telling);
+const say = ({
+  level: l = exact,
+  readings = ['still'],
+  said = null,
+  shown = null,
+  going = null,
+  ...rest
+}: Given = {}) =>
+  words(
+    {
+      level: l,
+      said,
+      shown,
+      solved: false,
+      spent: 0,
+      locked: false,
+      offered: null,
+      tiered: true,
+      reading: (i) => readings[i],
+      ...rest,
+    } satisfies Telling,
+    going,
+  );
 
 /** A level with two dials at these two holes. */
 const two = (a: [number, number], b: [number, number]) =>
@@ -40,8 +57,8 @@ const two = (a: [number, number], b: [number, number]) =>
     name: 'Two',
     holes: [[0, 0], a, b],
     dials: [
-      { hole: 1, want: { n: 1, d: 1 } },
-      { hole: 2, want: { n: 1, d: 1 } },
+      { hole: 1, want: { n: 1, d: 1 }, tier: 0, size: 1 },
+      { hole: 2, want: { n: 1, d: 1 }, tier: 0, size: 1 },
     ],
     middle: [2, 2],
     tray: { kind: 'budget', par: 4, cap: 8 },
@@ -58,7 +75,12 @@ describe('why the last thing did not go on', () => {
     ['covers an axle', 'It would cover an axle'],
     ['axle blocked', 'Another wheel covers that hole'],
     ['the spring', 'Nothing goes on the spring'],
+    ['the dial', 'Nothing goes on a dial'],
+    ['stays', 'That wheel stays where it is'],
     ['none left', 'There are none of those left'],
+    ['no wheels', 'A chain goes round two wheels'],
+    ['in the teeth', 'A chained wheel can touch no other'],
+    ['in the way', 'The chain needs a clear way'],
   ] as const)('says for %s: %s', (said, line) => {
     expect(say({ said })).toBe(line);
   });
@@ -81,10 +103,51 @@ describe('why the last thing did not go on', () => {
   });
 });
 
+describe('the tier a wheel goes to', () => {
+  it('is said of one in the hand over a hole, before all but a refusal', () => {
+    expect(say({ going: 1 })).toBe('Goes on top');
+    expect(say({ going: 0 })).toBe('Goes underneath');
+    expect(say({ going: 0, shown: ADD, solved: true, locked: true })).toBe('Goes underneath');
+    expect(say({ going: 1, said: 'taken' })).toBe('There is a wheel there already');
+  });
+
+  it('is not said on a level that comes before any with two', () => {
+    expect(say({ going: 0, tiered: false })).toBe('Still');
+    expect(say({ going: 1, tiered: false })).toBe('Still');
+  });
+
+  it('is offered of one let go, before the dials and what a level tells, and after all else', () => {
+    expect(say({ offered: on(1, 1, 2) })).toBe('Tap it to move it up');
+    expect(say({ offered: on(1, 0, 2) })).toBe('Tap it to move it down');
+    const offered = on(1, 1, 2);
+    expect(say({ offered, readings: ['slow'], spent: 1 })).toBe('Tap it to move it up');
+    expect(say({ offered, locked: true })).toBe('Locked');
+    expect(say({ offered, solved: true })).toBe('Solved');
+    expect(say({ offered, shown: LIFT })).toBe('Take this one off');
+  });
+});
+
+describe('what a level tells of itself', () => {
+  const told = readLevel({ ...exact, tells: 'Drag the wheel into the hole' });
+
+  it('is said while its plate has no wheel on it, in place of a dial that is still', () => {
+    expect(say({ level: told })).toBe('Drag the wheel into the hole');
+    expect(say({ level: told, spent: 1 })).toBe('Still');
+    expect(say()).toBe('Still');
+  });
+
+  it('gives way to a refusal and to a hint', () => {
+    expect(say({ level: told, said: 'the spring' })).toBe('Nothing goes on the spring');
+    expect(say({ level: told, shown: ADD })).toBe('This one goes here');
+  });
+});
+
 describe('the rest, in their order', () => {
   it('says where a hint would have a wheel go, or which to take off, before all but a refusal', () => {
     expect(say({ shown: ADD, solved: true, locked: true })).toBe('This one goes here');
     expect(say({ shown: LIFT, locked: true })).toBe('Take this one off');
+    expect(say({ shown: { do: 'add', part: chain(0, 1) } })).toBe('The chain goes round these');
+    expect(say({ shown: { do: 'lift', part: chain(0, 1) } })).toBe('Take the chain off');
   });
 
   it('says solved, and on a budget under par that it was', () => {

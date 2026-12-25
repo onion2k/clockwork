@@ -1,4 +1,4 @@
-/** The ten levels, their answers, and the gate that holds both: each way it can fail is made to happen. */
+/** The levels, their answers, and the gate that holds both: each way it can fail is made to happen. */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
@@ -6,6 +6,7 @@ import {
   faults,
   loopAgainst,
   luck,
+  named,
   work,
   type Answers,
   type Figures,
@@ -15,7 +16,8 @@ import {
 import { fraction, readLevel, type Level } from '../src/level';
 import { seeded } from '../src/random';
 import { answers } from '../src/solve';
-import { fits, solved, type Part } from '../src/train';
+import { fits, solved, speeds, wheelsOf, type Piece } from '../src/train';
+import { level as plate } from './plates';
 
 // Loaded inside each test and not at the top: a level the reader refuses would otherwise stop this file from loading,
 // which fails no test, and the mutation gate would count it as let through.
@@ -23,33 +25,93 @@ const load = async () => (await import('../src/levels')).LEVELS;
 
 const file = JSON.parse(readFileSync('src/answers.json', 'utf8')) as Answers;
 
-describe('the ten levels', () => {
+describe('the levels', () => {
+  /** Each level's name, how many answers it has, and the wheels in the best of them. */
+  const TABLE: [name: string, answers: number, best: number][] = [
+    ['The gap', 1, 1],
+    ['Round about', 1, 2],
+    ['Odd and even', 1, 2],
+    ['Piggyback', 1, 2],
+    ['Up and over', 1, 3],
+    ['Which on which', 1, 4],
+    ['Anything goes', 4, 3],
+    ['Opposite ways', 2, 3],
+    ['Left over', 1, 3],
+    ['Double time', 1, 4],
+    ['Two at once', 1, 4],
+    ['Five in hand', 1, 5],
+    ['Half and whole', 1, 5],
+    ['Big wheels', 1, 5],
+    ['Linked', 1, 0],
+    ['High wire', 1, 2],
+    ['Low road', 1, 2],
+    ['Quick step', 1, 3],
+    ['Two for one', 1, 3],
+    ['The short cut', 1, 4],
+    ['Both ways', 1, 4],
+    ['The big four', 1, 4],
+    ['Hand to hand', 1, 5],
+    ['The last link', 1, 6],
+  ];
+  /** Where the chain comes, after all that is done with wheels alone. */
+  const CHAINED = 14;
+
   it('are the table, in order, each a level the reader takes', async () => {
     const LEVELS = await load();
-    expect(LEVELS.map((l) => l.name)).toEqual([
-      'First turn',
-      'Turn back',
-      'Big in the middle',
-      'Two on one',
-      'Four holes',
-      'Locked',
-      'Your own way',
-      'Two hands',
-      'Fast and slow',
-      'Nothing obvious',
-    ]);
-    expect(LEVELS[0].id).toBe('first-turn');
-    expect(LEVELS[2].id).toBe('big-in-the-middle');
+    expect(LEVELS.map((l) => l.name)).toEqual(TABLE.map(([name]) => name));
+    expect(LEVELS.map((l) => l.chains)).toEqual(LEVELS.map((_, i) => (i < CHAINED ? 0 : 1)));
+    expect(LEVELS[0].id).toBe('the-gap');
+    expect(LEVELS.at(-1)!.id).toBe('the-last-link');
     for (const level of LEVELS) expect(readLevel(level)).toEqual(level);
-    expect(LEVELS.map((l) => l.tray.kind === 'budget')).toEqual([0, 0, 0, 0, 0, 0, 1, 1, 0, 0].map(Boolean));
+    expect(LEVELS.filter((l) => l.tray.kind === 'budget').map((l) => l.name)).toEqual([
+      'Anything goes',
+      'Opposite ways',
+    ]);
   });
 
-  it("have the table's answers", async () => {
+  it("have the table's answers, by wheels, which is what a record counts", async () => {
     const LEVELS = await load();
-    // 7 and 8 were searched to 6 parts only by the rough solver
-    expect(LEVELS.map((l) => answers(l, 6).length)).toEqual([1, 1, 1, 1, 1, 1, 3, 3, 2, 1]);
-    expect(answers(LEVELS[6])[0].length).toBe(3);
-    expect(answers(LEVELS[7])[0].length).toBe(3);
+    const found = LEVELS.map((l) => [l.name, answers(l).length, wheelsOf(answers(l)[0]).length]);
+    expect(found).toEqual(TABLE);
+    for (const l of LEVELS.slice(CHAINED)) expect(answers({ ...l, chains: 0 }), l.id).toEqual([]);
+  });
+
+  it('have a dial that stands still until something is put on, and a hole for every wheel of an answer', async () => {
+    for (const level of await load()) {
+      const bare = speeds(level, []);
+      expect(bare, level.id).not.toBe('locked');
+      for (const { hole } of level.dials) {
+        expect((bare as (object | null)[])[hole], level.id).toBe(null);
+        for (const answer of answers(level))
+          expect(
+            wheelsOf(answer).some((p) => p.hole === hole),
+            level.id,
+          ).toBe(false);
+      }
+    }
+  });
+
+  it('tell how it is played as each thing comes up, in no more than the line holds', async () => {
+    const LEVELS = await load();
+    expect(LEVELS.filter((l) => l.tells).map((l) => l.id)).toEqual([
+      'the-gap',
+      'round-about',
+      'odd-and-even',
+      'piggyback',
+      'anything-goes',
+      'left-over',
+      'linked',
+      'high-wire',
+    ]);
+    // as many letters as the longest thing said of two dials, which the page is measured with
+    for (const { id, tells } of LEVELS) expect(tells.length, id).toBeLessThanOrEqual(44);
+  });
+
+  it('are not to be had by luck once there is more to them than what they teach', async () => {
+    const LEVELS = await load();
+    for (const l of LEVELS.slice(9, CHAINED)) expect(luck(l), l.id).toBeLessThan(0.02);
+    // the first five with a chain are there to show what it does, and have little else on them
+    for (const l of LEVELS.slice(CHAINED + 5)) expect(luck(l), l.id).toBeLessThan(0.02);
   });
 
   it('have every answer in the file, each going on one part at a time and solving its level', async () => {
@@ -58,7 +120,7 @@ describe('the ten levels', () => {
     for (const level of LEVELS) {
       expect(file[level.id]).toEqual(answers(level));
       for (const answer of file[level.id]) {
-        const placed: Part[] = [];
+        const placed: Piece[] = [];
         for (const part of answer) {
           expect(fits(level, placed, part), level.id).toBe(null);
           placed.push(part);
@@ -69,16 +131,20 @@ describe('the ten levels', () => {
   });
 });
 
+/** A hole beside the spring and a dial beyond it: a 2 in the one has the other right. */
 const level = (change: Partial<Level> = {}): Level => ({
   id: 'one',
   name: 'One',
   holes: [
     [0, 0],
     [3, 0],
+    [3, 3],
   ],
-  dials: [{ hole: 1, want: fraction(-1, 2) }],
+  dials: [{ hole: 2, want: fraction(1, 1), tier: 0, size: 1 }],
   middle: [1.5, 0],
   tray: { kind: 'parts', sizes: [2] },
+  chains: 0,
+  tells: '',
   ...change,
 });
 
@@ -100,7 +166,7 @@ describe('solving by luck', () => {
 
   it('stops at the cap of a budget', async () => {
     const LEVELS = await load();
-    // the dial needs three wheels here, so with room for two no run of luck gets it
+    // three wheels are needed here, so with room for two no run of luck gets it
     const own = LEVELS[6];
     expect(luck({ ...own, tray: { kind: 'budget', par: 2, cap: 2 } }, 300)).toBe(0);
     expect(luck(own, 300)).toBeGreaterThan(0);
@@ -120,13 +186,14 @@ const rhombus = level({
     [6, 0],
     [3, -4],
   ],
+  dials: [],
   tray: { kind: 'parts', sizes: [2, 2, 3, 3] },
 });
 
 describe('the gate', () => {
   const judge = (...levels: Level[]) => faults(levels, levels.map(work));
 
-  it('passes the ten levels', async () => {
+  it('passes the levels', async () => {
     const LEVELS = await load();
     expect(faults(LEVELS, LEVELS.map(work))).toEqual([]);
   });
@@ -139,6 +206,22 @@ describe('the gate', () => {
     const budget = (par: number) => level({ tray: { kind: 'budget', par, cap: 4 } });
     expect(judge(budget(1))).toEqual(['one: par 1 is not at least one over the best, 1']);
     expect(judge(budget(2))).toEqual([]);
+  });
+
+  it('fails a dial whose wheel cannot stand where it is, and one that turns with nothing put on', () => {
+    // three from the spring: a 3 there runs into its wheel, and a 2 is in its teeth
+    const own = (size: 2 | 3) =>
+      level({ dials: [{ hole: 1, want: fraction(-1, 2), tier: 0, size }], tray: { kind: 'parts', sizes: [1] } });
+    expect(judge(own(3))).toContain("one: a dial's wheel cannot stand where it is: hits a wheel");
+    expect(judge(own(2))).toContain('one: a dial turns with nothing put on');
+    expect(judge(level()).join()).not.toMatch(/dial/);
+  });
+
+  it('fails a hole that nothing in the tray can ever go in, unless it is a dial’s', () => {
+    // two from the spring, where only a 1 goes
+    const holes = [...level().holes, [0, -2]] as Level['holes'];
+    expect(judge(level({ holes }))).toEqual(['one: nothing the tray has can ever go at 0,-2']);
+    expect(judge(level({ holes, tray: { kind: 'parts', sizes: [1, 2] } }))).toEqual([]);
   });
 
   it('fails two levels with one id', () => {
@@ -190,5 +273,91 @@ describe('the gate', () => {
       'gone: in the files, and no such level',
       'other: in the files, and no such level',
     ]);
+  });
+});
+
+/** A dial five above the spring, out of its reach but for a chain, and a hole beside the spring that is no help. */
+const reach = (change: Partial<Level> = {}): Level =>
+  level({
+    holes: [
+      [0, 0],
+      [0, 5],
+      [3, 0],
+    ],
+    dials: [{ hole: 1, want: fraction(1, 1), tier: 0, size: 1 }],
+    middle: [1, 2.5],
+    tray: { kind: 'parts', sizes: [2] },
+    chains: 1,
+    ...change,
+  });
+
+const link = { tier: 0, from: 0, to: 1 } as const;
+
+describe('a chain in the gate', () => {
+  it('is put on by luck from the start, where two of the level’s own wheels will have it', () => {
+    // of the three things to do first, the chain solves it, the 2 above leaves it to be put on, and the 2 below is in
+    // the spring's teeth and keeps it off
+    expect(luck(reach())).toBeCloseTo(2 / 3, 1);
+    expect(luck(reach({ chains: 0 }), 100)).toBe(0);
+    expect(luck(reach({ tray: { kind: 'parts', sizes: [] } }), 100)).toBe(1);
+  });
+
+  it('is put on once its wheels are there', () => {
+    // the dial's own wheel is the chain's other end here, and the tray's two must go on for it to have a first
+    const figure = luck(plate('upstairs'), 2000);
+    expect(figure).toBeGreaterThan(0.1);
+    expect(figure).toBeLessThan(0.9);
+  });
+
+  it('does not count against a budget when luck places it', () => {
+    // with one wheel to spend, it still goes on after that: were it counted, only a fifth would have it
+    expect(luck(reach({ tray: { kind: 'budget', par: 1, cap: 1 } }), 2000)).toBeGreaterThan(0.5);
+  });
+
+  it('takes wheels out of what luck can place where its runs are, and they it', () => {
+    // a free hole beside it: a wheel on the lower tier is in its way, and it in the wheel's, and one above is not
+    const busy = reach({
+      holes: [
+        [0, 0],
+        [0, 5],
+        [2, 2],
+      ],
+      tray: { kind: 'parts', sizes: [1, 1] },
+    });
+    expect(luck(busy)).toBeCloseTo(0.5, 1);
+  });
+
+  it('is in the answers the gate works, by itself where it is enough', () => {
+    const figures = work(reach());
+    expect(figures.answers).toEqual([[link]]);
+    expect(wheelsOf(figures.answers[0])).toEqual([]);
+  });
+
+  it('is not counted against par', () => {
+    const budget = (par: number): Level => ({ ...plate('upstairs'), tray: { kind: 'budget', par, cap: 4 } });
+    const judge = (l: Level) => faults([l], [work(l)]);
+    expect(judge(budget(2))).toEqual(['upstairs: par 2 is not at least one over the best, 2']);
+    expect(judge(budget(3))).toEqual([]);
+    expect(judge(reach({ tray: { kind: 'budget', par: 1, cap: 4 } }))).toEqual([]);
+  });
+
+  it('is held in the file like any part of an answer', () => {
+    const levels = [reach()];
+    const figures = levels.map(work);
+    const random = { one: figures[0].random };
+    expect(changes(levels, figures, { one: [[link]] }, random)).toEqual([]);
+    for (const other of [
+      { ...link, tier: 1 as const },
+      { ...link, from: 1 },
+      { ...link, to: 2 },
+    ])
+      expect(changes(levels, figures, { one: [[other]] }, random)).toEqual([
+        'one: answers 1 -> 1, and not the same ones',
+      ]);
+  });
+
+  it('is named by the holes it joins', () => {
+    expect(named(reach(), { hole: 1, tier: 0, size: 1 })).toBe('a 1 at 0,5 lower');
+    expect(named(reach(), { ...link, tier: 1 })).toBe('a chain from 0,0 to 0,5 upper');
   });
 });
