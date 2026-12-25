@@ -7,13 +7,13 @@
  */
 import type { GameGroup } from 'artshape-render/game/renderer';
 import type { Mesh } from 'artshape-render/mesh/types';
-import { passing, settling } from './arrival';
+import { passing, settling, type Arrivals } from './arrival';
 import { layLinks, MOST_LINKS, type Loop } from './chain';
 import * as shape from './cogs';
 import { FINISH, turned, type Finish } from './finishes';
 import { SIZES, type Level, type Point, type Size } from './level';
 import { place } from './matrix';
-import type { Part, Tier } from './train';
+import { axleOf, SPRING, type Part, type Tier } from './train';
 import { planTray, type TrayPlan } from './tray';
 import { DIAL_Z, HELD_Z, holeAt, inFront, PLATE, THICK, TIER_Z, TOP_Z, TRAY, UNIT, type Eye } from './view';
 
@@ -42,6 +42,8 @@ export interface Picture {
   readonly spring: number;
   /** Each dial's hand, and the frame that goes round at the speed the hand should. */
   readonly dials: readonly { readonly hole: number; readonly hand: number; readonly frame: number }[];
+  /** For each dial with two wheels, how far the lower and the upper have turned: the hand is halfway between. */
+  readonly beads: readonly { readonly hole: number; readonly lower: number; readonly upper: number }[];
   /** The wheel in the hand: where its middle is on the plate, and the tier it would go to if let go. */
   readonly held: { readonly size: Size; readonly x: number; readonly y: number; readonly tier: Tier } | null;
   /** The wheels that one would turn, or be turned by, if let go: those with a light round them. */
@@ -60,9 +62,9 @@ export interface Picture {
   readonly left: readonly number[];
   readonly chainLeft: boolean;
   readonly used: number;
-  /** How long the plate has stood solved, or -1; and when the light through it comes to each hole. */
+  /** How long the plate has stood solved, or -1; and when the light through it comes to each axle and dial. */
   readonly solvedFor: number;
-  readonly arrivals: readonly number[];
+  readonly arrivals: Arrivals;
   /** How far a locked train is off where it stopped, as an angle of the spring's. */
   readonly shake: number;
 }
@@ -125,6 +127,9 @@ export class PlateScene {
   private readonly ruby = new Pool(shape.ruby(), FINISH.ruby, 1);
   private readonly hands = new Pool(shape.hand(), FINISH.ivory, MOST_DIALS);
   private readonly frames = new Pool(shape.frame(), FINISH.lit, MOST_DIALS);
+  /** What says how far the lower and the upper wheel of a dial with two have turned. */
+  private readonly lowers = new Pool(shape.lowerBead(), FINISH.brass, MOST_DIALS);
+  private readonly uppers = new Pool(shape.upperBead(), FINISH.steel, MOST_DIALS);
   private readonly studs = new Pool(shape.stud(), FINISH.brass, MOST_CUPS);
   private readonly rings = new Pool(shape.ring(), FINISH.lit, MOST_HOLES);
   private readonly dialLights = new Pool(shape.dialLight(), FINISH.lit, MOST_DIALS);
@@ -147,6 +152,8 @@ export class PlateScene {
     this.ruby,
     this.hands,
     this.frames,
+    this.lowers,
+    this.uppers,
     this.studs,
     this.rings,
     this.dialRings,
@@ -204,14 +211,17 @@ export class PlateScene {
       for (const [x, y] of points) pool.add(x, y, z);
       return pool;
     };
-    const dials = level.dials.map((d) => holes[d.hole]);
+    const dials = level.dials.map((d) => holes[d.hole]),
+      of = (two: boolean) => level.dials.filter((d) => !!d.over === two).map((d) => holes[d.hole]);
     const pools = [
       ...this.fittings.always,
       plate,
       at(bush, FINISH.brass, holes, 0),
       at(dark, FINISH.dark, holes, 0),
       at(face, FINISH.enamel, dials, DIAL_Z),
-      at(bezel, FINISH.brass, dials, DIAL_Z),
+      at(bezel, FINISH.brass, of(false), DIAL_Z),
+      // a dark rim where there are two wheels, for the beads to be seen on
+      at(bezel, FINISH.rim, of(true), DIAL_Z),
       at(marks, FINISH.gold, dials, DIAL_Z + 0.55),
       at(
         cup,
@@ -279,6 +289,12 @@ export class PlateScene {
       this.hands.add(x, y, DIAL_Z + 1.9, d.hand);
     }
 
+    for (const { hole, lower, upper } of picture.beads) {
+      const [x, y] = holeAt(level, hole);
+      this.lowers.add(x, y, DIAL_Z + 0.9, lower);
+      this.uppers.add(x, y, DIAL_Z + 1.9, upper);
+    }
+
     const tray = this.plan(level);
     for (const { size, x, y, r } of tray.cells)
       if (picture.left[size - 1] > 0) {
@@ -337,17 +353,17 @@ export class PlateScene {
 
   /** The light through a train that has come right: on each wheel as it goes by, and round a dial once it is there. */
   private arrive({ level, wheels, spring, solvedFor, arrivals }: Picture) {
-    const on = (hole: number, tier: Tier, size: Size, angle: number) => {
-      if (!passing(solvedFor, arrivals[hole])) return;
-      const [x, y] = holeAt(level, hole);
-      this.gleams[size - 1].add(x, y, TIER_Z[tier] + THICK / 2 + 0.2, angle);
+    const on = (wheel: Part, angle: number) => {
+      if (!passing(solvedFor, arrivals.axles[axleOf(level, wheel)])) return;
+      const [x, y] = holeAt(level, wheel.hole);
+      this.gleams[wheel.size - 1].add(x, y, TIER_Z[wheel.tier] + THICK / 2 + 0.2, angle);
     };
-    on(0, 0, 1, spring);
-    for (const w of wheels) on(w.hole, w.tier, w.size, w.angle);
-    for (const { hole } of level.dials) {
-      const wide = settling(solvedFor, arrivals[hole]);
+    on(SPRING, spring);
+    for (const w of wheels) on(w, w.angle);
+    for (let i = 0; i < level.dials.length; i++) {
+      const wide = settling(solvedFor, arrivals.dials[i]);
       if (!wide) continue;
-      const [x, y] = holeAt(level, hole);
+      const [x, y] = holeAt(level, level.dials[i].hole);
       this.dialLights.add(x, y, DIAL_Z, 0, wide);
     }
   }

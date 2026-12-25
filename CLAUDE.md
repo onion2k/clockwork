@@ -6,7 +6,8 @@ right speed, the right way round. TypeScript, Vite, and WebGPU through
 from [artshape-sound](https://github.com/onion2k/artshape-sound). The README
 says what the game is; this file says how it is made. The house rules in
 `~/.claude/CLAUDE.md` apply too. `plans/clockwork.md` is what is being built,
-part by part, and `plans/chains.md` and `plans/dials.md` what came after.
+part by part, and `plans/chains.md`, `plans/dials.md` and
+`plans/differentials.md` what came after.
 
 ## The factory
 
@@ -114,7 +115,10 @@ it.
   The spring and every dial have a wheel of their own, which is the level's: it
   is not in `placed`, is never lifted, and nothing goes on its hole. `fixed`
   gives those, and `allWheels` those and the player's, which is what anything
-  that asks what is on the plate reads. A record can be 0, on a level its chain
+  that asks what is on the plate reads. A dial can have a second wheel, `over` the
+  first, and the two turn apart: the upper is on an axle of its own, so what turns
+  is asked by `axleOf` and never by the hole, and a dial's speed is `handOf`, half
+  the sum of its two. A record can be 0, on a level its chain
   solves alone.
 - `src/levels.ts` is the levels as data, `src/solve.ts` finds every answer
   to a level, and `src/hint.ts` the way from any plate to one. The levels
@@ -124,7 +128,8 @@ it.
   The unit tests have plates of their own in `test/plates.ts`, so that a level
   can be changed without them.
 - `src/motion.ts` is how far round everything is: the wheels in their teeth,
-  the dials' hands and frames, the shudder. `phase.ts` says where teeth stand,
+  the dials' hands and frames, the shudder; `turned` is how far each wheel of a
+  dial has gone, which the beads round the rim of one with two show. `phase.ts` says where teeth stand,
   and `chain.ts` how a chain lies round two wheels, where each link is, and
   where its teeth put the second of them. `arrival.ts` is when the light that
   runs through a train that has come right is on each wheel and dial of it.
@@ -223,6 +228,9 @@ For anything new on the plate, check what it does:
 - **the spring and the dials:** never covered, on either tier; nothing put on
   their holes, above or below; their own wheels not lifted, and pressed, saying
   so; two dials at once, one right and one wrong
+- **a dial with two wheels:** neither turning, one, both, and the two going equal
+  and opposite, which reads still; a chain or a wheel to either; held, to see the
+  lower; one of the two stopped by an undo, and the hand that does not jump
 - **the other tier:** under a wheel, over one, and alone on its axle; read
   and reached when something covers it; said before a wheel is let go, and
   offered after only where a tap would do it

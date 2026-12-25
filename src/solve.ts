@@ -18,7 +18,19 @@
  * then or later, and could always be left out of an answer.
  */
 import type { Level, Size } from './level';
-import { allWheels, fits, meshes, solved, speeds, type Chain, type Part, type Piece, type Tier } from './train';
+import {
+  allWheels,
+  axleOf,
+  fits,
+  fixed,
+  meshes,
+  solved,
+  speeds,
+  type Chain,
+  type Part,
+  type Piece,
+  type Tier,
+} from './train';
 
 /** How many of each size there are to place; a budget has a slot for any size, so its only limit is the total. */
 function stock({ tray }: Level): Record<Size, number> {
@@ -39,6 +51,7 @@ interface Train {
 export function answers(level: Level, most?: number): Piece[][] {
   const whole = level.tray.kind === 'budget' ? level.tray.cap : level.tray.sizes.length;
   const limit = Math.min(most ?? whole, whole);
+  const own = fixed(level);
   const left = stock(level);
 
   // every part that could go on an empty plate, in the order the parts of an answer are given in; whether the tray
@@ -66,9 +79,11 @@ export function answers(level: Level, most?: number): Piece[][] {
     // a locked train stays locked, whatever is added to it
     if (turning === 'locked') return;
     if (solved(level, pieces)) {
-      // Taking a piece out can stop a dial but cannot give it another speed, so a piece is needed where the level is
-      // no longer solved without it. Whatever is added to a solved train is not needed, so it is grown no further.
-      // A chain left short of a wheel turns nothing, so a wheel taken out takes its chain with it.
+      // Taking pieces out only ever stops wheels: it gives none another speed. A dial's hand stops with its wheel, and
+      // one between two wheels is right with both turning or with one of them, and never with either set of them and
+      // with fewer. So a piece is needed where the level is no longer solved without it, whatever else is left out.
+      // And whatever is added to a solved train is not needed, or spoils it, so it is grown no further. A chain left
+      // short of a wheel turns nothing, so a wheel taken out takes its chain with it.
       if (pieces.every((_, i) => !solved(level, [...pieces.slice(0, i), ...pieces.slice(i + 1)]))) found.push(train);
       return;
     }
@@ -81,12 +96,12 @@ export function answers(level: Level, most?: number): Piece[][] {
     };
     const link = (tier: Tier, a: number, b: number): Chain => ({ tier, from: Math.min(a, b), to: Math.max(a, b) });
     // the wheels that turn, a dial's among them once it does: what goes on next is turned by one of these
-    const on = allWheels(level, pieces).filter((w) => turning[w.hole]);
+    const on = allWheels(level, pieces).filter((w) => turning[axleOf(level, w)]);
     if (!chain && level.chains)
-      for (const { hole, tier } of level.dials)
-        if (!turning[hole])
+      for (const still of own)
+        if (!turning[axleOf(level, still)])
           for (const w of on) {
-            const to = link(tier, w.hole, hole);
+            const to = link(still.tier, w.hole, still.hole);
             if (!fits(level, placed, to)) go(chosen, to);
           }
     if (chosen.length >= limit) return;

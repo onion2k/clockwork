@@ -32,12 +32,16 @@ export function sameFraction(a: Fraction, b: Fraction): boolean {
 /** 0 is the lower. */
 export type Tier = 0 | 1;
 
-/** A dial, and the wheel that is under it from the start, which is the level's and not the player's. */
+/**
+ * A dial, and the wheel that is under it from the start, which is the level's and not the player's. One with a second
+ * wheel, `over` the first on the upper tier, is a differential: the two turn apart, and its hand goes between them.
+ */
 export interface Dial {
   readonly hole: number;
   readonly want: Fraction;
   readonly tier: Tier;
   readonly size: Size;
+  readonly over?: Size;
 }
 
 export type Tray =
@@ -108,7 +112,7 @@ function readDials(raw: unknown, holes: number, refuse: Refuse): Dial[] {
   if (list(raw).length === 0) refuse('it has no dials');
   const taken = new Set<number>();
   return list(raw).map((dial): Dial => {
-    const { hole, want, tier, size } = fields(dial);
+    const { hole, want, tier, size, over } = fields(dial);
     if (hole === 0) refuse('a dial is on the spring');
     if (!whole(hole) || hole < 0 || hole >= holes) refuse('a dial is on a hole that is not there');
     if (taken.has(hole)) refuse(`two dials are on hole ${hole}`);
@@ -118,7 +122,13 @@ function readDials(raw: unknown, holes: number, refuse: Refuse): Dial[] {
       refuse(`the wanted speed on hole ${hole} is not a fraction of whole numbers other than 0`);
     if (tier !== 0 && tier !== 1) refuse(`the dial on hole ${hole} has a wheel on no tier`);
     if (!isSize(size)) refuse(`the dial on hole ${hole} has a wheel that is not 1 to 4`);
-    return { hole, want: fraction(n, d), tier, size };
+    const one: Dial = { hole, want: fraction(n, d), tier, size };
+    if (over === undefined) return one;
+    if (!isSize(over)) refuse(`the dial on hole ${hole} has a second wheel that is not 1 to 4`);
+    if (tier) refuse(`the dial on hole ${hole} has a second wheel over an upper one`);
+    // the upper would hide the lower, and nobody could see that there are two
+    if (over === size) refuse(`the dial on hole ${hole} has two wheels of one size`);
+    return { ...one, over };
   });
 }
 
@@ -164,8 +174,11 @@ export function readLevel(raw: unknown): Level {
   });
   const read = readDials(dials, holes.length, refuse);
   const links = readChains(chains, refuse);
-  for (const { hole, size } of read)
+  for (const { hole, size, over } of read) {
     if (!inRoom(centre, holes[hole], size)) refuse(`the wheel of the dial on hole ${hole} is outside the plate's room`);
+    if (over && !inRoom(centre, holes[hole], over))
+      refuse(`the second wheel of the dial on hole ${hole} is outside the plate's room`);
+  }
   return {
     id,
     name,

@@ -98,6 +98,13 @@ test.describe('on a phone', () => {
     expect(problems).toEqual([]);
   });
 
+  test('a dial with two wheels, each with its bead round the rim', async ({ page }) => {
+    const problems = watch(page);
+    await scene(page, 'tug-of-war');
+    await expect(page.locator('#view')).toHaveScreenshot('two-wheeled-dial-phone.png', TOLERANCE);
+    expect(problems).toEqual([]);
+  });
+
   test('a chain in the hand, round the two wheels it would go on', async ({ page }) => {
     const problems = watch(page);
     await scene(page, 'the-big-four');

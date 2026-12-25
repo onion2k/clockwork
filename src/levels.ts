@@ -1,6 +1,7 @@
 /**
  * The levels, as data, in the order they are played. They were found by
- * search, and plans/dials.md says what was looked for. Every one goes through
+ * search, and plans/dials.md and plans/differentials.md say what was looked
+ * for. Every one goes through
  * the reader, so that a level that will not do stops the game, and the tests,
  * by name.
  *
@@ -10,8 +11,11 @@
  */
 import { readLevel, type Level, type Point, type Size, type Tier, type Tray } from './level';
 
-/** A dial's hole, the speed wanted of it as a top and a bottom, and the tier and size of the wheel it comes with. */
-type Want = [hole: number, n: number, d: number, tier: Tier, size: Size];
+/**
+ * A dial's hole, the speed wanted of it as a top and a bottom, the tier and size of the wheel it comes with, and the
+ * size of a second over that where it has two.
+ */
+type Want = [hole: number, n: number, d: number, tier: Tier, size: Size, over?: Size];
 
 /** What only some levels have: a chain, and something to tell a new player. */
 interface More {
@@ -24,7 +28,7 @@ function level(name: string, holes: Point[], dials: Want[], middle: Point, tray:
     id: name.toLowerCase().replaceAll(' ', '-'),
     name,
     holes,
-    dials: dials.map(([hole, n, d, tier, size]) => ({ hole, want: { n, d }, tier, size })),
+    dials: dials.map(([hole, n, d, tier, size, over]) => ({ hole, want: { n, d }, tier, size, over })),
     middle,
     tray,
     ...more,
@@ -390,6 +394,125 @@ export const LEVELS: readonly Level[] = [
     [[1, -1, 2, 1, 1]],
     [3, 5],
     parts(1, 1, 1, 2, 2, 2, 3),
+    CHAIN,
+  ),
+  // a dial with two wheels
+  level(
+    'In between',
+    [
+      [0, 4],
+      [3, 0],
+      [3, 4],
+      [6, 0],
+    ],
+    [[1, 1, 3, 0, 2, 3]],
+    [3, 2],
+    parts(1, 2),
+    { tells: 'Two wheels turn this hand, half each' },
+  ),
+  level(
+    'One at rest',
+    [
+      [2, 2],
+      [0, 4],
+      [0, 0],
+      [2, 0],
+      [0, 2],
+    ],
+    [[1, -1, 2, 0, 1, 2]],
+    [1, 2],
+    parts(1, 1, 2),
+    { tells: 'One of the two alone turns it half as fast' },
+  ),
+  level(
+    'Tug of war',
+    [
+      [2, 8],
+      [2, 2],
+      [0, 4],
+      [2, 6],
+      [0, 0],
+      [2, 4],
+    ],
+    [[1, -1, 3, 0, 1, 3]],
+    [1, 4],
+    parts(1, 1, 1),
+  ),
+  level(
+    'Crossed',
+    [
+      [0, 3],
+      [4, 0],
+      [2, 3],
+      [0, 0],
+    ],
+    [[1, -1, 4, 0, 2, 1]],
+    [2, 1.5],
+    parts(1, 1, 2),
+    CHAIN,
+  ),
+  level(
+    'Middle ground',
+    [
+      [0, 0],
+      [2, 4],
+      [5, 4],
+      [2, 0],
+      [5, 0],
+      [6, 2],
+      [2, 2],
+    ],
+    [[1, 1, 3, 0, 1, 3]],
+    [3, 2],
+    parts(1, 1, 1, 2, 2, 2),
+  ),
+  level(
+    'Fair shares',
+    [
+      [6, 0],
+      [3, 6],
+      [6, 4],
+      [3, 0],
+      [0, 4],
+      [6, 2],
+      [3, 3],
+      [6, 6],
+    ],
+    [
+      [1, -5, 4, 0, 2, 1],
+      [2, -1, 1, 0, 1],
+    ],
+    [3, 3],
+    parts(1, 1, 1, 2, 2),
+  ),
+  level(
+    'The slow hand',
+    [
+      [3, 6],
+      [0, 0],
+      [4, 0],
+      [2, 3],
+      [0, 3],
+      [0, 6],
+    ],
+    [[1, 1, 4, 0, 1, 2]],
+    [2, 3],
+    parts(1, 1, 2, 2, 2),
+    CHAIN,
+  ),
+  level(
+    'Split the difference',
+    [
+      [3, 0],
+      [4, 6],
+      [2, 3],
+      [0, 3],
+      [4, 3],
+      [0, 0],
+    ],
+    [[1, 3, 4, 0, 2, 1]],
+    [2, 3],
+    parts(1, 1, 1, 2, 2, 2),
     CHAIN,
   ),
 ];

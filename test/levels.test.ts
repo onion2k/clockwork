@@ -16,7 +16,7 @@ import {
 import { fraction, readLevel, type Level } from '../src/level';
 import { seeded } from '../src/random';
 import { answers } from '../src/solve';
-import { fits, solved, speeds, wheelsOf, type Piece } from '../src/train';
+import { axleOf, fits, solved, speeds, wheelsOf, type Piece, type Tier } from '../src/train';
 import { level as plate } from './plates';
 
 // Loaded inside each test and not at the top: a level the reader refuses would otherwise stop this file from loading,
@@ -52,16 +52,29 @@ describe('the levels', () => {
     ['The big four', 1, 4],
     ['Hand to hand', 1, 5],
     ['The last link', 1, 6],
+    ['In between', 1, 2],
+    ['One at rest', 1, 3],
+    ['Tug of war', 1, 3],
+    ['Crossed', 1, 3],
+    ['Middle ground', 1, 4],
+    ['Fair shares', 1, 4],
+    ['The slow hand', 1, 5],
+    ['Split the difference', 1, 5],
   ];
   /** Where the chain comes, after all that is done with wheels alone. */
   const CHAINED = 14;
+  /** And where a dial comes to have two wheels, some of those with a chain besides. */
+  const SPLIT = 24;
+  const BOTH = ['crossed', 'the-slow-hand', 'split-the-difference'];
 
   it('are the table, in order, each a level the reader takes', async () => {
     const LEVELS = await load();
     expect(LEVELS.map((l) => l.name)).toEqual(TABLE.map(([name]) => name));
-    expect(LEVELS.map((l) => l.chains)).toEqual(LEVELS.map((_, i) => (i < CHAINED ? 0 : 1)));
+    const chained = (id: string, i: number) => (i < SPLIT ? i >= CHAINED : BOTH.includes(id));
+    expect(LEVELS.map((l) => l.chains)).toEqual(LEVELS.map(({ id }, i) => (chained(id, i) ? 1 : 0)));
+    expect(LEVELS.map((l) => l.dials.filter((d) => d.over).length)).toEqual(LEVELS.map((_, i) => (i < SPLIT ? 0 : 1)));
     expect(LEVELS[0].id).toBe('the-gap');
-    expect(LEVELS.at(-1)!.id).toBe('the-last-link');
+    expect(LEVELS.at(-1)!.id).toBe('split-the-difference');
     for (const level of LEVELS) expect(readLevel(level)).toEqual(level);
     expect(LEVELS.filter((l) => l.tray.kind === 'budget').map((l) => l.name)).toEqual([
       'Anything goes',
@@ -73,15 +86,26 @@ describe('the levels', () => {
     const LEVELS = await load();
     const found = LEVELS.map((l) => [l.name, answers(l).length, wheelsOf(answers(l)[0]).length]);
     expect(found).toEqual(TABLE);
-    for (const l of LEVELS.slice(CHAINED)) expect(answers({ ...l, chains: 0 }), l.id).toEqual([]);
+    for (const l of LEVELS) if (l.chains) expect(answers({ ...l, chains: 0 }), l.id).toEqual([]);
+  });
+
+  it('turn both wheels of a dial that has two, but for the one that shows what one alone does', async () => {
+    const LEVELS = await load();
+    const standing = LEVELS.slice(SPLIT).filter((l) => {
+      const dial = l.dials.find((d) => d.over)!;
+      const turning = speeds(l, answers(l)[0]) as (object | null)[];
+      return [0, 1].some((tier) => !turning[axleOf(l, { hole: dial.hole, tier: tier as Tier })]);
+    });
+    expect(standing.map((l) => l.id)).toEqual(['one-at-rest']);
   });
 
   it('have a dial that stands still until something is put on, and a hole for every wheel of an answer', async () => {
     for (const level of await load()) {
       const bare = speeds(level, []);
       expect(bare, level.id).not.toBe('locked');
+      // but for the spring, not one of its own wheels turns: neither of two that turn apart
+      expect((bare as (object | null)[]).filter(Boolean), level.id).toHaveLength(1);
       for (const { hole } of level.dials) {
-        expect((bare as (object | null)[])[hole], level.id).toBe(null);
         for (const answer of answers(level))
           expect(
             wheelsOf(answer).some((p) => p.hole === hole),
@@ -102,6 +126,8 @@ describe('the levels', () => {
       'left-over',
       'linked',
       'high-wire',
+      'in-between',
+      'one-at-rest',
     ]);
     // as many letters as the longest thing said of two dials, which the page is measured with
     for (const { id, tells } of LEVELS) expect(tells.length, id).toBeLessThanOrEqual(44);
@@ -111,7 +137,9 @@ describe('the levels', () => {
     const LEVELS = await load();
     for (const l of LEVELS.slice(9, CHAINED)) expect(luck(l), l.id).toBeLessThan(0.02);
     // the first five with a chain are there to show what it does, and have little else on them
-    for (const l of LEVELS.slice(CHAINED + 5)) expect(luck(l), l.id).toBeLessThan(0.02);
+    for (const l of LEVELS.slice(CHAINED + 5, SPLIT)) expect(luck(l), l.id).toBeLessThan(0.02);
+    // and so with the first four that have a dial with two wheels
+    for (const l of LEVELS.slice(SPLIT + 4)) expect(luck(l), l.id).toBeLessThan(0.02);
   });
 
   it('have every answer in the file, each going on one part at a time and solving its level', async () => {

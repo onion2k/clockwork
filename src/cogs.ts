@@ -452,6 +452,25 @@ export const hand = (): Mesh =>
       ),
     ),
   ]);
+/**
+ * What says how far each wheel of a dial's two has turned: a bead that rides round the rim in the wheel's own metal. The
+ * lower's is the larger, so that it is seen round the upper's where the two go together.
+ */
+const bead = (r: number, up: number): Mesh => {
+  const profile = turned(
+    [
+      [r, 0],
+      [r, up * 0.45],
+      [r * 0.86, up * 0.8],
+      [r * 0.5, up],
+      [0, up],
+    ],
+    36,
+  );
+  return moved(finished(profile, 1, 1), FACE + 0.35, 0, 0);
+};
+export const lowerBead = (): Mesh => bead(2.6, 1.1);
+export const upperBead = (): Mesh => bead(1.7, 1.2);
 /** The motion asked for: an open frame, about +x, that the hand's tip sits in while the two go round together. */
 export function frame(): Mesh {
   const arc = (r0: number, r1: number, wide: number, n = 14): Vec2[] =>
