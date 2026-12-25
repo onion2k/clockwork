@@ -18,13 +18,13 @@ import { InstallOffer, registerWorker, type WorkerState } from './install';
 import type { Size } from './level';
 import { light } from './lighting';
 import { Page, type PageState } from './page';
-import { MOST_DIALS, PlateScene, type DrawnChain, type Picture } from './picture';
+import { PlateScene, type DrawnChain, type Picture } from './picture';
 import { Progress } from './progress';
 import { seeded } from './random';
 import { Ladder } from './rungs';
 import { GameSound, LazySound } from './sound';
 import { air, FLOATS, MOST } from './steam';
-import { chainsOf, fixed, isChain, runs, SPRING, type Chain, type Part, type Piece, type Tier } from './train';
+import { chainsOf, isChain, runs, type Chain, type Part, type Piece, type Tier } from './train';
 import { planTray } from './tray';
 import { PLATE, TIER_Z, TRAY, across, between, eyeFor, holeAt, seenAt, UNIT, type Eye } from './view';
 import { words } from './words';
@@ -321,19 +321,6 @@ async function main() {
     wheel.angle = game.motion.angle(hole, tier);
     drawn.push(wheel);
   };
-  // the level's own wheels, worked out once for each level opened
-  let owned: readonly Part[] = [],
-    ownedBy: Game['level'] | null = null;
-  const own = () => {
-    if (ownedBy !== game.level) {
-      ownedBy = game.level;
-      owned = fixed(ownedBy);
-    }
-    return owned;
-  };
-  /** The open middle of each dial with two wheels, from a place kept for each there can be. */
-  const open = Array.from({ length: MOST_DIALS }, () => ({ hole: 0, lower: 0, upper: 0 }));
-  const bearings: typeof open = [];
   const left = [0, 0, 0, 0];
   // and one chain to each place there can be one: on the plate, in the hand and in a hint
   type Writable<T> = { -readonly [K in keyof T]: T[K] };
@@ -352,7 +339,9 @@ async function main() {
     into.tier = tier;
     into.from = from;
     into.to = to;
-    for (const w of own()) measure(into, w);
+    // the spring's is a 1
+    into.sizeFrom = into.sizeTo = 1;
+    for (const d of game.level.dials) measure(into, d);
     for (const p of game.placed) if (!isChain(p)) measure(into, p);
     into.angle = from === 0 ? game.motion.spring : game.motion.angle(from, tier);
     return into;
@@ -363,7 +352,6 @@ async function main() {
     chain: null,
     spring: 0,
     dials: game.motion.dials,
-    bearings,
     held: null,
     links: [],
     heldChain: null,
@@ -375,7 +363,7 @@ async function main() {
     left,
     chainLeft: false,
     solvedFor: -1,
-    arrivals: { axles: [], dials: [] },
+    arrivals: [],
     used: 0,
     shake: 0,
     works,
@@ -385,7 +373,7 @@ async function main() {
     const { motion, placed } = game;
     drawn.length = 0;
     picture.chain = null;
-    for (const w of own()) if (w !== SPRING) drawWheel(w);
+    for (const d of game.level.dials) drawWheel(d);
     for (const p of placed)
       if (isChain(p)) picture.chain = drawChain(onPlate, p);
       else drawWheel(p);
@@ -393,16 +381,6 @@ async function main() {
     picture.level = game.level;
     picture.spring = motion.spring;
     picture.dials = motion.dials;
-    bearings.length = 0;
-    for (let i = 0; i < game.level.dials.length; i++) {
-      const { hole, over } = game.level.dials[i];
-      if (!over) continue;
-      const bearing = open[bearings.length];
-      bearing.hole = hole;
-      bearing.lower = motion.turned(i, 0);
-      bearing.upper = motion.turned(i, 1);
-      bearings.push(bearing);
-    }
     const hint = game.shown?.part ?? null;
     picture.hint = hint && !isChain(hint) ? hint : null;
     picture.hintChain = hint && isChain(hint) ? drawChain(hinted, hint) : null;

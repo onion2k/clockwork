@@ -1,8 +1,24 @@
 # Clockwork: a dial with two wheels
 
-State: built and played, and its look made again on `build/plain-differentials`. Chris asked for
-the next mechanic on 2026-12-25, while playing the twenty-four levels there were. It is
-the second agreed in `clockwork.md`.
+State: **taken out** on 2026-12-25, the day it went in, by Chris's word. None of it is in the
+game. What follows is as it was, kept for why. The code is in the history: `b5431e5` put it
+in, and `92794a0` drew it again.
+
+## Why it was taken out
+
+Chris played it and found it hard to understand, and three goes at that did not help: its middle
+drawn as an open ball bearing, every speed written on its wheel, and models to turn with a finger.
+Then: "I don't think it will ever be clear that a cog on a shaft moves at a different speed to the
+cog it's connected to."
+
+That is the fault, and it is in the rule and not in how it was shown. From the fourth level on,
+what is in one hole is on one axle and turns as one, and every stack is read by it. This was two
+wheels in one hole that did not. However it is drawn it looks like a mistake.
+
+- **What is in one hole turns as one.** Nothing that comes after may break that.
+- **If halfway between two speeds is ever wanted again,** each wheel is on an axle of its own, side by
+  side, with a dial between them that has no wheel. It has not been tried.
+- **Writing the speeds on the wheels** was wanted all the same, as a hint to be turned on and off.
 
 ## What it is
 
@@ -59,7 +75,7 @@ of its two wheels stopped was not right with both turning.
 
 ## The levels
 
-Found by `plans/rough/split-search.mjs`, whose answers `src/solve.ts` has to
+Found by `plans/rough/split-search.mjs`, which is in the history with the rest, and whose answers `src/solve.ts` has to
 find again. The dial's own column is its lower wheel and its upper, and _Wrong_
 is how many other speeds the tray can give it.
 
@@ -107,8 +123,7 @@ is how many other speeds the tray can give it.
       25 made again to open with one of the two turning. _Check:_ `test/bearing.test.ts`,
       `look` with the first of them as it opens, and Chris sees it.
 
-The first four were merged on 2026-12-25; the sixth is on `build/plain-differentials`.
-Nothing is merged or pushed without Chris's word.
+All six were merged on 2026-12-25.
 
 ## Edge cases
 

@@ -6,8 +6,7 @@
  * neither is lost or doubled between the plate, the hand and the tray.
  * Locked and solved are what the rules say of the plate. Every angle is a
  * number, and on a plate that is not locked every two wheels that mesh are in
- * each other's teeth, and every two on a chain in its links, turning or not. A
- * dial's hand goes with its wheel, or between the two where it has two.
+ * each other's teeth, and every two on a chain in its links, turning or not.
  * The machine round the puzzle never says what is not so.
  * The undo list is within its limit. The save has the plate that is on the
  * table, and no record better than can be.
@@ -34,7 +33,6 @@ import {
   without,
   type Part,
   type Piece,
-  type Tier,
 } from './train';
 import { holeAt } from './view';
 import { RED, type Plate, type Works } from './works';
@@ -98,10 +96,7 @@ export function checkInvariants(game: Game): string[] {
 
   const angle = (p: Part) => (p.hole === SPRING.hole ? motion.spring : motion.angle(p.hole, p.tier));
   const wheels = allWheels(level, game.placed);
-  const figures = [
-    ...wheels.map(angle),
-    ...motion.dials.flatMap((d, i) => [d.hand, d.frame, motion.turned(i, 0), motion.turned(i, 1)]),
-  ];
+  const figures = [...wheels.map(angle), ...motion.dials.flatMap((d) => [d.hand, d.frame])];
   if (!figures.every(Number.isFinite)) out.push(`an angle is not a number: ${figures.join(', ')}`);
   else if (turning !== 'locked' && !game.locked) {
     for (const a of wheels)
@@ -120,19 +115,6 @@ export function checkInvariants(game: Game): string[] {
           );
       }
   }
-
-  level.dials.forEach(({ hole, tier, over }, i) => {
-    const tiers: readonly Tier[] = over ? [0, 1] : [tier];
-    const middle = (of: (t: Tier) => number) => tiers.reduce<number>((sum, t) => sum + of(t), 0) / tiers.length;
-    const goes = motion.handSpeed(i),
-      { hand } = motion.dials[i];
-    if (Math.abs(goes - middle((t) => motion.speed(hole, t))) > 1e-9)
-      out.push(
-        `the hand on hole ${hole} goes at ${goes}, and its wheels at ${tiers.map((t) => motion.speed(hole, t)).join(', ')}`,
-      );
-    if (Math.abs(hand - middle((t) => motion.turned(i, t))) > 1e-6)
-      out.push(`the hand on hole ${hole} is at ${hand}, and not where its wheels have turned it`);
-  });
 
   const { offered } = game;
   if (offered) {

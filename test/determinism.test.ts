@@ -36,11 +36,6 @@ describe('the same seed gives the same game', () => {
     changed((g) => (g.motion.spring += 1e-9));
     changed((g) => (g.motion.dials[0].hand += 1e-9));
     changed((g) => (g.motion.dials[0].frame += 1e-9));
-    changed((g) => {
-      const was = g.motion.angle.bind(g.motion);
-      // a dial's own wheel, which is not among those placed
-      g.motion.angle = (h, t) => was(h, t) + (h === g.level.dials[0].hole ? 1e-9 : 0);
-    });
     changed((g) => (g.progress.save.volume = 0.5));
     changed((g) => g.place(on(2, 1, 1)));
     changed((g) => g.hint());

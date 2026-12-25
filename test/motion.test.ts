@@ -8,7 +8,7 @@ import { seeded } from '../src/random';
 import { answers } from '../src/solve';
 import { allWheels, fits, meshes, speeds, SPRING, wheelsOf, type Part } from '../src/train';
 import { holeAt } from '../src/view';
-import { readLevel, type Level } from '../src/level';
+import type { Level } from '../src/level';
 import { DT, chain, on, small } from './helpers';
 import { level, PLATES } from './plates';
 
@@ -151,7 +151,7 @@ describe('a wheel on the plate', () => {
             for (let f = Math.floor(random() * 80); f > 0; f--) motion.step(DT);
             const turning = speeds(l, placed);
             // the dials' own wheels as much as those put on
-            const there = [...allWheels(l, []).slice(1), ...placed];
+            const there = [...l.dials, ...placed];
             const before = there.map((p) => motion.angle(p.hole, p.tier));
             placed.push(part);
             motion.set(placed);
@@ -409,128 +409,6 @@ describe('a dial', () => {
     motion.set([on(1, 0, 1)]);
     motion.step(DT);
     expect(motion.dials[0].frame).toBe(motion.dials[0].hand);
-  });
-});
-
-describe('a dial with two wheels', () => {
-  const l = level('against');
-  const low = [on(2, 0, 1), on(3, 0, 1)],
-    high = on(2, 1, 1);
-  const run = (motion: Motion, frames = 60) => {
-    for (let f = 0; f < frames; f++) motion.step(DT);
-  };
-
-  it('has them stand in the teeth beside them, and turns each at its own speed with the hand between', () => {
-    const motion = new Motion(l);
-    motion.set([...low, high]);
-    expect(worst(motion, l, [...low, high])).toBeLessThan(0.01);
-    const lower = motion.angle(1, 0),
-      upper = motion.angle(1, 1);
-    run(motion);
-    expect(motion.angle(1, 0) - lower).toBeCloseTo(0.9, 9);
-    expect(motion.angle(1, 1) - upper).toBeCloseTo(-0.3, 9);
-    expect(motion.dials[0].hand).toBeCloseTo(0.3, 9);
-    expect(motion.reading(0)).toBe('right');
-    expect([motion.speed(1, 0), motion.speed(1, 1), motion.handSpeed(0)]).toEqual([-1, 1 / 3, -1 / 3]);
-  });
-
-  it('reads by its hand: half as fast with one of them, and backwards by the other', () => {
-    const motion = new Motion(l);
-    expect(motion.reading(0)).toBe('still');
-    motion.set(low);
-    expect(motion.reading(0)).toBe('fast');
-    run(motion);
-    expect(motion.dials[0].hand).toBeCloseTo(0.45, 9);
-    motion.set([low[0], high]);
-    expect(motion.reading(0)).toBe('backwards');
-    run(motion);
-    expect(motion.dials[0].hand).toBeCloseTo(0.45 - 0.15, 9);
-  });
-
-  it('stands and reads still where they go equal and opposite ways, both of them turning', () => {
-    const even = readLevel({
-      ...l,
-      holes: [
-        [4, 4],
-        [0, 0],
-        [0, 4],
-        [0, 2],
-        [2, 4],
-      ],
-      dials: [{ hole: 1, want: { n: 1, d: 1 }, tier: 0, size: 1, over: 2 }],
-      middle: [2, 2],
-    });
-    const motion = new Motion(even);
-    motion.set([on(4, 0, 1), on(2, 0, 1), on(3, 0, 1), on(2, 1, 2)]);
-    run(motion);
-    expect([motion.speed(1, 0), motion.speed(1, 1), motion.handSpeed(0)]).toEqual([1, -1, 0]);
-    expect(motion.dials[0].hand).toBe(0);
-    expect(motion.reading(0)).toBe('still');
-  });
-
-  it('tells how far each of the two has turned, from where the hand began, and the hand is halfway between', () => {
-    const motion = new Motion(l);
-    const turned = () => [motion.turned(0, 0), motion.turned(0, 1), motion.dials[0].hand].map((a) => +a.toFixed(9));
-    expect(turned()).toEqual([0, 0, 0]);
-    motion.set(low);
-    run(motion);
-    expect(turned()).toEqual([0.9, 0, 0.45]);
-    // the wheel put on puts the upper into its teeth, and what is told of it does not jump
-    motion.set([...low, high]);
-    expect(turned()).toEqual([0.9, 0, 0.45]);
-    const before = motion.snapshot();
-    run(motion);
-    expect(turned()).toEqual([1.8, -0.3, 0.75]);
-    motion.set([]);
-    run(motion);
-    expect(turned()).toEqual([1.8, -0.3, 0.75]);
-    motion.restore(before);
-    expect(turned()).toEqual([2.7, -0.6, 1.05]);
-  });
-
-  it('tells of each of two dials by itself, over a plate that changes', () => {
-    const two = level('two-hands');
-    const [all] = answers(two);
-    const motion = new Motion(two);
-    motion.set(all);
-    run(motion);
-    motion.set(all.slice(0, -1));
-    motion.set(all);
-    run(motion);
-    const hands = motion.dials.map((d) => d.hand);
-    expect(hands[0]).toBeCloseTo(-1.8, 9);
-    expect(hands[1]).toBeCloseTo(0.6, 9);
-    two.dials.forEach(({ tier }, i) => expect(motion.turned(i, tier)).toBeCloseTo(hands[i], 9));
-  });
-
-  it('tells of a dial with one wheel what its hand does, and nothing of the other tier', () => {
-    const one = level('two-on-one');
-    const motion = new Motion(one);
-    motion.set(answers(one)[0]);
-    run(motion);
-    const { tier } = one.dials[0];
-    expect(motion.reading(0)).toBe('right');
-    expect(motion.dials[0].hand).not.toBe(0);
-    expect(motion.turned(0, tier)).toBeCloseTo(motion.dials[0].hand, 9);
-    expect(motion.turned(0, tier ? 0 : 1)).toBe(0);
-  });
-
-  it('keeps the one that turns turning when the other is stopped, and has it back as it was', () => {
-    const motion = new Motion(l);
-    motion.set([...low, high]);
-    run(motion);
-    const before = motion.snapshot(),
-      hand = motion.dials[0].hand,
-      upper = motion.angle(1, 1);
-    motion.set(low);
-    expect(motion.angle(1, 1)).toBeCloseTo(upper, 9);
-    expect(motion.dials[0].hand).toBeCloseTo(hand, 9);
-    run(motion);
-    expect(motion.angle(1, 1)).toBeCloseTo(upper, 9);
-    motion.restore(before);
-    // on from there, as though it had never been stopped
-    expect(motion.angle(1, 1)).toBeCloseTo(upper - 0.3, 9);
-    expect(motion.dials[0].hand).toBeCloseTo(hand + 0.3, 9);
   });
 });
 

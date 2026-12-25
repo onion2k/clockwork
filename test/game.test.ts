@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { Game, SAID_FOR, UNDO_LIMIT } from '../src/game';
 import { readLevel, type Size } from '../src/level';
 import { LEVELS } from '../src/levels';
-import { Progress, type Save, type SaveStore } from '../src/progress';
+import { memoryStore, Progress, type Save, type SaveStore } from '../src/progress';
 import { wheelsOf } from '../src/train';
 import { DT, chain, newGame, on, play, small } from './helpers';
 import { contentOf, level, PLATES, PLATE_CONTENT } from './plates';
@@ -45,6 +45,22 @@ describe('where the game starts', () => {
   it('is the first unsolved where the save was at a level that has gone', () => {
     const { game } = newGame(JSON.stringify({ at: 'gone', solved: { 'first-turn': 1, 'turn-back': 2 } }));
     expect(game.level.id).toBe('two-on-one');
+  });
+
+  it('is one there is where the save was at any of the eight levels that were taken out, and what it says of them is kept', () => {
+    // no level may have one of these names again: it would come with a record, and a plate, that are not its own
+    const OUT =
+      'in-between one-at-rest tug-of-war crossed middle-ground fair-shares the-slow-hand split-the-difference';
+    for (const at of OUT.split(' ')) {
+      expect(LEVELS.map(({ id }) => id)).not.toContain(at);
+      const save = { at, solved: { 'the-gap': 1, [at]: 2 }, plates: { [at]: [[2, 0, 1]] }, muted: false, volume: 1 };
+      const store = memoryStore(JSON.stringify(save)),
+        game = new Game(new Progress(store));
+      expect(game.level.id).toBe('round-about');
+      expect(game.placed).toEqual([]);
+      game.open('the-gap');
+      expect(JSON.parse(store.json!)).toMatchObject({ solved: save.solved, plates: save.plates });
+    }
   });
 
   it('is the first where all are solved', () => {

@@ -28,9 +28,7 @@ const state = (page: Page) => page.evaluate(() => window.game!.state());
 const machine = (page: Page) => page.evaluate(() => window.game!.machine());
 const events = (page: Page) => page.evaluate(() => window.game!.events());
 
-test('the first level solved, another locked, freed and solved, one with a chain, and a dial with two wheels', async ({
-  page,
-}, info) => {
+test('the first level solved, another locked, freed and solved, and one with a chain', async ({ page }, info) => {
   const problems = watch(page);
   await start(page, { paused: true });
   expect((await state(page)).level).toBe('the-gap');
@@ -94,33 +92,6 @@ test('the first level solved, another locked, freed and solved, one with a chain
   expect((await state(page)).chain).toEqual({ tier: 1, from: 1, to: 2 });
   const saved = JSON.parse(await page.evaluate(() => window.game!.save())) as Save;
   expect(saved.plates['high-wire']).toContainEqual(['chain', 1, 1, 2]);
-
-  // a dial with two wheels: the spring turns the one from the first, the other is still, and the hand goes at half
-  await page.evaluate(() => window.game!.open('in-between'));
-  await play(page, 30, 'opening one whose dial has two wheels');
-  const opened = await state(page);
-  await play(page, 60, 'the one turning and the other still');
-  const later = await state(page),
-    [was] = opened.dials,
-    [now] = later.dials,
-    spring = later.spring - opened.spring;
-  expect((now.angle - was.angle) / spring).toBeCloseTo(-1 / 3, 9);
-  expect(now.over!.angle).toBe(was.over!.angle);
-  expect((now.hand - was.hand) / spring).toBeCloseTo(-1 / 6, 9);
-  expect((await state(page)).readings).toEqual(['slow']);
-  const [lower, upper] = (await page.evaluate(() => window.game!.answers()))[0];
-  expect(await place(page, lower)).toBe(null);
-  await play(page, 60, 'a wheel turned by it, and the other still');
-  expect((await state(page)).readings).toEqual(['slow']);
-  expect(await place(page, upper)).toBe(null);
-  await play(page, 90, 'both of them turning');
-  expect((await state(page)).solved).toBe(true);
-  await page.evaluate(() => window.game!.undo());
-  await play(page, 30, 'one of them stopped');
-  expect((await state(page)).readings).toEqual(['slow']);
-  await page.evaluate(() => window.game!.place(window.game!.answers()[0][1]));
-  await play(page, 90, 'and turning again');
-  expect(await events(page)).toContain('solved in-between 2 best');
   await info.attach('solved', { body: await page.screenshot(), contentType: 'image/png' });
   expect(problems).toEqual([]);
 });

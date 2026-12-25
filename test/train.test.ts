@@ -3,12 +3,9 @@ import { describe, expect, it } from 'vitest';
 import { fraction, type Dial, type Level, type Point, type Size } from '../src/level';
 import { seeded } from '../src/random';
 import {
-  axleOf,
   chainsOf,
   fits,
-  fixed,
   GAP,
-  handOf,
   isChain,
   meshes,
   ROOM_H,
@@ -42,11 +39,6 @@ const dial = (hole: number, n: number, d: number, tier: Tier = 0, size: Size = 1
   want: fraction(n, d),
   tier,
   size,
-});
-/** One with two wheels, the first on the lower tier and the second over it. */
-const both = (hole: number, n: number, d: number, size: Size, over: Size): Dial => ({
-  ...dial(hole, n, d, 0, size),
-  over,
 });
 const on = (hole: number, size: Size, tier: Tier = 0): Part => ({ hole, size, tier });
 
@@ -249,182 +241,6 @@ describe('a solved level', () => {
   it('may have spare wheels on it that turn nothing', () => {
     const level = plate([...five.holes, [10, 10]], [...five.dials]);
     expect(solved(level, [...fiveAnswer, on(4, 2)])).toBe(true);
-  });
-});
-
-describe('a dial with two wheels', () => {
-  // off one stack at 0,4: a 1 over the dial's upper 3, and by way of the 1 between them, its lower 1
-  const level = plate(
-    [
-      [2, 4],
-      [0, 0],
-      [0, 4],
-      [0, 2],
-    ],
-    [both(1, -1, 3, 1, 3)],
-    [1, 2],
-  );
-  const low = [on(2, 1), on(3, 1)],
-    high = [on(2, 1), on(2, 1, 1)];
-  const hand = (at: Level, pieces: readonly Piece[]) => {
-    const turning = speeds(at, pieces);
-    return turning === 'locked' ? turning : handOf(at, turning, at.dials[0]);
-  };
-
-  it('has both of them from the start, and they are the level’s', () => {
-    expect(fixed(level)).toEqual([{ hole: 0, tier: 0, size: 1 }, level.dials[0], { hole: 1, tier: 1, size: 3 }]);
-    for (const tier of [0, 1] as const) expect(fits(level, [], on(1, 1, tier))).toBe('the dial');
-  });
-
-  it('turns them apart: the upper has an axle of its own, after the holes', () => {
-    const [still, one] = [null, fraction(1, 1)];
-    expect(speeds(level, [])).toEqual([one, still, still, still, still]);
-    expect(speeds(level, low)).toEqual([one, fraction(-1, 1), fraction(-1, 1), one, still]);
-    expect(speeds(level, high)).toEqual([one, still, fraction(-1, 1), still, fraction(1, 3)]);
-    // with one wheel it has the one axle, whichever tier that is on
-    expect(speeds({ ...level, dials: [dial(1, 1, 1, 1, 3)] }, high)).toEqual([
-      one,
-      fraction(1, 3),
-      fraction(-1, 1),
-      still,
-    ]);
-  });
-
-  it('counts the holes of the dials before it that have two, and only those', () => {
-    const three = plate(
-      [
-        [0, 0],
-        [9, 0],
-        [18, 0],
-        [27, 0],
-        [30, 0],
-      ],
-      [both(3, 1, 1, 1, 2), dial(2, 1, 1, 1), both(1, 1, 1, 1, 2)],
-    );
-    expect(speeds(three, [])).toHaveLength(7);
-    // an upper 1 beside the first of them is turned by nothing, and turns nothing
-    expect(speeds(three, [on(4, 1, 1)])).toEqual([fraction(1, 1), null, null, null, null, null, null]);
-  });
-
-  it('has a hand at half the sum of their speeds, each with its way round', () => {
-    expect(hand(level, [...low, on(2, 1, 1)])).toEqual(fraction(-1, 3));
-    // both the one way: off a 2 with a 1 on it, a lower 2 and an upper 3
-    const along = plate(
-      [
-        [0, 4],
-        [3, 0],
-        [3, 4],
-      ],
-      [both(1, 1, 3, 2, 3)],
-    );
-    expect(hand(along, [on(2, 2), on(2, 1, 1)])).toEqual(fraction(1, 3));
-  });
-
-  it('has one that stands still count as nothing, and stands itself where both do', () => {
-    expect(hand(level, low)).toEqual(fraction(-1, 2));
-    expect(hand(level, high)).toEqual(fraction(1, 6));
-    expect(hand(level, [])).toBe(null);
-  });
-
-  it('has an axle to its upper wheel after the holes, and a second such dial the next', () => {
-    const pair = plate(
-      [
-        [3, 3],
-        [0, 0],
-        [6, 6],
-        [6, 0],
-      ],
-      [both(1, 1, 1, 2, 1), { hole: 3, want: fraction(1, 1), tier: 1, size: 1 }, both(2, 1, 1, 2, 1)],
-    );
-    const at = (hole: number) => ([0, 1] as const).map((tier) => axleOf(pair, { hole, tier }));
-    expect([0, 1, 2, 3].map(at)).toEqual([
-      [0, 0],
-      [1, 4],
-      [2, 5],
-      [3, 3],
-    ]);
-    expect(speeds(pair, [])).toHaveLength(6);
-  });
-
-  it('has a hand that stands where they go equal and opposite ways', () => {
-    // the stack at 0,4 is a 1 with a 2 on it: the 2 turns the dial's upper 2 back, and the 1 turns its lower 1 on
-    const even = plate(
-      [
-        [4, 4],
-        [0, 0],
-        [0, 4],
-        [0, 2],
-        [2, 4],
-      ],
-      [both(1, 1, 1, 1, 2)],
-    );
-    const placed = [on(4, 1), on(2, 1), on(3, 1), on(2, 2, 1)];
-    allFit(even, placed);
-    expect(speeds(even, placed)).toEqual([1, 1, 1, -1, -1, -1].map((n) => fraction(n, 1)));
-    expect(hand(even, placed)).toBe(null);
-    expect(solved(even, placed)).toBe(false);
-  });
-
-  it('is solved by its hand, and not by either wheel', () => {
-    const answer = [...low, on(2, 1, 1)];
-    const wanting = (n: number, d: number): Level => ({ ...level, dials: [both(1, n, d, 1, 3)] });
-    expect(solved(level, answer)).toBe(true);
-    for (const [n, d] of [
-      [-1, 1],
-      [1, 3],
-      [1, 6],
-      [-1, 2],
-    ])
-      expect(solved(wanting(n, d), answer), `${n}/${d}`).toBe(false);
-    // a wheel that stands still is as good as any other, where the half of one is what is wanted
-    expect(solved(wanting(-1, 2), low)).toBe(true);
-    expect(solved(level, low)).toBe(false);
-  });
-
-  it('locks nothing by turning its two at different speeds, which one axle could not', () => {
-    const answer = [...low, on(2, 1, 1)];
-    expect(speeds(level, answer)).not.toBe('locked');
-    expect(speeds({ ...level, dials: [] }, [...answer, on(1, 1), on(1, 3, 1)])).toBe('locked');
-  });
-
-  it('is locked where two ways to one of them disagree, however free the other is', () => {
-    // the spring's, a 2 and the dial's lower 3 are all in each other's teeth
-    const own: Level = { ...six, dials: [both(1, -1, 6, 3, 1)] };
-    expect(solved(own, [])).toBe(true);
-    expect(speeds(own, [on(2, 2)])).toBe('locked');
-    expect(solved(own, [on(2, 2)])).toBe(false);
-  });
-
-  it('cannot have wheels that would not stand, the upper no more than the lower', () => {
-    expect(stands(level)).toBe(null);
-    // an upper 3 two from the spring covers its axle, and a lower 3 there runs into its wheel
-    const near = (size: Size, over: Size) =>
-      plate(
-        [
-          [0, 0],
-          [0, 3],
-        ],
-        [both(1, 1, 1, size, over)],
-      );
-    expect(stands(near(1, 2))).toBe(null);
-    expect(stands(near(1, 3))).toBe('covers an axle');
-    expect(stands(near(3, 1))).toBe('hits a wheel');
-  });
-
-  it('may have a chain round either, as any dial’s wheel may', () => {
-    const at = plate(
-      [
-        [0, 0],
-        [0, 6],
-        [4, 0],
-        [4, 6],
-      ],
-      [both(1, 1, 1, 2, 1)],
-    );
-    expect(fits(at, [], { tier: 0, from: 0, to: 1 })).toBe(null);
-    const placed: Piece[] = [on(3, 1, 1), { tier: 1, from: 1, to: 3 }];
-    expect(fits(at, [placed[0]], placed[1])).toBe(null);
-    expect(hand(at, [{ tier: 0, from: 0, to: 1 }])).toEqual(fraction(1, 4));
   });
 });
 
