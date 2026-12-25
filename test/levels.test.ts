@@ -13,7 +13,7 @@ import {
   type Fits,
   type Randoms,
 } from '../scripts/levels';
-import { fraction, readLevel, type Level } from '../src/level';
+import { fraction, readLevel, type Fraction, type Level } from '../src/level';
 import { seeded } from '../src/random';
 import { answers } from '../src/solve';
 import { axleOf, fits, solved, speeds, wheelsOf, type Piece, type Tier } from '../src/train';
@@ -99,12 +99,26 @@ describe('the levels', () => {
     expect(standing.map((l) => l.id)).toEqual(['one-at-rest']);
   });
 
+  it('open the first dial with two wheels on one of them turning and the other still', async () => {
+    const level = (await load())[SPLIT];
+    const { hole, size, over, want } = level.dials[0];
+    const bare = speeds(level, []) as (Fraction | null)[];
+    // on every plate before it two wheels in one hole turned as one, and here they are seen not to
+    expect(bare[axleOf(level, { hole, tier: 0 })]).toEqual(fraction(-1, 3));
+    expect(bare[axleOf(level, { hole, tier: 1 })]).toBeNull();
+    // the lower is the wider, so that both are seen whole
+    expect(size).toBeGreaterThan(over!);
+    // and the hand goes the way it is wanted to, and too slow for it: there is something to be seen to change
+    expect(want).toEqual(fraction(-2, 3));
+  });
+
   it('have a dial that stands still until something is put on, and a hole for every wheel of an answer', async () => {
-    for (const level of await load()) {
+    const LEVELS = await load();
+    for (const level of LEVELS) {
       const bare = speeds(level, []);
       expect(bare, level.id).not.toBe('locked');
-      // but for the spring, not one of its own wheels turns: neither of two that turn apart
-      expect((bare as (object | null)[]).filter(Boolean), level.id).toHaveLength(1);
+      // but for the spring, not one of its own wheels turns; and but for the one that opens with one of its two turning
+      expect((bare as (object | null)[]).filter(Boolean), level.id).toHaveLength(level === LEVELS[SPLIT] ? 2 : 1);
       for (const { hole } of level.dials) {
         for (const answer of answers(level))
           expect(
@@ -128,6 +142,7 @@ describe('the levels', () => {
       'high-wire',
       'in-between',
       'one-at-rest',
+      'tug-of-war',
     ]);
     // as many letters as the longest thing said of two dials, which the page is measured with
     for (const { id, tells } of LEVELS) expect(tells.length, id).toBeLessThanOrEqual(44);
@@ -243,6 +258,23 @@ describe('the gate', () => {
     expect(judge(own(3))).toContain("one: a dial's wheel cannot stand where it is: hits a wheel");
     expect(judge(own(2))).toContain('one: a dial turns with nothing put on');
     expect(judge(level()).join()).not.toMatch(/dial/);
+  });
+
+  it('lets the spring turn one of the two wheels of a dial with nothing put on, but not to solve it', () => {
+    // four from the spring, where a 3 is in its teeth
+    const own = (want: Fraction) =>
+      level({
+        holes: [
+          [0, 0],
+          [4, 0],
+          [4, 4],
+        ],
+        dials: [{ hole: 1, want, tier: 0, size: 3, over: 2 }],
+        middle: [3, 1.5],
+        tray: { kind: 'parts', sizes: [1, 2] },
+      });
+    expect(judge(own(fraction(-2, 3)))).toEqual([]);
+    expect(judge(own(fraction(-1, 6)))).toContain('one: a dial is right with nothing put on');
   });
 
   it('fails a hole that nothing in the tray can ever go in, unless it is a dial’s', () => {

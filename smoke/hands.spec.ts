@@ -170,7 +170,7 @@ test.describe('by touch', () => {
     expect(await hand(page)).toMatchObject({ peek: null, said: null });
     await touch.tap(dial);
     expect((await hand(page)).said).toBe('stays');
-    expect((await state(page)).dials[0]).toMatchObject({ hole: 1, tier: 0, size: 2, over: { size: 3 } });
+    expect((await state(page)).dials[0]).toMatchObject({ hole: 1, tier: 0, size: 3, over: { size: 2 } });
     for (const part of answer) {
       await touch.drag(await inTray(page, part.size), await where(page, part.hole));
       await step(page, 2);

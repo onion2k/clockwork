@@ -401,14 +401,15 @@ export const LEVELS: readonly Level[] = [
     'In between',
     [
       [0, 4],
-      [3, 0],
-      [3, 4],
-      [6, 0],
+      [4, 4],
+      [4, 0],
+      [0, 2],
     ],
-    [[1, 1, 3, 0, 2, 3]],
-    [3, 2],
+    [[1, -2, 3, 0, 3, 2]],
+    [3, 2.5],
     parts(1, 2),
-    { tells: 'Two wheels turn this hand, half each' },
+    // the one plate that opens with something turning: that the other of the two is still says that they are not joined
+    { tells: 'Its two wheels are not joined: turn both' },
   ),
   level(
     'One at rest',
@@ -437,6 +438,7 @@ export const LEVELS: readonly Level[] = [
     [[1, -1, 3, 0, 1, 3]],
     [1, 4],
     parts(1, 1, 1),
+    { tells: 'The hand goes halfway between its two' },
   ),
   level(
     'Crossed',

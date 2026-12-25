@@ -205,8 +205,8 @@
   ],
   "in-between": [
     [
-      { "hole": 2, "tier": 0, "size": 2 },
-      { "hole": 2, "tier": 1, "size": 1 }
+      { "hole": 2, "tier": 0, "size": 1 },
+      { "hole": 2, "tier": 1, "size": 2 }
     ]
   ],
   "one-at-rest": [

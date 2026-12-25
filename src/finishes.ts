@@ -60,8 +60,6 @@ export const FINISH = {
   },
   /** The empty cups: dark, so that a stud in one is seen to be there. */
   iron: { albedo: [0.05, 0.045, 0.04], roughness: 0.5, surface: { metal: 1 } },
-  /** The rim of a dial with two wheels. */
-  rim: { albedo: [0.06, 0.055, 0.055], roughness: 0.3, surface: { metal: 1 } },
   felt: {
     albedo: [0.004, 0.018, 0.016],
     roughness: 0.95,

@@ -129,7 +129,7 @@ it.
   can be changed without them.
 - `src/motion.ts` is how far round everything is: the wheels in their teeth,
   the dials' hands and frames, the shudder; `turned` is how far each wheel of a
-  dial has gone, which the beads round the rim of one with two show. `phase.ts` says where teeth stand,
+  dial has gone, which the open middle of one with two shows. `phase.ts` says where teeth stand,
   and `chain.ts` how a chain lies round two wheels, where each link is, and
   where its teeth put the second of them. `arrival.ts` is when the light that
   runs through a train that has come right is on each wheel and dial of it.
@@ -253,7 +253,7 @@ For anything new on the plate, check what it does:
 - **the spring and the dials:** never covered, on either tier; nothing put on
   their holes, above or below; their own wheels not lifted, and pressed, saying
   so; two dials at once, one right and one wrong
-- **a dial with two wheels:** neither turning, one, both, and the two going equal
+- **a dial with two wheels:** never to be taken for two wheels on one axle; neither turning, one, both, and the two going equal
   and opposite, which reads still; a chain or a wheel to either; held, to see the
   lower; one of the two stopped by an undo, and the hand that does not jump
 - **the other tier:** under a wheel, over one, and alone on its axle; read

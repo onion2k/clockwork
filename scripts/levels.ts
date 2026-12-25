@@ -7,13 +7,14 @@
  * Nothing here has a tolerance: the solver and the luck are the same every
  * time, so both are held exactly.
  */
-import type { Level, Size } from '../src/level';
+import { sameFraction, type Level, type Size } from '../src/level';
 import { linesUp } from '../src/phase';
 import { seeded, type Random } from '../src/random';
 import { answers } from '../src/solve';
 import {
   chainsOf,
   fits,
+  handOf,
   isChain,
   solved,
   speeds,
@@ -155,9 +156,16 @@ export function faults(levels: readonly Level[], figures: readonly Figures[], go
       fail(`par ${level.tray.par} is not at least one over the best, ${best}`);
     const own = stands(level);
     if (own) fail(`a dial's wheel cannot stand where it is: ${own}`);
-    // the spring's own hole is always turning
+    // the spring may turn one of the two wheels of a dial from the first, which shows that they turn apart; but it turns
+    // no other dial, and puts none right
     const bare = speeds(level, []);
-    if (bare === 'locked' || bare.some((speed, hole) => speed && hole)) fail('a dial turns with nothing put on');
+    if (bare === 'locked') fail('a dial turns with nothing put on');
+    else
+      for (const dial of level.dials) {
+        const hand = handOf(level, bare, dial);
+        if (hand && !dial.over) fail('a dial turns with nothing put on');
+        else if (hand && sameFraction(hand, dial.want)) fail('a dial is right with nothing put on');
+      }
     const takes = new Set(everyPart(level, [0, 1], goes).map((p) => p.hole));
     level.holes.forEach((_, hole) => {
       if (hole && !takes.has(hole) && !level.dials.some((d) => d.hole === hole))

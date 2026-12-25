@@ -461,24 +461,58 @@ export const hand = (): Mesh =>
     ),
   ]);
 /**
- * What says how far each wheel of a dial's two has turned: a bead that rides round the rim in the wheel's own metal. The
- * lower's is the larger, so that it is seen round the upper's where the two go together.
+ * The middle of a dial with two wheels, which is open. Anywhere else two wheels in one hole are on one axle and turn
+ * together, and here they are not and do not: so what turns with the lower is a brass core, what turns with the upper is a
+ * steel ring round it, and nothing joins them but balls that run between, and carry the hand. What runs between two things
+ * goes at the middle of their speeds, which is what the hand does. It is a bearing and not a set of small wheels, since
+ * teeth would be counted, and theirs would be the wrong count.
  */
-const bead = (r: number, up: number): Mesh => {
-  const profile = turned(
-    [
-      [r, 0],
-      [r, up * 0.45],
-      [r * 0.86, up * 0.8],
-      [r * 0.5, up],
-      [0, up],
-    ],
-    36,
+const CORE = 4.2,
+  RACE = 7.4,
+  TRACK = (CORE + RACE) / 2;
+/** Holes drilled round a circle: what a thing that is round is seen to turn by. */
+const drilled = (n: number, r: number, wide: number): Vec2[][] =>
+  Array.from({ length: n }, (_, i) => cut(r * Math.cos((i / n) * TAU), r * Math.sin((i / n) * TAU), wide / 2, 20));
+export const core = (): Mesh =>
+  finished(
+    extrude({ outline: circleOutline(CORE, 96), holes: drilled(5, 2.85, 1.35), thickness: 1.5, bevel: 0.2 }),
+    1,
+    1,
   );
-  return moved(finished(profile, 1, 1), FACE + 0.35, 0, 0);
+export const race = (): Mesh => {
+  const holes = [cut(0, 0, RACE, 128), ...drilled(12, (RACE + DIAL) / 2, 0.95)];
+  return finished(extrude({ outline: circleOutline(DIAL, 128), holes, thickness: 1.7, bevel: 0.2 }), 1, 1);
 };
-export const lowerBead = (): Mesh => bead(2.6, 1.1);
-export const upperBead = (): Mesh => bead(1.7, 1.2);
+/** The balls, a third of the way round from each other, with an arm to the largest: the hand, pointing along +x. */
+export const carried = (): Mesh => {
+  const ball = (r: number, third: number) => {
+    const a = (third / 3) * TAU;
+    const half = Array.from({ length: 13 }, (_, i): Vec2 => {
+      const up = (i / 12 - 0.5) * Math.PI;
+      return [i % 12 ? r * Math.cos(up) : 0, r * Math.sin(up)];
+    });
+    return moved(finished(turned(half, 32), 1, 1), TRACK * Math.cos(a), TRACK * Math.sin(a));
+  };
+  const arm: Vec2[] = [
+    [0, -0.75],
+    [TRACK, -0.55],
+    [TRACK, 0.55],
+    [0, 0.75],
+  ];
+  const cap: Vec2[] = [
+    [1.7, -0.3],
+    [1.7, 0.5],
+    [1.3, 0.95],
+    [0, 1.15],
+  ];
+  return mergeMeshes([
+    ball(1.5, 0),
+    ball(1.05, 1),
+    ball(1.05, 2),
+    finished(extrude({ outline: arm, thickness: 0.7, bevel: 0.15 }), 1, 1),
+    finished(turned(cap, 40), 1, 1),
+  ]);
+};
 /** The motion asked for: an open frame, about +x, that the hand's tip sits in while the two go round together. */
 export function frame(): Mesh {
   const arc = (r0: number, r1: number, wide: number, n = 14): Vec2[] =>
