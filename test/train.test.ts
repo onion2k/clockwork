@@ -32,6 +32,7 @@ const plate = (holes: Point[], dials: Dial[] = [], middle: Point = [2, 2]): Leve
   chains: 1,
   tells: '',
   toy: null,
+  rig: null,
 });
 
 /** A dial on a 1 on the lower tier, unless a test says otherwise. */

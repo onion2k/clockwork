@@ -63,8 +63,8 @@ export class Room {
   /** How large a round each point has room for. */
   readonly free = new Float32Array((ACROSS + 1) * (UP + 1));
 
-  /** The room on the level's plate: inside its lines, and clear of its corners, its plaque and every wheel there could be. */
-  constructor(level: Level) {
+  /** The room on the level's plate: inside its lines, and clear of its corners, its plaque, its holes and these wheels, or every wheel there could be. */
+  constructor(level: Level, wheels: readonly Part[] = largest(level)) {
     this.over((x, y) => {
       const fromX = Math.abs(x - PLATE.x),
         fromY = Math.abs(y - PLATE.y);
@@ -76,7 +76,7 @@ export class Room {
       return Math.min(most, long2(outX, outY) - APART);
     });
     level.holes.forEach((_, hole) => this.keepOff(holeAt(level, hole), BUSH));
-    for (const { hole, size } of largest(level)) this.keepOff(holeAt(level, hole), size * UNIT + APART);
+    for (const { hole, size } of wheels) this.keepOff(holeAt(level, hole), size * UNIT + APART);
   }
 
   /** Leaves a round of the plate out of it. */
@@ -89,9 +89,30 @@ export class Room {
     this.over((x, y, was) => Math.min(was, fromLine([x, y], from, to) - r));
   }
 
+  /** And an upright box, by its middle, and whatever is within `r` of it. */
+  keepOffBox({ x, y, w, h }: { x: number; y: number; w: number; h: number }, r: number) {
+    this.over((a, b, was) =>
+      Math.min(was, long2(Math.max(0, Math.abs(a - x) - w / 2), Math.max(0, Math.abs(b - y) - h / 2)) - r),
+    );
+  }
+
   /** Where a point is on the plate. */
   at(k: number): Point {
     return [LEFT + (k % (ACROSS + 1)), FOOT + Math.floor(k / (ACROSS + 1))];
+  }
+
+  /** How large a round there is room for at any point of the plate: between the four points that are about it. */
+  round(x: number, y: number): number {
+    const u = Math.min(ACROSS - 1, Math.max(0, x - LEFT)),
+      v = Math.min(UP - 1, Math.max(0, y - FOOT)),
+      i = Math.floor(u),
+      j = Math.floor(v),
+      k = j * (ACROSS + 1) + i,
+      { free } = this;
+    const low = free[k] + (free[k + 1] - free[k]) * (u - i),
+      high = free[k + ACROSS + 1] + (free[k + ACROSS + 2] - free[k + ACROSS + 1]) * (u - i);
+    // past the last of them there is less by as far as it is
+    return low + (high - low) * (v - j) - Math.hypot(x - LEFT - u, y - FOOT - v);
   }
 
   /** The point with the most room. */

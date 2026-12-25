@@ -57,10 +57,12 @@ beforeEach(() => {
 });
 
 describe('the game sound', () => {
-  it('loads its own six sounds, one for each kind of toy, and no music', () => {
+  it('loads its own six sounds, one for each kind of toy and of rig, and no music', () => {
     new GameSound({ context });
     expect(asked.calls.filter((c) => c[0] === 'load').map((c) => c[1])).toEqual([
       ...TOYS,
+      'cakes',
+      'trains',
       'place',
       'lift',
       'tick',
@@ -110,6 +112,13 @@ describe('the game sound', () => {
       ['bell', 0.5],
       ['owl', 2],
     ]);
+  });
+
+  it('plays a rig as it does what it is for', () => {
+    const sound = made();
+    sound.rig('cakes');
+    sound.rig('trains');
+    expect(played()).toEqual([['cakes'], ['trains']]);
   });
 
   it('resumes the context, mutes and unmutes, and keeps the volume across it', () => {
@@ -216,9 +225,9 @@ describe('how loud the sounds are', () => {
     for (const name of ['place', 'lift', 'refused']) expect(read[name].seconds, name).toBeLessThan(0.15);
   });
 
-  it('are quietest of the toys, which are heard for as long as a plate is looked at', () => {
+  it('are quietest of the toys and the rigs, which are heard for as long as a plate is looked at', () => {
     const read = readings();
-    for (const kind of TOYS) {
+    for (const kind of [...TOYS, 'cakes', 'trains']) {
       expect(read[kind].peak, kind).toBeLessThan(read.place.peak / 2);
       expect(read[kind].seconds, kind).toBeLessThan(1.6);
     }
@@ -250,6 +259,7 @@ describe('the sound made on the first gesture', () => {
     sound.locked();
     sound.refused();
     sound.toy('fan', 0);
+    sound.rig('cakes');
     sound.turn(0);
     sound.turn(-TOOTH);
   };
@@ -315,6 +325,7 @@ describe('the sound made on the first gesture', () => {
       ['play', 'locked'],
       ['play', 'refused'],
       ['play', 'fan'],
+      ['play', 'cakes'],
       ['play', 'tick'],
       ['mute', true],
     ]);

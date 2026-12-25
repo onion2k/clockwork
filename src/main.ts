@@ -21,7 +21,9 @@ import { Page, type PageState } from './page';
 import { PlateScene, type DrawnChain, type Picture } from './picture';
 import { Progress } from './progress';
 import { seeded } from './random';
+import { Rig } from './rig';
 import { Ladder } from './rungs';
+import { reach, seat } from './seat';
 import { GameSound, LazySound } from './sound';
 import { stand } from './stand';
 import { air, FLOATS, MOST } from './steam';
@@ -123,12 +125,14 @@ async function main() {
   };
   const game = new Game(progress, events);
   const works = new Works(),
-    toy = new Toy();
-  /** The open level laid out: what of it stands still, and what moves, which is another toy's with every level. */
+    toy = new Toy(),
+    rig = new Rig();
+  /** The open level laid out: what of it stands still, and what moves, which is another toy's with every level, or a rig's. */
   function laid() {
     renderer.setStatic(scene.still(game.level, game.levels.indexOf(game.level) + 1, game.levels.length));
     renderer.setDynamic(scene.dynamic());
     toy.opened(game.level);
+    rig.opened(game.level);
   }
   laid();
   const inAir = new Float32Array(MOST * FLOATS);
@@ -137,7 +141,7 @@ async function main() {
 
   const still = matchMedia('(prefers-reduced-motion: reduce)');
   const calm = () => {
-    game.calm = hands.calm = works.calm = toy.calm = still.matches;
+    game.calm = hands.calm = works.calm = toy.calm = rig.calm = still.matches;
   };
   calm();
   still.addEventListener('change', calm);
@@ -372,6 +376,7 @@ async function main() {
     shake: 0,
     works,
     toy,
+    rig,
   };
   /** How long the plate has stood solved: with less motion asked for the light does not run, and is only there. */
   const solvedFor = () => (game.solved && game.calm ? Infinity : game.solvedFor);
@@ -464,6 +469,7 @@ async function main() {
     hands.step(dt);
     works.step(dt, game, game.motion.spring);
     toy.step(game.motion.dials, solvedFor());
+    rig.step(dt, game.motion.spring, game.motion.turning(0), solvedFor());
     // after the game, so that a game that is not stepping has no tick
     sound.turn(game.motion.spring);
     for (let i = 0; i < toy.rang.length; i++)
@@ -471,6 +477,10 @@ async function main() {
         sound.toy(toy.kind, toy.note(i));
         log(`sound toy ${i}`);
       }
+    if (rig.rang && game.level.rig) {
+      sound.rig(game.level.rig.kind);
+      log('sound rig');
+    }
   }
   const draw = (dt: number) => {
     present();
@@ -562,11 +572,17 @@ async function main() {
       toy.light(solvedFor());
       return toy;
     },
+    rig() {
+      rig.light(solvedFor());
+      return rig;
+    },
     toyBox() {
-      const at = stand(game.level);
+      const toyAt = stand(game.level),
+        rigAt = seat(game.level);
+      const at = toyAt ? { ...toyAt, w: 2 * toyAt.r, h: 2 * toyAt.r } : rigAt && reach(rigAt);
       if (!at) return null;
-      const from = onScreen(at.x - at.r, at.y + at.r),
-        to = onScreen(at.x + at.r, at.y - at.r);
+      const from = onScreen(at.x - at.w / 2, at.y + at.h / 2),
+        to = onScreen(at.x + at.w / 2, at.y - at.h / 2);
       return { left: from.x, top: from.y, right: to.x, bottom: to.y };
     },
     rung: () => ladder.rung,

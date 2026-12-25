@@ -5,11 +5,12 @@ import { Dressing } from '../src/dressing';
 import type { Level } from '../src/level';
 import { LEVELS } from '../src/levels';
 import type { Pool } from '../src/pool';
+import { Rig } from '../src/rig';
 import { Toy } from '../src/toy';
 import { PLATE, TIER_Z } from '../src/view';
 import { Works } from '../src/works';
 
-/** A little over what the machine and its toy took when the toys were made; the plate and the wheels on it are about as many again. */
+/** A little over what the machine and its toy or its rig took when those were made; the plate and the wheels on it are about as many again. */
 const MOST_DRAWN = 54_000;
 const height = ({ mesh }: Pool) => {
   let most = -Infinity;
@@ -35,13 +36,23 @@ const toyOf = (level: Level, over: number) => {
   return toy;
 };
 
+/** The level's rig, that has gone so long, in step or not. */
+const rigOf = (level: Level, over: number) => {
+  const rig = new Rig();
+  rig.opened(level);
+  const { n, d } = level.dials[0].want;
+  for (let i = 0; i <= over * 600; i++) rig.step(1 / 60, -i / 60, n / d, over < 1 ? -1 : i / 60);
+  return rig;
+};
+
 describe('the machine as it is drawn', () => {
   it('lies under the lowest chain wherever it is on the plate, whatever it is doing', () => {
     const dressing = new Dressing(),
       tops = new Map<Pool, number>();
     const top = (pool: Pool) => tops.get(pool) ?? tops.set(pool, height(pool)).get(pool)!;
-    LEVELS.forEach((level, i) => {
-      const { pools } = dressing.still(level, i + 1, LEVELS.length);
+    // a rig stands higher, where there is never a chain nor a wheel: `rigs.test.ts` has that
+    LEVELS.filter((l) => !l.rig).forEach((level) => {
+      const { pools } = dressing.still(level, LEVELS.indexOf(level) + 1, LEVELS.length);
       for (const over of [0, 0.5, 1]) {
         const works = Object.assign(new Works(), {
           lever: over,
@@ -50,7 +61,7 @@ describe('the machine as it is drawn', () => {
           turned: over * 9,
         });
         for (const pool of dressing.pools) pool.count = 0;
-        dressing.write(works, toyOf(level, over));
+        dressing.write(works, toyOf(level, over), rigOf(level, over), 0, 0);
         for (const pool of [...pools, ...dressing.pools])
           for (let k = 0; k < pool.count; k++) {
             const m = pool.matrices.subarray(k * 16, k * 16 + 16);
@@ -67,7 +78,7 @@ describe('the machine as it is drawn', () => {
     const drawn = LEVELS.map((level, i) => {
       const { pools } = dressing.still(level, i + 1, LEVELS.length);
       for (const pool of dressing.pools) pool.count = 0;
-      dressing.write(new Works(), toyOf(level, 1));
+      dressing.write(new Works(), toyOf(level, 1), rigOf(level, 1), 0, 0);
       return [...pools, ...dressing.pools].reduce((n, pool) => n + (pool.count * pool.mesh.indices.length) / 3, 0);
     });
     expect(Math.max(...drawn)).toBeLessThan(MOST_DRAWN);
@@ -81,7 +92,7 @@ describe('the machine as it is drawn', () => {
         pool.count = 0;
         return vi.spyOn(pool, pool.tints ? 'tint' : 'stretch');
       });
-      dressing.write(new Works(), toyOf(level, 1));
+      dressing.write(new Works(), toyOf(level, 1), rigOf(level, 1), 0, 0);
       expect(
         dressing.pools.map((pool) => pool.count),
         level.id,

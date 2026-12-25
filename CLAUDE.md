@@ -7,7 +7,7 @@ from [artshape-sound](https://github.com/onion2k/artshape-sound). The README
 says what the game is; this file says how it is made. The house rules in
 `~/.claude/CLAUDE.md` apply too. `plans/clockwork.md` is what is being built,
 part by part, and `plans/chains.md`, `plans/dials.md`, `plans/flourishes.md` and `plans/mechanisms.md` what
-came after. `plans/differentials.md` is what was built, played and taken out.
+came after. `plans/machines.md` is what is being built now. `plans/differentials.md` is what was built, played and taken out.
 
 ## The factory
 
@@ -154,7 +154,8 @@ it.
   and what is not lies lower than the lowest wheel. No gem is red and no gauge is blue.
   A clear coat on a thing this small is never as fine as the ruby's: the lamp in it is
   one pixel, and the bloom smears that. `plans/rough/sparks.mjs` looks for them.
-- Every level has a toy (`Level.toy`), which is what its dials set working: a bell, a train, an
+- A level has a rig (`Level.rig`) or a toy (`Level.toy`), and never both. The toys go as the rigs come: `plans/machines.md`.
+- A toy is what a level's dials set working: a bell, a train, an
   owl. It goes just as they go, slow or backwards or not at all, and its lamps are lit and it is heard
   only when every one is right. `toy.ts` is what it is doing and `toys.ts` how it is drawn, a maker to
   each kind. `stand.ts` says where it is let in and how the shafts run to it, and `room.ts` how much
@@ -162,6 +163,17 @@ it.
   What has a front faces the way its dial should turn. Two dials drive two things in it, never one
   between them. A level is slid or turned on its plate for the room, which is the same puzzle only
   where the same wheels still fit: the edge of the plate refuses some.
+- A rig is what is solved, where a level has one, and there is no dial to be seen: the spring runs half of it from the
+  start, and the player's last wheel, with a blue stone on it, has to run the other half in step. To the rules that wheel
+  is a dial's, as any is, so `train.ts`, the solver, the hints and the save know nothing of rigs. `level.ts` has what a
+  rig is (`RigPlan`): how large, and the run of chains and teeth to each half, with the level's `want` refused unless it
+  is the speed that brings the two together (`rigWants`). `rig.ts` is what it is doing: a belt of cakes under hands with
+  cherries, or two trains whose rings cross. The trains never touch, whatever the wheels do and whenever: one that is in
+  a crossing goes on out of it. Once the plate is right the blue one catches up, and is never stopped after.
+  `seat.ts` says where all of it stands, and `amiss` what is wrong with that, which the levels gate refuses. Its chains
+  run under the plate, and are seen through ports cut where nothing but a wheel or a chain ever comes; some of each is
+  seen whatever is on. `rigs.ts` draws it, from the paints and shapes in `craft.ts`, which `toys.ts` uses too. There are
+  a hundred links and more, so each is a tenth of what one of the player's is, and one that no port shows is not drawn.
 - `src/rungs.ts` is what a slower machine gives up, and when: only where frames
   are shown late and the GPU is slow over them too. A phone saving its battery
   halves the frames whatever they cost, and one's word that a frame is done waits for
@@ -302,6 +314,10 @@ For anything new on the plate, check what it does:
 - **a level's toy:** its dial still, slow, the wrong way and right; two dials with one of them right;
   a lock; a level opened solved, where it is lit at once and not heard for it; a wheel or a chain
   over it, right or wrong; less motion asked for, where it stands and its lamps say it all; muted
+- **a level's rig:** nothing on the plate; its last wheel slow, fast, the wrong way and right; a lock, which stops the
+  spring's half too; a wheel lifted with a train in the middle of a crossing, one that was put in step there with it; a
+  level opened solved, in step at once and not heard for it; a chain or a wheel over its ports; less motion asked for,
+  where it goes, being the game, and nothing flies or puffs
 - **the page as an app:** opened with no network, or with one that has a newer build;
   the worker refused; the offer to install made before the game is ready, while the list is
   open, or never (Safari); installed from the browser's own menu
@@ -318,7 +334,7 @@ middle of a chain's lane as well. `unchain` and `moveChain` are the chain's own
 `lift` and `move`, and `onChain` a point of the run it is taken by. `mute` and `wake`
 (the first gesture) work the sound. `measureFrame` and `bootMs` are the perf
 gate's; `slow(ms)` tells the ladder of a late, slow frame, and `rung` says where it
-stands. `machine` is what the machine round the puzzle says, `toy` what the level's toy is doing and
+stands. `machine` is what the machine round the puzzle says, `toy` and `rig` what the level's toy or rig is doing and
 `toyBox` the box it fills on the screen, and `app` where the worker has got to and
 whether there is an offer to install. `hand`, `inTray`
 and `extent` (the boxes the plate and tray fill on the screen) are for tests

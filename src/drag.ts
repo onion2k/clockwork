@@ -555,7 +555,7 @@ export class Hands {
   private fromHole(hole: number, x: number, y: number): number {
     const { level } = this.game;
     const top = this.top(hole);
-    const stands = level.dials.some((d) => d.hole === hole) ? DIAL_Z : top === null ? 0 : TIER_Z[top];
+    const stands = !level.rig && level.dials.some((d) => d.hole === hole) ? DIAL_Z : top === null ? 0 : TIER_Z[top];
     const at = holeAt(level, hole);
     return Math.min(this.away(x, y, 0, at), this.away(x, y, stands, at));
   }

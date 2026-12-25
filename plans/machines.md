@@ -1,7 +1,7 @@
 # Clockwork: a machine to bring into step on every level
 
-State: a plan, waiting for Chris to agree it. Two of the machines are drawn, in
-`plans/rough/together.html`. Nothing is built.
+State: agreed on 2026-12-25 ("Yes, build them"), and parts 1 to 3 built. Part 4 is next: Chris
+plays the five.
 
 ## Context
 
@@ -27,9 +27,12 @@ Chris asked for this plan.
   backwards and still each look like themselves on every machine.
 - **What drives it can be followed by eye:** teeth, a chain, or the same axle. Never a bar.
   Teeth turn a thing the other way and a chain does not, so either way round can be had.
+  "Cogs and chains that drive machines could be under the level plate, so long as there's a
+  window or a port to see them working": so the chain from each cog runs under the plate, and
+  is seen through ports cut in it, and the teeth it turns stand on top.
 - **It falls into step by itself** once the cogs are right, however it stood.
 - **No cog or chain can ever touch it or hide it,** as with the round frames now.
-- **The line of words stays** as it is: Still, Backwards, Too slow, Too fast.
+- **The line of words** says it of the blue wheel, there being no dial: Blue wheel: too slow.
 
 ## What does not change
 
@@ -95,25 +98,39 @@ a third train, a third hammer, two colours of ink, a third dancer.
 | 21  | Far and wide   | Two hammers       | kept   | 0.87                       |
 | 22  | Night shift    | Boat and bridge   | kept   | 0.87                       |
 | 23  | new            | Marbles and cups  | new    |                            |
-| 24  | Last of all    | Cake belt         | kept   | 0.73                       |
+| 24  | Last of all    | Crossing trains   | kept   | 0.73                       |
 
 ## Parts
 
 Each is built on a branch and stops for Chris's word. Until part 6 a level with no machine yet
-keeps its dial, and nothing goes to the site.
+keeps its dial, and nothing goes to the site. In the code a machine that is solved is a _rig_,
+since the machine round the puzzle had the name already.
 
-- [ ] **1. What a machine is doing.** `src/machine.ts`: told how far round each cog is, says where
+- [x] **1. What a machine is doing.** `src/rig.ts`: told how far round each cog is, says where
       everything in it stands, for the cake belt and the trains. It draws nothing, takes no
       chance, and makes nothing each frame. _Check:_ unit tests; on every level that has one, every
       speed that can be had is tried, and it is in step for the right one and for no other; from
       many starts it falls into step; two trains never touch, and neither does a cog lifted at
       any moment make them.
-- [ ] **2. Where it stands.** A place for it in the level's own data, with the way each chain runs,
+      _Built._ The signals are worked by the red train, and let the blue one go only at one part of
+      its round: kept merely clear of each other, there are wrong speeds at which it never had to
+      stop. Once the cogs are right the blue one hurries or dawdles to its place and is not stopped
+      again, where at first it could stand at a red light on a solved plate for seven seconds. The
+      fuzzer found the two in each other where a level was opened solved with the blue one in a
+      crossing and a cog was lifted at once: it goes on out of it now.
+- [x] **2. Where it stands.** A place for it in the level's own data, with the way each chain runs,
       and the levels gate refuses a level where any cog or chain there could be would touch it or
       hide it. _Check:_ a level broken on purpose is seen refused; the answers of the 18 do not move.
-- [ ] **3. The first two, in the game,** on 1, 2, 15, 16 and 24, which need no new puzzle. The dial
+      _Built_ in `src/seat.ts`. A chain of the player's may go over a port and not over what stands on
+      the plate, and some of each chain under it is seen whatever is on. No answer moved, nor the odds
+      of luck. Cakes would not go on 24 large enough to be made out, so it has the trains, and 1 and 15
+      the cakes.
+- [x] **3. The first two, in the game,** on 1, 2, 15, 16 and 24, which need no new puzzle. The dial
       and the round frame come off those five. _Check:_ pictures of each still, too slow or too fast,
       backwards and right; a frame and the download before and after.
+      _Built._ What a new player is told of the dial, and that each cog turns the next the other way,
+      went from the first two levels to _Odd and even_ and _Up and over_, which still have a dial. On 1
+      and 15 the hands only ever stand or are right, there being one way to put the parts on.
 - [ ] **4. Chris plays those five,** on the phone. Is it plain what is wanted with no dial? Is it
       better to solve? Is it large enough? Is it a nuisance that something always moves? The
       rest waits on this, and if the answer is no, it stops here.
@@ -138,10 +155,10 @@ keeps its dial, and nothing goes to the site.
 
 ## To be settled by trying
 
-- **How fast the spring goes.** The sketches ran it at one and a half times the game's, so that
-  a cake came by often enough. Tried at both in part 3.
-- **When a level counts as solved.** Here, at once when the cogs are right, as now, though the
-  trains may take some seconds more to fall into step.
+- **How fast the spring goes.** Settled in part 3: as it did. The belt is geared up instead, and a
+  cake comes by in a little under two seconds.
+- **When a level counts as solved.** At once when the cogs are right, as now, though the trains take
+  some seconds more to fall into step. For Chris to say in part 4 whether that reads right.
 
 ## What it may cost
 

@@ -4,8 +4,8 @@
  * on it: why the last thing did not go on, which tier the wheel in the hand
  * goes to, what a hint is showing, that it is solved, that it is locked, that
  * the wheel just let go can be tapped to the other tier, what a new player
- * needs told while the plate is bare, and what is wrong with the dials. No
- * figures.
+ * needs told while the plate is bare, and what is wrong with the dials, or
+ * with the blue wheel, which a level with a rig has and no dial. No figures.
  *
  * It is asked every frame, so every line it can give is made already.
  */
@@ -47,6 +47,9 @@ const REFUSED: Partial<Record<Refused, string>> = {
 /** A budget gives any size, so what has run out is room for wheels and not wheels of a size. */
 const FULL = 'The plate takes no more wheels';
 
+/** A level with a rig has no dial that is seen: what turns one is its last wheel, which has a blue stone on it. */
+const LAST = 'Nothing goes on the blue wheel';
+
 /** What a hint says of a wheel, and of a chain. */
 const WHEEL = { add: 'This one goes here', lift: 'Take this one off' },
   CHAIN = { add: 'The chain goes round these', lift: 'Take the chain off' };
@@ -84,12 +87,13 @@ const named = (first: string, second: string) =>
   });
 
 const ALONE = table((a) => capital(a));
+const BLUE = table((a) => a && `Blue wheel: ${a}`);
 const SIDEWAYS = named('Left', 'Right');
 const UPRIGHT = named('Upper', 'Lower');
 
 function dials(game: Telling): string {
   const { level } = game;
-  if (level.dials.length < 2) return ALONE[game.reading(0)].right;
+  if (level.dials.length < 2) return (level.rig ? BLUE : ALONE)[game.reading(0)].right;
   const [ax, ay] = level.holes[level.dials[0].hole];
   const [bx, by] = level.holes[level.dials[1].hole];
   // whichever way the two are further apart is the way they are told apart
@@ -104,7 +108,9 @@ function dials(game: Telling): string {
 export function words(game: Telling, going: Tier | null): string {
   const { level, said, shown } = game;
   if (said) {
-    const line = said === 'none left' && level.tray.kind === 'budget' ? FULL : REFUSED[said];
+    const full = said === 'none left' && level.tray.kind === 'budget',
+      last = said === 'the dial' && level.rig;
+    const line = full ? FULL : last ? LAST : REFUSED[said];
     if (line) return line;
   }
   if (going !== null && game.tiered) return GOES[going];

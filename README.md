@@ -13,8 +13,14 @@ the answers are. Later on there is a chain, which joins two wheels however far
 apart and turns them the same way, where teeth can only reach the next wheel
 and turn it the other way.
 
-Every dial drives something let into the plate: a bell, a train on its track,
-an owl. It goes as the dial goes, so it runs slow, or backwards, or stands
+On some levels there is no dial, and a machine on the plate is what is solved.
+The spring runs half of it from the start, cakes going by on a belt, or a red
+train round its track. Your wheels run the other half, by the wheel with the blue
+stone, and it has to keep step: a hand to each cake with a cherry in it, or a blue
+train that crosses the red one's track and never has to stop for it.
+
+On the rest the dial drives something let into the plate: a bell, a train on its
+track, an owl. It goes as the dial goes, so it runs slow, or backwards, or stands
 still, until the level is solved, and then its lamps are lit.
 
 There are twenty-four levels, all open from the start. Play them at
@@ -56,9 +62,10 @@ of it. It is for finding out why something felt wrong, and stays on the machine
 it is played on.
 
 The plans are `plans/clockwork.md`, for the game, `plans/chains.md`, for the
-chain, `plans/dials.md`, for the wheel each dial has, and `plans/mechanisms.md`,
-for what each level sets working and the levels as they are now: their parts are
-ticked as they land.
+chain, `plans/dials.md`, for the wheel each dial has, `plans/mechanisms.md`,
+for what each dial sets working and the levels as they are now, and
+`plans/machines.md`, for the machines that take the dial's place: their parts
+are ticked as they land.
 `plans/look/` is the approved look, as a page that was rendered, and
 `plans/rough/` the solvers and the search the levels were found with. Both are
 kept to be read, and neither is built or linted.
@@ -132,6 +139,9 @@ gates hold, and the edge cases a new thing has to meet. `.claude/settings.json` 
     src/stand.ts       where on the plate it stands, and how the shafts run to it
     src/room.ts        how much of a plate is bare, whatever is put on it
     src/toys.ts        the twelve kinds, as they are drawn
+    src/rig.ts         what a level's rig is doing: the machine that is solved, where there is no dial
+    src/seat.ts        where all of it stands, and the ports its chains are seen through
+    src/rigs.ts        the two kinds, as they are drawn (craft has the paints and shapes)
     src/works.ts       what the machine round the puzzle is doing
     src/steam.ts       the steam and the dust in the air
     src/dressing.ts    the machine as it is drawn (ornaments, pool)

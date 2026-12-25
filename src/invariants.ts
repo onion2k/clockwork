@@ -7,8 +7,8 @@
  * Locked and solved are what the rules say of the plate. Every angle is a
  * number, and on a plate that is not locked every two wheels that mesh are in
  * each other's teeth, and every two on a chain in its links, turning or not.
- * The machine round the puzzle never says what is not so, and the level's toy
- * goes as its dials go.
+ * The machine round the puzzle never says what is not so, a level's toy goes
+ * as its dials go, and a rig's two trains are never in one another.
  * The undo list is within its limit. The save has the plate that is on the
  * table, and no record better than can be.
  *
@@ -35,6 +35,7 @@ import {
   type Part,
   type Piece,
 } from './train';
+import type { Rig } from './rig';
 import type { Toy } from './toy';
 import { holeAt } from './view';
 import { RED, type Plate, type Works } from './works';
@@ -181,5 +182,30 @@ export function checkToy(toy: Toy, { level, motion, solved }: Game): string[] {
       if (turned !== 0) out.push(`the toy is at ${turned}, and was asked to stand`);
     } else if (turned !== hand) out.push(`the toy is at ${turned} by dial ${i}, whose hand is at ${hand}`);
   });
+  return out;
+}
+
+/**
+ * What must always be so of the level's rig: that it is the level's, that its lamps are lit on a solved plate and no
+ * other, that no two trains are ever in one another, and that no more of it is about than there is.
+ */
+export function checkRig(rig: Rig, { level, solved }: Game): string[] {
+  const out: string[] = [];
+  const kind = rig.cakes ? 'cakes' : rig.trains ? 'trains' : null,
+    has = level.rig?.kind ?? null;
+  if (kind !== has) out.push(`the rig is ${kind}, and the level has ${has}`);
+  if (!(rig.lamps >= 0 && rig.lamps <= 1)) out.push(`the light in the rig's lamps stands at ${rig.lamps}`);
+  if (rig.lamps > 0 && !solved) out.push("the rig's lamps are lit, and the plate is not solved");
+  if (rig.trains) {
+    const { trains } = rig;
+    if (!(trains.apart() > 1)) out.push(`the two trains are ${trains.apart()} of a car apart`);
+    if (!Number.isFinite(trains.red + trains.blue)) out.push('a train is nowhere');
+  }
+  if (rig.cakes) {
+    const { gone, hands, cakes, before, after } = rig.cakes;
+    if (!Number.isFinite(gone + hands)) out.push('the cakes or the hands are nowhere');
+    for (const cake of cakes)
+      if (cake.live && !(cake.past >= -before && cake.past <= after)) out.push(`a cake is ${cake.past} past the hands`);
+  }
   return out;
 }

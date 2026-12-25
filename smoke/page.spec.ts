@@ -88,8 +88,13 @@ test.describe('on a phone', () => {
   }) => {
     const problems = watch(page);
     await start(page, { paused: true });
-    await set(page, 'up-and-over', []);
+    await set(page, 'which-on-which', []);
     await expect(line(page)).toHaveText('Still');
+    // where there is a rig, it is said of its blue wheel
+    await set(page, 'last-of-all', []);
+    await expect(line(page)).toHaveText('Blue wheel: still');
+    await set(page, 'round-about', [part(2, 0, 1)]);
+    await expect(line(page)).toHaveText('Blue wheel: backwards');
     await set(page, 'odd-and-even', [part(3, 0, 2)]);
     await expect(line(page)).toHaveText('Backwards');
     await set(page, 'which-on-which', [part(2, 0, 2), part(2, 1, 1)]);
@@ -114,7 +119,7 @@ test.describe('on a phone', () => {
     await touch.tap((await page.evaluate(() => window.game!.where(0)))!);
     await expect(line(page)).toHaveText('Nothing goes on the spring');
     await touch.tap((await page.evaluate(() => window.game!.where(1)))!);
-    await expect(line(page)).toHaveText('Nothing goes on a dial');
+    await expect(line(page)).toHaveText('Nothing goes on the blue wheel');
     await touch.tap({ x: 5, y: 400 });
     await step(page, 1);
     await expect(line(page)).toHaveText('Drag the wheel into the hole');

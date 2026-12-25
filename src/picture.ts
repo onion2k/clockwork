@@ -15,6 +15,7 @@ import { SIZES, type Level, type Point, type Size } from './level';
 import { Dressing } from './dressing';
 import { Pool } from './pool';
 import type { Part, Tier } from './train';
+import type { Rig } from './rig';
 import type { Toy } from './toy';
 import type { Works } from './works';
 import { planTray, type TrayPlan } from './tray';
@@ -68,9 +69,10 @@ export interface Picture {
   readonly arrivals: readonly number[];
   /** How far a locked train is off where it stopped, as an angle of the spring's. */
   readonly shake: number;
-  /** What the machine round the puzzle is doing, and the toy in it that the dials drive. */
+  /** What the machine round the puzzle is doing, and the toy that the dials drive, or the rig. */
   readonly works: Works;
   readonly toy: Toy;
+  readonly rig: Rig;
 }
 
 /** The most holes a level is drawn with, and the most dials: a pool is never sized again. */
@@ -105,8 +107,10 @@ export class PlateScene {
   private readonly meets = this.outlines.map((m) => new Pool(m, FINISH.pale, MOST_HOLES));
   private readonly lowAxles = new Pool(shape.axle(TIER_Z[0] + THICK / 2 + 1.6), FINISH.axle, MOST_HOLES);
   private readonly highAxles = new Pool(shape.axle(TIER_Z[1] + THICK / 2 + 1.6), FINISH.axle, MOST_HOLES);
-  private readonly setting = new Pool(shape.setting(), FINISH.gold, 1);
+  private readonly setting = new Pool(shape.setting(), FINISH.gold, 2);
   private readonly ruby = new Pool(shape.ruby(), FINISH.ruby, 1);
+  /** On the last wheel of a level with a rig, for that wheel to be to its half as the spring is to the other. */
+  private readonly sapphire = new Pool(shape.ruby(), FINISH.sapphire, 1);
   private readonly hands = new Pool(shape.hand(), FINISH.ivory, MOST_DIALS);
   private readonly frames = new Pool(shape.frame(), FINISH.lit, MOST_DIALS);
   private readonly studs = new Pool(shape.stud(), FINISH.brass, MOST_CUPS);
@@ -130,6 +134,7 @@ export class PlateScene {
     this.highAxles,
     this.setting,
     this.ruby,
+    this.sapphire,
     this.hands,
     this.frames,
     this.studs,
@@ -141,7 +146,7 @@ export class PlateScene {
     this.pins,
     this.linkLines,
   ];
-  /** What moves on the open one, in the order the renderer is given it: it is given it again with each level, for the toy. */
+  /** What moves on the open one, in the order the renderer is given it: it is given it again with each level, for the toy or the rig. */
   pools: readonly Pool[] = [...this.always, ...this.dressing.pools];
 
   // where the links being laid go: written before each loop, since nothing is made in a frame, a function included
@@ -184,6 +189,7 @@ export class PlateScene {
       PLATE.h,
       holes.map(([x, y]): [number, number] => [x - PLATE.x, y - PLATE.y]),
       dressed.panes.map(([x, y, r]): Vec3 => [x - PLATE.x, y - PLATE.y, r]),
+      dressed.ports.map((port) => port.map(([x, y]): [number, number] => [x - PLATE.x, y - PLATE.y])),
     );
     const plate = new Pool(shape.moved(metal, from, from), FINISH.plate, 1);
     plate.add(PLATE.x - from, PLATE.y - from, -3);
@@ -193,7 +199,8 @@ export class PlateScene {
       for (const [x, y] of points) pool.add(x, y, z);
       return pool;
     };
-    const dials = level.dials.map((d) => holes[d.hole]);
+    // a level with a rig is read off that, and has no dial
+    const dials = level.rig ? [] : level.dials.map((d) => holes[d.hole]);
     const pools = [
       ...this.fittings.always,
       ...dressed.pools,
@@ -225,9 +232,11 @@ export class PlateScene {
   /** Everything that moves, where it is this frame. */
   write(picture: Picture, eye: Eye) {
     for (const pool of this.pools) pool.count = 0;
-    this.dressing.write(picture.works, picture.toy);
     const { level, wheels, held, peek, hint } = picture;
-    const isDial = (hole: number) => level.dials.some((d) => d.hole === hole);
+    const isDial = (hole: number) => !level.rig && level.dials.some((d) => d.hole === hole);
+    // a rig's last wheel is the level's own, and the first there is
+    const { angle: last } = wheels[0];
+    this.dressing.write(picture.works, picture.toy, picture.rig, picture.spring + picture.shake, last);
 
     const [sx, sy] = holeAt(level, 0),
       onSpring = TIER_Z[0] + THICK / 2;
@@ -235,6 +244,13 @@ export class PlateScene {
     this.lowAxles.add(sx, sy, -1, picture.spring);
     this.setting.add(sx, sy, onSpring, picture.spring);
     this.ruby.add(sx, sy, onSpring);
+    if (level.rig) {
+      const { hole, tier } = level.dials[0],
+        [x, y] = holeAt(level, hole),
+        top = TIER_Z[tier] + THICK / 2;
+      this.setting.add(x, y, top, last);
+      this.sapphire.add(x, y, top);
+    }
 
     for (let hole = 1; hole < level.holes.length; hole++) {
       const [x, y] = holeAt(level, hole);
@@ -264,11 +280,12 @@ export class PlateScene {
     if (heldChain?.on) this.chain(level, heldChain.on, eye, shake, false, HELD_Z);
     else if (heldChain) this.slack(heldChain.x, heldChain.y, HELD_Z, SLACK_HELD);
 
-    for (const d of picture.dials) {
-      const [x, y] = holeAt(level, d.hole);
-      this.frames.add(x, y, DIAL_Z + 0.95, d.frame);
-      this.hands.add(x, y, DIAL_Z + 1.9, d.hand);
-    }
+    if (!level.rig)
+      for (const d of picture.dials) {
+        const [x, y] = holeAt(level, d.hole);
+        this.frames.add(x, y, DIAL_Z + 0.95, d.frame);
+        this.hands.add(x, y, DIAL_Z + 1.9, d.hand);
+      }
 
     const tray = this.plan(level);
     for (const { size, x, y, r } of tray.cells)
@@ -335,6 +352,7 @@ export class PlateScene {
     };
     on(0, 0, 1, spring);
     for (const w of wheels) on(w.hole, w.tier, w.size, w.angle);
+    if (level.rig) return;
     for (const { hole } of level.dials) {
       const wide = settling(solvedFor, arrivals[hole]);
       if (!wide) continue;

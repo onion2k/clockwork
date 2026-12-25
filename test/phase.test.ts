@@ -14,6 +14,7 @@ const plate = (holes: Point[]): Level => ({
   chains: 0,
   tells: '',
   toy: null,
+  rig: null,
 });
 const on = (hole: number, size: Size, tier: Tier = 0): Part => ({ hole, size, tier });
 const TURN = Math.PI * 2;

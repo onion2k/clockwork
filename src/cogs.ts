@@ -269,12 +269,23 @@ function handled(mesh: Mesh, face: number, edge: number): Mesh {
   return mesh;
 }
 
-/** The plate with the level's holes cut in it, and its panes, each from the plate's own middle. Its face is at nought. */
-export const plate = (w: number, h: number, holes: readonly Vec2[], panes: readonly Vec3[] = []): Mesh =>
+/** The plate with the level's holes cut in it, its panes, and openings of any other shape, each from the plate's own middle. Its face is at nought. */
+export const plate = (
+  w: number,
+  h: number,
+  holes: readonly Vec2[],
+  panes: readonly Vec3[] = [],
+  ports: readonly (readonly Vec2[])[] = [],
+): Mesh =>
   handled(
     extrude({
       outline: roundRect(w, h, 9, 14),
-      holes: [...holes.map(([x, y]) => cut(x, y, 2.5)), ...panes.map(([x, y, r]) => cut(x, y, r, 72))],
+      holes: [
+        ...holes.map(([x, y]) => cut(x, y, 2.5)),
+        ...panes.map(([x, y, r]) => cut(x, y, r, 72)),
+        // a hole is wound the other way
+        ...ports.map((outline) => [...outline].reverse()),
+      ],
       thickness: 6,
       bevel: 1.1,
     }),

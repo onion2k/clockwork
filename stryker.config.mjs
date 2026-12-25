@@ -1,6 +1,6 @@
 // The logic is mutated and not the page: main.ts and page.ts are the page, matrix.ts,
-// picture.ts, cogs.ts, toys.ts, craft.ts, finishes.ts and lighting.ts its picture, sw.ts the browser's own events and debug.ts
-// the test API, and of them only the marks on a wheel's metal are held by a unit test. The rest is
+// picture.ts, cogs.ts, toys.ts, rigs.ts, craft.ts, finishes.ts and lighting.ts its picture, sw.ts the browser's own
+// events and debug.ts the test API, and of them only the marks on a wheel's metal are held by a unit test. The rest is
 // stepped headless, frame-cost.ts among them: it is the perf gate's measuring
 // arithmetic, with a clock of the test's own. The survivors are judged by
 // scripts/mutation-check.ts against mutation-baseline.json; break is the
@@ -17,6 +17,7 @@ export default {
     '!src/pool.ts',
     '!src/dressing.ts',
     '!src/toys.ts',
+    '!src/rigs.ts',
     '!src/craft.ts',
     '!src/ornaments.ts',
     '!src/cogs.ts',
@@ -26,6 +27,8 @@ export default {
     '!src/sw.ts',
   ],
   incremental: true,
+  // every line of the solver is counted in the first run of the tests, which is forty times as slow for it
+  dryRunTimeoutMinutes: 20,
   reporters: ['clear-text', 'progress', 'json'],
   thresholds: { high: 80, low: 60, break: 50 },
 };

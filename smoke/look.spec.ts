@@ -16,6 +16,7 @@
  * `test-results/`. Look at all three before deciding which is right.
  */
 import { expect, test, type Page } from '@playwright/test';
+import { LEVELS } from '../src/levels';
 import { start, watch } from './game';
 
 /**
@@ -99,20 +100,7 @@ test.describe('on a phone', () => {
   });
 
   // each kind there is, on the first level that has it, lit
-  for (const id of [
-    'the-gap',
-    'round-about',
-    'odd-and-even',
-    'piggyback',
-    'up-and-over',
-    'which-on-which',
-    'anything-goes',
-    'double-time',
-    'half-and-whole',
-    'quick-step',
-    'two-for-one',
-    'far-and-wide',
-  ])
+  for (const id of LEVELS.filter((l, i) => l.toy && LEVELS.findIndex((o) => o.toy === l.toy) === i).map((l) => l.id))
     test(`the toy of ${id}`, async ({ page }) => {
       const problems = watch(page);
       await scene(page, id);
@@ -126,6 +114,62 @@ test.describe('on a phone', () => {
       await expect(page).toHaveScreenshot(`toy-${kind.replace(' ', '-')}.png`, { ...TOLERANCE, clip });
       expect(problems).toEqual([]);
     });
+
+  // every rig, and as much of its chains as its ports show, in step
+  for (const { id } of LEVELS.filter((l) => l.rig))
+    test(`the rig of ${id}`, async ({ page }) => {
+      const problems = watch(page);
+      await scene(page, id);
+      const {
+        left: x,
+        top: y,
+        right,
+        bottom,
+      } = (await page.evaluate(() => {
+        window.game!.step(420);
+        return window.game!.toyBox();
+      }))!;
+      const clip = { x, y, width: right - x, height: bottom - y };
+      await expect(page).toHaveScreenshot(`rig-${id}.png`, { ...TOLERANCE, clip });
+      expect(problems).toEqual([]);
+    });
+
+  test('a plate with a rig and nothing on it: the cakes going by bare, and the chains seen under it', async ({
+    page,
+  }) => {
+    const problems = watch(page);
+    await start(page, { paused: true });
+    await bare(page);
+    const { cakes } = await page.evaluate(() => {
+      const g = window.game!;
+      g.open('the-gap');
+      g.restart();
+      g.step(400);
+      return g.rig();
+    });
+    // the hands stand between two cakes
+    expect([cakes!.hands, cakes!.topped]).toEqual([0.5, 0]);
+    await expect(page.locator('#view')).toHaveScreenshot('rig-still-phone.png', TOLERANCE);
+    expect(problems).toEqual([]);
+  });
+
+  test('a plate with a rig driven the wrong way round: the blue train held at its signal', async ({ page }) => {
+    const problems = watch(page);
+    await start(page, { paused: true });
+    await bare(page);
+    const { trains } = await page.evaluate(() => {
+      const g = window.game!;
+      g.open('round-about');
+      g.restart();
+      g.place({ hole: 2, tier: 0, size: 1 });
+      for (let i = 0; i < 6000 && g.rig().trains!.stopped < 0; i++) g.step(1);
+      g.step(20);
+      return g.rig();
+    });
+    expect(trains!.stopped).toBeGreaterThanOrEqual(0);
+    await expect(page.locator('#view')).toHaveScreenshot('rig-wrong-phone.png', TOLERANCE);
+    expect(problems).toEqual([]);
+  });
 
   test('the machine as a plate comes right: steam out, the lever going over and the liquid going up', async ({
     page,

@@ -16,12 +16,13 @@
 import type { Hands } from './drag';
 import type { Game, Kind, Place, Refused } from './game';
 import type { Step } from './hint';
-import { checkInvariants, checkMachine, checkToy } from './invariants';
+import { checkInvariants, checkMachine, checkRig, checkToy } from './invariants';
 import type { WorkerState } from './install';
-import type { Size, ToyKind } from './level';
+import type { RigPlan, Size, ToyKind } from './level';
 import type { Reading } from './motion';
 import type { Rung } from './rungs';
 import { chainsOf, isChain, wheelsOf, type Chain, type Part, type Piece, type Tier } from './train';
+import type { Rig } from './rig';
 import type { Toy } from './toy';
 import type { Works } from './works';
 
@@ -105,6 +106,14 @@ export interface HandState {
   said: Refused | null;
 }
 
+/** What the level's rig is doing. */
+export interface RigState {
+  kind: RigPlan['kind'] | null;
+  lamps: number;
+  cakes: { gone: number; hands: number; topped: number; loose: number } | null;
+  trains: { red: number; blue: number; stopped: number } | null;
+}
+
 export interface GameApi {
   readonly version: 1;
   /** Booted, and the frame loop running. */
@@ -130,7 +139,13 @@ export interface GameApi {
 
   /** The level's toy: what it is, how far each dial has taken it, and its light from 0 to 1, down its shafts and in its lamps. */
   toy(): { kind: ToyKind | null; turned: number[]; shafts: number; lamps: number };
-  /** The box the toy fills on the screen, its frame and all; null where the level has none. */
+  /**
+   * The level's rig: which it is, or null; its lamps from 0 to 1; how many cakes have gone by and how many hands, how many
+   * of the cakes on the belt have a cherry and how many cherries are loose; and where the two trains are, and at which
+   * crossing the blue one is stopped, or -1.
+   */
+  rig(): RigState;
+  /** The box the toy or the rig fills on the screen, all of it that is on the plate; null where the level has neither. */
   toyBox(): Box | null;
 
   /** As `Game` has them: the level opened, a wheel placed, lifted or moved, and why not where it was not. */
@@ -203,6 +218,7 @@ export interface DebugHost {
   app(): AppState;
   machine(): Works;
   toy(): Toy;
+  rig(): Rig;
   toyBox(): Box | null;
   rung(): Rung;
   slow(ms: number): void;
@@ -259,7 +275,12 @@ export function createApi(host: DebugHost): GameApi {
       game.levels.map(({ id, name }) => ({ id, name, best: game.progress.save.solved[id] ?? (null as number | null) })),
     answers: (id) => (game.answers[id ?? game.level.id] ?? []).map((a) => a.map(copy)),
     events: () => host.events.splice(0),
-    invariants: () => [...checkInvariants(game), ...checkMachine(host.machine(), game), ...checkToy(host.toy(), game)],
+    invariants: () => [
+      ...checkInvariants(game),
+      ...checkMachine(host.machine(), game),
+      ...checkToy(host.toy(), game),
+      ...checkRig(host.rig(), game),
+    ],
     machine() {
       const { needle, liquid, lever, light, vented } = host.machine();
       return { needle, liquid, lever, light, vented };
@@ -267,6 +288,20 @@ export function createApi(host: DebugHost): GameApi {
     toy() {
       const { kind, turned, shafts, lamps } = host.toy();
       return { kind, turned: [...turned], shafts, lamps };
+    },
+    rig() {
+      const { cakes, trains, lamps } = host.rig();
+      return {
+        kind: cakes ? 'cakes' : trains ? 'trains' : null,
+        lamps,
+        cakes: cakes && {
+          gone: cakes.gone,
+          hands: cakes.hands,
+          topped: cakes.cakes.filter((c) => c.live && c.topped).length,
+          loose: cakes.loose.filter((c) => c.live).length,
+        },
+        trains: trains && { red: trains.red, blue: trains.blue, stopped: trains.stopped },
+      };
     },
     toyBox: () => host.toyBox(),
 
