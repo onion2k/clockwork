@@ -6,7 +6,7 @@ right speed, the right way round. TypeScript, Vite, and WebGPU through
 from [artshape-sound](https://github.com/onion2k/artshape-sound). The README
 says what the game is; this file says how it is made. The house rules in
 `~/.claude/CLAUDE.md` apply too. `plans/clockwork.md` is what is being built,
-part by part, and `plans/chains.md`, `plans/dials.md` and `plans/flourishes.md` what
+part by part, and `plans/chains.md`, `plans/dials.md`, `plans/flourishes.md` and `plans/mechanisms.md` what
 came after. `plans/differentials.md` is what was built, played and taken out.
 
 ## The factory
@@ -123,7 +123,8 @@ it.
   to a level, and `src/hint.ts` the way from any plate to one. The levels
   gate works them through, and refuses one that has no answer, that is solved or
   has a dial turning with nothing on it, that has a hole nothing can go in, or
-  whose own wheels do not fit; with `--update` it writes `src/answers.json`.
+  whose own wheels do not fit, or that sets nothing working or has too little room for it;
+  with `--update` it writes `src/answers.json`.
   The unit tests have plates of their own in `test/plates.ts`, so that a level
   can be changed without them.
 - `src/motion.ts` is how far round everything is: the wheels in their teeth,
@@ -153,6 +154,14 @@ it.
   and what is not lies lower than the lowest wheel. No gem is red and no gauge is blue.
   A clear coat on a thing this small is never as fine as the ruby's: the lamp in it is
   one pixel, and the bloom smears that. `plans/rough/sparks.mjs` looks for them.
+- Every level has a toy (`Level.toy`), which is what its dials set working: a bell, a train, an
+  owl. It goes just as they go, slow or backwards or not at all, and its lamps are lit and it is heard
+  only when every one is right. `toy.ts` is what it is doing and `toys.ts` how it is drawn, a maker to
+  each kind. `stand.ts` says where it is let in and how the shafts run to it, and `room.ts` how much
+  of a plate is bare whatever is put on it, which `dress.ts` goes by too: the toy has its room first.
+  What has a front faces the way its dial should turn. Two dials drive two things in it, never one
+  between them. A level is slid or turned on its plate for the room, which is the same puzzle only
+  where the same wheels still fit: the edge of the plate refuses some.
 - `src/rungs.ts` is what a slower machine gives up, and when: only where frames
   are shown late and the GPU is slow over them too. A phone saving its battery
   halves the frames whatever they cost, and one's word that a frame is done waits for
@@ -290,6 +299,9 @@ For anything new on the plate, check what it does:
 - **the machine round the puzzle:** a level opened solved or locked, which lets out
   no steam; a lock, and one freed; a chain or a wheel lifted aside over what the
   plate is dressed with; the level's name over the tank on a phone held sideways
+- **a level's toy:** its dial still, slow, the wrong way and right; two dials with one of them right;
+  a lock; a level opened solved, where it is lit at once and not heard for it; a wheel or a chain
+  over it, right or wrong; less motion asked for, where it stands and its lamps say it all; muted
 - **the page as an app:** opened with no network, or with one that has a newer build;
   the worker refused; the offer to install made before the game is ready, while the list is
   open, or never (Safari); installed from the browser's own menu
@@ -306,7 +318,8 @@ middle of a chain's lane as well. `unchain` and `moveChain` are the chain's own
 `lift` and `move`, and `onChain` a point of the run it is taken by. `mute` and `wake`
 (the first gesture) work the sound. `measureFrame` and `bootMs` are the perf
 gate's; `slow(ms)` tells the ladder of a late, slow frame, and `rung` says where it
-stands. `machine` is what the machine round the puzzle says, and `app` where the worker has got to and
+stands. `machine` is what the machine round the puzzle says, `toy` what the level's toy is doing and
+`toyBox` the box it fills on the screen, and `app` where the worker has got to and
 whether there is an offer to install. `hand`, `inTray`
 and `extent` (the boxes the plate and tray fill on the screen) are for tests
 that press and measure the real page, and `state().shown` is the step a hint is showing. Unit

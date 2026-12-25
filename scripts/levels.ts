@@ -11,6 +11,7 @@ import type { Level, Size } from '../src/level';
 import { linesUp } from '../src/phase';
 import { seeded, type Random } from '../src/random';
 import { answers } from '../src/solve';
+import { LEAST_ROOM, stand } from '../src/stand';
 import {
   chainsOf,
   fits,
@@ -166,6 +167,21 @@ export function faults(levels: readonly Level[], figures: readonly Figures[], go
     const loop = loopAgainst(level, goes);
     if (loop) fail(`the teeth cannot line up with ${loop.map((p) => named(level, p)).join(', ')}`);
     return out;
+  });
+}
+
+/**
+ * What is wrong with what the levels set working: a level that has nothing for its dials to drive, or none of the room
+ * for it. Slid along its plate, or turned on it, a level is the same puzzle, and often has the room it had not.
+ */
+export function idle(levels: readonly Level[]): string[] {
+  return levels.flatMap((level) => {
+    if (!level.toy) return [`${level.id}: its dials set nothing working`];
+    const at = stand(level);
+    if (!at) return [`${level.id}: there is no place for the ${level.toy}`];
+    return at.r < LEAST_ROOM
+      ? [`${level.id}: the ${level.toy} has room for ${at.r.toFixed(1)}, and ${LEAST_ROOM} is the least`]
+      : [];
   });
 }
 

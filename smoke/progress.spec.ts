@@ -26,6 +26,8 @@ const place = (page: Page, part: Piece) => page.evaluate((p) => window.game!.pla
 const state = (page: Page) => page.evaluate(() => window.game!.state());
 /** What the machine round the puzzle says of how the plate stands. */
 const machine = (page: Page) => page.evaluate(() => window.game!.machine());
+/** What the level's toy is doing, and whether it is lit. */
+const toy = (page: Page) => page.evaluate(() => window.game!.toy());
 const events = (page: Page) => page.evaluate(() => window.game!.events());
 
 test('the first level solved, another locked, freed and solved, and one with a chain', async ({ page }, info) => {
@@ -35,6 +37,8 @@ test('the first level solved, another locked, freed and solved, and one with a c
   await play(page, 60, 'starting');
   const resting = await machine(page);
   expect([resting.lever, resting.light]).toEqual([0, 0]);
+  // the level's toy stands, and is dark
+  expect(await toy(page)).toEqual({ kind: 'bell', turned: [0], shafts: 0, lamps: 0 });
 
   for (const part of (await page.evaluate(() => window.game!.answers()))[0]) expect(await place(page, part)).toBe(null);
   await play(page, 90, 'solving the first');
@@ -46,7 +50,15 @@ test('the first level solved, another locked, freed and solved, and one with a c
   expect(awake.liquid).toBeGreaterThan(resting.liquid + 0.3);
   expect(awake.needle).toBeGreaterThan(resting.needle + 0.3);
   expect(awake.vented).toBeLessThan(2);
-  expect(await events(page)).toContain('solved the-gap 1 best');
+  // and its dial has set the toy going, which is lit when the light has come to it, and only then heard
+  await play(page, 10, 'the light come to the toy');
+  const going = await toy(page);
+  expect([going.shafts, going.lamps]).toEqual([1, 1]);
+  expect(going.turned[0]).not.toBe(0);
+  await play(page, 400, 'the bell rung');
+  const said = await events(page);
+  expect(said).toContain('solved the-gap 1 best');
+  expect(said).toContain('sound toy 0');
   expect((await page.evaluate(() => window.game!.levels()))[0].best).toBe(1);
 
   await page.evaluate(() => window.game!.open('odd-and-even'));
@@ -93,5 +105,48 @@ test('the first level solved, another locked, freed and solved, and one with a c
   const saved = JSON.parse(await page.evaluate(() => window.game!.save())) as Save;
   expect(saved.plates['high-wire']).toContainEqual(['chain', 1, 1, 2]);
   await info.attach('solved', { body: await page.screenshot(), contentType: 'image/png' });
+  expect(problems).toEqual([]);
+});
+
+test('every level’s toy set going by its dials, lit and heard, and dark again with a wheel off', async ({ page }) => {
+  const problems = watch(page);
+  await start(page, { paused: true });
+  const levels = await page.evaluate(() => window.game!.levels().map((l) => l.id));
+  const kinds = new Set<string | null>();
+  for (const id of levels) {
+    const { dials, box, plate, ...was } = await page.evaluate((level) => {
+      const g = window.game!;
+      g.open(level);
+      g.restart();
+      g.step(2);
+      const dark = g.toy();
+      for (const part of g.answers()[0]) g.place(part);
+      g.events();
+      // the slowest dial there is takes a while to come round to a beat
+      g.step(900);
+      const lit = g.toy(),
+        heard = g.events().filter((e) => e.startsWith('sound toy')),
+        broken = g.invariants();
+      g.restart();
+      // read before there has been another frame, it is as dark as the next will show it
+      broken.push(...g.invariants());
+      g.step(1);
+      const dials = g.state().dials.length;
+      return { dark, lit, heard, broken, after: g.toy(), dials, box: g.toyBox()!, plate: g.extent().plate };
+    }, id);
+    kinds.add(was.lit.kind);
+    expect(was.broken, id).toEqual([]);
+    expect([was.dark.shafts, was.dark.lamps, was.after.shafts, was.after.lamps], id).toEqual([0, 0, 0, 0]);
+    expect([was.lit.shafts, was.lit.lamps], id).toEqual([1, 1]);
+    expect(was.lit.turned, id).toHaveLength(dials);
+    for (const turned of was.lit.turned) expect(Math.abs(turned), id).toBeGreaterThan(0.5);
+    expect([...new Set(was.heard)].sort(), id).toEqual(Array.from({ length: dials }, (_, i) => `sound toy ${i}`));
+    // the whole of it on the plate
+    expect(
+      Math.min(box.left - plate.left, plate.right - box.right, box.top - plate.top, plate.bottom - box.bottom),
+      id,
+    ).toBeGreaterThan(0);
+  }
+  expect(kinds.size).toBe(12);
   expect(problems).toEqual([]);
 });

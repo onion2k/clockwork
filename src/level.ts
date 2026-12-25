@@ -44,6 +44,23 @@ export type Tray =
   | { readonly kind: 'parts'; readonly sizes: readonly Size[] }
   | { readonly kind: 'budget'; readonly par: number; readonly cap: number };
 
+/** What a level sets working when it is solved: see `toy.ts`. */
+export const TOYS = [
+  'bell',
+  'carousel',
+  'fan',
+  'train',
+  'fish',
+  'planets',
+  'butterfly',
+  'pump',
+  'music box',
+  'lighthouse',
+  'ship',
+  'owl',
+] as const;
+export type ToyKind = (typeof TOYS)[number];
+
 export interface Level {
   /** Never changes: the save is kept by it. */
   readonly id: string;
@@ -58,6 +75,8 @@ export interface Level {
   readonly chains: 0 | 1;
   /** What a new player needs told of it, said while its plate is bare; empty on most. */
   readonly tells: string;
+  /** What its dials drive; null on a plate that is only for trying the rules on. */
+  readonly toy: ToyKind | null;
 }
 
 // The room is here rather than with the other rules in train.ts, which hands it on, because the reader needs it and
@@ -146,9 +165,15 @@ function readChains(raw: unknown, refuse: Refuse): 0 | 1 {
   return raw;
 }
 
+/** A plate may set nothing working: the levels gate is what refuses a level that does not. */
+function readToy(raw: unknown, refuse: Refuse): ToyKind | null {
+  if (raw === undefined || raw === null) return null;
+  return TOYS.find((kind) => kind === raw) ?? refuse('what it sets working is nothing there is');
+}
+
 /** A level from data that has not been looked at yet; throws, naming the level, where it will not do. */
 export function readLevel(raw: unknown): Level {
-  const { id, name, holes: rawHoles, dials, middle, tray, chains, tells = '' } = fields(raw);
+  const { id, name, holes: rawHoles, dials, middle, tray, chains, tells = '', toy } = fields(raw);
   if (typeof id !== 'string' || id === '') throw new Error('a level with no id: it has no id');
   const refuse: Refuse = (why) => {
     throw new Error(`level ${id}: ${why}`);
@@ -175,5 +200,6 @@ export function readLevel(raw: unknown): Level {
     tray: readTray(tray, links, refuse),
     chains: links,
     tells,
+    toy: readToy(toy, refuse),
   };
 }

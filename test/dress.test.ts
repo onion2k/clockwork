@@ -1,8 +1,10 @@
 /** What a plate is dressed with, and that it is never in the way of the puzzle nor says anything of it. */
 import { describe, expect, it } from 'vitest';
-import { dress, KINDS, PLAQUE, type Fitting } from '../src/dress';
+import { dress, KINDS, type Fitting } from '../src/dress';
 import { SIZES, type Level } from '../src/level';
 import { LEVELS } from '../src/levels';
+import { fromLine, PLAQUE } from '../src/room';
+import { stand } from '../src/stand';
 import { fits, fixed } from '../src/train';
 import { holeAt, PLATE, UNIT } from '../src/view';
 import { small } from './helpers';
@@ -23,10 +25,12 @@ const BARE = (
     return { ...level, middle: [level.middle[0] + x, level.middle[1] + y] };
   }),
 );
+/** Twice what the last level has, for a plate as full as it can be. */
+const FULL = 2;
 /** Every fitting of every level as it is played, and of the bare plates as full as they can be. */
 const each = (check: (level: Level, fitting: Fitting, all: Fitting[]) => void) => {
   for (const level of [...LEVELS, ...BARE]) {
-    const all = dress(level, LEVELS.includes(level) ? rich(level) : 1);
+    const all = dress(level, LEVELS.includes(level) ? rich(level) : FULL);
     for (const f of all) check(level, f, all);
   }
 };
@@ -81,6 +85,24 @@ describe('what a plate is dressed with', () => {
     });
   });
 
+  it('leaves the level’s toy its room, and the shafts that run to it', () => {
+    let near = Infinity;
+    for (const level of LEVELS) {
+      const { x, y, r, shafts } = stand(level)!;
+      for (const f of dress(level, FULL)) {
+        expect(apart(f, [x, y]) - f.r - r, `${level.id}: the ${f.kind}`).toBeGreaterThanOrEqual(1);
+        for (const shaft of shafts)
+          for (let i = 1; i < shaft.length; i++) {
+            const gap = fromLine([f.x, f.y], shaft[i - 1], shaft[i]) - f.r;
+            expect(gap, `${level.id}: the ${f.kind} and a shaft`).toBeGreaterThanOrEqual(1.5);
+            near = Math.min(near, gap);
+          }
+      }
+    }
+    // and comes as near as that lets it
+    expect(near).toBeLessThan(2.5);
+  });
+
   it('has the number on its plaque where no wheel comes', () => {
     const top = PLAQUE.y + PLAQUE.figure / 2;
     for (const level of LEVELS)
@@ -108,15 +130,17 @@ describe('what a plate is dressed with', () => {
 
   it('is little on the first plates and more on the last, and begins with glass where there is the room', () => {
     const many = LEVELS.map((level) => dress(level, rich(level)).length);
-    expect(many[0]).toBe(2);
-    expect(Math.max(...many.slice(0, 3))).toBeLessThanOrEqual(2);
-    expect(Math.max(...many)).toBe(6);
-    expect(Math.min(...many)).toBeGreaterThanOrEqual(2);
+    // the first of all has its toy, and nothing else to wonder at
+    expect(many.slice(0, 3)).toEqual([0, 0, 0]);
+    expect(Math.max(...many)).toBe(4);
+    expect(many.at(-1)).toBe(4);
+    expect(many.every((n, i) => n >= (many[i - 1] ?? 0))).toBe(true);
     for (const level of LEVELS) {
       const all = dress(level, 1),
         [first] = all;
       if (first.r >= KINDS.window.least) expect(first.kind, level.id).toBe('window');
-      expect(dress(level, 0)).toEqual(all.slice(0, 2));
+      expect(dress(level, 0)).toEqual([]);
+      expect(dress(level, 0.5)).toEqual(all.slice(0, 2));
     }
   });
 
@@ -127,7 +151,7 @@ describe('what a plate is dressed with', () => {
       gems++;
       expect(new Set(all.slice(all.indexOf(f)).map((o) => o.kind)), level.id).toEqual(new Set(['gem']));
     });
-    expect(gems).toBeGreaterThan(20);
+    expect(gems).toBeGreaterThan(10);
   });
 
   it('comes close to the plaque where there is the room, and to every edge', () => {

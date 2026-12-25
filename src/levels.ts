@@ -4,11 +4,13 @@
  * the reader, so that a level that will not do stops the game, and the tests,
  * by name.
  *
+ * Each has a toy, which its dials drive: plans/mechanisms.md says which was given which.
+ *
  * The holes are the spring's, then the dials', then the rest. A level is kept
  * in the save by its id, which is made from its name, so a level that is
  * renamed is a new level to an old save.
  */
-import { readLevel, type Level, type Point, type Size, type Tier, type Tray } from './level';
+import { readLevel, type Level, type Point, type Size, type Tier, type ToyKind, type Tray } from './level';
 
 /** A dial's hole, the speed wanted of it as a top and a bottom, and the tier and size of the wheel it comes with. */
 type Want = [hole: number, n: number, d: number, tier: Tier, size: Size];
@@ -19,7 +21,15 @@ interface More {
   tells?: string;
 }
 
-function level(name: string, holes: Point[], dials: Want[], middle: Point, tray: Tray, more: More = {}): Level {
+function level(
+  name: string,
+  holes: Point[],
+  dials: Want[],
+  middle: Point,
+  tray: Tray,
+  toy: ToyKind,
+  more: More = {},
+): Level {
   return readLevel({
     id: name.toLowerCase().replaceAll(' ', '-'),
     name,
@@ -27,6 +37,7 @@ function level(name: string, holes: Point[], dials: Want[], middle: Point, tray:
     dials: dials.map(([hole, n, d, tier, size]) => ({ hole, want: { n, d }, tier, size })),
     middle,
     tray,
+    toy,
     ...more,
   });
 }
@@ -47,6 +58,7 @@ export const LEVELS: readonly Level[] = [
     [[1, 1, 2, 0, 2]],
     [2, 2],
     parts(2),
+    'bell',
     { tells: 'Drag the wheel into the hole' },
   ),
   level(
@@ -59,8 +71,9 @@ export const LEVELS: readonly Level[] = [
       [1, 4],
     ],
     [[1, -1, 2, 0, 2]],
-    [3, 2.5],
+    [3, 3.5],
     parts(1, 2),
+    'carousel',
     { tells: 'Keep the white hand in the gold frame' },
   ),
   level(
@@ -73,8 +86,9 @@ export const LEVELS: readonly Level[] = [
       [2, 2],
     ],
     [[1, -1, 2, 0, 2]],
-    [3.5, 4],
+    [3, 5],
     parts(1, 1, 2),
+    'fan',
     { tells: 'Each wheel turns the next the other way' },
   ),
   level(
@@ -87,6 +101,7 @@ export const LEVELS: readonly Level[] = [
     [[1, 1, 4, 1, 2]],
     [1.5, 1.5],
     parts(1, 2),
+    'train',
     { tells: 'A wheel can sit on top of another' },
   ),
   level(
@@ -99,8 +114,9 @@ export const LEVELS: readonly Level[] = [
       [0, 6],
     ],
     [[1, -1, 2, 1, 2]],
-    [2, 4.5],
+    [2, 3.5],
     parts(1, 1, 2),
+    'fish',
   ),
   level(
     'Which on which',
@@ -114,6 +130,7 @@ export const LEVELS: readonly Level[] = [
     [[1, 1, 1, 1, 2]],
     [2.5, 3],
     parts(1, 1, 2, 2),
+    'planets',
   ),
   level(
     'Anything goes',
@@ -128,24 +145,26 @@ export const LEVELS: readonly Level[] = [
     [[1, 1, 2, 0, 2]],
     [4, 4],
     budget,
+    'butterfly',
     { tells: 'Any wheels you like, as few as you can' },
   ),
   level(
     'Opposite ways',
     [
-      [4, 1],
-      [4, 6],
-      [4, 4],
-      [1, 4],
-      [1, 6],
-      [1, 1],
+      [0, 0],
+      [0, 5],
+      [0, 3],
+      [3, 3],
+      [3, 5],
+      [3, 0],
     ],
     [
       [1, 2, 1, 1, 1],
       [2, -2, 1, 1, 1],
     ],
-    [2.5, 3.5],
+    [1, 2.5],
     budget,
+    'train',
   ),
   level(
     'Left over',
@@ -162,8 +181,9 @@ export const LEVELS: readonly Level[] = [
       [1, -1, 2, 0, 2],
       [2, -1, 1, 1, 1],
     ],
-    [4, 4.5],
+    [4, 6],
     parts(1, 1, 1, 2),
+    'bell',
     { tells: 'There is more here than you need' },
   ),
   level(
@@ -179,6 +199,7 @@ export const LEVELS: readonly Level[] = [
     [[1, 2, 1, 1, 1]],
     [3, 3],
     parts(1, 1, 2, 2, 3),
+    'pump',
   ),
   level(
     'Two at once',
@@ -198,6 +219,7 @@ export const LEVELS: readonly Level[] = [
     ],
     [3, 3.5],
     parts(1, 1, 1, 2, 2),
+    'fish',
   ),
   level(
     'Five in hand',
@@ -212,6 +234,7 @@ export const LEVELS: readonly Level[] = [
     [[1, 1, 2, 0, 2]],
     [4, 5],
     parts(1, 1, 1, 2, 2, 2),
+    'carousel',
   ),
   level(
     'Half and whole',
@@ -231,21 +254,23 @@ export const LEVELS: readonly Level[] = [
     ],
     [3, 4.5],
     parts(1, 1, 1, 2, 2),
+    'music box',
   ),
   level(
-    'Big wheels',
+    'Fair wind',
     [
-      [6, 1],
-      [6, 3],
-      [2, 1],
-      [2, 5],
+      [0, 4],
+      [2, 7],
+      [2, 4],
+      [4, 4],
+      [0, 1],
+      [4, 7],
       [4, 1],
-      [0, 3],
-      [6, 5],
     ],
-    [[1, -1, 1, 1, 1]],
-    [3, 3],
-    parts(1, 1, 1, 3, 3),
+    [[1, -2, 1, 1, 1]],
+    [2, 4],
+    parts(1, 1, 1, 2, 2, 2),
+    'fan',
   ),
   // the chain
   level(
@@ -257,6 +282,7 @@ export const LEVELS: readonly Level[] = [
     [[1, 1, 2, 0, 2]],
     [0, 3],
     parts(),
+    'planets',
     { ...CHAIN, tells: 'Drag the chain round both wheels' },
   ),
   level(
@@ -269,6 +295,7 @@ export const LEVELS: readonly Level[] = [
     [[1, -1, 2, 1, 1]],
     [2, 4],
     parts(1, 2),
+    'butterfly',
     { ...CHAIN, tells: 'A chain can go on the upper wheels' },
   ),
   level(
@@ -282,6 +309,7 @@ export const LEVELS: readonly Level[] = [
     [[1, -1, 4, 1, 2]],
     [3.5, 4],
     parts(1, 2),
+    'pump',
     CHAIN,
   ),
   level(
@@ -295,101 +323,106 @@ export const LEVELS: readonly Level[] = [
     [[1, 2, 1, 1, 1]],
     [4, 2.5],
     parts(1, 2, 2),
+    'lighthouse',
     CHAIN,
   ),
   level(
     'Two for one',
     [
-      [6, 1],
-      [6, 5],
-      [3, 1],
-      [0, 1],
-      [3, 5],
+      [0, 0],
+      [4, 0],
+      [0, 3],
+      [0, 6],
+      [4, 3],
     ],
     [
       [1, -1, 1, 1, 1],
       [2, -1, 2, 1, 2],
     ],
-    [3, 3],
+    [2, 2],
     parts(1, 1, 2),
+    'owl',
     CHAIN,
   ),
   level(
-    'The short cut',
+    'Odd one out',
     [
-      [6, 4],
-      [6, 0],
-      [2, 4],
-      [0, 0],
-      [2, 0],
-    ],
-    [[1, -1, 1, 1, 1]],
-    [3, 2],
-    parts(1, 1, 1, 2, 3),
-    CHAIN,
-  ),
-  level(
-    'Both ways',
-    [
-      [7, 7],
-      [3, 8],
-      [1, 8],
-      [5, 0],
-      [3, 4],
-      [3, 0],
-    ],
-    [
-      [1, -1, 1, 1, 1],
-      [2, 1, 1, 1, 1],
-    ],
-    [4, 4],
-    parts(1, 1, 1, 2, 3),
-    CHAIN,
-  ),
-  level(
-    'The big four',
-    [
-      [0, 0],
-      [6, 8],
-      [0, 2],
-      [1, 6],
-      [3, 4],
-      [4, 2],
+      [5, 8],
+      [2, 1],
+      [1, 3],
+      [2, 5],
+      [5, 5],
+      [2, 7],
     ],
     [[1, -1, 1, 1, 1]],
     [3, 4],
-    parts(1, 2, 2, 3, 3, 4),
+    parts(1, 1, 1, 2, 3),
+    'music box',
     CHAIN,
   ),
   level(
-    'Hand to hand',
+    'Far and wide',
     [
-      [0, 2],
-      [6, 4],
+      [4, 8],
+      [1, 1],
+      [4, 1],
       [6, 0],
-      [0, 4],
-      [3, 0],
-      [3, 4],
+      [6, 4],
+      [4, 4],
+    ],
+    [[1, -1, 1, 1, 1]],
+    [3, 4],
+    parts(1, 1, 1, 2, 3),
+    'ship',
+    CHAIN,
+  ),
+  level(
+    'Night shift',
+    [
+      [2, 0],
+      [6, 8],
+      [2, 6],
+      [0, 2],
+      [2, 4],
+      [2, 2],
+    ],
+    [[1, -2, 1, 1, 1]],
+    [3, 4],
+    parts(1, 1, 1, 2, 3),
+    'owl',
+    CHAIN,
+  ),
+  level(
+    'The long way',
+    [
+      [6, 0],
+      [6, 8],
+      [2, 5],
+      [2, 8],
+      [6, 2],
+      [6, 5],
     ],
     [[1, 1, 1, 1, 1]],
-    [3, 2],
-    parts(1, 1, 1, 2, 2, 3),
+    [4, 4],
+    parts(1, 1, 1, 2, 2),
+    'lighthouse',
     CHAIN,
   ),
   level(
-    'The last link',
+    'Last of all',
     [
-      [0, 8],
-      [6, 2],
-      [2, 6],
-      [5, 8],
-      [2, 8],
-      [3, 2],
-      [2, 4],
+      [6, 5],
+      [4, 7],
+      [4, 3],
+      [1, 7],
+      [6, 3],
+      [1, 3],
+      [0, 1],
     ],
-    [[1, -1, 2, 1, 1]],
-    [3, 5],
-    parts(1, 1, 1, 2, 2, 2, 3),
+    [[1, -2, 1, 1, 1]],
+    [3, 4],
+    parts(1, 1, 1, 2, 2, 2),
+    'ship',
     CHAIN,
   ),
 ];

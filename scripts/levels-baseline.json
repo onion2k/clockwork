@@ -12,15 +12,15 @@
   "two-at-once": 0.005,
   "five-in-hand": 0.006,
   "half-and-whole": 0.008833333333333334,
-  "big-wheels": 0.005333333333333333,
+  "fair-wind": 0.008333333333333333,
   "linked": 1,
   "high-wire": 0.505,
   "low-road": 0.156,
   "quick-step": 0.06916666666666667,
   "two-for-one": 0.109,
-  "the-short-cut": 0.018,
-  "both-ways": 0.010333333333333333,
-  "the-big-four": 0.005833333333333334,
-  "hand-to-hand": 0.005,
-  "the-last-link": 0.0026666666666666666
+  "odd-one-out": 0.012,
+  "far-and-wide": 0.012333333333333333,
+  "night-shift": 0.0045,
+  "the-long-way": 0.0055,
+  "last-of-all": 0.005333333333333333
 }

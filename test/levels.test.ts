@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import {
   changes,
   faults,
+  idle,
   loopAgainst,
   luck,
   named,
@@ -41,17 +42,17 @@ describe('the levels', () => {
     ['Two at once', 1, 4],
     ['Five in hand', 1, 5],
     ['Half and whole', 1, 5],
-    ['Big wheels', 1, 5],
+    ['Fair wind', 1, 5],
     ['Linked', 1, 0],
     ['High wire', 1, 2],
     ['Low road', 1, 2],
     ['Quick step', 1, 3],
     ['Two for one', 1, 3],
-    ['The short cut', 1, 4],
-    ['Both ways', 1, 4],
-    ['The big four', 1, 4],
-    ['Hand to hand', 1, 5],
-    ['The last link', 1, 6],
+    ['Odd one out', 1, 4],
+    ['Far and wide', 1, 4],
+    ['Night shift', 1, 4],
+    ['The long way', 1, 5],
+    ['Last of all', 1, 6],
   ];
   /** Where the chain comes, after all that is done with wheels alone. */
   const CHAINED = 14;
@@ -61,7 +62,7 @@ describe('the levels', () => {
     expect(LEVELS.map((l) => l.name)).toEqual(TABLE.map(([name]) => name));
     expect(LEVELS.map((l) => l.chains)).toEqual(LEVELS.map((_, i) => (i < CHAINED ? 0 : 1)));
     expect(LEVELS[0].id).toBe('the-gap');
-    expect(LEVELS.at(-1)!.id).toBe('the-last-link');
+    expect(LEVELS.at(-1)!.id).toBe('last-of-all');
     for (const level of LEVELS) expect(readLevel(level)).toEqual(level);
     expect(LEVELS.filter((l) => l.tray.kind === 'budget').map((l) => l.name)).toEqual([
       'Anything goes',
@@ -145,6 +146,7 @@ const level = (change: Partial<Level> = {}): Level => ({
   tray: { kind: 'parts', sizes: [2] },
   chains: 0,
   tells: '',
+  toy: null,
   ...change,
 });
 
@@ -359,5 +361,20 @@ describe('a chain in the gate', () => {
   it('is named by the holes it joins', () => {
     expect(named(reach(), { hole: 1, tier: 0, size: 1 })).toBe('a 1 at 0,5 lower');
     expect(named(reach(), { ...link, tier: 1 })).toBe('a chain from 0,0 to 0,5 upper');
+  });
+});
+
+describe('what the levels set working', () => {
+  it('is something on every one, with the room for it', async () => {
+    expect(idle(await load())).toEqual([]);
+  });
+
+  it('is refused where there is nothing, or no room for it, by the name of the level and what it was to have', () => {
+    expect(idle([level({ toy: null })])).toEqual([`${level().id}: its dials set nothing working`]);
+    const holes = Array.from({ length: 35 }, (_, i): [number, number] => [(i % 5) * 2, Math.floor(i / 5) * 2]);
+    const full = level({ holes, middle: [4, 6], toy: 'owl' });
+    expect(idle([level({ toy: 'owl' }), full])).toEqual([
+      expect.stringMatching(new RegExp(`^${full.id}: the owl has room for \\d\\.\\d, and 9 is the least$`)),
+    ]);
   });
 });

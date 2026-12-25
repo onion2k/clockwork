@@ -2,7 +2,7 @@
  * The sound is a package of its own, artshape-sound, which knows nothing of
  * gears or plates: a patch is a handful of numbers, and what the game hears is
  * whichever it asks for by name. This is the game's side of it: the game's six
- * sounds, and when each is made. There is no music. Everything in the game
+ * sounds and one for each kind of toy, and when each is made. There is no music. Everything in the game
  * that makes a noise goes through here, so the package stays behind one door,
  * and a change it needs goes in its own repo with a version bump here. It
  * knows nothing of the page: the context, the first gesture and the key are
@@ -17,6 +17,7 @@
 import { Audio } from 'artshape-sound/audio';
 import { DEFAULT_PATCH, type Patch } from 'artshape-sound/patch';
 import { bank } from 'artshape-sound/patches';
+import type { ToyKind } from './level';
 import { TEETH } from './phase';
 
 /** A small dry metal click: a wheel put on. */
@@ -34,7 +35,141 @@ const place: Patch = {
   noise: 0.3,
 };
 
+/** What each toy is heard to do at each of its beats: quiet, since it goes on for as long as the plate is looked at. */
+const TOYS = {
+  bell: {
+    ...DEFAULT_PATCH,
+    wave: 'triangle',
+    frequency: 784,
+    attack: 0,
+    sustain: 0.02,
+    release: 1.1,
+    punch: 0.5,
+    volume: 0.13,
+    cutoff: 5000,
+    vibratoDepth: 3,
+    vibratoRate: 6,
+  },
+  // a pipe of a fairground organ
+  carousel: {
+    ...DEFAULT_PATCH,
+    wave: 'square',
+    frequency: 523,
+    attack: 0.012,
+    sustain: 0.1,
+    release: 0.12,
+    volume: 0.05,
+    cutoff: 2200,
+  },
+  // air, moved by a blade
+  fan: {
+    ...DEFAULT_PATCH,
+    wave: 'noise',
+    frequency: 200,
+    attack: 0.09,
+    sustain: 0.03,
+    release: 0.16,
+    volume: 0.05,
+    cutoff: 700,
+  },
+  // a chuff, the first of every four the deepest
+  train: {
+    ...DEFAULT_PATCH,
+    wave: 'noise',
+    frequency: 160,
+    attack: 0.004,
+    sustain: 0.03,
+    release: 0.1,
+    punch: 0.4,
+    volume: 0.08,
+    cutoff: 1700,
+    cutoffSlide: -6000,
+  },
+  // a drop into water
+  fish: {
+    ...DEFAULT_PATCH,
+    frequency: 420,
+    slide: 2600,
+    attack: 0.004,
+    sustain: 0.02,
+    release: 0.1,
+    volume: 0.08,
+  },
+  // glass, a long way off
+  planets: { ...DEFAULT_PATCH, frequency: 1175, attack: 0.02, sustain: 0.05, release: 0.9, volume: 0.06 },
+  butterfly: {
+    ...DEFAULT_PATCH,
+    wave: 'noise',
+    frequency: 300,
+    attack: 0.04,
+    sustain: 0.02,
+    release: 0.1,
+    volume: 0.04,
+    cutoff: 2600,
+  },
+  // a suck and a gurgle
+  pump: {
+    ...DEFAULT_PATCH,
+    wave: 'saw',
+    frequency: 90,
+    slide: 160,
+    attack: 0.05,
+    sustain: 0.09,
+    release: 0.18,
+    volume: 0.07,
+    cutoff: 800,
+    cutoffSlide: -1500,
+    noise: 0.6,
+  },
+  // a tooth of the comb, plucked
+  'music box': {
+    ...DEFAULT_PATCH,
+    wave: 'triangle',
+    frequency: 1047,
+    attack: 0,
+    sustain: 0.01,
+    release: 0.6,
+    punch: 0.5,
+    volume: 0.1,
+  },
+  // the sea against a rock, and against a hull
+  lighthouse: {
+    ...DEFAULT_PATCH,
+    wave: 'noise',
+    frequency: 100,
+    attack: 0.5,
+    sustain: 0.1,
+    release: 0.9,
+    volume: 0.06,
+    cutoff: 520,
+  },
+  ship: {
+    ...DEFAULT_PATCH,
+    wave: 'noise',
+    frequency: 100,
+    attack: 0.32,
+    sustain: 0.06,
+    release: 0.6,
+    volume: 0.06,
+    cutoff: 850,
+    cutoffSlide: -500,
+  },
+  // a hoot
+  owl: {
+    ...DEFAULT_PATCH,
+    frequency: 350,
+    slide: -70,
+    attack: 0.05,
+    sustain: 0.18,
+    release: 0.2,
+    volume: 0.1,
+    vibratoDepth: 5,
+    vibratoRate: 7,
+  },
+} as const satisfies Readonly<Record<ToyKind, Patch>>;
+
 export const PATCHES = {
+  ...TOYS,
   place,
   // the same, a little higher and softer: a wheel taken off
   lift: { ...place, frequency: 2700, punch: 0.3, volume: 0.2, noise: 0.2 },
@@ -138,6 +273,11 @@ export class GameSound {
     this.once('refused', 16);
   }
 
+  /** The level's toy at one of its beats, so many semitones over the sound of its kind. */
+  toy(kind: ToyKind, note: number) {
+    this.audio.play(kind, { pitch: 2 ** (note / 12) });
+  }
+
   /**
    * The spring stands at this angle, told once a frame: a tick as each tooth goes by. It goes clockwise, so its
    * teeth go down one at a time; a spring that stands makes none, and nor does a leap, which is more than one.
@@ -234,6 +374,10 @@ export class LazySound {
 
   refused() {
     this.sound?.refused();
+  }
+
+  toy(kind: ToyKind, note: number) {
+    this.sound?.toy(kind, note);
   }
 
   turn(spring: number) {

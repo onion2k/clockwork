@@ -13,6 +13,10 @@ the answers are. Later on there is a chain, which joins two wheels however far
 apart and turns them the same way, where teeth can only reach the next wheel
 and turn it the other way.
 
+Every dial drives something let into the plate: a bell, a train on its track,
+an owl. It goes as the dial goes, so it runs slow, or backwards, or stands
+still, until the level is solved, and then its lamps are lit.
+
 There are twenty-four levels, all open from the start. Play them at
 https://onion2k.github.io/clockwork/, on a phone or a desktop with WebGPU, or
 with `npm run dev`:
@@ -52,8 +56,9 @@ of it. It is for finding out why something felt wrong, and stays on the machine
 it is played on.
 
 The plans are `plans/clockwork.md`, for the game, `plans/chains.md`, for the
-chain, and `plans/dials.md`, for the wheel each dial has and the levels as they
-are now: their parts are ticked as they land.
+chain, `plans/dials.md`, for the wheel each dial has, and `plans/mechanisms.md`,
+for what each level sets working and the levels as they are now: their parts are
+ticked as they land.
 `plans/look/` is the approved look, as a page that was rendered, and
 `plans/rough/` the solvers and the search the levels were found with. Both are
 kept to be read, and neither is built or linted.
@@ -123,6 +128,10 @@ gates hold, and the edge cases a new thing has to meet. `.claude/settings.json` 
     src/main.ts        the wiring: pointers, presses, keys, the picture each frame, the sound
     src/picture.ts     the plate as it is drawn (cogs, finishes, lighting, view, tray)
     src/dress.ts       what a level's plate is dressed with, and where
+    src/toy.ts         what a level's toy is doing: the thing its dials drive
+    src/stand.ts       where on the plate it stands, and how the shafts run to it
+    src/room.ts        how much of a plate is bare, whatever is put on it
+    src/toys.ts        the twelve kinds, as they are drawn
     src/works.ts       what the machine round the puzzle is doing
     src/steam.ts       the steam and the dust in the air
     src/dressing.ts    the machine as it is drawn (ornaments, pool)
@@ -132,7 +141,7 @@ gates hold, and the edge cases a new thing has to meet. `.claude/settings.json` 
     src/progress.ts    the save, and where it is kept
     src/page.ts        the buttons, the words' line and the list of levels
     src/words.ts       what the line says
-    src/sound.ts       the game's side of artshape-sound, and its six sounds
+    src/sound.ts       the game's side of artshape-sound, and its sounds
     scripts/           the gates, each with its baseline beside it, and the session recorder
     test/              unit tests, and a corpus of every save shape
     smoke/             Playwright: boots, plays through, looks right

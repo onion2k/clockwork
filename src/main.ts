@@ -23,10 +23,12 @@ import { Progress } from './progress';
 import { seeded } from './random';
 import { Ladder } from './rungs';
 import { GameSound, LazySound } from './sound';
+import { stand } from './stand';
 import { air, FLOATS, MOST } from './steam';
 import { chainsOf, isChain, runs, type Chain, type Part, type Piece, type Tier } from './train';
 import { planTray } from './tray';
 import { PLATE, TIER_Z, TRAY, across, between, eyeFor, holeAt, seenAt, UNIT, type Eye } from './view';
+import { Toy } from './toy';
 import { words } from './words';
 import { Works } from './works';
 
@@ -66,7 +68,6 @@ async function main() {
   // the working of the metals is the same every time: its chance is its own, and none of the game's
   renderer.setRelief(reliefs(seeded(7)));
   const scene = new PlateScene();
-  renderer.setDynamic(scene.dynamic());
 
   // ---- the game, and what it says has happened ----
 
@@ -90,7 +91,7 @@ async function main() {
   const events: GameEvents = {
     opened(id) {
       log(`opened ${id}`);
-      renderer.setStatic(dressed());
+      laid();
       works.opened();
     },
     placed(part) {
@@ -121,19 +122,22 @@ async function main() {
     },
   };
   const game = new Game(progress, events);
-  /** What of the open level stands still. */
-  function dressed() {
-    return scene.still(game.level, game.levels.indexOf(game.level) + 1, game.levels.length);
-  }
-  renderer.setStatic(dressed());
   const works = new Works(),
-    inAir = new Float32Array(MOST * FLOATS);
+    toy = new Toy();
+  /** The open level laid out: what of it stands still, and what moves, which is another toy's with every level. */
+  function laid() {
+    renderer.setStatic(scene.still(game.level, game.levels.indexOf(game.level) + 1, game.levels.length));
+    renderer.setDynamic(scene.dynamic());
+    toy.opened(game.level);
+  }
+  laid();
+  const inAir = new Float32Array(MOST * FLOATS);
 
   const hands = new Hands(game);
 
   const still = matchMedia('(prefers-reduced-motion: reduce)');
   const calm = () => {
-    game.calm = hands.calm = works.calm = still.matches;
+    game.calm = hands.calm = works.calm = toy.calm = still.matches;
   };
   calm();
   still.addEventListener('change', calm);
@@ -367,7 +371,10 @@ async function main() {
     used: 0,
     shake: 0,
     works,
+    toy,
   };
+  /** How long the plate has stood solved: with less motion asked for the light does not run, and is only there. */
+  const solvedFor = () => (game.solved && game.calm ? Infinity : game.solvedFor);
 
   function upload() {
     const { motion, placed } = game;
@@ -394,8 +401,7 @@ async function main() {
       slack.on = held.on && drawChain(inHand, held.on);
     }
     picture.chainLeft = game.left('chain') > 0;
-    // with less motion asked for the light does not run, and is only there
-    picture.solvedFor = game.solved && game.calm ? Infinity : game.solvedFor;
+    picture.solvedFor = solvedFor();
     if (game.solved && lit !== game.placed) {
       lit = game.placed;
       picture.arrivals = arrivals(game.level, lit);
@@ -457,8 +463,14 @@ async function main() {
     game.step(dt);
     hands.step(dt);
     works.step(dt, game, game.motion.spring);
+    toy.step(game.motion.dials, solvedFor());
     // after the game, so that a game that is not stepping has no tick
     sound.turn(game.motion.spring);
+    for (let i = 0; i < toy.rang.length; i++)
+      if (toy.rang[i] && toy.kind) {
+        sound.toy(toy.kind, toy.note(i));
+        log(`sound toy ${i}`);
+      }
   }
   const draw = (dt: number) => {
     present();
@@ -545,6 +557,18 @@ async function main() {
     mute: setMuted,
     app: () => ({ worker, offered: offer.offered }),
     machine: () => works,
+    // as the next frame has it: a wheel may have been lifted since the last
+    toy() {
+      toy.light(solvedFor());
+      return toy;
+    },
+    toyBox() {
+      const at = stand(game.level);
+      if (!at) return null;
+      const from = onScreen(at.x - at.r, at.y + at.r),
+        to = onScreen(at.x + at.r, at.y - at.r);
+      return { left: from.x, top: from.y, right: to.x, bottom: to.y };
+    },
     rung: () => ladder.rung,
     slow(ms) {
       ladder.took(ms);

@@ -1,5 +1,5 @@
 // The logic is mutated and not the page: main.ts and page.ts are the page, matrix.ts,
-// picture.ts, cogs.ts, finishes.ts and lighting.ts its picture, sw.ts the browser's own events and debug.ts
+// picture.ts, cogs.ts, toys.ts, finishes.ts and lighting.ts its picture, sw.ts the browser's own events and debug.ts
 // the test API, and of them only the marks on a wheel's metal are held by a unit test. The rest is
 // stepped headless, frame-cost.ts among them: it is the perf gate's measuring
 // arithmetic, with a clock of the test's own. The survivors are judged by
@@ -16,6 +16,7 @@ export default {
     '!src/picture.ts',
     '!src/pool.ts',
     '!src/dressing.ts',
+    '!src/toys.ts',
     '!src/ornaments.ts',
     '!src/cogs.ts',
     '!src/finishes.ts',

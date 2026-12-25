@@ -7,7 +7,8 @@
  * Locked and solved are what the rules say of the plate. Every angle is a
  * number, and on a plate that is not locked every two wheels that mesh are in
  * each other's teeth, and every two on a chain in its links, turning or not.
- * The machine round the puzzle never says what is not so.
+ * The machine round the puzzle never says what is not so, and the level's toy
+ * goes as its dials go.
  * The undo list is within its limit. The save has the plate that is on the
  * table, and no record better than can be.
  *
@@ -34,6 +35,7 @@ import {
   type Part,
   type Piece,
 } from './train';
+import type { Toy } from './toy';
 import { holeAt } from './view';
 import { RED, type Plate, type Works } from './works';
 
@@ -160,5 +162,24 @@ export function checkMachine(works: Works, { locked }: Plate): string[] {
   const { settled, needle } = works;
   if (settled && locked !== needle >= RED)
     out.push(`the needle is ${needle >= RED ? 'in' : 'out of'} the red, with the train ${locked ? '' : 'not '}locked`);
+  return out;
+}
+
+/**
+ * What must always be so of the level's toy: that it is where its dials have taken it, or stands where less motion was
+ * asked for, and that its lamps are lit on a solved plate and no other.
+ */
+export function checkToy(toy: Toy, { level, motion, solved }: Game): string[] {
+  const out: string[] = [];
+  if (toy.kind !== level.toy) out.push(`the toy is ${toy.kind}, and the level has ${level.toy}`);
+  for (const what of ['shafts', 'lamps'] as const)
+    if (!(toy[what] >= 0 && toy[what] <= 1)) out.push(`the light on the toy's ${what} stands at ${toy[what]}`);
+  if (toy.lamps > 0 && !solved) out.push("the toy's lamps are lit, and the plate is not solved");
+  toy.turned.forEach((turned, i) => {
+    const { hand } = motion.dials[i];
+    if (toy.calm) {
+      if (turned !== 0) out.push(`the toy is at ${turned}, and was asked to stand`);
+    } else if (turned !== hand) out.push(`the toy is at ${turned} by dial ${i}, whose hand is at ${hand}`);
+  });
   return out;
 }

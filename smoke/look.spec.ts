@@ -93,10 +93,39 @@ test.describe('on a phone', () => {
 
   test('a chain round two wheels of an upper tier, turning', async ({ page }) => {
     const problems = watch(page);
-    await scene(page, 'hand-to-hand');
+    await scene(page, 'the-long-way');
     await expect(page.locator('#view')).toHaveScreenshot('chain-phone.png', TOLERANCE);
     expect(problems).toEqual([]);
   });
+
+  // each kind there is, on the first level that has it, lit
+  for (const id of [
+    'the-gap',
+    'round-about',
+    'odd-and-even',
+    'piggyback',
+    'up-and-over',
+    'which-on-which',
+    'anything-goes',
+    'double-time',
+    'half-and-whole',
+    'quick-step',
+    'two-for-one',
+    'far-and-wide',
+  ])
+    test(`the toy of ${id}`, async ({ page }) => {
+      const problems = watch(page);
+      await scene(page, id);
+      const { box, kind } = await page.evaluate(() => {
+        const g = window.game!;
+        g.step(60);
+        return { box: g.toyBox()!, kind: g.toy().kind! };
+      });
+      const { left: x, top: y, right, bottom } = box;
+      const clip = { x, y, width: right - x, height: bottom - y };
+      await expect(page).toHaveScreenshot(`toy-${kind.replace(' ', '-')}.png`, { ...TOLERANCE, clip });
+      expect(problems).toEqual([]);
+    });
 
   test('the machine as a plate comes right: steam out, the lever going over and the liquid going up', async ({
     page,
@@ -120,12 +149,12 @@ test.describe('on a phone', () => {
 
   test('a chain in the hand, round the two wheels it would go on', async ({ page }) => {
     const problems = watch(page);
-    await scene(page, 'the-big-four');
+    await scene(page, 'night-shift');
     const { from, to } = await page.evaluate(() => {
       const g = window.game!;
       g.unchain();
       g.step(1);
-      return { from: g.inTray('chain')!, to: g.where({ tier: 1, from: 1, to: 3 })! };
+      return { from: g.inTray('chain')!, to: g.where({ tier: 1, from: 1, to: 2 })! };
     });
     const touch = await page.context().newCDPSession(page);
     for (const [type, at] of [
@@ -137,7 +166,7 @@ test.describe('on a phone', () => {
       window.game!.step(1);
       return window.game!.hand();
     });
-    expect(hand.heldChain?.on).toEqual({ tier: 1, from: 1, to: 3 });
+    expect(hand.heldChain?.on).toEqual({ tier: 1, from: 1, to: 2 });
     await expect(page.locator('#view')).toHaveScreenshot('held-chain-phone.png', TOLERANCE);
     expect(problems).toEqual([]);
   });
@@ -149,12 +178,12 @@ test.describe('on a phone', () => {
     // two wheels of its answer on, and a third carried to where it goes
     const { from, to } = await page.evaluate(() => {
       const g = window.game!;
-      g.open('big-wheels');
+      g.open('fair-wind');
       g.restart();
-      g.place({ hole: 4, tier: 0, size: 1 });
-      g.place({ hole: 6, tier: 1, size: 1 });
+      g.place({ hole: 4, tier: 0, size: 2 });
+      g.place({ hole: 6, tier: 0, size: 2 });
       g.step(90);
-      return { from: g.inTray(3)!, to: g.where(3)! };
+      return { from: g.inTray(1)!, to: g.where(3)! };
     });
     const touch = await page.context().newCDPSession(page);
     const send = (type: 'touchStart' | 'touchMove', at: { x: number; y: number }) =>
@@ -165,7 +194,7 @@ test.describe('on a phone', () => {
       window.game!.step(1);
       return window.game!.hand();
     });
-    expect(hand.held?.size).toBe(3);
+    expect(hand.held?.size).toBe(1);
     expect(hand.rings).toContain(3);
     await expect(page.locator('#view')).toHaveScreenshot('held-phone.png', TOLERANCE);
     expect(problems).toEqual([]);

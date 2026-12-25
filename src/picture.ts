@@ -15,6 +15,7 @@ import { SIZES, type Level, type Point, type Size } from './level';
 import { Dressing } from './dressing';
 import { Pool } from './pool';
 import type { Part, Tier } from './train';
+import type { Toy } from './toy';
 import type { Works } from './works';
 import { planTray, type TrayPlan } from './tray';
 import { DIAL_Z, HELD_Z, holeAt, inFront, PLATE, THICK, TIER_Z, TOP_Z, TRAY, UNIT, type Eye, type Vec3 } from './view';
@@ -67,8 +68,9 @@ export interface Picture {
   readonly arrivals: readonly number[];
   /** How far a locked train is off where it stopped, as an angle of the spring's. */
   readonly shake: number;
-  /** What the machine round the puzzle is doing. */
+  /** What the machine round the puzzle is doing, and the toy in it that the dials drive. */
   readonly works: Works;
+  readonly toy: Toy;
 }
 
 /** The most holes a level is drawn with, and the most dials: a pool is never sized again. */
@@ -117,8 +119,8 @@ export class PlateScene {
   private readonly pins = new Pool(shape.pins(), FINISH.gold, MOST_LINKS / 2);
   private readonly linkLines = new Pool(shape.linkLine(), FINISH.faint, MOST_LINKS);
   private readonly dressing = new Dressing();
-  /** What moves, in the order the renderer is given it. */
-  readonly pools: readonly Pool[] = [
+  /** What moves on every level. */
+  private readonly always: readonly Pool[] = [
     ...this.brass,
     ...this.steel,
     ...this.lines,
@@ -138,8 +140,9 @@ export class PlateScene {
     this.outerLinks,
     this.pins,
     this.linkLines,
-    ...this.dressing.pools,
   ];
+  /** What moves on the open one, in the order the renderer is given it: it is given it again with each level, for the toy. */
+  pools: readonly Pool[] = [...this.always, ...this.dressing.pools];
 
   // where the links being laid go: written before each loop, since nothing is made in a frame, a function included
   private readonly laying = { x: 0, y: 0, z: 0, scale: 1, top: 0, ex: 0, ey: 0, ez: 1, lines: false };
@@ -173,6 +176,7 @@ export class PlateScene {
     const holes = level.holes.map((_, i) => holeAt(level, i));
     const tray = this.plan(level),
       dressed = this.dressing.still(level, number, of);
+    this.pools = [...this.always, ...this.dressing.pools];
     // each level's plate is its own piece of metal: what it is worn with is read from another part of the same tile
     const from = number * 37;
     const metal = shape.plate(
@@ -221,7 +225,7 @@ export class PlateScene {
   /** Everything that moves, where it is this frame. */
   write(picture: Picture, eye: Eye) {
     for (const pool of this.pools) pool.count = 0;
-    this.dressing.write(picture.works);
+    this.dressing.write(picture.works, picture.toy);
     const { level, wheels, held, peek, hint } = picture;
     const isDial = (hole: number) => level.dials.some((d) => d.hole === hole);
 
