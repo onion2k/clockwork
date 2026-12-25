@@ -1,9 +1,8 @@
 # Clockwork: a dial with two wheels
 
-State: being built, on `build/differentials`. Chris asked for the next
-mechanic on 2026-12-25, while playing the twenty-four levels there are. It is
-the second agreed in `clockwork.md`, and what is here is for Chris to play
-before it is merged.
+State: built and played, and its look made again on `build/plain-differentials`. Chris asked for
+the next mechanic on 2026-12-25, while playing the twenty-four levels there were. It is
+the second agreed in `clockwork.md`.
 
 ## What it is
 
@@ -44,14 +43,17 @@ of its two wheels stopped was not right with both turning.
 
 - Both wheels are drawn, brass below and steel above, each at its own speed.
   They are never of one size, or the lower would be hidden.
-- The dial is told from one with a single wheel by its rim, which is dark, and by
-  two beads that ride round it, one brass and one steel. Each goes with the wheel
-  of its metal, and the hand is halfway between them. Hands of their own under the
-  white one were drawn first, and were too small to be seen on a phone.
-- Halfway is counted from where they set out. Once one bead is a whole turn ahead
-  of the other, the hand is seen opposite the point between them, as on a real one.
+- **Its middle is open, and that is what tells it from two wheels on an axle.** A
+  brass core turns with the lower wheel and a steel ring with the upper, with
+  nothing between them but balls, and the balls carry the hand. It is a ball
+  bearing, in which what runs between goes at half the sum, as the hand does. It is
+  not a set of small wheels: a player of this game would count their teeth, and in
+  one plane those would give another speed than half.
+- The first level that has one opens with the spring already turning the lower of its
+  two, and the upper still. No other plate has anything turning before a wheel is put
+  on, and the levels gate lets only one of a dial's two, and never at the right speed.
 - Held, its upper wheel is lifted aside as any stack's is, to see the lower.
-- The first level that has one says so, on the line under the plate.
+- The first three that have one each say one thing of it, on the line under the plate.
 - The light through a solved train comes to such a dial with the later of its
   two wheels.
 
@@ -63,7 +65,7 @@ is how many other speeds the tray can give it.
 
 | #   | Holes: spring / dials / the rest    | Own     | Dial      | Its two   | Tray             | Wrong |
 | --- | ----------------------------------- | ------- | --------- | --------- | ---------------- | ----- |
-| 25  | 0,4 / 3,0 / 3,4 6,0                 | 2 3     | 1/3       | 1/2, 1/6  | 1 2              | 1     |
+| 25  | 0,4 / 4,4 / 4,0 0,2                 | 3 2     | -2/3      | -1/3, -1  | 1 2              | 1     |
 | 26  | 2,2 / 0,4 / 0,0 2,0 0,2             | 1 2     | -1/2      | still, -1 | 1 1 2            | 2     |
 | 27  | 2,8 / 2,2 / 0,4 2,6 0,0 2,4         | 1 3     | -1/3      | -1, 1/3   | 1 1 1            | 2     |
 | 28  | 0,3 / 4,0 / 2,3 0,0                 | 2 1     | -1/4      | 1/2, -1   | 1 1 2, chain     | 3     |
@@ -72,8 +74,8 @@ is how many other speeds the tray can give it.
 | 31  | 3,6 / 0,0 / 4,0 2,3 0,3 0,6         | 1 2     | 1/4       | 1, -1/2   | 1 1 2 2 2, chain | 6     |
 | 32  | 3,0 / 4,6 / 2,3 0,3 4,3 0,0         | 2 1     | 3/4       | -1/2, 2   | 1 1 1 2 2 2, ch. | 14    |
 
-- **25 to 28** are exact, and bring in one thing each: that the hand
-  goes between its two; that one of them may be left alone; that two going
+- **25 to 28** are exact, and bring in one thing each: that its two are not joined, and
+  the hand goes between them; that one of them may be left alone; that two going
   against each other make a slow hand; and the chain, which is how two that
   start the same way come to go against each other.
 - **29 to 32** have parts to spare. In 31 a shorter train would do it, from
@@ -96,10 +98,17 @@ is how many other speeds the tray can give it.
 - [x] **4. The eight levels,** which go in last. _Check:_ all thirty-two by
       hints in the page, one with a differential solved by touch alone, and
       `npm run check` green.
-- [ ] **5. Chris plays them.**
+- [x] **5. Chris plays them.** On 2026-12-25: "Differentials are hard to understand. Up til they
+      appear the shaft turns at a constant rate, but differentials look the same but
+      work differently." They did: a steel wheel over a brass one in one hole, as every
+      stack is, told apart by a dark rim and two beads on it. The beads told it wrong
+      besides, since the hand was as often opposite the point between them as at it.
+- [x] **6. Not to be taken for a stack.** The open middle, in place of the rim and the beads, and
+      25 made again to open with one of the two turning. _Check:_ `test/bearing.test.ts`,
+      `look` with the first of them as it opens, and Chris sees it.
 
-All four are on `build/differentials`. Nothing is merged or pushed without
-Chris's word.
+The first four were merged on 2026-12-25; the sixth is on `build/plain-differentials`.
+Nothing is merged or pushed without Chris's word.
 
 ## Edge cases
 
@@ -127,6 +136,6 @@ Chris's word.
   taken from it. One was changed after that: 27 was first a plate that wheels put
   on at random solved every time, which the levels gate said and the search had
   not. The one there now has two holes that are of no use.
-- **By luck** the eight are solved 37, 16, 10, 10, 1.3, 1.8, 0.4 and 1.2 times in a
+- **By luck** the eight are solved 27, 16, 10, 10, 1.3, 1.8, 0.4 and 1.2 times in a
   hundred. The rest of the levels are as they were.
 - **Found is not fun.** Only part 5 says that.

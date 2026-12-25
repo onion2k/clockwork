@@ -44,8 +44,8 @@ export interface Picture {
   readonly spring: number;
   /** Each dial's hand, and the frame that goes round at the speed the hand should. */
   readonly dials: readonly { readonly hole: number; readonly hand: number; readonly frame: number }[];
-  /** For each dial with two wheels, how far the lower and the upper have turned: the hand is halfway between. */
-  readonly beads: readonly { readonly hole: number; readonly lower: number; readonly upper: number }[];
+  /** For each dial with two wheels, how far the lower and the upper have turned, which the hand is carried between. */
+  readonly bearings: readonly { readonly hole: number; readonly lower: number; readonly upper: number }[];
   /** The wheel in the hand: where its middle is on the plate, and the tier it would go to if let go. */
   readonly held: { readonly size: Size; readonly x: number; readonly y: number; readonly tier: Tier } | null;
   /** The wheels that one would turn, or be turned by, if let go: those with a light round them. */
@@ -109,9 +109,10 @@ export class PlateScene {
   private readonly ruby = new Pool(shape.ruby(), FINISH.ruby, 1);
   private readonly hands = new Pool(shape.hand(), FINISH.ivory, MOST_DIALS);
   private readonly frames = new Pool(shape.frame(), FINISH.lit, MOST_DIALS);
-  /** What says how far the lower and the upper wheel of a dial with two have turned. */
-  private readonly lowers = new Pool(shape.lowerBead(), FINISH.brass, MOST_DIALS);
-  private readonly uppers = new Pool(shape.upperBead(), FINISH.steel, MOST_DIALS);
+  /** The open middle of a dial with two wheels: what turns with the lower, what turns with the upper, and the hand between. */
+  private readonly cores = new Pool(shape.core(), FINISH.brass, MOST_DIALS);
+  private readonly races = new Pool(shape.race(), FINISH.steel, MOST_DIALS);
+  private readonly carried = new Pool(shape.carried(), FINISH.ivory, MOST_DIALS);
   private readonly studs = new Pool(shape.stud(), FINISH.brass, MOST_CUPS);
   private readonly rings = new Pool(shape.ring(), FINISH.lit, MOST_HOLES);
   private readonly dialLights = new Pool(shape.dialLight(), FINISH.lit, MOST_DIALS);
@@ -135,8 +136,9 @@ export class PlateScene {
     this.ruby,
     this.hands,
     this.frames,
-    this.lowers,
-    this.uppers,
+    this.cores,
+    this.races,
+    this.carried,
     this.studs,
     this.rings,
     this.dialRings,
@@ -197,7 +199,7 @@ export class PlateScene {
       return pool;
     };
     const dials = level.dials.map((d) => holes[d.hole]),
-      rimmed = (two: boolean) => level.dials.filter((d) => !!d.over === two).map((d) => holes[d.hole]);
+      whole = level.dials.filter((d) => !d.over).map((d) => holes[d.hole]);
     const pools = [
       ...this.fittings.always,
       ...dressed.pools,
@@ -205,10 +207,9 @@ export class PlateScene {
       at(bush, FINISH.brass, holes, 0),
       at(dark, FINISH.dark, holes, 0),
       at(face, FINISH.enamel, dials, DIAL_Z),
-      at(bezel, FINISH.brass, rimmed(false), DIAL_Z),
-      // a dark rim where there are two wheels, for the beads to be seen on
-      at(bezel, FINISH.rim, rimmed(true), DIAL_Z),
-      at(marks, FINISH.gold, dials, DIAL_Z + 0.55),
+      // one with two wheels has the enamel for a floor, and what turns on it in place of a rim
+      at(bezel, FINISH.brass, whole, DIAL_Z),
+      at(marks, FINISH.gold, whole, DIAL_Z + 0.55),
       at(
         cup,
         FINISH.iron,
@@ -270,16 +271,20 @@ export class PlateScene {
     if (heldChain?.on) this.chain(level, heldChain.on, eye, shake, false, HELD_Z);
     else if (heldChain) this.slack(heldChain.x, heldChain.y, HELD_Z, SLACK_HELD);
 
-    for (const d of picture.dials) {
-      const [x, y] = holeAt(level, d.hole);
-      this.frames.add(x, y, DIAL_Z + 0.95, d.frame);
-      this.hands.add(x, y, DIAL_Z + 1.9, d.hand);
+    for (let i = 0; i < picture.dials.length; i++) {
+      const { hole, hand, frame } = picture.dials[i],
+        [x, y] = holeAt(level, hole),
+        open = !!level.dials[i].over;
+      // over the ring of an open one, which would hide it
+      this.frames.add(x, y, DIAL_Z + (open ? 2 : 0.95), frame);
+      if (open) this.carried.add(x, y, DIAL_Z + 1.5, hand);
+      else this.hands.add(x, y, DIAL_Z + 1.9, hand);
     }
 
-    for (const { hole, lower, upper } of picture.beads) {
+    for (const { hole, lower, upper } of picture.bearings) {
       const [x, y] = holeAt(level, hole);
-      this.lowers.add(x, y, DIAL_Z + 0.9, lower);
-      this.uppers.add(x, y, DIAL_Z + 1.9, upper);
+      this.cores.add(x, y, DIAL_Z + 0.9, lower);
+      this.races.add(x, y, DIAL_Z + 0.9, upper);
     }
 
     const tray = this.plan(level);
@@ -350,8 +355,9 @@ export class PlateScene {
     for (let i = 0; i < level.dials.length; i++) {
       const wide = settling(solvedFor, arrivals.dials[i]);
       if (!wide) continue;
-      const [x, y] = holeAt(level, level.dials[i].hole);
-      this.dialLights.add(x, y, DIAL_Z, 0, wide);
+      const { hole, over } = level.dials[i],
+        [x, y] = holeAt(level, hole);
+      this.dialLights.add(x, y, DIAL_Z + (over ? 0.8 : 0), 0, wide);
     }
   }
 

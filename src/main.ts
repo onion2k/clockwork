@@ -331,9 +331,9 @@ async function main() {
     }
     return owned;
   };
-  /** The beads of each dial with two wheels, from a place kept for each there can be. */
-  const beads = Array.from({ length: MOST_DIALS }, () => ({ hole: 0, lower: 0, upper: 0 }));
-  const beaded: typeof beads = [];
+  /** The open middle of each dial with two wheels, from a place kept for each there can be. */
+  const open = Array.from({ length: MOST_DIALS }, () => ({ hole: 0, lower: 0, upper: 0 }));
+  const bearings: typeof open = [];
   const left = [0, 0, 0, 0];
   // and one chain to each place there can be one: on the plate, in the hand and in a hint
   type Writable<T> = { -readonly [K in keyof T]: T[K] };
@@ -363,7 +363,7 @@ async function main() {
     chain: null,
     spring: 0,
     dials: game.motion.dials,
-    beads: beaded,
+    bearings,
     held: null,
     links: [],
     heldChain: null,
@@ -393,15 +393,15 @@ async function main() {
     picture.level = game.level;
     picture.spring = motion.spring;
     picture.dials = motion.dials;
-    beaded.length = 0;
+    bearings.length = 0;
     for (let i = 0; i < game.level.dials.length; i++) {
       const { hole, over } = game.level.dials[i];
       if (!over) continue;
-      const bead = beads[beaded.length];
-      bead.hole = hole;
-      bead.lower = motion.turned(i, 0);
-      bead.upper = motion.turned(i, 1);
-      beaded.push(bead);
+      const bearing = open[bearings.length];
+      bearing.hole = hole;
+      bearing.lower = motion.turned(i, 0);
+      bearing.upper = motion.turned(i, 1);
+      bearings.push(bearing);
     }
     const hint = game.shown?.part ?? null;
     picture.hint = hint && !isChain(hint) ? hint : null;
