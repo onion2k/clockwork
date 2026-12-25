@@ -491,6 +491,13 @@ export class Game {
     return this.motion.reading(dial);
   }
 
+  /** The share of the dials that are right, from 0 to 1. */
+  get right(): number {
+    let n = 0;
+    for (let i = 0; i < this.level.dials.length; i++) if (this.reading(i) === 'right') n++;
+    return n / this.level.dials.length;
+  }
+
   /** The next step to show: the first, then the one after for each ask, and round again. Null when solved. */
   hint(): Step | null {
     this.putBack();

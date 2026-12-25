@@ -11,10 +11,18 @@ const times = (ladder: Ladder, ms: number, n: number) => {
 describe('the ladder', () => {
   it('starts with everything, and each rung down draws less than the one above', () => {
     expect(new Ladder().rung).toBe(RUNGS[0]);
-    expect(RUNGS[0]).toEqual({ scale: 2, occlusion: true });
+    expect(RUNGS[0]).toEqual({ scale: 2, occlusion: true, air: true });
+    // the steam and the dust go with the soft dark in the corners, which is a sharper picture before a richer one
+    expect(RUNGS.map(({ occlusion, air }) => [occlusion, air])).toEqual([
+      [true, true],
+      [true, true],
+      [false, false],
+      [false, false],
+    ]);
     for (let i = 1; i < RUNGS.length; i++) {
       const [above, below] = [RUNGS[i - 1], RUNGS[i]];
       expect(below.scale <= above.scale && Number(below.occlusion) <= Number(above.occlusion)).toBe(true);
+      expect(Number(below.air) <= Number(above.air)).toBe(true);
       expect(below).not.toEqual(above);
     }
     // never coarser than the screen's own points, which is where lines begin to break up

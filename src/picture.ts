@@ -12,10 +12,12 @@ import { layLinks, MOST_LINKS, type Loop } from './chain';
 import * as shape from './cogs';
 import { FINISH, turned, type Finish } from './finishes';
 import { SIZES, type Level, type Point, type Size } from './level';
-import { place } from './matrix';
+import { Dressing } from './dressing';
+import { Pool } from './pool';
 import { axleOf, SPRING, type Part, type Tier } from './train';
+import type { Works } from './works';
 import { planTray, type TrayPlan } from './tray';
-import { DIAL_Z, HELD_Z, holeAt, inFront, PLATE, THICK, TIER_Z, TOP_Z, TRAY, UNIT, type Eye } from './view';
+import { DIAL_Z, HELD_Z, holeAt, inFront, PLATE, THICK, TIER_Z, TOP_Z, TRAY, UNIT, type Eye, type Vec3 } from './view';
 
 /** A wheel on the plate, and how far round it is. */
 export interface DrawnWheel extends Part {
@@ -67,6 +69,8 @@ export interface Picture {
   readonly arrivals: Arrivals;
   /** How far a locked train is off where it stopped, as an angle of the spring's. */
   readonly shake: number;
+  /** What the machine round the puzzle is doing. */
+  readonly works: Works;
 }
 
 /** The most holes a level is drawn with, and the most dials: a pool is never sized again. */
@@ -87,28 +91,6 @@ const ARMED_SCALE = 1.2,
  */
 const SLACK: Loop = { a: [-1.5, 0], sizeA: 1, b: [1.5, 0], sizeB: 1, angle: 0.1 };
 const SLACK_HELD = 1;
-
-/** Placements of one mesh in one finish, and how many of them are live. */
-export class Pool {
-  count = 0;
-  readonly matrices: Float32Array;
-  constructor(
-    readonly mesh: Mesh,
-    readonly finish: Finish,
-    readonly most: number,
-  ) {
-    this.matrices = new Float32Array(most * 16);
-  }
-  add(x: number, y: number, z: number, angle = 0, scale = 1) {
-    if (this.count < this.most) place(this.matrices, this.count++, x, y, z, angle, scale);
-  }
-  group(): GameGroup {
-    const { albedo, roughness, surface } = this.finish;
-    // what gives light of its own is a mark and not a thing, and a mark throws no shadow
-    const shadow = !surface?.glow;
-    return { mesh: this.mesh, matrices: this.matrices, count: this.count, albedo, roughness, surface, shadow };
-  }
-}
 
 export class PlateScene {
   private readonly wheels = SIZES.map(shape.wheel);
@@ -139,6 +121,7 @@ export class PlateScene {
   private readonly outerLinks = new Pool(shape.outerLink(), FINISH.copper, MOST_LINKS / 2);
   private readonly pins = new Pool(shape.pins(), FINISH.gold, MOST_LINKS / 2);
   private readonly linkLines = new Pool(shape.linkLine(), FINISH.faint, MOST_LINKS);
+  private readonly dressing = new Dressing();
   /** What moves, in the order the renderer is given it. */
   readonly pools: readonly Pool[] = [
     ...this.brass,
@@ -162,6 +145,7 @@ export class PlateScene {
     this.outerLinks,
     this.pins,
     this.linkLines,
+    ...this.dressing.pools,
   ];
 
   // where the links being laid go: written before each loop, since nothing is made in a frame, a function included
@@ -191,20 +175,21 @@ export class PlateScene {
     return this.pools.map((p) => p.group());
   }
 
-  /** What stands still, for this level. */
-  still(level: Level): GameGroup[] {
+  /** What stands still, for this level, which is the `number`th of `of`. */
+  still(level: Level, number: number, of: number): GameGroup[] {
     const holes = level.holes.map((_, i) => holeAt(level, i));
-    const tray = this.plan(level);
-    const plate = new Pool(
-      shape.plate(
-        PLATE.w,
-        PLATE.h,
-        holes.map(([x, y]): [number, number] => [x - PLATE.x, y - PLATE.y]),
-      ),
-      FINISH.plate,
-      1,
+    const tray = this.plan(level),
+      dressed = this.dressing.still(level, number, of);
+    // each level's plate is its own piece of metal: what it is worn with is read from another part of the same tile
+    const from = number * 37;
+    const metal = shape.plate(
+      PLATE.w,
+      PLATE.h,
+      holes.map(([x, y]): [number, number] => [x - PLATE.x, y - PLATE.y]),
+      dressed.panes.map(([x, y, r]): Vec3 => [x - PLATE.x, y - PLATE.y, r]),
     );
-    plate.add(PLATE.x, PLATE.y, -3);
+    const plate = new Pool(shape.moved(metal, from, from), FINISH.plate, 1);
+    plate.add(PLATE.x - from, PLATE.y - from, -3);
     const { bush, dark, face, bezel, marks, cup, bar } = this.fittings;
     const at = (mesh: Mesh, finish: Finish, points: readonly Point[], z: number) => {
       const pool = new Pool(mesh, finish, points.length);
@@ -212,16 +197,17 @@ export class PlateScene {
       return pool;
     };
     const dials = level.dials.map((d) => holes[d.hole]),
-      of = (two: boolean) => level.dials.filter((d) => !!d.over === two).map((d) => holes[d.hole]);
+      rimmed = (two: boolean) => level.dials.filter((d) => !!d.over === two).map((d) => holes[d.hole]);
     const pools = [
       ...this.fittings.always,
+      ...dressed.pools,
       plate,
       at(bush, FINISH.brass, holes, 0),
       at(dark, FINISH.dark, holes, 0),
       at(face, FINISH.enamel, dials, DIAL_Z),
-      at(bezel, FINISH.brass, of(false), DIAL_Z),
+      at(bezel, FINISH.brass, rimmed(false), DIAL_Z),
       // a dark rim where there are two wheels, for the beads to be seen on
-      at(bezel, FINISH.rim, of(true), DIAL_Z),
+      at(bezel, FINISH.rim, rimmed(true), DIAL_Z),
       at(marks, FINISH.gold, dials, DIAL_Z + 0.55),
       at(
         cup,
@@ -245,6 +231,7 @@ export class PlateScene {
   /** Everything that moves, where it is this frame. */
   write(picture: Picture, eye: Eye) {
     for (const pool of this.pools) pool.count = 0;
+    this.dressing.write(picture.works);
     const { level, wheels, held, peek, hint } = picture;
     const isDial = (hole: number) => level.dials.some((d) => d.hole === hole);
 

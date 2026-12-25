@@ -6,8 +6,8 @@ right speed, the right way round. TypeScript, Vite, and WebGPU through
 from [artshape-sound](https://github.com/onion2k/artshape-sound). The README
 says what the game is; this file says how it is made. The house rules in
 `~/.claude/CLAUDE.md` apply too. `plans/clockwork.md` is what is being built,
-part by part, and `plans/chains.md`, `plans/dials.md` and
-`plans/differentials.md` what came after.
+part by part, and `plans/chains.md`, `plans/dials.md`,
+`plans/differentials.md` and `plans/flourishes.md` what came after.
 
 ## The factory
 
@@ -142,6 +142,19 @@ it.
   by them, so the two cannot disagree. Where the buttons stand over and under
   the plate (a screen narrower than 4:5), the eye is told how much of the
   screen to keep clear, and stands back only where it must.
+- The machine round the puzzle is a picture and no part of the game: nothing in it
+  is pressed, and nothing asks it anything. `dress.ts` says what a level's plate is
+  dressed with and where, by the level's name, and never where a wheel could be put,
+  right or wrong, so that it is worked out from what fits and not from the answers.
+  `works.ts` is what the machine is doing: it wakes as the dials come right, stops
+  with a lock, and the needle is in the red for a lock and nothing else. `steam.ts` is
+  the steam and the dust, placed by the clock and not by the renderer, so that a
+  moment is always the same picture. `dressing.ts` draws the machine out of the
+  shapes in `ornaments.ts`, as `picture.ts` does the plate, with the pools in
+  `pool.ts`. What is played with stays the brightest and the cleanest thing there is,
+  and what is not lies lower than the lowest wheel. No gem is red and no gauge is blue.
+  A clear coat on a thing this small is never as fine as the ruby's: the lamp in it is
+  one pixel, and the bloom smears that. `plans/rough/sparks.mjs` looks for them.
 - `src/rungs.ts` is what a slower machine gives up, and when: judged by how
   long the GPU takes and not by the frames shown, which a phone saving its
   battery halves whatever they cost.
@@ -265,8 +278,11 @@ For anything new on the plate, check what it does:
   silent, nothing queued; a mute made then is kept), paused (no tick), muted
   (`m`, the list's button or `mute()`, kept in the save); many at once (one of
   each sound to a frame)
-- **motion:** reduced motion asked for (no shudder, no easing, and the light
-  of a solved train there at once and not run)
+- **motion:** reduced motion asked for (no shudder, no easing, the light
+  of a solved train there at once and not run, and the machine round it still)
+- **the machine round the puzzle:** a level opened solved or locked, which lets out
+  no steam; a lock, and one freed; a chain or a wheel lifted aside over what the
+  plate is dressed with; the level's name over the tank on a phone held sideways
 - **phone:** narrow screen, and a slower GPU: which rung it steps down to
 
 ## Test API
@@ -280,9 +296,9 @@ middle of a chain's lane as well. `unchain` and `moveChain` are the chain's own
 `lift` and `move`, and `onChain` a point of the run it is taken by. `mute` and `wake`
 (the first gesture) work the sound. `measureFrame` and `bootMs` are the perf
 gate's; `slow(ms)` tells the ladder of a slow frame, and `rung` says where it
-stands. `hand`, `inTray` and `extent` (the boxes the plate and tray fill on
-the screen) are for tests that press and measure the real page, and
-`state().shown` is the step a hint is showing. Unit
+stands. `machine` is what the machine round the puzzle says. `hand`, `inTray`
+and `extent` (the boxes the plate and tray fill on the screen) are for tests
+that press and measure the real page, and `state().shown` is the step a hint is showing. Unit
 tests get a game without a page from `newGame()` in `test/helpers.ts`, and
 `memoryStore` in `src/progress.ts` stands in for a save. A new rule or kind of thing gains its reading here before a test
 reaches into the game's insides.

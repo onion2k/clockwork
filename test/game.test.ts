@@ -369,6 +369,35 @@ describe('what a dial reads', () => {
     game.place(on(1, 0, 3));
     expect(game.reading(0)).toBe('locked');
   });
+
+  it('says what share of the dials are right: none, one of two whichever it is, and both', () => {
+    // a dial along each way from the spring, and a hole on the way to each
+    const dial = (hole: number) => ({ hole, want: { n: 1, d: 1 }, tier: 0, size: 1 });
+    const two = readLevel({
+      id: 'two',
+      name: 'Two',
+      holes: [
+        [0, 0],
+        [2, 0],
+        [4, 0],
+        [0, 2],
+        [0, 4],
+      ],
+      dials: [dial(2), dial(4)],
+      middle: [2, 2],
+      tray: { kind: 'budget', par: 4, cap: 8 },
+    });
+    const { game } = newGame(null, { levels: [two], answers: {} });
+    expect(game.right).toBe(0);
+    game.place(on(1, 0, 1));
+    expect(game.right).toBe(0.5);
+    game.place(on(3, 0, 1));
+    expect(game.right).toBe(1);
+    game.lift(1, 0);
+    expect(game.right).toBe(0.5);
+    game.lift(3, 0);
+    expect(game.right).toBe(0);
+  });
 });
 
 describe('hints', () => {

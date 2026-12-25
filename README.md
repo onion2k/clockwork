@@ -117,6 +117,10 @@ gates hold, and the edge cases a new thing has to meet. `.claude/settings.json` 
     src/drag.ts        the hands: what a finger or a mouse does
     src/main.ts        the wiring: pointers, presses, keys, the picture each frame, the sound
     src/picture.ts     the plate as it is drawn (cogs, finishes, lighting, view, tray)
+    src/dress.ts       what a level's plate is dressed with, and where
+    src/works.ts       what the machine round the puzzle is doing
+    src/steam.ts       the steam and the dust in the air
+    src/dressing.ts    the machine as it is drawn (ornaments, pool)
     src/debug.ts       window.game, the test API
     src/invariants.ts  what must always hold
     src/autopilot.ts   the answers played by themselves, for the gates

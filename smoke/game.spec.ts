@@ -101,13 +101,13 @@ test.describe('on a phone', () => {
     const problems = watch(page);
     await start(page, { paused: true });
     const wide = () => page.locator('#view').evaluate((c: HTMLCanvasElement) => c.width);
-    const seen: [number, boolean, number][] = [];
+    const seen: [number, boolean, boolean, number][] = [];
     for (let rung = 0; rung < 5; rung++) {
-      const { scale, occlusion } = await page.evaluate(() => {
+      const { scale, occlusion, air } = await page.evaluate(() => {
         window.game!.step(1);
         return window.game!.rung();
       });
-      seen.push([scale, occlusion, await wide()]);
+      seen.push([scale, occlusion, air, await wide()]);
       const shot = await page.screenshot();
       await info.attach(`rung ${rung}`, { body: shot, contentType: 'image/png' });
       expect(content(shot).spread, `variety in the picture at rung ${rung}`).toBeGreaterThan(15);
@@ -118,11 +118,11 @@ test.describe('on a phone', () => {
       });
     }
     expect(seen).toEqual([
-      [2, true, 780],
-      [1.5, true, 585],
-      [1.5, false, 585],
-      [1, false, 390],
-      [1, false, 390],
+      [2, true, true, 780],
+      [1.5, true, true, 585],
+      [1.5, false, false, 585],
+      [1, false, false, 390],
+      [1, false, false, 390],
     ]);
     // what a finger will be read by is in the screen's own points, and does not move with the pixels
     expect((await page.evaluate(() => window.game!.where(0)))!.x).toBeLessThan(390);

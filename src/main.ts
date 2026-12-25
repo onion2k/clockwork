@@ -22,10 +22,12 @@ import { Progress } from './progress';
 import { seeded } from './random';
 import { Ladder } from './rungs';
 import { GameSound, LazySound } from './sound';
+import { air, FLOATS, MOST } from './steam';
 import { chainsOf, fixed, isChain, runs, SPRING, type Chain, type Part, type Piece, type Tier } from './train';
 import { planTray } from './tray';
 import { PLATE, TIER_Z, TRAY, across, between, eyeFor, holeAt, seenAt, UNIT, type Eye } from './view';
 import { words } from './words';
+import { Works } from './works';
 
 /** What the renderer is sized for: two lamps, and next to no effects or particles. */
 const LIGHT_CAPACITY = 2,
@@ -84,7 +86,8 @@ async function main() {
   const events: GameEvents = {
     opened(id) {
       log(`opened ${id}`);
-      renderer.setStatic(scene.still(game.level));
+      renderer.setStatic(dressed());
+      works.opened();
     },
     placed(part) {
       log(`placed ${piece(part)}`);
@@ -114,13 +117,19 @@ async function main() {
     },
   };
   const game = new Game(progress, events);
-  renderer.setStatic(scene.still(game.level));
+  /** What of the open level stands still. */
+  function dressed() {
+    return scene.still(game.level, game.levels.indexOf(game.level) + 1, game.levels.length);
+  }
+  renderer.setStatic(dressed());
+  const works = new Works(),
+    inAir = new Float32Array(MOST * FLOATS);
 
   const hands = new Hands(game);
 
   const still = matchMedia('(prefers-reduced-motion: reduce)');
   const calm = () => {
-    game.calm = hands.calm = still.matches;
+    game.calm = hands.calm = works.calm = still.matches;
   };
   calm();
   still.addEventListener('change', calm);
@@ -220,7 +229,7 @@ async function main() {
   const ladder = new Ladder();
   const resize = () => {
     const dpr = Math.min(devicePixelRatio || 1, ladder.rung.scale);
-    renderer.economy = { ...FULL_ECONOMY, occlusion: ladder.rung.occlusion };
+    renderer.economy = { ...FULL_ECONOMY, occlusion: ladder.rung.occlusion, particles: ladder.rung.air };
     width = Math.max(1, Math.floor(canvas.clientWidth * dpr));
     height = Math.max(1, Math.floor(canvas.clientHeight * dpr));
     canvas.width = width;
@@ -362,6 +371,7 @@ async function main() {
     arrivals: { axles: [], dials: [] },
     used: 0,
     shake: 0,
+    works,
   };
 
   function upload() {
@@ -412,9 +422,11 @@ async function main() {
     picture.used = game.spent + (hands.held ? 1 : 0);
     picture.shake = motion.shake;
     scene.write(picture, eye);
+    renderer.setSprites(inAir, air(inAir, works));
     for (let i = 0; i < scene.pools.length; i++) {
       const pool = scene.pools[i];
       renderer.move(i, pool.matrices, pool.count);
+      if (pool.tints) renderer.tint(i, pool.tints);
     }
   }
 
@@ -459,6 +471,7 @@ async function main() {
     frames++;
     game.step(dt);
     hands.step(dt);
+    works.step(dt, game, game.motion.spring);
     // after the game, so that a game that is not stepping has no tick
     sound.turn(game.motion.spring);
   }
@@ -544,6 +557,7 @@ async function main() {
       ticks: sound.ticks,
     }),
     mute: setMuted,
+    machine: () => works,
     rung: () => ladder.rung,
     slow(ms) {
       if (ladder.took(ms)) resize();

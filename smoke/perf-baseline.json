@@ -1,5 +1,5 @@
 {
-  "bootMs": 300,
-  "frameMs": 1.17,
-  "bundleBytes": 146144
+  "bootMs": 366,
+  "frameMs": 1.37,
+  "bundleBytes": 154165
 }

@@ -16,11 +16,12 @@
 import type { Hands } from './drag';
 import type { Game, Kind, Place, Refused } from './game';
 import type { Step } from './hint';
-import { checkInvariants } from './invariants';
+import { checkInvariants, checkMachine } from './invariants';
 import type { Size } from './level';
 import type { Reading } from './motion';
 import type { Rung } from './rungs';
 import { chainsOf, isChain, wheelsOf, type Chain, type Part, type Piece, type Tier } from './train';
+import type { Works } from './works';
 
 declare global {
   interface Window {
@@ -122,6 +123,8 @@ export interface GameApi {
   events(): string[];
   /** The rules that must always hold, broken; empty when all is well. */
   invariants(): string[];
+  /** What the machine round the puzzle says: its needle, its liquid, its lever and its light from 0 to 1, and how long since it let out steam. */
+  machine(): { needle: number; liquid: number; lever: number; light: number; vented: number };
 
   /** As `Game` has them: the level opened, a wheel placed, lifted or moved, and why not where it was not. */
   open(id: string): boolean;
@@ -188,6 +191,7 @@ export interface DebugHost {
   sound(): SoundState;
   mute(on: boolean): void;
   wake(): void;
+  machine(): Works;
   rung(): Rung;
   slow(ms: number): void;
   events: string[];
@@ -244,7 +248,11 @@ export function createApi(host: DebugHost): GameApi {
       game.levels.map(({ id, name }) => ({ id, name, best: game.progress.save.solved[id] ?? (null as number | null) })),
     answers: (id) => (game.answers[id ?? game.level.id] ?? []).map((a) => a.map(copy)),
     events: () => host.events.splice(0),
-    invariants: () => checkInvariants(game),
+    invariants: () => [...checkInvariants(game), ...checkMachine(host.machine(), game)],
+    machine() {
+      const { needle, liquid, lever, light, vented } = host.machine();
+      return { needle, liquid, lever, light, vented };
+    },
 
     open: (id) => game.open(id),
     place: (part) => game.place(part),
