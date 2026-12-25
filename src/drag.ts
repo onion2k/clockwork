@@ -50,8 +50,8 @@ type On =
       readonly tier: Tier;
       readonly stack: boolean;
     }
-  /** A wheel that is the level's own, the spring's or a dial's, which does not come up; two of a dial's are a stack. */
-  | { readonly kind: 'fixed'; readonly hole: number; readonly stack: boolean };
+  /** A wheel that is the level's own, the spring's or a dial's, which does not come up. */
+  | { readonly kind: 'fixed' };
 
 interface Press {
   readonly id: number;
@@ -264,13 +264,12 @@ export class Hands {
   step(dt: number) {
     this.sync();
     const press = this.press;
-    const on = press?.on;
-    if (press && !press.dragging && !press.peeked && (on?.kind === 'wheel' || on?.kind === 'fixed') && on.stack) {
+    if (press && !press.dragging && !press.peeked && press.on?.kind === 'wheel' && press.on.stack) {
       press.still += dt;
       // a hair of slack, so that 0.35 s of sixtieths is 0.35 s
       if (press.still >= HOLD - 1e-9) {
         press.peeked = true;
-        this.lifted.hole = on.hole;
+        this.lifted.hole = press.on.hole;
       }
     }
     const up = !!this.press?.peeked && !this.press.dragging;
@@ -597,10 +596,10 @@ export class Hands {
 
     const own = fixed(game.level),
       wheels = allWheels(game.level, game.placed);
-    const wheel = (hole: number, tier: Tier): On => {
-      const stack = wheels.filter((p) => p.hole === hole).length > 1;
-      return own.some((w) => w.hole === hole) ? { kind: 'fixed', hole, stack } : { kind: 'wheel', hole, tier, stack };
-    };
+    const wheel = (hole: number, tier: Tier): On =>
+      own.some((w) => w.hole === hole)
+        ? { kind: 'fixed' }
+        : { kind: 'wheel', hole, tier, stack: wheels.filter((p) => p.hole === hole).length > 1 };
     const near = this.holeNear(x, y, TOUCH);
     const top = near === null ? null : this.top(near);
     const [chain] = chainsOf(game.placed) as [Chain?];

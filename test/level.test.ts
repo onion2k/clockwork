@@ -165,30 +165,7 @@ describe('reading a level', () => {
       refused(dialled({ size }), /the dial on hole 1 has a wheel that is not 1 to 4/);
   });
 
-  it('takes a second wheel over a lower one, of another size, and has none where it says nothing of one', () => {
-    for (const [size, over] of [
-      [1, 2],
-      [2, 1],
-      [1, 3],
-    ])
-      expect(readLevel(dialled({ tier: 0, size, over })).dials).toEqual([
-        { hole: 1, want: { n: 1, d: 6 }, tier: 0, size, over },
-      ]);
-    expect(Object.keys(readLevel(dialled({ over: undefined })).dials[0])).not.toContain('over');
-  });
-
-  it('refuses a second wheel of no size there is, over one that is itself upper, or that would hide it', () => {
-    for (const over of [0, 5, 1.5, '2', null])
-      refused(dialled({ tier: 0, over }), /the dial on hole 1 has a second wheel that is not 1 to 4/);
-    refused(dialled({ tier: 1, over: 2 }), /the dial on hole 1 has a second wheel over an upper one/);
-    refused(dialled({ tier: 0, size: 2, over: 2 }), /the dial on hole 1 has two wheels of one size/);
-  });
-
-  it("refuses a dial's wheel that would be outside the plate's room, the second as well as the first", () => {
-    refused(
-      dialled({ tier: 0, size: 1, over: 4 }),
-      /the second wheel of the dial on hole 1 is outside the plate's room/,
-    );
+  it("refuses a dial's wheel that would be outside the plate's room", () => {
     // at 3,4 a 3 reaches 7 up, and the room ends at 7.3; a 4 would be past it
     expect(() => readLevel(dialled({ size: 3 }))).not.toThrow();
     refused(dialled({ size: 4 }), /the wheel of the dial on hole 1 is outside the plate's room/);

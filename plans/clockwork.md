@@ -173,11 +173,13 @@ Written here so it is not lost. Each is a plan of its own, in this order.
    cannot also mesh, and a level has one, rarely two. Kept as a list of
    wheels, so that weaving through more can come later.
 2. **Differentials.** One sits on a dial's own axle. Its lower and upper
-   wheels turn separately, and the dial turns at their average.
+   wheels turn separately, and the dial turns at their average. Built, played
+   and taken out: see `differentials.md`.
 3. **The endgame: the obvious part missing.** For example, 3 times the
    spring's speed from wheels of 1, 2 and 4, by averaging 2 and 4. It comes
    after 1 and 2 because wheels alone make very few: the search found two
-   such plates in about two million.
+   such plates in about two million. With no differentials it has to come of
+   wheels and chains, and nobody has yet looked how many there are.
 4. **Ratchets and steppers,** only if the rest runs out of ideas.
 
 Also agreed: a new part always gets a few exact levels of its own, several

@@ -19,7 +19,7 @@ import { Autopilot } from '../src/autopilot';
 import { Game } from '../src/game';
 import { Progress, memoryStore } from '../src/progress';
 import { seeded } from '../src/random';
-import { allWheels } from '../src/train';
+import { wheelsOf } from '../src/train';
 
 const DT = 1 / 60;
 
@@ -66,7 +66,7 @@ export function hashGame(game: Game): string {
   eat(game.t);
   eat(motion.spring);
   eat(motion.shake);
-  for (const { hole, tier } of allWheels(level, placed)) eat(motion.angle(hole, tier));
+  for (const { hole, tier } of wheelsOf(placed)) eat(motion.angle(hole, tier));
   for (const dial of motion.dials) {
     eat(dial.hand);
     eat(dial.frame);

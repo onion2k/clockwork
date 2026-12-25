@@ -109,7 +109,7 @@ describe('what a plate is dressed with', () => {
   it('is little on the first plates and more on the last, and begins with glass where there is the room', () => {
     const many = LEVELS.map((level) => dress(level, rich(level)).length);
     expect(many[0]).toBe(2);
-    expect(Math.max(...many.slice(0, 4))).toBeLessThanOrEqual(2);
+    expect(Math.max(...many.slice(0, 3))).toBeLessThanOrEqual(2);
     expect(Math.max(...many)).toBe(6);
     expect(Math.min(...many)).toBeGreaterThanOrEqual(2);
     for (const level of LEVELS) {

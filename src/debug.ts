@@ -50,13 +50,7 @@ export interface GameState {
   spring: number;
   wheels: (Part & { angle: number })[];
   /** Each dial, and the wheel under it, which is the level's and is not among those placed. */
-  dials: (Part & {
-    angle: number;
-    hand: number;
-    frame: number;
-    /** The second wheel over that, for a dial with two. */
-    over: { size: Size; angle: number } | null;
-  })[];
+  dials: (Part & { angle: number; hand: number; frame: number })[];
   /** The step a hint is showing, or null. */
   shown: Step | null;
 }
@@ -248,8 +242,7 @@ export function createApi(host: DebugHost): GameApi {
         wheels: placed.map((p) => ({ ...wheel(p), angle: motion.angle(p.hole, p.tier) })),
         dials: game.level.dials.map((d, i) => {
           const { hand, frame } = motion.dials[i];
-          const over = d.over ? { size: d.over, angle: motion.angle(d.hole, 1) } : null;
-          return { ...wheel(d), angle: motion.angle(d.hole, d.tier), hand, frame, over };
+          return { ...wheel(d), angle: motion.angle(d.hole, d.tier), hand, frame };
         }),
         shown: game.shown && { do: game.shown.do, part: copy(game.shown.part) },
       };

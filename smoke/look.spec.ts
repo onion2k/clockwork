@@ -98,24 +98,6 @@ test.describe('on a phone', () => {
     expect(problems).toEqual([]);
   });
 
-  test('a dial with two wheels, open in the middle, with the hand carried between them', async ({ page }) => {
-    const problems = watch(page);
-    await scene(page, 'tug-of-war');
-    await expect(page.locator('#view')).toHaveScreenshot('two-wheeled-dial-phone.png', TOLERANCE);
-    expect(problems).toEqual([]);
-  });
-
-  test('the first of those as it opens, before it is right', async ({ page }) => {
-    const problems = watch(page);
-    await start(page, { paused: true });
-    await page.evaluate(() => {
-      window.game!.open('in-between');
-      window.game!.step(90);
-    });
-    await expect(page).toHaveScreenshot('two-wheels-open-phone.png', TOLERANCE);
-    expect(problems).toEqual([]);
-  });
-
   test('the machine as a plate comes right: steam out, the lever going over and the liquid going up', async ({
     page,
   }) => {

@@ -45,8 +45,6 @@ describe('the fuzzer', () => {
       'dropped',
       'armed',
       'peeked',
-      'peeked at a dial',
-      'a dial by both its wheels',
       'put back',
       'let go over a hole',
       'offered the other tier',

@@ -153,35 +153,6 @@ test.describe('by touch', () => {
     expect(problems).toEqual([]);
   });
 
-  test('a level whose dial has two wheels is solved by hand, and held it shows the lower of them', async ({
-    page,
-  }, info) => {
-    const problems = watch(page);
-    await start(page, { paused: true });
-    const touch = await fingers(page);
-    const answer = await open(page, 'in-between');
-    const dial = await where(page, 1);
-    await touch.send('touchStart', dial);
-    await step(page, 40);
-    expect((await hand(page)).peek).toEqual({ hole: 1, amount: 1 });
-    await info.attach('peek at a dial', { body: await page.screenshot(), contentType: 'image/png' });
-    await touch.send('touchEnd');
-    await step(page, 40);
-    expect(await hand(page)).toMatchObject({ peek: null, said: null });
-    await touch.tap(dial);
-    expect((await hand(page)).said).toBe('stays');
-    expect((await state(page)).dials[0]).toMatchObject({ hole: 1, tier: 0, size: 3, over: { size: 2 } });
-    for (const part of answer) {
-      await touch.drag(await inTray(page, part.size), await where(page, part.hole));
-      await step(page, 2);
-      await sound(page);
-    }
-    const now = await state(page);
-    expect(sorted(now.placed)).toEqual(sorted(answer));
-    expect(now.solved).toBe(true);
-    expect(problems).toEqual([]);
-  });
-
   test('a second finger in the middle of a drag loses nothing', async ({ page }) => {
     const problems = watch(page);
     await start(page, { paused: true });

@@ -12,11 +12,8 @@ import type { Level } from './level';
 import { followChain } from './chain';
 import { follow, TEETH } from './phase';
 import {
-  axleOf,
   chained,
   chainsOf,
-  fixed,
-  handOf,
   meshes,
   speeds,
   SPRING,
@@ -35,7 +32,7 @@ export type Reading = 'right' | 'still' | 'backwards' | 'slow' | 'fast' | 'locke
 
 export interface DialMotion {
   readonly hole: number;
-  /** The turning of its wheel, or of the middle of its two, added up: it never jumps. */
+  /** The axle's turning, added up: it never jumps. */
   hand: number;
   /** What goes round at the speed the hand should. */
   frame: number;
@@ -78,18 +75,14 @@ export class Motion {
   private lockedFor = 0;
   // to each dial, and written with the first plate
   private readonly readings: Reading[] = [];
-  private readonly handGoes: number[] = [];
-  /** What the wheels of each dial had turned when the plate was last changed, the lower and then the upper. */
-  private readonly turnedBase: number[];
+  private readonly handSpeed: number[] = [];
   private readonly handBase: number[] = [];
-  private readonly handSince: number[];
+  private readonly handSince: number[] = [];
   // one place for a wheel to each hole and tier, sized once; a size of 0 is no wheel there
   private readonly size: number[];
   private readonly base: number[];
   private readonly since: number[];
-  private readonly goes: number[];
-  /** The wheels that are the level's own, but for the spring's. */
-  private readonly own: readonly Part[];
+  private readonly speed: number[];
   /** Whether the wheel here was turning when the plate was last free: what is in the train keeps its place. */
   private readonly inTrain: boolean[];
 
@@ -98,12 +91,9 @@ export class Motion {
     this.size = Array<number>(places).fill(0);
     this.base = Array<number>(places).fill(0);
     this.since = Array<number>(places).fill(0);
-    this.goes = Array<number>(places).fill(0);
-    this.own = fixed(level).slice(1);
+    this.speed = Array<number>(places).fill(0);
     this.inTrain = Array<boolean>(places).fill(false);
     this.dials = level.dials.map(({ hole }) => ({ hole, hand: 0, frame: 0 }));
-    this.turnedBase = Array<number>(level.dials.length * 2).fill(0);
-    this.handSince = Array<number>(level.dials.length).fill(0);
     // the dials' own wheels are there before anything is put on
     this.set([]);
   }
@@ -131,36 +121,18 @@ export class Motion {
     this.inTrain.splice(0, this.inTrain.length, ...was.inTrain);
     this.readings.splice(0, this.readings.length, ...was.readings);
     this.dials.forEach((dial, i) => {
-      dial.hand = this.handBase[i] + this.handGoes[i] * (this.spring - this.handSince[i]);
+      dial.hand = this.handBase[i] + this.handSpeed[i] * (this.spring - this.handSince[i]);
     });
   }
 
   private numbers(): number[][] {
-    return [this.size, this.base, this.since, this.goes, this.handBase, this.handGoes, this.handSince, this.turnedBase];
+    return [this.size, this.base, this.since, this.speed, this.handBase, this.handSpeed, this.handSince];
   }
 
   /** The angle of the wheel at this hole and tier. */
   angle(hole: number, tier: Tier): number {
     const k = keyOf(hole, tier);
-    return this.base[k] + this.goes[k] * (this.spring - this.since[k]);
-  }
-
-  /** How fast the wheel at this hole and tier goes, and a dial's hand, as shares of the spring's speed. */
-  speed(hole: number, tier: Tier): number {
-    return this.goes[keyOf(hole, tier)];
-  }
-  handSpeed(dial: number): number {
-    return this.handGoes[dial];
-  }
-
-  /**
-   * How far a dial's wheel on this tier has turned, added up as its hand's turning is, whatever its teeth were put into.
-   * The hand of a dial with two is halfway between the two of these.
-   */
-  turned(dial: number, tier: Tier): number {
-    return (
-      this.turnedBase[dial * 2 + tier] + this.speed(this.dials[dial].hole, tier) * (this.spring - this.handSince[dial])
-    );
+    return this.base[k] + this.speed[k] * (this.spring - this.since[k]);
   }
 
   reading(dial: number): Reading {
@@ -183,13 +155,11 @@ export class Motion {
    */
   set(pieces: readonly Piece[]): void {
     const turning = speeds(this.level, pieces);
-    const placed = [...this.own, ...wheelsOf(pieces)];
+    const placed = [...this.level.dials, ...wheelsOf(pieces)];
     this.locked = turning === 'locked';
     if (!this.locked) this.lockedFor = 0;
 
-    // each wheel's angle, and what a dial's have turned, is taken as it stands before anything about it changes
-    for (let i = 0; i < this.dials.length; i++)
-      for (const tier of [0, 1] as const) this.turnedBase[i * 2 + tier] = this.turned(i, tier);
+    // each wheel's angle is taken as it stands before anything about it changes
     const here = new Set<number>(),
       fresh = new Set<number>();
     for (const { hole, tier, size } of placed) {
@@ -208,19 +178,18 @@ export class Motion {
     this.align(placed, chainsOf(pieces), fresh);
     if (turning !== 'locked')
       for (const { hole, tier } of placed) {
-        const speed = turning[axleOf(this.level, { hole, tier })];
+        const speed = turning[hole];
         const k = keyOf(hole, tier);
-        this.goes[k] = speed ? speed.n / speed.d : 0;
+        this.speed[k] = speed ? speed.n / speed.d : 0;
         this.inTrain[k] = speed !== null;
       }
 
-    this.level.dials.forEach((d, i) => {
-      const { want } = d;
+    this.level.dials.forEach(({ hole, want }, i) => {
       const dial = this.dials[i];
-      const speed = turning === 'locked' ? null : handOf(this.level, turning, d);
+      const speed = turning === 'locked' ? null : turning[hole];
       this.handBase[i] = dial.hand;
       this.handSince[i] = this.spring;
-      this.handGoes[i] = speed ? speed.n / speed.d : 0;
+      this.handSpeed[i] = speed ? speed.n / speed.d : 0;
       let reading: Reading = 'right';
       if (turning === 'locked') reading = 'locked';
       else if (!speed) reading = 'still';
@@ -242,7 +211,7 @@ export class Motion {
     for (let i = 0; i < this.dials.length; i++) {
       const dial = this.dials[i];
       const before = dial.frame === dial.hand;
-      dial.hand = this.handBase[i] + this.handGoes[i] * (this.spring - this.handSince[i]);
+      dial.hand = this.handBase[i] + this.handSpeed[i] * (this.spring - this.handSince[i]);
       const want = this.level.dials[i].want;
       dial.frame += ((SPRING_SPEED * want.n) / want.d) * dt;
       if (this.readings[i] !== 'right') continue;
@@ -256,7 +225,7 @@ export class Motion {
   private rest(k: number, angle: number) {
     this.base[k] = angle;
     this.since[k] = this.spring;
-    this.goes[k] = 0;
+    this.speed[k] = 0;
   }
 
   /**

@@ -9,7 +9,7 @@
  * A solver calls these many thousands of times, and the page while a part is
  * dragged.
  */
-import { fraction, inRoom, sameFraction, type Dial, type Fraction, type Level, type Size, type Tier } from './level';
+import { fraction, inRoom, sameFraction, type Fraction, type Level, type Size, type Tier } from './level';
 
 export { ROOM_H, ROOM_W, type Tier } from './level';
 
@@ -72,15 +72,8 @@ export type Refusal =
 /** The spring's own wheel. It is fixed, so it is never among the parts placed. */
 export const SPRING: Part = { hole: 0, tier: 0, size: 1 };
 
-/**
- * The wheels that are the level's and not the player's: the spring's, the one under each dial, and then the second of
- * each dial that has two.
- */
-export function fixed(level: Level): Part[] {
-  const own: Part[] = [SPRING, ...level.dials];
-  for (const { hole, over } of level.dials) if (over) own.push({ hole, tier: 1, size: over });
-  return own;
-}
+/** The wheels that are the level's and not the player's: the spring's, and the one under each dial. */
+export const fixed = (level: Level): Part[] => [SPRING, ...level.dials];
 
 /** Every wheel there is with these pieces on: the level's own first, and then what was put on, in its order. */
 export const allWheels = (level: Level, placed: readonly Piece[]): Part[] => [...fixed(level), ...wheelsOf(placed)];
@@ -226,14 +219,14 @@ export function fits(level: Level, placed: readonly Piece[], piece: Piece): Refu
   return among(level, wheels, piece) ?? againstChains(level, wheels, placed, piece);
 }
 
-/** What is wrong with where a level has put a wheel of its own, among the rest of them; null where they all stand. */
+/** What is wrong with where a level has put a dial's wheel, among the rest of its own; null where they all stand. */
 export function stands(level: Level): Refusal | null {
   const own = fixed(level);
-  for (const wheel of own) {
+  for (const dial of level.dials) {
     const why = among(
       level,
-      own.filter((w) => w !== wheel),
-      wheel,
+      own.filter((w) => w !== dial),
+      dial,
     );
     if (why) return why;
   }
@@ -250,70 +243,32 @@ export function chained(chains: readonly Chain[], a: Part, b: Part): boolean {
   );
 }
 
-/** How fast every axle turns, null where it stands still: the holes', in their order, and then as `axleOf` has them. */
-export type Turning = readonly (Fraction | null)[];
-
-/**
- * The axle a wheel is on. There is one to a hole, which the wheels on both its tiers turn with, but for a dial with two
- * wheels: its lower is on the hole's, and its upper on one of its own, which come after the holes' in the dials' order.
- */
-export function axleOf(level: Level, { hole, tier }: { readonly hole: number; readonly tier: Tier }): number {
-  if (!tier) return hole;
-  let own = level.holes.length;
-  for (const dial of level.dials) {
-    if (!dial.over) continue;
-    if (dial.hole === hole) return own;
-    own++;
-  }
-  return hole;
-}
-
-/**
- * How fast a dial's hand goes, null where it stands: with its wheel, or where it has two, at half the sum of their
- * speeds. One of the two that stands still counts as nothing, and two that go equal and opposite ways leave it standing.
- */
-export function handOf(level: Level, turning: Turning, dial: Dial): Fraction | null {
-  const one = turning[dial.hole];
-  if (!dial.over) return one;
-  const other = turning[axleOf(level, { hole: dial.hole, tier: 1 })];
-  if (!one || !other) {
-    const alone = one ?? other;
-    return alone && fraction(alone.n, alone.d * 2);
-  }
-  const both = fraction(one.n * other.d + other.n * one.d, 2 * one.d * other.d);
-  return both.n ? both : null;
-}
-
-/** The speed of every axle; 'locked' where two routes to one disagree. */
-export function speeds(level: Level, placed: readonly Piece[]): Turning | 'locked' {
+/** The speed of the axle in every hole, null where it stands still; 'locked' where two routes disagree. */
+export function speeds(level: Level, placed: readonly Piece[]): readonly (Fraction | null)[] | 'locked' {
   // sorted in one pass, and a chain asked about only where there is one: a hint comes here hundreds of times
   const wheels = fixed(level);
-  const split = wheels.length - level.dials.length - 1;
   const chains: Chain[] = [];
   for (const p of placed)
     if (isChain(p)) chains.push(p);
     else wheels.push(p);
   const turning: (Fraction | null)[] = level.holes.map(() => null);
-  // one more for each dial that has two, and which axle a wheel is on asked only where that is not simply its hole's
-  for (let i = 0; i < split; i++) turning.push(null);
   turning[SPRING.hole] = fraction(1, 1);
   // Outward from the spring, so that a clash among wheels it never reaches locks nothing. The list grows while it
-  // is walked, and each axle goes on it once, when it is first turned.
+  // is walked, and each hole goes on it once, when its axle is first turned.
   const reached = [SPRING.hole];
-  for (const axle of reached) {
-    const from = turning[axle]!;
+  for (const hole of reached) {
+    const from = turning[hole]!;
     for (const driver of wheels) {
-      if ((split ? axleOf(level, driver) : driver.hole) !== axle) continue;
+      if (driver.hole !== hole) continue;
       for (const driven of wheels) {
         const meshed = meshes(level, driver, driven);
         if (!meshed && !(chains.length && chained(chains, driver, driven))) continue;
         // teeth turn a wheel the other way, and a chain the same way
         const speed = fraction((meshed ? -from.n : from.n) * driver.size, from.d * driven.size);
-        const at = split ? axleOf(level, driven) : driven.hole;
-        const already = turning[at];
+        const already = turning[driven.hole];
         if (!already) {
-          turning[at] = speed;
-          reached.push(at);
+          turning[driven.hole] = speed;
+          reached.push(driven.hole);
         } else if (!sameFraction(already, speed)) return 'locked';
       }
     }
@@ -325,8 +280,8 @@ export function speeds(level: Level, placed: readonly Piece[]): Turning | 'locke
 export function solved(level: Level, placed: readonly Piece[]): boolean {
   const turning = speeds(level, placed);
   if (turning === 'locked') return false;
-  return level.dials.every((dial) => {
-    const speed = handOf(level, turning, dial);
-    return speed !== null && sameFraction(speed, dial.want);
+  return level.dials.every(({ hole, want }) => {
+    const speed = turning[hole];
+    return speed !== null && sameFraction(speed, want);
   });
 }
