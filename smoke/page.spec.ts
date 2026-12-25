@@ -7,7 +7,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { LEVELS } from '../src/levels';
 import type { Part } from '../src/train';
-import { fingers, ready, start, watch, type At } from './game';
+import { fingers, offer, ready, start, watch, type At } from './game';
 
 const PHONE = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true };
 
@@ -294,7 +294,10 @@ for (const viewport of SCREENS)
         expect(found.line.bottom, `${where}: words over the tray`).toBeLessThanOrEqual(found.tray.top + 0.5);
       }
       await info.attach('screen', { body: await page.screenshot(), contentType: 'image/png' });
+      // with Install there too, which is the most there is over the list
+      await offer(page);
       await button(page, 'Levels').click();
+      await expect(button(page, 'Install')).toBeVisible();
       const small = await list(page)
         .locator('button')
         .evaluateAll((all) =>

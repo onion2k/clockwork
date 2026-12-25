@@ -161,6 +161,15 @@ it.
   its screen, so neither is believed alone: by the second, the first phone the game
   was seen on went down to a smear. What made nothing quicker is taken back. The
   sharpness is the last thing given up, and never to one pixel a point.
+- The page is an app as well. `src/install.ts` asks for the service worker and keeps
+  the browser's offer to install, which _Install_ in the list takes: the game never
+  asks. `src/offline.ts` is what the worker decides, and `src/sw.ts` the worker, which
+  has no decision in it. `scripts/worker.ts` builds it beside the page, named by what is
+  in the files kept, so that a page changed with its name the same is still a new one. A
+  page is the network's first and the kept one with none; what is kept is the one build,
+  added to by nothing. The dev server has no worker. `public/` is the manifest and the icons, which
+  `scripts/make-icons.mjs` takes of the game, by hand. Other games are served from the same
+  place: no path begins at the root, and no cache not named `clockwork-` is touched.
 - `src/debug.ts` is `window.game`, the test API. `src/invariants.ts` lists
   the rules that must always hold. `src/autopilot.ts` plays the answers, for
   the gates. The save lives in `progress.ts`.
@@ -286,6 +295,9 @@ For anything new on the plate, check what it does:
 - **the machine round the puzzle:** a level opened solved or locked, which lets out
   no steam; a lock, and one freed; a chain or a wheel lifted aside over what the
   plate is dressed with; the level's name over the tank on a phone held sideways
+- **the page as an app:** opened with no network, or with one that has a newer build;
+  the worker refused; the offer to install made before the game is ready, while the list is
+  open, or never (Safari); installed from the browser's own menu
 - **phone:** narrow screen, and a slower GPU: which rung it steps down to
 
 ## Test API
@@ -299,7 +311,8 @@ middle of a chain's lane as well. `unchain` and `moveChain` are the chain's own
 `lift` and `move`, and `onChain` a point of the run it is taken by. `mute` and `wake`
 (the first gesture) work the sound. `measureFrame` and `bootMs` are the perf
 gate's; `slow(ms)` tells the ladder of a late, slow frame, and `rung` says where it
-stands. `machine` is what the machine round the puzzle says. `hand`, `inTray`
+stands. `machine` is what the machine round the puzzle says, and `app` where the worker has got to and
+whether there is an offer to install. `hand`, `inTray`
 and `extent` (the boxes the plate and tray fill on the screen) are for tests
 that press and measure the real page, and `state().shown` is the step a hint is showing. Unit
 tests get a game without a page from `newGame()` in `test/helpers.ts`, and
@@ -333,6 +346,9 @@ Said so that a green `npm run check` is not read as more than it holds.
   to each other, and that each is asked for at its moment; not how they sound.
 - **Playing by keyboard.** Every button can be worked from it, and the plate
   cannot: a wheel is moved by a pointer alone.
+- **The game installed.** Chromium says it can be, makes the offer, and opens it with
+  no network, as `smoke/install.spec.ts` builds it. Nothing presses the browser's own window, and
+  nobody has seen it on an iPhone.
 - **A notch.** Safe-area insets are taken into the layout, and no gate has a
   screen with one.
 - **Structure and dependencies.** Nothing reads the imports for coupling,

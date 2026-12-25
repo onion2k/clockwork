@@ -35,10 +35,17 @@ with `npm run dev`:
   thing would not go on, or that it is solved; _Next_ once it is; undo, and
   clear the plate.
 - **In the list:** a gold mark for a level solved, a ruby for one solved with
-  fewer wheels than its par, and the sound, on or off.
+  fewer wheels than its par, the sound, on or off, and _Install_ where the
+  browser offers it.
 - **Keys:** Ctrl or Cmd and Z undoes, `h` asks for a hint, `m` mutes, Escape
   puts back what is being dragged. Every button can be reached and pressed
   from the keyboard; wheels are moved by touch or mouse only.
+
+It can be installed, from _Install_ in the list or from the browser's own menu
+(on an iPhone, Share and then Add to Home Screen). It then has an icon and a
+window of its own, and keeps the levels solved so far. Once it has been opened
+with a network it opens without one, installed or not, and a new version is
+played the next time it is opened with one.
 
 `npm run record` is the same game with the session written down as it is
 played, to a file in `sessions/`: what the pointer did, and what the game made
