@@ -2,6 +2,7 @@ import { createRequire } from 'node:module';
 import { dirname } from 'node:path';
 import { defineConfig } from 'vite';
 import { sessions } from './scripts/sessions';
+import { worker } from './scripts/worker';
 
 /**
  * Where the two packages actually are: inside node_modules when installed,
@@ -25,6 +26,7 @@ export default defineConfig({
     watch: { ignored: [...CHECKS, ...packages.map((p) => `!**/node_modules/${p}/**`)] },
     fs: { allow: ['.', ...packages.map(at)] },
   },
-  optimizeDeps: { exclude: packages },
-  plugins: [sessions()],
+  // the game's page alone is read for what it needs: a sketch in `plans/look` is kept as it was, and calls for what has gone
+  optimizeDeps: { entries: ['index.html'], exclude: packages },
+  plugins: [sessions(), worker()],
 });

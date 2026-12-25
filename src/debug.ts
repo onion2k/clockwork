@@ -17,6 +17,7 @@ import type { Hands } from './drag';
 import type { Game, Kind, Place, Refused } from './game';
 import type { Step } from './hint';
 import { checkInvariants, checkMachine } from './invariants';
+import type { WorkerState } from './install';
 import type { Size } from './level';
 import type { Reading } from './motion';
 import type { Rung } from './rungs';
@@ -85,6 +86,12 @@ export interface SoundState {
   volume: number;
   /** How many ticks of the spring there have been: they come with the game's time and stop when it does. */
   ticks: number;
+}
+
+/** The page as an app: see `install.ts`. */
+export interface AppState {
+  worker: WorkerState;
+  offered: boolean;
 }
 
 /** What the hands have going on, as they stand: see `drag.ts`. */
@@ -165,6 +172,8 @@ export interface GameApi {
    * booted needs. A test that measures scene after scene may ask for less after the first.
    */
   measureFrame(warm?: number): Promise<number>;
+  /** The page as an app: where its worker has got to, and whether the browser offers to install it. */
+  app(): AppState;
   /** What is being drawn, and what a slower machine has given up. */
   rung(): Rung;
   /** Tells the ladder of a frame that took the GPU this long, and was shown as long after the last, as a slow machine's would. */
@@ -191,6 +200,7 @@ export interface DebugHost {
   sound(): SoundState;
   mute(on: boolean): void;
   wake(): void;
+  app(): AppState;
   machine(): Works;
   rung(): Rung;
   slow(ms: number): void;
@@ -292,6 +302,7 @@ export function createApi(host: DebugHost): GameApi {
     inTray: (kind) => host.inTray(kind),
     extent: () => host.extent(),
     measureFrame: (warm) => host.measureFrame(warm),
+    app: () => host.app(),
     rung: () => ({ ...host.rung() }),
     slow: (ms) => host.slow(ms),
   };

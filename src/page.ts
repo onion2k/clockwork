@@ -20,6 +20,8 @@ export interface PageState {
   /** Whether it is solved, which the line is gold for. */
   won: boolean;
   muted: boolean;
+  /** Whether the browser offers to install the game. */
+  installable: boolean;
 }
 
 /** What was pressed, for whoever does it. */
@@ -31,6 +33,7 @@ export interface Presses {
   next(): void;
   choose(id: string): void;
   mute(): void;
+  install(): void;
 }
 
 /** The room left between a button and the plate, in CSS pixels. */
@@ -49,6 +52,7 @@ export class Page {
   private readonly clear = one<HTMLButtonElement>('#clear');
   private readonly next = one<HTMLButtonElement>('#next');
   private readonly sound = one<HTMLButtonElement>('#sound');
+  private readonly install = one<HTMLButtonElement>('#install');
   private readonly dialog = one<HTMLDialogElement>('#levels');
   private readonly rows = one<HTMLOListElement>('#levels ol');
   /** What was last written, so that nothing is written twice. */
@@ -61,6 +65,7 @@ export class Page {
     this.clear.addEventListener('click', () => presses.clear());
     this.next.addEventListener('click', () => presses.next());
     this.sound.addEventListener('click', () => presses.mute());
+    this.install.addEventListener('click', () => presses.install());
     one('#close').addEventListener('click', () => this.dialog.close());
   }
 
@@ -80,6 +85,7 @@ export class Page {
     if (was.won !== state.won) this.line.classList.toggle('won', (was.won = state.won));
     if (was.next !== state.next) this.next.hidden = !(was.next = state.next);
     if (was.muted !== state.muted) this.sound.setAttribute('aria-pressed', String(!(was.muted = state.muted)));
+    if (was.installable !== state.installable) this.install.hidden = !(was.installable = state.installable);
   }
 
   /** Whether the list of levels is open. */

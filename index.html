@@ -5,6 +5,14 @@
   content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
 />
 <title>Clockwork</title>
+<!-- put on a home screen, it opens in a window of its own; an iPhone takes its picture and its name from here, and not from the manifest -->
+<link rel="manifest" href="manifest.webmanifest" />
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+<meta name="theme-color" content="#050506" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black" />
+<meta name="apple-mobile-web-app-title" content="Clockwork" />
 <!-- inline, so the browser does not go asking for a /favicon.ico there is none of -->
 <link
   rel="icon"
@@ -197,9 +205,22 @@
     z-index: 1;
     padding: calc(env(safe-area-inset-top) + 18px) 0 14px;
     background: #080706;
-    display: flex;
+    display: grid;
+    /* the title in the middle, but where Install wants the room */
+    grid-template-columns: 1fr auto 1fr;
     align-items: center;
-    justify-content: space-between;
+    gap: 8px;
+  }
+  #levels .top div {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+  #install {
+    height: 48px;
+    padding: 0 12px;
+    border-radius: 24px;
+    font-size: 16px;
   }
   #levels h2 {
     margin: 0;
@@ -357,9 +378,12 @@
         </svg>
       </button>
       <h2 id="levelsTitle">Levels</h2>
-      <button class="round" id="close" aria-label="Close">
-        <svg viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11" /></svg>
-      </button>
+      <div>
+        <button id="install" hidden>Install</button>
+        <button class="round" id="close" aria-label="Close">
+          <svg viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11" /></svg>
+        </button>
+      </div>
     </div>
     <ol></ol>
     <p class="key">

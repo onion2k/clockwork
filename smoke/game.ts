@@ -18,7 +18,7 @@ declare global {
 export function watch(page: Page): string[] {
   const problems: string[] = [];
   page.on('console', (m) => {
-    if (m.type() === 'error') problems.push(`console: ${m.text()}`);
+    if (m.type() === 'error') problems.push(`console: ${m.text()} ${m.location().url}`);
   });
   page.on('pageerror', (e) => problems.push(`page error: ${e.message}`));
   page.on('requestfailed', (r) => problems.push(`request failed: ${r.url()} ${r.failure()?.errorText ?? ''}`));
@@ -54,6 +54,15 @@ export async function ready(page: Page) {
     throw new Error(`the game did not boot: ${await page.locator('#bootMsg').textContent()}`);
   }
 }
+
+/** The browser's offer, told to the page: `window.asked` is how many times the page has taken one up. */
+export const offer = (page: Page) =>
+  page.evaluate(() => {
+    const w = window as Window & { asked?: number };
+    w.asked ??= 0;
+    const prompt = () => Promise.resolve(void w.asked!++);
+    return dispatchEvent(Object.assign(new Event('beforeinstallprompt', { cancelable: true }), { prompt }));
+  });
 
 export interface At {
   x: number;

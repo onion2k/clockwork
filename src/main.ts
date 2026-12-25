@@ -14,6 +14,7 @@ import { Hands } from './drag';
 import { reliefs } from './finishes';
 import { frameCost } from './frame-cost';
 import { Game, type GameEvents } from './game';
+import { InstallOffer, registerWorker, type WorkerState } from './install';
 import type { Size } from './level';
 import { light } from './lighting';
 import { Page, type PageState } from './page';
@@ -44,6 +45,9 @@ const LONGEST_FRAME = 0.1;
 const canvas = document.getElementById('view') as HTMLCanvasElement;
 const boot = document.getElementById('boot')!;
 const bootMsg = document.getElementById('bootMsg')!;
+
+// listened for before anything is waited for, since a browser can offer while the game is still being made
+const offer = new InstallOffer(window);
 
 main().catch((err: unknown) => {
   // a browser without WebGPU has no `navigator.gpu` at all, which the types do not say
@@ -177,6 +181,7 @@ async function main() {
       game.hush();
       setMuted(!sound.muted);
     },
+    install: () => offer.take(),
   });
   // one of these too, written into each frame
   const round: PageState = {
@@ -189,6 +194,7 @@ async function main() {
     next: false,
     won: false,
     muted: sound.muted,
+    installable: false,
   };
   const present = () => {
     round.number = game.levels.indexOf(game.level) + 1;
@@ -200,6 +206,7 @@ async function main() {
     round.next = game.onward;
     round.won = game.solved;
     round.muted = sound.muted;
+    round.installable = offer.offered;
     page.show(round);
   };
   present();
@@ -502,6 +509,7 @@ async function main() {
   let paused = new URLSearchParams(location.search).has('paused');
   let ready = false;
   let bootMs = 0;
+  let worker: WorkerState = 'none';
   window.game = createApi({
     game,
     ready: () => ready,
@@ -557,6 +565,7 @@ async function main() {
       ticks: sound.ticks,
     }),
     mute: setMuted,
+    app: () => ({ worker, offered: offer.offered }),
     machine: () => works,
     rung: () => ladder.rung,
     slow(ms) {
@@ -601,4 +610,10 @@ async function main() {
   ready = true;
   bootMs = performance.now();
   requestAnimationFrame(frame);
+
+  // the game kept for a day with no network, once it is being played with one; the dev server has nothing to keep
+  if (import.meta.env.PROD && 'serviceWorker' in navigator)
+    registerWorker(navigator.serviceWorker, (state) => {
+      worker = state;
+    });
 }
