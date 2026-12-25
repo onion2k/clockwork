@@ -133,7 +133,10 @@ What was found in drawing them:
   between the same two places every time. While a stepper is out, the arm goes back
   to the end that the next push starts from.
 
-**Not settled:** which levels have one; where it stands, since the stage as drawn takes
+Every level is to have something of the kind, and most of them simpler than a person:
+`plans/mechanisms.md`.
+
+**Not settled:** which levels have a person; where it stands, since the stage as drawn takes
 two fifths of the plate; and how it is made in the game, which is not drawn flat.
 
 ## What the numbers rest on
