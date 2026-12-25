@@ -1,0 +1,2459 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clockwork in step</title>
+<meta name="claude:search" content="Two clockwork puzzles to try by touch, with no words and no dial. In one a belt carries cakes past a wheel of hands holding cherries. In the other a red train and a blue train run on tracks that cross. Cogs are dragged from a tray onto a plate until the two halves of each machine work together.">
+<style>
+:root{color-scheme:dark;--bg:#0c0b0a;--gold:#e2bb78;--line:#c9a05a55}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:#efe6d3;font:16px/1.4 Palatino,Georgia,serif;overflow-x:clip}
+main{max-width:960px;margin:auto;padding:12px;display:grid;gap:28px;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));align-items:start}
+figure{margin:0 auto;width:100%;max-width:440px}
+figure>svg{display:block;width:100%;height:auto;touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;cursor:grab}
+figure>div{display:flex;justify-content:space-between;padding:8px 6px 0}
+button{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:#14110f;cursor:pointer;display:grid;place-items:center;padding:0}
+button svg{width:17px;height:17px;fill:var(--gold)}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+</style>
+</head>
+<body>
+<h1>Two machines to bring into step</h1>
+<main id="all"></main>
+<script>
+"use strict";
+(() => {
+  // src/answers.json
+  var answers_default = {
+    "the-gap": [[{ hole: 2, tier: 0, size: 2 }]],
+    "round-about": [
+      [
+        { hole: 3, tier: 0, size: 2 },
+        { hole: 4, tier: 0, size: 1 }
+      ]
+    ],
+    "odd-and-even": [
+      [
+        { hole: 2, tier: 0, size: 1 },
+        { hole: 4, tier: 0, size: 1 }
+      ]
+    ],
+    piggyback: [
+      [
+        { hole: 2, tier: 0, size: 2 },
+        { hole: 2, tier: 1, size: 1 }
+      ]
+    ],
+    "up-and-over": [
+      [
+        { hole: 3, tier: 0, size: 1 },
+        { hole: 3, tier: 1, size: 1 },
+        { hole: 4, tier: 1, size: 2 }
+      ]
+    ],
+    "which-on-which": [
+      [
+        { hole: 2, tier: 1, size: 1 },
+        { hole: 3, tier: 0, size: 1 },
+        { hole: 3, tier: 1, size: 2 },
+        { hole: 4, tier: 0, size: 2 }
+      ]
+    ],
+    "anything-goes": [
+      [
+        { hole: 2, tier: 0, size: 2 },
+        { hole: 3, tier: 0, size: 1 },
+        { hole: 4, tier: 0, size: 2 }
+      ],
+      [
+        { hole: 2, tier: 0, size: 2 },
+        { hole: 2, tier: 1, size: 1 },
+        { hole: 3, tier: 1, size: 2 },
+        { hole: 4, tier: 0, size: 2 },
+        { hole: 4, tier: 1, size: 1 }
+      ],
+      [
+        { hole: 2, tier: 0, size: 2 },
+        { hole: 2, tier: 1, size: 2 },
+        { hole: 3, tier: 1, size: 1 },
+        { hole: 4, tier: 0, size: 2 },
+        { hole: 4, tier: 1, size: 2 }
+      ],
+      [
+        { hole: 2, tier: 0, size: 2 },
+        { hole: 3, tier: 0, size: 1 },
+        { hole: 3, tier: 1, size: 2 },
+        { hole: 5, tier: 0, size: 1 },
+        { hole: 5, tier: 1, size: 2 }
+      ]
+    ],
+    "opposite-ways": [
+      [
+        { hole: 3, tier: 0, size: 1 },
+        { hole: 3, tier: 1, size: 2 },
+        { hole: 5, tier: 0, size: 2 }
+      ],
+      [
+        { hole: 3, tier: 0, size: 1 },
+        { hole: 4, tier: 0, size: 1 },
+        { hole: 4, tier: 1, size: 2 },
+        { hole: 5, tier: 0, size: 2 }
+      ]
+    ],
+    "left-over": [
+      [
+        { hole: 4, tier: 0, size: 1 },
+        { hole: 5, tier: 0, size: 1 },
+        { hole: 5, tier: 1, size: 1 }
+      ]
+    ],
+    "double-time": [
+      [
+        { hole: 3, tier: 0, size: 1 },
+        { hole: 3, tier: 1, size: 2 },
+        { hole: 4, tier: 0, size: 1 },
+        { hole: 5, tier: 1, size: 2 }
+      ]
+    ],
+    "two-at-once": [
+      [
+        { hole: 4, tier: 1, size: 1 },
+        { hole: 5, tier: 0, size: 2 },
+        { hole: 7, tier: 0, size: 1 },
+        { hole: 7, tier: 1, size: 1 }
+      ]
+    ],
+    "five-in-hand": [
+      [
+        { hole: 3, tier: 0, size: 1 },
+        { hole: 3, tier: 1, size: 2 },
+        { hole: 4, tier: 0, size: 2 },
+        { hole: 5, tier: 0, size: 1 },
+        { hole: 5, tier: 1, size: 2 }
+      ]
+    ],
+    "half-and-whole": [
+      [
+        { hole: 4, tier: 0, size: 2 },
+        { hole: 4, tier: 1, size: 1 },
+        { hole: 5, tier: 1, size: 2 },
+        { hole: 7, tier: 0, size: 1 },
+        { hole: 7, tier: 1, size: 1 }
+      ]
+    ],
+    "fair-wind": [
+      [
+        { hole: 3, tier: 0, size: 1 },
+        { hole: 3, tier: 1, size: 2 },
+        { hole: 4, tier: 0, size: 2 },
+        { hole: 5, tier: 1, size: 1 },
+        { hole: 6, tier: 0, size: 2 }
+      ]
+    ],
+    linked: [[{ tier: 0, from: 0, to: 1 }]],
+    "high-wire": [
+      [
+        { hole: 2, tier: 0, size: 2 },
+        { hole: 2, tier: 1, size: 1 },
+        { tier: 1, from: 1, to: 2 }
+      ]
+    ],
+    "low-road": [
+      [
+        { hole: 3, tier: 0, size: 2 },
+        { hole: 3, tier: 1, size: 1 },
+        { tier: 0, from: 0, to: 3 }
+      ]
+    ],
+    "quick-step": [
+      [
+        { hole: 2, tier: 0, size: 1 },
+        { hole: 2, tier: 1, size: 2 },
+        { hole: 3, tier: 1, size: 2 },
+        { tier: 0, from: 0, to: 2 }
+      ]
+    ],
+    "two-for-one": [
+      [
+        { hole: 3, tier: 0, size: 1 },
+        { hole: 3, tier: 1, size: 1 },
+        { hole: 4, tier: 1, size: 2 },
+        { tier: 0, from: 0, to: 3 }
+      ]
+    ],
+    "odd-one-out": [
+      [
+        { hole: 3, tier: 0, size: 1 },
+        { hole: 4, tier: 0, size: 2 },
+        { hole: 5, tier: 0, size: 1 },
+        { hole: 5, tier: 1, size: 1 },
+        { tier: 1, from: 1, to: 5 }
+      ]
+    ],
+    "far-and-wide": [
+      [
+        { hole: 2, tier: 1, size: 2 },
+        { hole: 4, tier: 0, size: 1 },
+        { hole: 4, tier: 1, size: 1 },
+        { hole: 5, tier: 1, size: 1 },
+        { tier: 0, from: 0, to: 4 }
+      ]
+    ],
+    "night-shift": [
+      [
+        { hole: 2, tier: 0, size: 1 },
+        { hole: 2, tier: 1, size: 2 },
+        { hole: 4, tier: 0, size: 1 },
+        { hole: 5, tier: 0, size: 1 },
+        { tier: 1, from: 1, to: 2 }
+      ]
+    ],
+    "the-long-way": [
+      [
+        { hole: 2, tier: 0, size: 2 },
+        { hole: 3, tier: 0, size: 1 },
+        { hole: 3, tier: 1, size: 1 },
+        { hole: 4, tier: 0, size: 1 },
+        { hole: 5, tier: 0, size: 2 },
+        { tier: 1, from: 1, to: 3 }
+      ]
+    ],
+    "last-of-all": [
+      [
+        { hole: 3, tier: 0, size: 2 },
+        { hole: 3, tier: 1, size: 2 },
+        { hole: 4, tier: 0, size: 1 },
+        { hole: 4, tier: 1, size: 1 },
+        { hole: 5, tier: 0, size: 2 },
+        { hole: 5, tier: 1, size: 1 },
+        { tier: 1, from: 4, to: 5 }
+      ]
+    ]
+  };
+
+  // src/level.ts
+  var SIZES = [1, 2, 3, 4];
+  var gcd = (a, b) => b ? gcd(b, a % b) : Math.abs(a);
+  function fraction(n, d) {
+    const g = gcd(n, d) * Math.sign(d);
+    return { n: n / g + 0, d: d / g };
+  }
+  function sameFraction(a, b) {
+    return a.n === b.n && a.d === b.d;
+  }
+  var TOYS = [
+    "bell",
+    "carousel",
+    "fan",
+    "train",
+    "fish",
+    "planets",
+    "butterfly",
+    "pump",
+    "music box",
+    "lighthouse",
+    "ship",
+    "owl"
+  ];
+  var ROOM_W = 8.2;
+  var ROOM_H = 10.6;
+  function inRoom(middle, hole, size) {
+    const slack = 1e-9;
+    return Math.abs(hole[0] - middle[0]) + size <= ROOM_W / 2 + slack && Math.abs(hole[1] - middle[1]) + size <= ROOM_H / 2 + slack;
+  }
+  var fields = (raw) => typeof raw === "object" && raw !== null ? raw : {};
+  var list = (raw) => Array.isArray(raw) ? raw : [];
+  var whole = (raw) => Number.isInteger(raw);
+  var isSize = (raw) => whole(raw) && raw >= 1 && raw <= 4;
+  function readHoles(raw, refuse) {
+    if (list(raw).length === 0) refuse("it has no holes");
+    const holes = list(raw).map((hole, i) => {
+      const [x, y] = list(hole);
+      if (list(hole).length !== 2 || !whole(x) || !whole(y)) refuse(`hole ${i} is not two whole numbers`);
+      return [x, y];
+    });
+    holes.forEach(([x, y], i) => {
+      for (let j = 0; j < i; j++) {
+        const [ox, oy] = holes[j];
+        if ((x - ox) ** 2 + (y - oy) ** 2 < 4) refuse(`holes ${j} and ${i} are less than 2 apart`);
+      }
+    });
+    return holes;
+  }
+  function readDials(raw, holes, refuse) {
+    if (list(raw).length === 0) refuse("it has no dials");
+    const taken = /* @__PURE__ */ new Set();
+    return list(raw).map((dial) => {
+      const { hole, want, tier, size } = fields(dial);
+      if (hole === 0) refuse("a dial is on the spring");
+      if (!whole(hole) || hole < 0 || hole >= holes) refuse("a dial is on a hole that is not there");
+      if (taken.has(hole)) refuse(`two dials are on hole ${hole}`);
+      taken.add(hole);
+      const { n, d } = fields(want);
+      if (!whole(n) || !whole(d) || n === 0 || d === 0)
+        refuse(`the wanted speed on hole ${hole} is not a fraction of whole numbers other than 0`);
+      if (tier !== 0 && tier !== 1) refuse(`the dial on hole ${hole} has a wheel on no tier`);
+      if (!isSize(size)) refuse(`the dial on hole ${hole} has a wheel that is not 1 to 4`);
+      return { hole, want: fraction(n, d), tier, size };
+    });
+  }
+  function readTray(raw, chains, refuse) {
+    const { kind, sizes, par, cap: cap2 } = fields(raw);
+    if (kind === "parts") {
+      if (list(sizes).length === 0 && !chains) refuse("its tray is empty");
+      return {
+        kind,
+        sizes: list(sizes).map((size) => isSize(size) ? size : refuse("a size in its tray is not 1 to 4"))
+      };
+    }
+    if (kind !== "budget") refuse("its tray is neither parts nor a budget");
+    if (!whole(par) || par <= 0) refuse("par is not a whole number above 0");
+    if (!whole(cap2) || cap2 <= 0) refuse("cap is not a whole number above 0");
+    if (cap2 < par) refuse("the cap is under par");
+    return { kind, par, cap: cap2 };
+  }
+  function readChains(raw, refuse) {
+    if (raw === void 0) return 0;
+    if (raw !== 0 && raw !== 1) refuse("it has chains other than 0 or 1");
+    return raw;
+  }
+  function readToy(raw, refuse) {
+    if (raw === void 0 || raw === null) return null;
+    return TOYS.find((kind) => kind === raw) ?? refuse("what it sets working is nothing there is");
+  }
+  function readLevel(raw) {
+    const { id, name, holes: rawHoles, dials, middle, tray, chains, tells = "", toy } = fields(raw);
+    if (typeof id !== "string" || id === "") throw new Error("a level with no id: it has no id");
+    const refuse = (why) => {
+      throw new Error(`level ${id}: ${why}`);
+    };
+    if (typeof name !== "string" || name === "") refuse("it has no name");
+    if (typeof tells !== "string") refuse("what it tells is not words");
+    const holes = readHoles(rawHoles, refuse);
+    const [mx, my] = list(middle);
+    if (list(middle).length !== 2 || !Number.isFinite(mx) || !Number.isFinite(my)) refuse("its middle is not a point");
+    const centre = [mx, my];
+    holes.forEach((hole, i) => {
+      if (!inRoom(centre, hole, 1)) refuse(`hole ${i} is outside the plate's room`);
+    });
+    const read2 = readDials(dials, holes.length, refuse);
+    const links = readChains(chains, refuse);
+    for (const { hole, size } of read2)
+      if (!inRoom(centre, holes[hole], size)) refuse(`the wheel of the dial on hole ${hole} is outside the plate's room`);
+    return {
+      id,
+      name,
+      holes,
+      dials: read2,
+      middle: centre,
+      tray: readTray(tray, links, refuse),
+      chains: links,
+      tells,
+      toy: readToy(toy, refuse)
+    };
+  }
+
+  // src/train.ts
+  var GAP = 0.25;
+  var isChain = (piece) => "from" in piece;
+  function wheelsOf(pieces) {
+    return pieces.filter((p) => !isChain(p));
+  }
+  function chainsOf(pieces) {
+    return pieces.filter(isChain);
+  }
+  function same(a, b) {
+    if (isChain(a) || isChain(b))
+      return isChain(a) && isChain(b) && a.tier === b.tier && a.from === b.from && a.to === b.to;
+    return a.hole === b.hole && a.tier === b.tier && a.size === b.size;
+  }
+  function without(pieces, off) {
+    const loose = (p) => isChain(p) && !isChain(off) && p.tier === off.tier && (p.from === off.hole || p.to === off.hole);
+    return pieces.filter((p) => p !== off && !loose(p));
+  }
+  var SPRING = { hole: 0, tier: 0, size: 1 };
+  var fixed = (level3) => [SPRING, ...level3.dials];
+  var allWheels = (level3, placed) => [...fixed(level3), ...wheelsOf(placed)];
+  function apart2(level3, a, b) {
+    const [ax, ay] = level3.holes[a];
+    const [bx, by] = level3.holes[b];
+    return (ax - bx) ** 2 + (ay - by) ** 2;
+  }
+  function within(level3, a, b, reach) {
+    return apart2(level3, a, b) < (reach + GAP) ** 2;
+  }
+  function meshes(level3, a, b) {
+    return a.tier === b.tier && apart2(level3, a.hole, b.hole) === (a.size + b.size) ** 2;
+  }
+  function reaches(level3, wheels, hole, tier) {
+    return hole === SPRING.hole || level3.dials.some((d) => d.hole === hole) || wheels.some((w) => w.hole === hole && w.tier >= tier);
+  }
+  function runs(level3, chain, fromSize, toSize) {
+    const [ax, ay] = level3.holes[chain.from];
+    const [bx, by] = level3.holes[chain.to];
+    const long = Math.hypot(bx - ax, by - ay);
+    const ux = (bx - ax) / long;
+    const uy = (by - ay) / long;
+    const lean = (fromSize - toSize) / long;
+    const square = Math.sqrt(1 - lean * lean);
+    const run = (side) => {
+      const nx = lean * ux - side * square * uy;
+      const ny = lean * uy + side * square * ux;
+      return [ax + fromSize * nx, ay + fromSize * ny, bx + toSize * nx, by + toSize * ny];
+    };
+    return [run(1), run(-1)];
+  }
+  function away([px, py], [ax, ay, bx, by]) {
+    const dx = bx - ax;
+    const dy = by - ay;
+    const along = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy)));
+    return Math.hypot(px - ax - along * dx, py - ay - along * dy);
+  }
+  function crosses(level3, lanes2, hole, reach) {
+    return lanes2.some((run) => away(level3.holes[hole], run) < reach + GAP);
+  }
+  var wheelAt = (wheels, hole, tier) => wheels.find((w) => w.hole === hole && w.tier === tier);
+  function chainFits(level3, placed, chain) {
+    const { tier, from, to } = chain;
+    const there = (hole) => Number.isInteger(hole) && hole >= 0 && hole < level3.holes.length;
+    if (![0, 1].includes(tier) || !there(from) || !there(to) || from >= to) return "no hole";
+    const wheels = allWheels(level3, placed);
+    const a = wheelAt(wheels, from, tier);
+    const b = wheelAt(wheels, to, tier);
+    if (!a || !b) return "no wheels";
+    if (chainsOf(placed).some((c) => c.tier === tier && [c.from, c.to].some((h) => h === from || h === to)))
+      return "taken";
+    if (wheels.some((w) => meshes(level3, w, a) || meshes(level3, w, b))) return "in the teeth";
+    const lanes2 = runs(level3, chain, a.size, b.size);
+    const others = wheels.filter((w) => w.tier === tier && w !== a && w !== b);
+    if (others.some((w) => crosses(level3, lanes2, w.hole, w.size))) return "in the way";
+    if (level3.holes.some((_, k) => reaches(level3, wheels, k, tier) && crosses(level3, lanes2, k, 0))) return "in the way";
+    return null;
+  }
+  function againstChains(level3, wheels, placed, part) {
+    for (const chain of placed) {
+      if (!isChain(chain)) continue;
+      const a = wheelAt(wheels, chain.from, chain.tier);
+      const b = wheelAt(wheels, chain.to, chain.tier);
+      if (!a || !b) continue;
+      if (meshes(level3, part, a) || meshes(level3, part, b)) return "in the teeth";
+      if (chain.tier > part.tier) continue;
+      const reach = chain.tier === part.tier ? part.size : 0;
+      if (crosses(level3, runs(level3, chain, a.size, b.size), part.hole, reach)) return "in the way";
+    }
+    return null;
+  }
+  function among(level3, wheels, part) {
+    const { hole, tier, size } = part;
+    if (wheels.some((w) => w.tier === tier && !meshes(level3, part, w) && within(level3, hole, w.hole, size + w.size)))
+      return "hits a wheel";
+    for (let k = 0; k < level3.holes.length; k++)
+      if (k !== hole && within(level3, hole, k, size) && reaches(level3, wheels, k, tier)) return "covers an axle";
+    if (wheels.some((w) => w.tier === 0 && w.hole !== hole && within(level3, hole, w.hole, w.size))) return "axle blocked";
+    return null;
+  }
+  function fits(level3, placed, piece) {
+    if (isChain(piece)) return chainFits(level3, placed, piece);
+    const { hole, tier, size } = piece;
+    if (!Number.isInteger(hole) || hole < 0 || hole >= level3.holes.length) return "no hole";
+    if (hole === SPRING.hole) return "the spring";
+    if (level3.dials.some((d) => d.hole === hole)) return "the dial";
+    const wheels = allWheels(level3, placed);
+    if (wheelAt(wheels, hole, tier)) return "taken";
+    if (!inRoom(level3.middle, level3.holes[hole], size)) return "off the plate";
+    return among(level3, wheels, piece) ?? againstChains(level3, wheels, placed, piece);
+  }
+  function chained(chains, a, b) {
+    return a.tier === b.tier && chains.some(
+      (c) => c.tier === a.tier && (c.from === a.hole && c.to === b.hole || c.from === b.hole && c.to === a.hole)
+    );
+  }
+  function speeds(level3, placed) {
+    const wheels = fixed(level3);
+    const chains = [];
+    for (const p of placed)
+      if (isChain(p)) chains.push(p);
+      else wheels.push(p);
+    const turning = level3.holes.map(() => null);
+    turning[SPRING.hole] = fraction(1, 1);
+    const reached = [SPRING.hole];
+    for (const hole of reached) {
+      const from = turning[hole];
+      for (const driver of wheels) {
+        if (driver.hole !== hole) continue;
+        for (const driven of wheels) {
+          const meshed = meshes(level3, driver, driven);
+          if (!meshed && !(chains.length && chained(chains, driver, driven))) continue;
+          const speed = fraction((meshed ? -from.n : from.n) * driver.size, from.d * driven.size);
+          const already = turning[driven.hole];
+          if (!already) {
+            turning[driven.hole] = speed;
+            reached.push(driven.hole);
+          } else if (!sameFraction(already, speed)) return "locked";
+        }
+      }
+    }
+    return turning;
+  }
+  function solved(level3, placed) {
+    const turning = speeds(level3, placed);
+    if (turning === "locked") return false;
+    return level3.dials.every(({ hole, want }) => {
+      const speed = turning[hole];
+      return speed !== null && sameFraction(speed, want);
+    });
+  }
+
+  // src/hint.ts
+  var has = (parts2, part) => parts2.some((p) => same(p, part));
+  function room({ tray, chains }, placed, part) {
+    if (isChain(part)) return chainsOf(placed).length < chains;
+    const wheels = wheelsOf(placed);
+    if (tray.kind === "budget") return wheels.length < tray.cap;
+    return wheels.filter((p) => p.size === part.size).length < tray.sizes.filter((s) => s === part.size).length;
+  }
+  var goes = (level3, placed, part) => !fits(level3, placed, part) && room(level3, placed, part);
+  var ownOf = (now, piece) => isChain(piece) ? wheelsOf(now).filter((w) => w.tier === piece.tier && [piece.from, piece.to].includes(w.hole)) : [];
+  function clash(level3, now, on, off) {
+    const why = fits(level3, [...ownOf(now, off), ...ownOf(now, on), on], off);
+    return why !== null && why !== "no wheels";
+  }
+  function nearest(placed, answers2) {
+    let best = [], most = -1, least = Infinity;
+    for (const answer of answers2) {
+      const on = answer.filter((p) => has(placed, p)).length;
+      const left = answer.length - on;
+      if (on > most || on === most && left < least) {
+        best = answer;
+        most = on;
+        least = left;
+      }
+    }
+    return best;
+  }
+  function steps(level3, placed, answers2) {
+    const answer = nearest(placed, answers2);
+    const out = [];
+    let now = [...placed];
+    while (!solved(level3, now)) {
+      const missing = answer.filter((p) => !has(now, p));
+      const can = missing.filter((p) => goes(level3, now, p) && ownOf(now, p).every((w) => has(answer, w)));
+      if (can.length) {
+        const turns = can.find((p) => {
+          const turning = speeds(level3, [...now, p]);
+          return turning !== "locked" && (isChain(p) || turning[p.hole] !== null);
+        });
+        const part2 = turns ?? can[0];
+        out.push({ do: "add", part: part2 });
+        now = [...now, part2];
+        continue;
+      }
+      const spare = now.filter((p) => !has(answer, p));
+      if (!spare.length) break;
+      const clashes = (w) => missing.some((m) => clash(level3, now, w, m));
+      const holds = (w) => missing.some(
+        (m) => !room(level3, now, m) && room(
+          level3,
+          now.filter((p) => p !== w),
+          m
+        )
+      );
+      const part = spare.find(clashes) ?? spare.find(holds) ?? spare[0];
+      out.push({ do: "lift", part });
+      now = without(now, part);
+    }
+    return out;
+  }
+
+  // src/levels.ts
+  function level(name, holes, dials, middle, tray, toy, more = {}) {
+    return readLevel({
+      id: name.toLowerCase().replaceAll(" ", "-"),
+      name,
+      holes,
+      dials: dials.map(([hole, n, d, tier, size]) => ({ hole, want: { n, d }, tier, size })),
+      middle,
+      tray,
+      toy,
+      ...more
+    });
+  }
+  var parts = (...sizes) => ({ kind: "parts", sizes });
+  var CHAIN = { chains: 1 };
+  var budget = { kind: "budget", par: 4, cap: 8 };
+  var LEVELS = [
+    level(
+      "The gap",
+      [
+        [0, 0],
+        [3, 4],
+        [3, 0]
+      ],
+      [[1, 1, 2, 0, 2]],
+      [2, 2],
+      parts(2),
+      "bell",
+      { tells: "Drag the wheel into the hole" }
+    ),
+    level(
+      "Round about",
+      [
+        [3, 4],
+        [5, 1],
+        [5, 4],
+        [1, 1],
+        [1, 4]
+      ],
+      [[1, -1, 2, 0, 2]],
+      [3, 3.5],
+      parts(1, 2),
+      "carousel",
+      { tells: "Keep the white hand in the gold frame" }
+    ),
+    level(
+      "Odd and even",
+      [
+        [2, 6],
+        [5, 2],
+        [2, 4],
+        [5, 6],
+        [2, 2]
+      ],
+      [[1, -1, 2, 0, 2]],
+      [3, 5],
+      parts(1, 1, 2),
+      "fan",
+      { tells: "Each wheel turns the next the other way" }
+    ),
+    level(
+      "Piggyback",
+      [
+        [0, 0],
+        [3, 3],
+        [0, 3]
+      ],
+      [[1, 1, 4, 1, 2]],
+      [1.5, 1.5],
+      parts(1, 2),
+      "train",
+      { tells: "A wheel can sit on top of another" }
+    ),
+    level(
+      "Up and over",
+      [
+        [2, 3],
+        [4, 6],
+        [4, 3],
+        [0, 3],
+        [0, 6]
+      ],
+      [[1, -1, 2, 1, 2]],
+      [2, 3.5],
+      parts(1, 1, 2),
+      "fish"
+    ),
+    level(
+      "Which on which",
+      [
+        [4, 3],
+        [1, 6],
+        [1, 3],
+        [1, 0],
+        [4, 0]
+      ],
+      [[1, 1, 1, 1, 2]],
+      [2.5, 3],
+      parts(1, 1, 2, 2),
+      "planets"
+    ),
+    level(
+      "Anything goes",
+      [
+        [3, 1],
+        [2, 7],
+        [6, 1],
+        [6, 4],
+        [6, 7],
+        [2, 4]
+      ],
+      [[1, 1, 2, 0, 2]],
+      [4, 4],
+      budget,
+      "butterfly",
+      { tells: "Any wheels you like, as few as you can" }
+    ),
+    level(
+      "Opposite ways",
+      [
+        [0, 0],
+        [0, 5],
+        [0, 3],
+        [3, 3],
+        [3, 5],
+        [3, 0]
+      ],
+      [
+        [1, 2, 1, 1, 1],
+        [2, -2, 1, 1, 1]
+      ],
+      [1, 2.5],
+      budget,
+      "train"
+    ),
+    level(
+      "Left over",
+      [
+        [6, 4],
+        [2, 7],
+        [2, 2],
+        [6, 7],
+        [4, 4],
+        [2, 4],
+        [5, 2]
+      ],
+      [
+        [1, -1, 2, 0, 2],
+        [2, -1, 1, 1, 1]
+      ],
+      [4, 6],
+      parts(1, 1, 1, 2),
+      "bell",
+      { tells: "There is more here than you need" }
+    ),
+    level(
+      "Double time",
+      [
+        [0, 5],
+        [1, 1],
+        [6, 3],
+        [4, 5],
+        [2, 5],
+        [4, 1]
+      ],
+      [[1, 2, 1, 1, 1]],
+      [3, 3],
+      parts(1, 1, 2, 2, 3),
+      "pump"
+    ),
+    level(
+      "Two at once",
+      [
+        [1, 1],
+        [5, 4],
+        [3, 7],
+        [4, 2],
+        [5, 7],
+        [1, 4],
+        [4, 0],
+        [1, 7]
+      ],
+      [
+        [1, -1, 2, 1, 2],
+        [2, -1, 1, 1, 1]
+      ],
+      [3, 3.5],
+      parts(1, 1, 1, 2, 2),
+      "fish"
+    ),
+    level(
+      "Five in hand",
+      [
+        [3, 8],
+        [2, 2],
+        [4, 5],
+        [2, 5],
+        [6, 8],
+        [6, 5]
+      ],
+      [[1, 1, 2, 0, 2]],
+      [4, 5],
+      parts(1, 1, 1, 2, 2, 2),
+      "carousel"
+    ),
+    level(
+      "Half and whole",
+      [
+        [6, 3],
+        [4, 6],
+        [4, 1],
+        [0, 1],
+        [1, 3],
+        [1, 6],
+        [2, 8],
+        [4, 3]
+      ],
+      [
+        [1, 1, 2, 1, 1],
+        [2, 1, 1, 1, 1]
+      ],
+      [3, 4.5],
+      parts(1, 1, 1, 2, 2),
+      "music box"
+    ),
+    level(
+      "Fair wind",
+      [
+        [0, 4],
+        [2, 7],
+        [2, 4],
+        [4, 4],
+        [0, 1],
+        [4, 7],
+        [4, 1]
+      ],
+      [[1, -2, 1, 1, 1]],
+      [2, 4],
+      parts(1, 1, 1, 2, 2, 2),
+      "fan"
+    ),
+    // the chain
+    level(
+      "Linked",
+      [
+        [0, 0],
+        [0, 6]
+      ],
+      [[1, 1, 2, 0, 2]],
+      [0, 3],
+      parts(),
+      "planets",
+      { ...CHAIN, tells: "Drag the chain round both wheels" }
+    ),
+    level(
+      "High wire",
+      [
+        [2, 7],
+        [2, 1],
+        [2, 4]
+      ],
+      [[1, -1, 2, 1, 1]],
+      [2, 4],
+      parts(1, 2),
+      "butterfly",
+      { ...CHAIN, tells: "A chain can go on the upper wheels" }
+    ),
+    level(
+      "Low road",
+      [
+        [2, 1],
+        [2, 7],
+        [2, 4],
+        [5, 7]
+      ],
+      [[1, -1, 4, 1, 2]],
+      [3.5, 4],
+      parts(1, 2),
+      "pump",
+      CHAIN
+    ),
+    level(
+      "Quick step",
+      [
+        [6, 1],
+        [2, 1],
+        [6, 4],
+        [2, 4]
+      ],
+      [[1, 2, 1, 1, 1]],
+      [4, 2.5],
+      parts(1, 2, 2),
+      "lighthouse",
+      CHAIN
+    ),
+    level(
+      "Two for one",
+      [
+        [0, 0],
+        [4, 0],
+        [0, 3],
+        [0, 6],
+        [4, 3]
+      ],
+      [
+        [1, -1, 1, 1, 1],
+        [2, -1, 2, 1, 2]
+      ],
+      [2, 2],
+      parts(1, 1, 2),
+      "owl",
+      CHAIN
+    ),
+    level(
+      "Odd one out",
+      [
+        [5, 8],
+        [2, 1],
+        [1, 3],
+        [2, 5],
+        [5, 5],
+        [2, 7]
+      ],
+      [[1, -1, 1, 1, 1]],
+      [3, 4],
+      parts(1, 1, 1, 2, 3),
+      "music box",
+      CHAIN
+    ),
+    level(
+      "Far and wide",
+      [
+        [4, 8],
+        [1, 1],
+        [4, 1],
+        [6, 0],
+        [6, 4],
+        [4, 4]
+      ],
+      [[1, -1, 1, 1, 1]],
+      [3, 4],
+      parts(1, 1, 1, 2, 3),
+      "ship",
+      CHAIN
+    ),
+    level(
+      "Night shift",
+      [
+        [2, 0],
+        [6, 8],
+        [2, 6],
+        [0, 2],
+        [2, 4],
+        [2, 2]
+      ],
+      [[1, -2, 1, 1, 1]],
+      [3, 4],
+      parts(1, 1, 1, 2, 3),
+      "owl",
+      CHAIN
+    ),
+    level(
+      "The long way",
+      [
+        [6, 0],
+        [6, 8],
+        [2, 5],
+        [2, 8],
+        [6, 2],
+        [6, 5]
+      ],
+      [[1, 1, 1, 1, 1]],
+      [4, 4],
+      parts(1, 1, 1, 2, 2),
+      "lighthouse",
+      CHAIN
+    ),
+    level(
+      "Last of all",
+      [
+        [6, 5],
+        [4, 7],
+        [4, 3],
+        [1, 7],
+        [6, 3],
+        [1, 3],
+        [0, 1]
+      ],
+      [[1, -2, 1, 1, 1]],
+      [3, 4],
+      parts(1, 1, 1, 2, 2, 2),
+      "ship",
+      CHAIN
+    )
+  ];
+
+  // src/phase.ts
+  var TEETH = 16;
+  var TURN = Math.PI * 2;
+  function follow(level3, driver, phase, driven) {
+    const [ax, ay] = level3.holes[driver.hole];
+    const [bx, by] = level3.holes[driven.hole];
+    const a = Math.atan2(by - ay, bx - ax);
+    return a + Math.PI + ((a - phase) * TEETH * driver.size - Math.PI) / (TEETH * driven.size);
+  }
+
+  // src/view.ts
+  var UNIT = 10;
+  var TIER_Z = [5.2, 13];
+  var THICK = 3.4;
+  var DIAL_Z = TIER_Z[1] + THICK / 2 + 1.5;
+  var TOP_Z = DIAL_Z + 3;
+  var HELD_Z = TOP_Z + 4;
+  var DIAL_R = 9.4;
+  var PLATE = { x: 0, y: 24, w: 92, h: 116 };
+  var TILT = 17 * Math.PI / 180;
+  var hides = (z) => z * Math.tan(TILT) + 0.5;
+  function onPlate({ middle }, x, y) {
+    return [PLATE.x + (x - middle[0]) * UNIT, PLATE.y + (y - middle[1]) * UNIT];
+  }
+  var holeAt = (level3, hole) => onPlate(level3, ...level3.holes[hole]);
+
+  // src/chain.ts
+  var TURN2 = Math.PI * 2;
+  var LINK = TURN2 * UNIT / TEETH;
+  function followChain(a, sizeA, angle, b, sizeB) {
+    const pastB = Math.atan2(b[1] - a[1], b[0] - a[0]);
+    return pastB + (angle - pastB - Math.PI) * sizeA / sizeB;
+  }
+
+  // src/motion.ts
+  var SPRING_SPEED = -0.9;
+  var TURN3 = Math.PI * 2;
+  var EASE = 8;
+  var ON = 2e-3;
+  var SHAKE = TURN3 / TEETH / 3;
+  var SHUDDER = 0.5;
+  var SHUDDER_HZ = 14;
+  var TWITCH_EVERY = 1.2;
+  var TWITCH = 0.12;
+  var wrap = (value, period) => value - Math.round(value / period) * period;
+  var keyOf = (hole, tier) => hole * 2 + tier;
+  var Motion = class {
+    constructor(level3) {
+      this.level = level3;
+      const places = level3.holes.length * 2;
+      this.size = Array(places).fill(0);
+      this.base = Array(places).fill(0);
+      this.since = Array(places).fill(0);
+      this.speed = Array(places).fill(0);
+      this.inTrain = Array(places).fill(false);
+      this.dials = level3.dials.map(({ hole }) => ({ hole, hand: 0, frame: 0 }));
+      this.set([]);
+    }
+    /** The spring's angle. */
+    spring = 0;
+    /** With reduced motion asked for there is no shudder and no easing: the train still turns, since that is the game. */
+    calm = false;
+    locked = false;
+    dials;
+    lockedFor = 0;
+    // to each dial, and written with the first plate
+    readings = [];
+    handSpeed = [];
+    handBase = [];
+    handSince = [];
+    // one place for a wheel to each hole and tier, sized once; a size of 0 is no wheel there
+    size;
+    base;
+    since;
+    speed;
+    /** Whether the wheel here was turning when the plate was last free: what is in the train keeps its place. */
+    inTrain;
+    snapshot() {
+      return {
+        spring: this.spring,
+        locked: this.locked,
+        lockedFor: this.lockedFor,
+        numbers: this.numbers().map((n) => [...n]),
+        inTrain: [...this.inTrain],
+        readings: [...this.readings]
+      };
+    }
+    /**
+     * As it was at the snapshot, and on from there: what was turning is where the time since has taken it, and a locked
+     * train, which has stood, is where it stood. The dials' frames go round by themselves and are left.
+     */
+    restore(was) {
+      if (was.locked) this.spring = was.spring;
+      this.locked = was.locked;
+      this.lockedFor = was.lockedFor;
+      this.numbers().forEach((n, i) => n.splice(0, n.length, ...was.numbers[i]));
+      this.inTrain.splice(0, this.inTrain.length, ...was.inTrain);
+      this.readings.splice(0, this.readings.length, ...was.readings);
+      this.dials.forEach((dial, i) => {
+        dial.hand = this.handBase[i] + this.handSpeed[i] * (this.spring - this.handSince[i]);
+      });
+    }
+    numbers() {
+      return [this.size, this.base, this.since, this.speed, this.handBase, this.handSpeed, this.handSince];
+    }
+    /** The angle of the wheel at this hole and tier. */
+    angle(hole, tier) {
+      const k = keyOf(hole, tier);
+      return this.base[k] + this.speed[k] * (this.spring - this.since[k]);
+    }
+    reading(dial) {
+      return this.readings[dial];
+    }
+    /** How far a locked train is off where it stopped, as an angle of the spring's. */
+    get shake() {
+      if (!this.locked || this.calm) return 0;
+      const t = this.lockedFor;
+      if (t < SHUDDER) return SHAKE * Math.sin(t * TURN3 * SHUDDER_HZ) * (1 - 0.5 * t / SHUDDER);
+      const into = (t - SHUDDER) % TWITCH_EVERY;
+      const at3 = into - (TWITCH_EVERY - TWITCH);
+      return at3 < 0 ? 0 : SHAKE / 2 * Math.sin(at3 / TWITCH * TURN3);
+    }
+    /**
+     * The plate is now `pieces`: every wheel is put into the teeth of those it meshes with, and of the chain it is on,
+     * and turns if they do.
+     */
+    set(pieces) {
+      const turning = speeds(this.level, pieces);
+      const placed = [...this.level.dials, ...wheelsOf(pieces)];
+      this.locked = turning === "locked";
+      if (!this.locked) this.lockedFor = 0;
+      const here = /* @__PURE__ */ new Set(), fresh2 = /* @__PURE__ */ new Set();
+      for (const { hole, tier, size } of placed) {
+        const k = keyOf(hole, tier);
+        here.add(k);
+        if (this.size[k] !== size) {
+          this.size[k] = size;
+          this.rest(k, 0);
+          this.inTrain[k] = false;
+          fresh2.add(k);
+        } else this.rest(k, this.angle(hole, tier));
+      }
+      for (let k = 0; k < this.size.length; k++) if (!here.has(k)) this.size[k] = 0;
+      this.align(placed, chainsOf(pieces), fresh2);
+      if (turning !== "locked")
+        for (const { hole, tier } of placed) {
+          const speed = turning[hole];
+          const k = keyOf(hole, tier);
+          this.speed[k] = speed ? speed.n / speed.d : 0;
+          this.inTrain[k] = speed !== null;
+        }
+      this.level.dials.forEach(({ hole, want }, i) => {
+        const dial = this.dials[i];
+        const speed = turning === "locked" ? null : turning[hole];
+        this.handBase[i] = dial.hand;
+        this.handSince[i] = this.spring;
+        this.handSpeed[i] = speed ? speed.n / speed.d : 0;
+        let reading = "right";
+        if (turning === "locked") reading = "locked";
+        else if (!speed) reading = "still";
+        else if (Math.sign(speed.n) !== Math.sign(want.n)) reading = "backwards";
+        else {
+          const is = Math.abs(speed.n) * want.d, should = Math.abs(want.n) * speed.d;
+          if (is < should) reading = "slow";
+          else if (is > should) reading = "fast";
+        }
+        this.readings[i] = reading;
+      });
+    }
+    /** `dt` seconds on. A locked train stands, spring and all; the frames go round regardless. */
+    step(dt) {
+      if (this.locked) this.lockedFor += dt;
+      else this.spring += SPRING_SPEED * dt;
+      for (let i = 0; i < this.dials.length; i++) {
+        const dial = this.dials[i];
+        const before = dial.frame === dial.hand;
+        dial.hand = this.handBase[i] + this.handSpeed[i] * (this.spring - this.handSince[i]);
+        const want = this.level.dials[i].want;
+        dial.frame += SPRING_SPEED * want.n / want.d * dt;
+        if (this.readings[i] !== "right") continue;
+        const gap = wrap(dial.hand - dial.frame, TURN3);
+        if (this.calm || before || Math.abs(gap) < ON) dial.frame = dial.hand;
+        else dial.frame += gap * (1 - Math.exp(-EASE * dt));
+      }
+    }
+    /** A wheel stands at `angle`, and is not turning. */
+    rest(k, angle) {
+      this.base[k] = angle;
+      this.since[k] = this.spring;
+      this.speed[k] = 0;
+    }
+    /**
+     * Every wheel put into the teeth of those it meshes with, whether or not
+     * anything turns it, since two that stood in each other would be seen to.
+     *
+     * It is a walk outward from the spring, from each wheel to the ones it
+     * meshes with or is chained to, and each is turned to the tooth nearest
+     * where it stands, which for one already there is no turn at all. Where
+     * nothing more is joined the walk begins again from a wheel that keeps its
+     * angle. What was turning is always taken before what was not, and what was
+     * on the plate before what has just gone on, so that it is the newcomer
+     * that gives.
+     *
+     * Two cannot be met by that. A wheel that closes a ring through two stacks
+     * can mesh two wheels whose teeth it cannot both meet, and the one it
+     * reaches last gives: one that was held only by its axle. And a ring that
+     * locks may have no way for all its teeth to meet, and is left jammed.
+     *
+     * A ring of an odd number that nothing turns is a third thing: it meets one
+     * way and no other, so the whole group is then turned to that.
+     */
+    align(placed, chains, fresh2) {
+      const rank = ({ hole, tier }) => {
+        const k = keyOf(hole, tier);
+        return this.inTrain[k] ? 0 : fresh2.has(k) ? 2 : 1;
+      };
+      const rest = [...placed].sort((a, b) => rank(a) - rank(b));
+      const settled = [SPRING];
+      let begun = 0;
+      const driverOf = (part) => settled.find((d) => meshes(this.level, d, part) || chained(chains, d, part));
+      while (rest.length) {
+        const reached = rest.findIndex(driverOf);
+        const [part] = rest.splice(Math.max(reached, 0), 1);
+        const driver = driverOf(part);
+        if (driver) this.base[keyOf(part.hole, part.tier)] += this.turnInto(driver, part);
+        else {
+          this.closeRing(settled.slice(begun));
+          begun = settled.length;
+        }
+        settled.push(part);
+      }
+      this.closeRing(settled.slice(begun));
+    }
+    /**
+     * A group, in the order it was reached, with two in it that mesh and go the same way round is a ring of an odd
+     * number, which stands still, or is locked. Turning its first on by so many teeth takes one of the two on by as
+     * many and the other's gaps back by them, so half of what they are out by is what closes it, and any other such
+     * ring in the group with it.
+     */
+    closeRing(group) {
+      if (group[0] === SPRING) return;
+      const ahead = /* @__PURE__ */ new Set(), seen = [];
+      for (const p of group) {
+        const driver = seen.find((d) => meshes(this.level, d, p));
+        if (!driver || !ahead.has(driver)) ahead.add(p);
+        seen.push(p);
+      }
+      for (const a of group)
+        for (const b of group) {
+          if (ahead.has(a) !== ahead.has(b) || !meshes(this.level, a, b)) continue;
+          const teeth2 = this.turnInto(a, b) * b.size / 2;
+          for (const p of group)
+            this.base[keyOf(p.hole, p.tier)] += (ahead.has(p) === ahead.has(a) ? teeth2 : -teeth2) / p.size;
+          return;
+        }
+    }
+    angleOf(part) {
+      return part.hole === SPRING.hole ? this.spring : this.angle(part.hole, part.tier);
+    }
+    /** The least turn that puts `driven`'s teeth in `driver`'s gaps, or on its chain: never more than half a tooth. */
+    turnInto(driver, driven) {
+      const { level: level3 } = this;
+      const at3 = this.angleOf(driver);
+      const to = meshes(level3, driver, driven) ? follow(level3, driver, at3, driven) : followChain(holeAt(level3, driver.hole), driver.size, at3, holeAt(level3, driven.hole), driven.size);
+      return wrap(to - this.angleOf(driven), TURN3 / (TEETH * driven.size));
+    }
+  };
+
+  // src/progress.ts
+  var asSaved = (piece) => isChain(piece) ? ["chain", piece.tier, piece.from, piece.to] : [piece.hole, piece.tier, piece.size];
+  function fromSaved(saved) {
+    if (saved[0] === "chain") return { tier: saved[1], from: saved[2], to: saved[3] };
+    const [hole, tier, size] = saved;
+    return { hole, tier, size };
+  }
+  var KEY = "clockwork-save-v1";
+  function browserStore(key = KEY) {
+    return {
+      load() {
+        try {
+          return localStorage.getItem(key);
+        } catch {
+          return null;
+        }
+      },
+      store(json) {
+        try {
+          localStorage.setItem(key, json);
+        } catch {
+        }
+      }
+    };
+  }
+  function memoryStore(json = null) {
+    return {
+      json,
+      load() {
+        return this.json;
+      },
+      store(next) {
+        this.json = next;
+      }
+    };
+  }
+  var fresh = () => ({ at: "", solved: {}, plates: {}, muted: false, volume: 1 });
+  var fields2 = (raw) => typeof raw === "object" && raw !== null && !Array.isArray(raw) ? Object.entries(raw) : [];
+  var whole2 = (raw) => Number.isInteger(raw);
+  var isTier = (raw) => raw === 0 || raw === 1;
+  function savedPiece(raw) {
+    if (!Array.isArray(raw)) return false;
+    if (raw[0] === "chain") {
+      const [, tier2, from, to] = raw;
+      return raw.length === 4 && isTier(tier2) && whole2(from) && from >= 0 && whole2(to) && to >= 0;
+    }
+    const [hole, tier, size] = raw;
+    return raw.length === 3 && whole2(hole) && hole >= 0 && isTier(tier) && whole2(size) && size >= 1 && size <= 4;
+  }
+  function read(raw) {
+    const save = fresh();
+    const from = Object.fromEntries(fields2(raw));
+    if (typeof from.at === "string") save.at = from.at;
+    save.solved = Object.fromEntries(
+      fields2(from.solved).filter((entry) => whole2(entry[1]) && entry[1] >= 0)
+    );
+    save.plates = Object.fromEntries(
+      fields2(from.plates).map(([id, plate]) => [id, Array.isArray(plate) ? plate.filter(savedPiece) : []]).filter(([, plate]) => plate.length > 0)
+    );
+    if (typeof from.muted === "boolean") save.muted = from.muted;
+    if (typeof from.volume === "number" && from.volume >= 0 && from.volume <= 1) save.volume = from.volume;
+    return save;
+  }
+  var Progress = class {
+    /** Loaded from the store; loading alone never writes. */
+    constructor(saves = browserStore()) {
+      this.saves = saves;
+      this.save = fresh();
+      try {
+        const json = saves.load();
+        if (json !== null) this.save = read(JSON.parse(json));
+      } catch {
+      }
+    }
+    save;
+    /** The sound turned off or on, and the save written at once, since nothing else will write it. */
+    setMuted(muted) {
+      this.save.muted = muted;
+      this.persist();
+    }
+    /** Written, where the store will take it: a game that cannot save still plays. */
+    persist() {
+      try {
+        this.saves.store(JSON.stringify(this.save));
+      } catch {
+      }
+    }
+  };
+
+  // src/game.ts
+  var CONTENT = { levels: LEVELS, answers: answers_default };
+  var UNDO_LIMIT = 200;
+  var SAID_FOR = 2.5;
+  var NEXT_AFTER = 1.2;
+  var HAIR = 1e-9;
+  var at = (a) => (p) => !isChain(p) && p.hole === a.hole && p.tier === a.tier;
+  var isPlace = (from) => "hole" in from;
+  var Game = class {
+    constructor(progress, events = {}, content = CONTENT) {
+      this.progress = progress;
+      this.events = events;
+      this.levels = content.levels;
+      this.answers = content.answers;
+      const records = progress.save.solved;
+      for (const { id } of this.levels) {
+        const record = records[id];
+        const best = this.fewest(id);
+        if (record !== void 0 && best !== void 0 && record < best) records[id] = best;
+      }
+      const first = this.levels.findIndex(({ id }) => this.answers[id]?.some((a) => a.some((p) => p.tier === 1)));
+      this.upstairs = new Set(this.levels.slice(first < 0 ? this.levels.length : first));
+      this.level = this.levels.find((l) => l.id === progress.save.at) ?? this.levels.find((l) => records[l.id] === void 0) ?? this.levels[0];
+      this.motion = new Motion(this.level);
+      this.restore();
+    }
+    level;
+    /** What is on the plate, in the order it went on, so that a chain always comes after its wheels. */
+    placed = [];
+    /** How many of it are wheels, which is what is spent: a chain is not counted. */
+    spent = 0;
+    /** Game time, in seconds. */
+    t = 0;
+    locked = false;
+    solved = false;
+    motion;
+    /** What is in the hand, which is off the plate and out of the tray until it is let go. */
+    held = null;
+    /** The plate as it was before what is held was taken off it. */
+    before = null;
+    /** The step a hint is showing, until the plate changes. */
+    shown = null;
+    asked = 0;
+    /** Why the last thing that was refused was, and when. */
+    why = null;
+    whyAt = 0;
+    /** The wheel just let go, as a tap would have it on the other tier, and when it was let go. */
+    offer = null;
+    offerAt = 0;
+    /** When the plate that is on was solved: long ago, for one opened that way. */
+    solvedAt = -Infinity;
+    history = [];
+    reduced = false;
+    levels;
+    answers;
+    /** The first level that asks for the upper tier, and all after it. */
+    upstairs;
+    /** Why the last thing did not go on, until it has been said for long enough or something else is pressed. */
+    get said() {
+      return this.t - this.whyAt < SAID_FOR - HAIR ? this.why : null;
+    }
+    /** Something else has been pressed: nothing more is said of what was refused, or of what could be tapped. */
+    hush() {
+      this.why = this.offer = null;
+    }
+    /** Whether a player has come to the two tiers yet: before that nothing is said of them. */
+    get tiered() {
+      return this.upstairs.has(this.level);
+    }
+    /**
+     * The wheel just let go as a tap would have it, on the other tier, where it would go there: until it has been said
+     * for long enough, or the plate has changed.
+     */
+    get offered() {
+      return this.t - this.offerAt < SAID_FOR - HAIR ? this.offer : null;
+    }
+    /** A wheel has been let go in this hole on this tier: whether it would go on the other is worked out, to be said. */
+    letGo(place) {
+      const there = this.placed.find(at(place));
+      if (!there || !this.tiered) return;
+      const other = { hole: there.hole, tier: there.tier ? 0 : 1, size: there.size };
+      if (this.refusal(without(this.placed, there), other)) return;
+      this.offer = other;
+      this.offerAt = this.t;
+    }
+    /** How long it has stood solved, in seconds: always, where it was before it was opened, and -1 where it is not. */
+    get solvedFor() {
+      return this.solved ? this.t - this.solvedAt : -1;
+    }
+    /** Whether the next level is offered: once this one has stood solved for a moment. */
+    get onward() {
+      return this.solvedFor >= NEXT_AFTER - HAIR;
+    }
+    /** The level after this one opened; false, and nothing changed, on the last. */
+    next() {
+      const after = this.levels.indexOf(this.level) + 1;
+      return after < this.levels.length && this.open(this.levels[after].id);
+    }
+    marks() {
+      const records = this.progress.save.solved;
+      return this.levels.map(({ id, name, tray }) => {
+        const record = records[id];
+        const under = tray.kind === "budget" ? record !== void 0 && record < tray.par : null;
+        return { id, name, solved: record !== void 0, under };
+      });
+    }
+    get undoDepth() {
+      return this.history.length;
+    }
+    /** Whether there is to be no shudder and no easing, for a player who has asked for less motion. */
+    get calm() {
+      return this.reduced;
+    }
+    set calm(on) {
+      this.reduced = on;
+      this.motion.calm = on;
+    }
+    /**
+     * How many of this the tray still has; in a budget, for a wheel, what is left of the cap, whatever its size. What
+     * is in the hand is gone from it. A chain comes back to it as soon as a wheel it was on is taken up.
+     */
+    left(kind) {
+      const { tray, chains } = this.level;
+      const inHand = this.held?.size;
+      if (kind === "chain") return chains - (this.placed.length - this.spent) - (inHand === "chain" ? 1 : 0);
+      if (tray.kind === "budget") return tray.cap - this.spent - (inHand && inHand !== "chain" ? 1 : 0);
+      let left = inHand === kind ? -1 : 0;
+      for (const size of tray.sizes) if (size === kind) left++;
+      for (const p of this.placed) if (!isChain(p) && p.size === kind) left--;
+      return left;
+    }
+    /** A wheel, or the chain, taken into the hand from the tray; null, or why not. */
+    take(size) {
+      this.putBack();
+      if (!(this.left(size) > 0)) return this.refuse("none left");
+      this.held = { size, from: null };
+      return null;
+    }
+    /**
+     * A wheel taken into the hand off the plate: the train is at once without it, and the save, the undo list and the
+     * hint are not touched until it is let go.
+     */
+    takeOff(hole, tier) {
+      this.putBack();
+      const there = this.placed.find(at({ hole, tier }));
+      if (!there) return this.refuse("nothing there");
+      this.takeUp(there, { size: there.size, from: { hole, tier } });
+      return null;
+    }
+    /** The chain taken into the hand off its wheels, as a wheel is off its hole. */
+    takeChain() {
+      this.putBack();
+      const [there] = chainsOf(this.placed);
+      if (!there) return this.refuse("nothing there");
+      this.takeUp(there, { size: "chain", from: there });
+      return null;
+    }
+    takeUp(there, held) {
+      const was = this.locked;
+      this.before = { placed: this.placed, motion: this.motion.snapshot(), solved: this.solved };
+      this.held = held;
+      this.table(without(this.placed, there));
+      this.events.lifted?.(there);
+      this.tellTrain(was);
+    }
+    /**
+     * What is held let go: a wheel over a hole, a chain round two wheels, or either over nothing. It goes on where it
+     * fits; else it goes to the tray, which for one that came off the plate is a lift. Over the very place it came from
+     * it goes back as it was.
+     */
+    drop(over) {
+      const held = this.held;
+      if (!held) return "nothing there";
+      const { from } = held;
+      if (from && over !== null && (isPlace(from) ? over === from.hole : typeof over !== "number" && same(over, from))) {
+        this.putBack();
+        if (isPlace(from)) this.letGo(from);
+        return null;
+      }
+      let why = null, next = this.placed, put = null;
+      if (over !== null) {
+        const piece = this.landed(held, over);
+        if (typeof piece === "string") why = piece;
+        else next = [...next, put = piece];
+      }
+      const before = this.before;
+      this.held = this.before = null;
+      if (why) this.refuse(why);
+      if (before) this.commit(next, before.placed, before.solved);
+      else if (next !== this.placed) this.commit(next);
+      if (put && !isChain(put)) this.letGo(put);
+      return why;
+    }
+    /** The piece that what is held would be, let go there; or why it does not go. */
+    landed(held, over) {
+      if (held.size === "chain") return typeof over === "number" ? "no wheels" : this.whyNot(over) ?? over;
+      if (typeof over !== "number") return "no hole";
+      const tier = this.landing(held.size, over);
+      return typeof tier === "string" ? tier : { hole: over, tier, size: held.size };
+    }
+    /** What is held back where it came from, as though it had never been taken. */
+    putBack() {
+      const { held, before } = this;
+      this.held = this.before = null;
+      if (!held?.from || !before) return;
+      const was = this.locked;
+      this.lay(before.placed);
+      this.motion.restore(before.motion);
+      this.locked = this.motion.locked;
+      this.solved = before.solved;
+      this.events.placed?.(held.size === "chain" ? held.from : { ...held.from, size: held.size });
+      this.tellTrain(was);
+    }
+    /**
+     * The tier a wheel not on the plate would take in this hole: of those it fits, the one where it would mesh with the
+     * most wheels, the level's own included, and the lower where that is as many; a hint being shown for this size in this
+     * hole says instead. Where it fits on neither, why.
+     */
+    landing(size, hole) {
+      const step = this.shown;
+      if (step?.do === "add" && !isChain(step.part) && step.part.hole === hole && step.part.size === size) {
+        if (!this.refusal(this.placed, step.part)) return step.part.tier;
+      }
+      const lower = { hole, tier: 0, size }, upper = { hole, tier: 1, size };
+      const parts2 = [lower, upper];
+      const why = parts2.map((p) => this.refusal(this.placed, p));
+      const open = parts2.filter((_, i) => !why[i]);
+      if (!open.length) return why[0] === "taken" ? why[1] : why[0];
+      if (open.length === 2 && this.links(upper).length > this.links(lower).length) return 1;
+      return open[0].tier;
+    }
+    /** The wheels on the plate, the level's own among them, that this one would turn or be turned by if it were there. */
+    links(part) {
+      return allWheels(this.level, this.placed).filter((w) => meshes(this.level, part, w));
+    }
+    /** The fewest wheels any answer to a level has, which is what a record is held to: a chain is not counted. */
+    fewest(id) {
+      const best = this.answers[id]?.[0];
+      return best && wheelsOf(best).length;
+    }
+    /**
+     * Every two wheels on one tier, the level's own among them, whether or not a chain would go round them; of the same
+     * two holes, the lower tier's first.
+     */
+    pairs() {
+      const wheels = allWheels(this.level, this.placed).sort((a, b) => a.hole - b.hole || a.tier - b.tier);
+      return wheels.flatMap(
+        (a) => wheels.filter((b) => b.hole > a.hole && b.tier === a.tier).map((b) => ({ tier: a.tier, from: a.hole, to: b.hole }))
+      );
+    }
+    /** Those of them that would have the chain in the hand, or the tray's. */
+    lanes() {
+      return this.pairs().filter((chain) => !this.whyNot(chain));
+    }
+    /** Why the chain does not go there; null where it does. */
+    whyNot(chain) {
+      return this.refusal(this.placed, chain);
+    }
+    /** The level with this id, with its plate as it was left; false, and nothing changed, where there is none. */
+    open(id) {
+      const level3 = this.levels.find((l) => l.id === id);
+      if (!level3) return false;
+      this.putBack();
+      this.hush();
+      if (level3 !== this.level) {
+        this.level = level3;
+        this.motion = new Motion(level3);
+        this.motion.calm = this.reduced;
+        this.history.length = 0;
+        this.asked = 0;
+        this.shown = null;
+        this.restore();
+      } else this.progress.save.at = id;
+      if (this.solved) this.solvedAt = -Infinity;
+      this.persist();
+      this.events.opened?.(id);
+      return true;
+    }
+    /** A wheel, or the chain, put on the plate; null, or why not. */
+    place(part) {
+      this.putBack();
+      const why = this.refusal(this.placed, part);
+      if (why) return this.refuse(why);
+      this.commit([...this.placed, part]);
+      return null;
+    }
+    lift(hole, tier) {
+      this.putBack();
+      const there = this.placed.find(at({ hole, tier }));
+      if (!there) return this.refuse("nothing there");
+      this.commit(without(this.placed, there));
+      return null;
+    }
+    /** The chain taken off the plate. */
+    unchain() {
+      this.putBack();
+      const [there] = chainsOf(this.placed);
+      if (!there) return this.refuse("nothing there");
+      this.commit(without(this.placed, there));
+      return null;
+    }
+    /** The chain from its two wheels to another two, as one thing to undo. */
+    moveChain(to) {
+      this.putBack();
+      const [there] = chainsOf(this.placed);
+      if (!there) return this.refuse("nothing there");
+      if (same(there, to)) return null;
+      const rest = without(this.placed, there);
+      const why = this.refusal(rest, to);
+      if (why) return this.refuse(why);
+      this.commit([...rest, to]);
+      return null;
+    }
+    /** A wheel from one place to another, as one thing to undo; a chain on it comes off. */
+    move(from, to) {
+      this.putBack();
+      const there = this.placed.find(at(from));
+      if (!there) return this.refuse("nothing there");
+      if (from.hole === to.hole && from.tier === to.tier) return null;
+      const rest = without(this.placed, there);
+      const part = { hole: to.hole, tier: to.tier, size: there.size };
+      const why = this.refusal(rest, part);
+      if (why) return this.refuse(why);
+      this.commit([...rest, part]);
+      return null;
+    }
+    /** One step back, however the plate was got to. */
+    undo() {
+      this.putBack();
+      this.hush();
+      const was = this.history.pop();
+      if (!was) return false;
+      this.change(was);
+      return true;
+    }
+    /** The plate cleared. */
+    restart() {
+      this.putBack();
+      this.hush();
+      if (!this.placed.length) return false;
+      this.commit([]);
+      return true;
+    }
+    reading(dial) {
+      return this.motion.reading(dial);
+    }
+    /** The share of the dials that are right, from 0 to 1. */
+    get right() {
+      let n = 0;
+      for (let i = 0; i < this.level.dials.length; i++) if (this.reading(i) === "right") n++;
+      return n / this.level.dials.length;
+    }
+    /** The next step to show: the first, then the one after for each ask, and round again. Null when solved. */
+    hint() {
+      this.putBack();
+      this.hush();
+      const way2 = this.solved ? [] : steps(this.level, this.placed, this.answers[this.level.id] ?? []);
+      this.shown = way2.length ? way2[this.asked++ % way2.length] : null;
+      return this.shown;
+    }
+    step(dt) {
+      this.t += dt;
+      this.motion.step(dt);
+    }
+    /** Something that could not be done, told and kept to be said. */
+    refuse(why) {
+      this.why = why;
+      this.whyAt = this.t;
+      this.events.refused?.(why);
+      return why;
+    }
+    /** The save written now. */
+    persist() {
+      this.progress.persist();
+    }
+    /** Why this cannot go on a plate holding `placed`; null where it can. */
+    refusal(placed, piece) {
+      if (isChain(piece))
+        return chainsOf(placed).length < this.level.chains ? fits(this.level, placed, piece) : "none left";
+      const part = piece;
+      const { tier, size } = part;
+      if (tier !== 0 && tier !== 1) return "no hole";
+      if (![1, 2, 3, 4].includes(size)) return "none left";
+      const why = fits(this.level, placed, part);
+      if (why) return why;
+      const { tray } = this.level;
+      const held = wheelsOf(placed).filter((p) => tray.kind === "budget" || p.size === part.size).length;
+      const most = tray.kind === "budget" ? tray.cap : tray.sizes.filter((s) => s === part.size).length;
+      return held < most ? null : "none left";
+    }
+    /** A change that can be undone, to the plate as it was: which, with a wheel in the hand, is not as it is. */
+    commit(next, was = this.placed, wasSolved = this.solved) {
+      this.history.push(was);
+      if (this.history.length > UNDO_LIMIT) this.history.shift();
+      this.change(next, wasSolved);
+    }
+    /** The plate becomes `next`: everything that follows from it is worked out, saved and told. */
+    change(next, wasSolved = this.solved) {
+      const was = this.placed, wasLocked = this.locked;
+      this.apply(next);
+      if (this.solved && !wasSolved) this.solvedAt = this.t;
+      const best = this.solved && this.record();
+      this.asked = 0;
+      this.shown = null;
+      this.persist();
+      for (const p of was) if (!next.some((q) => same(p, q))) this.events.lifted?.(p);
+      for (const p of next) if (!was.some((q) => same(p, q))) this.events.placed?.(p);
+      this.tellTrain(wasLocked);
+      if (this.solved && !wasSolved) this.events.solved?.(this.level.id, this.spent, best);
+    }
+    tellTrain(wasLocked) {
+      if (this.locked && !wasLocked) this.events.locked?.();
+      if (!this.locked && wasLocked) this.events.freed?.();
+    }
+    lay(next) {
+      this.placed = next;
+      this.offer = null;
+      this.spent = wheelsOf(next).length;
+    }
+    /** The plate set, and everything that follows from it; the save is not touched. */
+    table(next) {
+      this.lay(next);
+      this.motion.set(next);
+      this.locked = this.motion.locked;
+      this.solved = solved(this.level, next);
+    }
+    /** The plate set and the save's copy of it, in memory. */
+    apply(next) {
+      this.table(next);
+      const { save } = this.progress;
+      save.at = this.level.id;
+      if (next.length) save.plates[this.level.id] = next.map(asSaved);
+      else delete save.plates[this.level.id];
+    }
+    /** The record kept where this solving is the fewest wheels yet; whether it was. */
+    record() {
+      const records = this.progress.save.solved;
+      const was = records[this.level.id];
+      if (was !== void 0 && was <= this.spent) return false;
+      records[this.level.id] = this.spent;
+      return true;
+    }
+    /** The plate as the save left it, part by part through the rules: what no longer goes on is left out. */
+    restore() {
+      const plate = [];
+      const plates = this.progress.save.plates;
+      for (const saved of plates[this.level.id] ?? []) {
+        const piece = fromSaved(saved);
+        if (!this.refusal(plate, piece)) plate.push(piece);
+      }
+      this.apply(plate);
+      if (this.solved) this.record();
+    }
+  };
+
+  // src/solve.ts
+  function stock({ tray }) {
+    const of = (size) => tray.kind === "budget" ? tray.cap : tray.sizes.filter((s) => s === size).length;
+    return { 1: of(1), 2: of(2), 3: of(3), 4: of(4) };
+  }
+  function answers(level3, most) {
+    const whole3 = level3.tray.kind === "budget" ? level3.tray.cap : level3.tray.sizes.length;
+    const limit = Math.min(most ?? whole3, whole3);
+    const left = stock(level3);
+    const candidates = [];
+    for (let hole = 1; hole < level3.holes.length; hole++)
+      for (const tier of [0, 1])
+        for (const size of [1, 2, 3, 4])
+          if (!fits(level3, [], { hole, tier, size })) candidates.push({ hole, tier, size });
+    const clash2 = candidates.map((a) => candidates.map((b) => fits(level3, [a], b) !== null));
+    const piecesOf = ({ wheels, chain }) => {
+      const placed = wheels.map((i) => candidates[i]);
+      return chain ? [...placed, chain] : placed;
+    };
+    const found = [];
+    const seen = /* @__PURE__ */ new Set();
+    const grow = (train) => {
+      const { wheels: chosen, chain } = train;
+      const placed = chosen.map((i) => candidates[i]);
+      const pieces = piecesOf(train);
+      const turning = speeds(level3, pieces);
+      if (turning === "locked") return;
+      if (solved(level3, pieces)) {
+        if (pieces.every((_, i) => !solved(level3, [...pieces.slice(0, i), ...pieces.slice(i + 1)]))) found.push(train);
+        return;
+      }
+      const go = (wheels, link2) => {
+        const key = `${wheels.join()}${JSON.stringify(link2)}`;
+        if (seen.has(key)) return;
+        seen.add(key);
+        grow({ wheels, chain: link2 });
+      };
+      const link = (tier, a, b) => ({ tier, from: Math.min(a, b), to: Math.max(a, b) });
+      const on = allWheels(level3, pieces).filter((w) => turning[w.hole]);
+      if (!chain && level3.chains) {
+        for (const { hole, tier } of level3.dials)
+          if (!turning[hole])
+            for (const w of on) {
+              const to = link(tier, w.hole, hole);
+              if (!fits(level3, placed, to)) go(chosen, to);
+            }
+      }
+      if (chosen.length >= limit) return;
+      candidates.forEach((part, i) => {
+        if (placed.filter((p) => p.size === part.size).length >= left[part.size]) return;
+        if (chosen.some((j) => clash2[j][i])) return;
+        const add = (along) => go(
+          [...chosen, i].sort((a, b) => a - b),
+          along
+        );
+        if (!(chain && fits(level3, pieces, part)) && (turning[part.hole] || on.some((w) => meshes(level3, w, part))))
+          add(chain);
+        if (chain || !level3.chains) return;
+        for (const { hole } of on) {
+          const to = link(part.tier, hole, part.hole);
+          if (!fits(level3, [...placed, part], to)) add(to);
+        }
+      });
+    };
+    grow({ wheels: [], chain: null });
+    found.sort(({ wheels: a }, { wheels: b }) => {
+      const differ = a.findIndex((i, k) => i !== b[k]);
+      return a.length - b.length || a[differ] - b[differ];
+    });
+    return found.map(piecesOf);
+  }
+
+  // src/room.ts
+  var APART = 1.5;
+  var BORDER = 5.5;
+  var BUSH = 4.5;
+  var PLAQUE = { x: PLATE.x, y: PLATE.y - PLATE.h / 2 + 3.8, w: 20, h: 5.4, figure: 2.4 };
+  var CORNER = { x: PLATE.w / 2 - 9, y: PLATE.h / 2 - 9 };
+  var SCROLLS = [
+    [0, 0, 3.5],
+    [-8.4, 0, 4],
+    [0, -8.4, 4]
+  ];
+  function everyWheel(level3) {
+    const all = [...fixed(level3)];
+    for (let hole = 0; hole < level3.holes.length; hole++)
+      for (const tier of [0, 1])
+        for (const size of SIZES) if (!fits(level3, [], { hole, tier, size })) all.push({ hole, tier, size });
+    return all;
+  }
+  function largest(level3) {
+    const all = everyWheel(level3);
+    return all.filter((p) => !all.some((q) => q.hole === p.hole && q.tier === p.tier && q.size > p.size));
+  }
+  function fromLine([px, py], [ax, ay], [bx, by]) {
+    const dx = bx - ax, dy = by - ay, long = dx * dx + dy * dy;
+    const t = long ? Math.min(1, Math.max(0, ((px - ax) * dx + (py - ay) * dy) / long)) : 0;
+    return long2(px - ax - t * dx, py - ay - t * dy);
+  }
+  var long2 = (x, y) => Math.sqrt(x * x + y * y);
+  var ACROSS = Math.floor(PLATE.w - 2 * BORDER);
+  var UP = Math.floor(PLATE.h - 2 * BORDER);
+  var LEFT = PLATE.x - ACROSS / 2;
+  var FOOT = PLATE.y - UP / 2;
+  var Room = class {
+    /** How large a round each point has room for. */
+    free = new Float32Array((ACROSS + 1) * (UP + 1));
+    /** The room on the level's plate: inside its lines, and clear of its corners, its plaque and every wheel there could be. */
+    constructor(level3) {
+      this.over((x, y) => {
+        const fromX = Math.abs(x - PLATE.x), fromY = Math.abs(y - PLATE.y);
+        let most = Math.min(PLATE.w / 2 - BORDER - fromX, PLATE.h / 2 - BORDER - fromY);
+        for (const [dx, dy, r] of SCROLLS) most = Math.min(most, long2(fromX - CORNER.x - dx, fromY - CORNER.y - dy) - r);
+        const outX = Math.max(0, fromX - PLAQUE.w / 2), outY = Math.max(0, y - PLAQUE.y - PLAQUE.h / 2);
+        return Math.min(most, long2(outX, outY) - APART);
+      });
+      level3.holes.forEach((_, hole) => this.keepOff(holeAt(level3, hole), BUSH));
+      for (const { hole, size } of largest(level3)) this.keepOff(holeAt(level3, hole), size * UNIT + APART);
+    }
+    /** Leaves a round of the plate out of it. */
+    keepOff([x, y], r) {
+      this.over((a, b, was) => Math.min(was, long2(a - x, b - y) - r));
+    }
+    /** And whatever is within `r` of a line. */
+    keepOffLine(from, to, r) {
+      this.over((x, y, was) => Math.min(was, fromLine([x, y], from, to) - r));
+    }
+    /** Where a point is on the plate. */
+    at(k) {
+      return [LEFT + k % (ACROSS + 1), FOOT + Math.floor(k / (ACROSS + 1))];
+    }
+    /** The point with the most room. */
+    widest() {
+      let best = 0;
+      for (let k = 1; k < this.free.length; k++) if (this.free[k] > this.free[best]) best = k;
+      return best;
+    }
+    over(each) {
+      for (let j = 0, k = 0; j <= UP; j++)
+        for (let i = 0; i <= ACROSS; i++, k++) this.free[k] = each(LEFT + i, FOOT + j, this.free[k]);
+    }
+  };
+
+  // src/stand.ts
+  var MOST_ROOM = 17;
+  var CLEAR = 5.6;
+  var STEP = 4;
+  var TRIED = 600;
+  var CHAIN_WIDE = 2.5;
+  function lanes(level3) {
+    const out = [], own = fixed(level3);
+    if (!level3.chains) return out;
+    const could = (hole, tier) => {
+      const mine = own.find((p) => p.hole === hole);
+      if (mine) return mine.tier === tier ? [mine] : [];
+      return SIZES.map((size) => ({ hole, tier, size })).filter((p) => !fits(level3, [], p));
+    };
+    for (const tier of [0, 1])
+      for (let from = 0; from < level3.holes.length; from++)
+        for (let to = from + 1; to < level3.holes.length; to++)
+          for (const a of could(from, tier))
+            for (const b of could(to, tier)) {
+              const put = [a, b].filter((p) => !own.includes(p)), chain = { tier, from, to };
+              if (put.length === 2 && fits(level3, [a], b) || fits(level3, put, chain)) continue;
+              for (const [ax, ay, bx, by] of runs(level3, chain, a.size, b.size)) {
+                const [x, y] = onPlate(level3, ax, ay), [u, v] = onPlate(level3, bx, by), up = hides(TIER_Z[tier]);
+                out.push([
+                  [x, y + up],
+                  [u, v + up]
+                ]);
+              }
+            }
+    return out;
+  }
+  function way(level3, hole, to) {
+    const from = holeAt(level3, hole);
+    const clear = (a, b) => level3.holes.every((_, i) => i === hole || fromLine(holeAt(level3, i), a, b) >= CLEAR);
+    if (clear(from, to)) return [from, to];
+    let best = null, least = Infinity;
+    for (let x = PLATE.x - PLATE.w / 2 + 8; x <= PLATE.x + PLATE.w / 2 - 8; x += STEP)
+      for (let y = PLATE.y - PLATE.h / 2 + 8; y <= PLATE.y + PLATE.h / 2 - 8; y += STEP) {
+        const long = Math.hypot(x - from[0], y - from[1]) + Math.hypot(x - to[0], y - to[1]);
+        if (long < least && clear(from, [x, y]) && clear([x, y], to)) [best, least] = [[from, [x, y], to], long];
+      }
+    return best;
+  }
+  function stand(level3) {
+    if (!level3.toy) return null;
+    const room2 = new Room(level3);
+    for (const { hole, tier, size } of largest(level3)) {
+      const [x, y] = holeAt(level3, hole);
+      room2.keepOff([x, y + hides(TIER_Z[tier] + THICK / 2)], size * UNIT + APART / 2);
+    }
+    for (const { hole } of level3.dials) {
+      const [x, y] = holeAt(level3, hole);
+      room2.keepOff([x, y + hides(DIAL_Z)], DIAL_R + APART / 2);
+    }
+    for (const [from, to] of lanes(level3)) room2.keepOffLine(from, to, CHAIN_WIDE);
+    for (let i = 0; i < TRIED; i++) {
+      const k = room2.widest(), at3 = room2.at(k), shafts = level3.dials.map(({ hole }) => way(level3, hole, at3));
+      if (shafts.every((s) => s !== null)) return { x: at3[0], y: at3[1], r: Math.min(room2.free[k], MOST_ROOM), shafts };
+      room2.free[k] = -Infinity;
+    }
+    return null;
+  }
+
+  // plans/rough/together.ts
+  var TAU = Math.PI * 2;
+  var S = 3.8;
+  var W = 360;
+  var TRAY = { y: 452, h: 116 };
+  var H = TRAY.y + TRAY.h + 5;
+  var QUICK = 1.5;
+  var mod = (v, by) => (v % by + by) % by;
+  var X = (x) => 5 + (x - PLATE.x + PLATE.w / 2) * S;
+  var Y = (y) => 5 + (PLATE.y + PLATE.h / 2 - y) * S;
+  var f = (n) => n.toFixed(2);
+  var at2 = (r, a, x = 0, y = 0) => `${f(x + r * Math.cos(a))} ${f(y + r * Math.sin(a))}`;
+  var ring = (r, x = 0, y = 0) => `M${x + r} ${y}A${r} ${r} 0 1 0 ${x - r} ${y}A${r} ${r} 0 1 0 ${x + r} ${y}Z`;
+  var teeth = (R, n) => {
+    const m = 2 * R / n;
+    const shape = [[-1.15, -0.31], [0, -0.22], [0.9, -0.12], [0.9, 0.12], [0, 0.22], [-1.15, 0.31]];
+    return `M${Array.from({ length: n }, (_, k) => shape.map(([o, w]) => at2(R + o * m, (k + w) / n * TAU)).join("L")).join("L")}Z`;
+  };
+  var windows = (n, inner, outer, half) => Array.from({ length: n }, (_, i) => {
+    const a = i / n * TAU, b = a + TAU / n, o = half / outer, q = half / inner;
+    return `M${at2(outer, a + o)}A${f(outer)} ${f(outer)} 0 0 1 ${at2(outer, b - o)}L${at2(inner, b - q)}A${f(inner)} ${f(inner)} 0 0 0 ${at2(inner, a + q)}Z`;
+  }).join("");
+  function cog(size, metal, k = 1) {
+    const R = size * 10 * S * k, n = 16 * size, m = 2 * R / n;
+    const inner = R * 0.3, outer = R - 1.15 * m - R * 0.13;
+    const d = teeth(R, n) + (size > 1 ? windows(size + 1, inner, outer, R * 0.055) : ring(R * 0.12, R * 0.5, 0));
+    let lines = "";
+    for (let r = size > 1 ? outer + 2 : R * 0.68; r < R - 1.3 * m; r += 3) lines += `<circle r="${f(r)}" fill="none" stroke="#000" stroke-opacity=".13" stroke-width=".7"/>`;
+    return `<g data-shade transform="translate(3 6)"><path data-turn d="${d}" fill="#000" fill-opacity=".45" fill-rule="evenodd"/></g><g data-turn><path d="${d}" fill="url(#${metal})" fill-rule="evenodd" stroke="#000" stroke-opacity=".55" stroke-width=".8"/>${lines}</g>`;
+  }
+  var cap = (kind, r = 9) => `<circle r="${r + 3}" fill="url(#brass)" stroke="#0009"/><circle r="${r}" fill="url(#${kind})"/>`;
+  var DEFS = `<defs>
+<linearGradient id="brass" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f0cd84"/><stop offset=".5" stop-color="#bd8a37"/><stop offset="1" stop-color="#7a5320"/></linearGradient>
+<linearGradient id="steel" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#eceff3"/><stop offset=".5" stop-color="#9da5b0"/><stop offset="1" stop-color="#5c636e"/></linearGradient>
+<linearGradient id="copper" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#6d3018"/><stop offset=".4" stop-color="#d98a5c"/><stop offset="1" stop-color="#5c2512"/></linearGradient>
+<radialGradient id="ruby" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#ff9a93"/><stop offset=".45" stop-color="#cc1a30"/><stop offset="1" stop-color="#5c0512"/></radialGradient>
+<radialGradient id="sapphire" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#b5d6ff"/><stop offset=".45" stop-color="#2f6fe0"/><stop offset="1" stop-color="#0b2566"/></radialGradient>
+<radialGradient id="plate" cx=".35" cy=".2" r="1"><stop offset="0" stop-color="#4a4540"/><stop offset=".55" stop-color="#292624"/><stop offset="1" stop-color="#171514"/></radialGradient>
+<radialGradient id="baize" cx=".4" cy=".2" r="1"><stop offset="0" stop-color="#26382d"/><stop offset="1" stop-color="#141f19"/></radialGradient>
+<linearGradient id="room" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a5a68"/><stop offset="1" stop-color="#20343f"/></linearGradient>
+<radialGradient id="grass" cx=".4" cy=".3" r=".9"><stop offset="0" stop-color="#5a8648"/><stop offset="1" stop-color="#2d4c2a"/></radialGradient>
+<radialGradient id="warm"><stop offset="0" stop-color="#ffd98a" stop-opacity=".55"/><stop offset=".7" stop-color="#ffc35e" stop-opacity=".22"/><stop offset="1" stop-color="#ffc35e" stop-opacity="0"/></radialGradient>
+<radialGradient id="glare"><stop offset="0" stop-color="#ff5a3c"/><stop offset=".35" stop-color="#ff3a20" stop-opacity=".6"/><stop offset="1" stop-color="#ff3a20" stop-opacity="0"/></radialGradient>
+<linearGradient id="gloss" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset=".35" stop-color="#fff" stop-opacity="0"/></linearGradient>
+</defs>`;
+  var set = (el, x, y, a = 0, k = 1) => el.setAttribute("transform", `translate(${f(x)} ${f(y)}) rotate(${f(a)})${k === 1 ? "" : ` scale(${f(k)})`}`);
+  var show = (el, on) => el.setAttribute("visibility", on ? "visible" : "hidden");
+  function cakes(R, ratio) {
+    const HANDS = 6, reach = R * 0.44, pitch = TAU * reach / HANDS, roller = reach * ratio;
+    const cy = -R * 0.2, belt = cy + reach + R * 0.29, top = cy + reach + 3.6;
+    const N = 7, LOOSE = 26;
+    const cake = `<g data-cake visibility="hidden"><path d="M-10.5 0V-8.5Q-10.5 -10 -9 -10H9Q10.5 -10 10.5 -8.5V0Z" fill="#c98a4a"/><path d="M-10.5 -5.2H10.5V-3.2H-10.5Z" fill="#fff1d8"/><path d="M-11.3 -9Q-11.3 ${f(top - belt)} -8 ${f(top - belt)}H8Q11.3 ${f(top - belt)} 11.3 -9Q11.3 -6.6 9.4 -6.6T7 -8.4T4.6 -6.2T1.8 -8.2T-1.2 -5.8T-4 -8.2T-6.8 -6.4T-9.2 -8Q-11.3 -7 -11.3 -9Z" fill="#f7a8b8"/><path d="M-8.5 ${f(top - belt + 1.6)}H3" stroke="#ffd9e0" stroke-width="1.4" stroke-linecap="round"/><g data-on transform="translate(0 ${f(top - belt - 3.2)})" visibility="hidden"><use href="#cherry"/></g></g>`;
+    const back = `<rect x="${-R}" y="${-R}" width="${2 * R}" height="${2 * R}" fill="url(#room)"/><g fill="#0002">${[-3, -2, -1, 0, 1, 2, 3].map((i) => `<rect x="${i * 20 - 1}" y="${-R}" width="2" height="${R * 1.5}"/>`).join("")}</g><path d="M${-R} ${belt + 12}H${R}V${R}H${-R}Z" fill="#17232a"/>`;
+    const art = `
+    <g data-rollers>${[-1.15, 0, 1.15].map((i) => `<g transform="translate(${f(i * roller * 3)} ${f(belt + roller)})"><g data-roll><circle r="${f(roller)}" fill="url(#ruby)" stroke="#0008"/><path d="M${f(-roller * 0.75)} 0H${f(roller * 0.75)}M0 ${f(-roller * 0.75)}V${f(roller * 0.75)}" stroke="#ffc9c4" stroke-opacity=".75" stroke-width="1.6"/></g></g>`).join("")}</g>
+    <path d="M${-R} ${belt + 1.4}H${R}" stroke="#171310" stroke-width="3.4"/><path data-belt d="M${-R - 40} ${belt + 1.2}H${R + 40}" stroke="#8a7a66" stroke-width="1.6" stroke-dasharray="3 ${f(pitch / 4 - 3)}"/>
+    <g data-cakes>${cake.repeat(N)}</g>
+    <path d="M-9 ${-R}L-5.5 ${f(cy - reach - 9)}H5.5L9 ${-R}Z" fill="url(#brass)" stroke="#0007"/>
+    <g transform="translate(0 ${f(cy)})"><g data-star>${Array.from({ length: HANDS }, (_, i) => `<g transform="rotate(${i * 360 / HANDS})"><path d="M0 6V${f(reach - 6)}" stroke="#d7dde6" stroke-width="2.6"/><path d="M-4 ${f(reach - 1)}Q-4.6 ${f(reach - 6.5)} 0 ${f(reach - 6.5)}T4 ${f(reach - 1)}" fill="none" stroke="#d7dde6" stroke-width="2.2" stroke-linecap="round"/></g>`).join("")}</g>${cap("sapphire", 6)}</g>
+    <g data-held>${'<use href="#cherry" visibility="hidden"/>'.repeat(HANDS)}</g><g data-loose>${'<use href="#cherry" visibility="hidden"/>'.repeat(LOOSE)}</g>`;
+    let slip = 0.5, was = NaN, wasBelt = 0, next = 0;
+    const on = /* @__PURE__ */ new Map();
+    const full = Array(HANDS).fill(true);
+    const loose = Array.from({ length: LOOSE }, () => ({ live: false, x: 0, y: 0, vx: 0, vy: 0, down: false }));
+    return {
+      back,
+      art,
+      go(root, { spring, yours, right, dt }) {
+        const gone = spring * TAU * roller / pitch, hands = -yours * HANDS;
+        if (right) {
+          const off = hands + slip - gone;
+          slip -= (off - Math.round(off)) * (1 - Math.exp(-dt * 5));
+        }
+        const now = hands + slip, before = Number.isNaN(was) ? now : was;
+        const speed = dt ? (now - before) * pitch / dt : 0, pace = dt ? (gone - wasBelt) * pitch / dt : 0;
+        was = now;
+        wasBelt = gone;
+        const knownCake = (n) => {
+          let c = on.get(n);
+          if (!c) on.set(n, c = { cherry: false, knock: 0 });
+          return c;
+        };
+        const lo = Math.min(before, now), hi = Math.max(before, now);
+        for (let k = Math.ceil(lo + 1e-9); k <= hi; k++) {
+          const down = mod(k, HANDS), up = mod(k + HANDS / 2, HANDS);
+          full[up] = true;
+          if (!full[down]) continue;
+          const n = Math.round(gone), x = (gone - n) * pitch, under = Math.abs(x) < 11.5;
+          full[down] = false;
+          if (right && under && Math.abs(x) < 3.5 && Math.abs(speed - pace) < pace * 0.35) {
+            knownCake(n).cherry = true;
+            continue;
+          }
+          if (under) knownCake(n).knock = Math.sign(speed - pace) || 1;
+          const c = loose[next = (next + 1) % LOOSE];
+          const thrown = Math.max(-95, Math.min(95, speed * 1.1));
+          Object.assign(c, { live: true, down: false, x: 0, y: top - 3.6, vx: under ? thrown + Math.sign(speed - pace) * 14 : thrown * 0.5, vy: under ? -52 : 0 });
+        }
+        const star = root.querySelector("[data-star]");
+        star.setAttribute("transform", `rotate(${f(-now * 360 / HANDS)})`);
+        [...root.querySelector("[data-held]").children].forEach((el, i) => {
+          const a = (i - now) * TAU / HANDS;
+          show(el, full[i]);
+          el.setAttribute("transform", `translate(${f(-Math.sin(a) * reach)} ${f(cy + Math.cos(a) * reach)})`);
+        });
+        const first = Math.ceil(gone - R / pitch - 0.7);
+        [...root.querySelectorAll("[data-cake]")].forEach((el, i) => {
+          const n = first + mod(i - first, N), x = (gone - n) * pitch;
+          const c = knownCake(n);
+          show(el, Math.abs(x) < R + 14);
+          c.knock *= Math.exp(-dt * 5);
+          set(el, x, belt, c.knock * 16 * Math.cos(gone * 26));
+          show(el.querySelector("[data-on]"), c.cherry && Math.abs(x) < R + 14);
+        });
+        for (const n of on.keys()) if (n < first - 2) on.delete(n);
+        [...root.querySelector("[data-loose]").children].forEach((el, i) => {
+          const c = loose[i];
+          if (c.live) {
+            if (c.down) c.x += pace * dt;
+            else {
+              c.vy += 330 * dt;
+              c.x += c.vx * dt;
+              c.y += c.vy * dt;
+              if (c.y > belt - 3.4 && c.vy > 0) {
+                c.y = belt - 3.4;
+                if (c.vy > 60) {
+                  c.vy *= -0.35;
+                  c.vx *= 0.5;
+                } else c.down = true;
+              }
+            }
+            if (Math.abs(c.x) > R + 6) c.live = false;
+          }
+          show(el, c.live);
+          el.setAttribute("transform", `translate(${f(c.x)} ${f(c.y)})`);
+        });
+        root.querySelector("[data-belt]").setAttribute("stroke-dashoffset", f(-gone * pitch));
+        root.querySelectorAll("[data-roll]").forEach((el) => el.setAttribute("transform", `rotate(${f(spring * 360)})`));
+      }
+    };
+  }
+  function trains(R, ratio) {
+    const r = R * 0.53, d = R * 0.34, cross = Math.acos(d / r);
+    const CARS = 3, long = 11.5 / r, body = CARS * long, room2 = 0.2;
+    const track = (x) => `<g transform="translate(${f(x)} 0)"><circle r="${f(r)}" fill="none" stroke="#5b4a35" stroke-width="9" stroke-dasharray="2.2 3.1"/>${[-2.7, 2.7].map((o) => `<circle r="${f(r + o)}" fill="none" stroke="#c4ccd4" stroke-width="1.2"/>`).join("")}</g>`;
+    const engine = (c, dark) => `<path d="M-5 -3.6H1.5Q6 -3.6 6 0T1.5 3.6H-5Z" fill="${c}" stroke="#0009" stroke-width=".7"/><rect x="-5.4" y="-4.2" width="4.6" height="8.4" rx="1" fill="${dark}" stroke="#0009" stroke-width=".7"/><circle cx="2.4" r="1.5" fill="#1a1512"/><circle cx="5.4" r="1.1" fill="#ffe9a8"/>`;
+    const wagon = (c) => `<rect x="-5" y="-3.7" width="10" height="7.4" rx="1.2" fill="${c}" stroke="#0009" stroke-width=".7"/><path d="M-3.4 0H3.4" stroke="#0004" stroke-width="3.4"/>`;
+    const train = (name, c, dark) => `<g data-${name}>${wagon(dark).replace(/^/, "<g>").concat("</g>").repeat(CARS - 1)}<g>${engine(c, dark)}</g></g>`;
+    const tree = (x, y2, k) => `<g transform="translate(${f(x * R)} ${f(y2 * R)}) scale(${k})"><circle cx="1.5" cy="2.5" r="6" fill="#0004"/><circle r="6" fill="#24502a"/><circle cx="-1.6" cy="-1.8" r="3" fill="#3f7a3c"/></g>`;
+    const back = `<rect x="${-R}" y="${-R}" width="${2 * R}" height="${2 * R}" fill="url(#grass)"/>${tree(-0.3, -0.02, 1)}${tree(0.36, 0.1, 0.9)}${tree(0.28, -0.14, 0.7)}${tree(-0.02, -0.78, 0.9)}${tree(0.1, 0.76, 1)}${tree(-0.12, 0.7, 0.7)}`;
+    const y = Math.sin(cross) * r;
+    const signal = (i) => `<g transform="translate(0 ${f((i ? 1 : -1) * (y + 15))})"><circle data-glare="${i}" r="19" fill="url(#glare)" opacity="0"/><rect x="-7.5" y="-4" width="15" height="8" rx="4" fill="#15110f" stroke="#c9a05a" stroke-width=".8"/><circle cx="-3.4" r="2.6" data-stop="${i}"/><circle cx="3.4" r="2.6" data-clear="${i}"/></g>`;
+    const art = `${track(-d)}${track(d)}${signal(0)}${signal(1)}${train("red", "#d8323a", "#8c1c22")}${train("blue", "#3f7fe8", "#1f4694")}<g data-puffs>${'<circle fill="#fff"/>'.repeat(5)}</g>`;
+    let slip = 0, seen = NaN, waits = 0, lag = 0;
+    const puffs = Array.from({ length: 5 }, () => ({ age: 9, x: 0, y: 0 }));
+    let puffed = 0, last2 = 0;
+    const onRed = [-cross, cross], onBlue = [Math.PI + cross, Math.PI - cross];
+    const from = (a, b) => mod(a - b + Math.PI, TAU) - Math.PI;
+    return {
+      back,
+      art,
+      go(root, { spring, yours, right, dt }) {
+        const red = spring * TAU, blue = yours * TAU / Math.abs(ratio);
+        if (right) {
+          const off = from(blue + slip, -red);
+          slip -= off * (1 - Math.exp(-dt * 3));
+        }
+        const to = blue + slip + Math.PI;
+        const wanted = to - Math.PI;
+        if (Number.isNaN(seen)) seen = wanted;
+        const way2 = Math.sign(wanted - last2) || 1, pace = dt ? Math.abs(wanted - last2) / dt : 0;
+        last2 = wanted;
+        const redPace = 0.9 * QUICK, hurry = Math.max(pace * 2.2, 1.6);
+        let step = Math.min(Math.abs(wanted - seen), (Math.abs(wanted - seen) > 0.02 ? hurry : pace) * dt) * (Math.sign(wanted - seen) || 1);
+        if (Math.abs(wanted - seen) < 0.02) step = wanted - seen;
+        const half = body / 2;
+        waits = -1;
+        for (let i = 0; i < 2; i++) {
+          const ahead = from(onBlue[i], seen) * way2;
+          if (ahead < half + room2 || ahead > half + room2 + 0.12) continue;
+          const time = (body + 2 * room2) / Math.max(pace, hurry * 0.8), gap = from(onRed[i], red);
+          const clear = gap < -(half + room2) || gap > half + room2 + redPace * time;
+          if (!clear) {
+            waits = i;
+            step = 0;
+          }
+        }
+        lag = Math.abs(wanted - seen);
+        if (lag > TAU) seen += Math.sign(wanted - seen) * TAU;
+        seen += step;
+        const lay = (name, a, x, forward) => [...root.querySelector(`[data-${name}]`).children].forEach((el, i) => {
+          const b = a + forward * (i - (CARS - 1) / 2) * long;
+          set(el, x + r * Math.cos(b), r * Math.sin(b), b * 360 / TAU + forward * 90);
+        });
+        lay("red", red, -d, 1);
+        lay("blue", seen, d, -1);
+        for (let i = 0; i < 2; i++) {
+          root.querySelector(`[data-stop="${i}"]`).setAttribute("fill", waits === i ? "#ff4a3a" : "#3a1512");
+          root.querySelector(`[data-glare="${i}"]`).setAttribute("opacity", waits === i ? "1" : "0");
+          root.querySelector(`[data-clear="${i}"]`).setAttribute("fill", waits === i ? "#12301a" : "#59e07a");
+        }
+        puffed += dt;
+        if (waits >= 0 && puffed > 0.2) {
+          puffed = 0;
+          const p = puffs.reduce((a, b2) => b2.age > a.age ? b2 : a), b = seen - long;
+          Object.assign(p, { age: 0, x: d + r * Math.cos(b), y: r * Math.sin(b) });
+        }
+        [...root.querySelector("[data-puffs]").children].forEach((el, i) => {
+          const p = puffs[i];
+          p.age += dt;
+          el.setAttribute("cx", f(p.x + p.age * 5));
+          el.setAttribute("cy", f(p.y - p.age * 13));
+          el.setAttribute("r", f(2.4 + p.age * 8));
+          el.setAttribute("opacity", f(Math.max(0, 0.75 - p.age)));
+        });
+      }
+    };
+  }
+  var level2 = (id, holes, size, middle, sizes, n, d) => readLevel({ id, name: id, holes, dials: [{ hole: 1, want: { n, d }, tier: 1, size }], middle, tray: { kind: "parts", sizes }, chains: 0, toy: "bell" });
+  var PUZZLES = [
+    { name: "A belt of cakes that the spring runs, and a wheel of hands with cherries that your cogs have to turn", level: level2("cakes", [[3, 3], [0, 3], [3, 0], [0, 0]], 1, [1.5, 3], [1, 2, 2], -1, 2), make: (R) => cakes(R, 0.5) },
+    { name: "Two trains on tracks that cross: the spring runs the red one, and your cogs have to run the blue one", level: level2("trains", [[0, 0], [4, 4], [4, 0], [2, 0]], 2, [3, 1.5], [1, 1, 2, 2, 3], -1, 1), make: (R) => trains(R, 1) }
+  ];
+  var still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var NS = "http://www.w3.org/2000/svg";
+  var icon = (d) => `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="${d}"/></svg>`;
+  function puzzle({ level: level3, name, make }, index) {
+    const game = new Game(new Progress(memoryStore()), {}, { levels: [level3], answers: { [level3.id]: answers(level3, 5) } });
+    const place = stand(level3), R = place.r * S * 0.93, mech = make(R);
+    const own = (t) => t.replace(/id="(\w+)"/g, `id="$1${index}"`).replace(/url\(#(\w+)\)/g, `url(#$1${index})`).replace(/href="#(\w+)"/g, `href="#$1${index}"`);
+    const [cx, cy] = [X(place.x), Y(place.y)];
+    const spring = holeAt(level3, 0), out = holeAt(level3, 1);
+    const shaft = ([x, y], who) => {
+      const dx = cx - X(x), dy = cy - Y(y), long = Math.hypot(dx, dy) - place.r * S * 0.97;
+      return `<g transform="translate(${f(X(x))} ${f(Y(y))}) rotate(${f(Math.atan2(dy, dx) * 360 / TAU - 90)})"><rect x="-3" y="2" width="11" height="${f(long)}" fill="#0006"/><rect x="-5" width="10" height="${f(long)}" fill="url(#copper)" stroke="#0008" stroke-width=".6"/><g data-shaft="${who}"><path d="M0 0V${f(long)}" stroke="${who === "spring" ? "#ff8a7c" : "#8fc0ff"}" stroke-width="2.2"/><path d="M0 0V${f(long)}" stroke="${who === "spring" ? "#ff8a7c" : "#8fc0ff"}" stroke-width="2.2"/></g></g>`;
+    };
+    const bolts = Array.from({ length: 8 }, (_, i) => `<circle cx="${f(Math.cos(i / 8 * TAU + 0.2) * place.r * S)}" cy="${f(Math.sin(i / 8 * TAU + 0.2) * place.r * S)}" r="2.3" fill="#e0b56a" stroke="#0007" stroke-width=".6"/>`).join("");
+    const screw = (x, y, a) => `<g transform="translate(${x} ${y}) rotate(${a})"><circle r="7" fill="url(#brass)" stroke="#000a"/><path d="M-5 0H5" stroke="#2a1c06" stroke-width="2"/></g>`;
+    const foot = 5 + PLATE.h * S;
+    const fig = document.createElement("figure");
+    fig.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="group" aria-label="${name}">${own(`${DEFS}
+    <defs><g id="cherry"><circle r="3.5" fill="#d3142c"/><circle cx="-1.1" cy="-1.2" r="1" fill="#ffb3b3"/><path d="M.4 -3.2Q.8 -6 3 -7" fill="none" stroke="#4d7a2c" stroke-width="1"/></g><clipPath id="hole"><circle r="${f(R)}"/></clipPath></defs>
+    <rect x="5" y="5" width="${PLATE.w * S}" height="${PLATE.h * S}" rx="16" fill="url(#plate)" stroke="#000"/><rect x="13" y="13" width="${PLATE.w * S - 16}" height="${PLATE.h * S - 16}" rx="10" fill="none" stroke="#c9a05a" stroke-opacity=".5"/>${screw(28, 28, 20)}${screw(W - 28, 28, 80)}${screw(28, foot - 23, -35)}${screw(W - 28, foot - 23, 10)}
+    <rect x="5" y="${TRAY.y}" width="350" height="${TRAY.h}" rx="14" fill="url(#baize)" stroke="#3b3733" stroke-width="3"/>
+    ${shaft(spring, "spring")}${shaft(out, "yours")}
+    <g data-holes></g>
+    <g transform="translate(${f(cx)} ${f(cy)})"><circle r="${f(place.r * S + 5)}" cx="3" cy="5" fill="#0007"/><g clip-path="url(#hole)"><g>${mech.back}</g><circle data-warm r="${f(R * 1.2)}" fill="url(#warm)" opacity="0"/><g data-mech>${mech.art}</g><circle r="${f(R)}" fill="url(#gloss)"/><circle r="${f(R - 1)}" fill="none" stroke="#000" stroke-opacity=".5" stroke-width="5"/></g><circle data-frame r="${f(place.r * S)}" fill="none" stroke="url(#brass)" stroke-width="${f(place.r * S * 0.12)}"/><circle r="${f(place.r * S * 1.06)}" fill="none" stroke="#0007"/>${bolts}</g>
+    <g data-low></g><g data-high></g><g data-caps></g><g data-tray></g><g data-hand></g><rect width="${W}" height="${H}" fill="#0000"/>`)}</svg><div><button id="back${index}" aria-label="Put every cog back">${icon("M8 2.5a5.5 5.5 0 1 1-5.2 3.7h1.9A3.7 3.7 0 1 0 8 4.3v2.2L4.4 3.4 8 .3z")}</button><button id="stop${index}"></button></div>`;
+    document.getElementById("all").append(fig);
+    const svg = fig.querySelector("svg"), layer = (n) => svg.querySelector(`[data-${n}]`);
+    const mechRoot = layer("mech");
+    const turns = [];
+    const made = (html) => {
+      const g = document.createElementNS(NS, "g");
+      g.innerHTML = own(html);
+      return g;
+    };
+    let lights = 0;
+    const cogOf = (size, metal, k = 1) => {
+      const g = made(cog(size, metal, k)), lit = g.querySelector("g[data-turn] path"), grad = svg.querySelector(`#${metal}${index}`).cloneNode(true);
+      grad.id = `${metal}${index}-${lights++}`;
+      g.prepend(grad);
+      lit.setAttribute("fill", `url(#${grad.id})`);
+      return { g, grad };
+    };
+    const turnTo = (g, grad, a) => {
+      const deg = f(-a * 360 / TAU);
+      g.querySelectorAll("[data-turn]").forEach((el) => el.setAttribute("transform", `rotate(${deg})`));
+      grad?.setAttribute("gradientTransform", `rotate(${f(a * 360 / TAU)} .5 .5)`);
+    };
+    function lay() {
+      for (const n of ["low", "high", "caps", "holes"]) layer(n).replaceChildren();
+      turns.length = 0;
+      const own2 = fixed(level3);
+      level3.holes.forEach((_, i) => {
+        const [x, y] = holeAt(level3, i);
+        const g = made(`<circle r="11" fill="url(#brass)" stroke="#0009"/><circle r="6" fill="#0d0b0a"/>`);
+        g.setAttribute("transform", `translate(${f(X(x))} ${f(Y(y))})`);
+        layer("holes").append(g);
+      });
+      for (const p of [...own2, ...game.placed.filter((q) => "hole" in q)]) {
+        const [x, y] = holeAt(level3, p.hole), { g, grad } = cogOf(p.size, p.tier ? "steel" : "brass");
+        g.setAttribute("transform", `translate(${f(X(x))} ${f(Y(y) - p.tier * 5)})`);
+        if (p.tier) g.querySelector("[data-shade]").setAttribute("transform", "translate(5 12)");
+        layer(p.tier ? "high" : "low").append(g);
+        turns.push({ el: g, hole: p.hole, tier: p.tier, light: grad });
+      }
+      const tops = /* @__PURE__ */ new Map();
+      for (const t of turns) tops.set(t.hole, Math.max(tops.get(t.hole) ?? 0, t.tier));
+      for (const [hole, tier] of tops) {
+        const [x, y] = holeAt(level3, hole), g = made(hole === 0 ? cap("ruby", 11) : hole === 1 ? cap("sapphire", 11) : cap("steel", 6));
+        g.setAttribute("transform", `translate(${f(X(x))} ${f(Y(y) - tier * 5)})`);
+        layer("caps").append(g);
+      }
+      layer("tray").replaceChildren();
+      spots.forEach(({ size, x, y }) => {
+        const n = game.left(size);
+        for (let i = n - 1; i >= 0; i--) {
+          const { g } = cogOf(size, "brass", IN_TRAY);
+          g.setAttribute("transform", `translate(${f(x + i * 9)} ${f(y - i * 7)})`);
+          g.append(made(cap("steel", 4)));
+          layer("tray").append(g);
+        }
+      });
+    }
+    const IN_TRAY = 0.46, kinds = [...new Set(level3.tray.kind === "parts" ? level3.tray.sizes : [])].sort();
+    const wide = kinds.reduce((sum, k) => sum + k * 35 + 34, -34);
+    let left = (W - wide) / 2 - 3;
+    const spots = kinds.map((size) => {
+      const x = left + size * 17.5;
+      left += size * 35 + 34;
+      return { size, x, y: TRAY.y + TRAY.h / 2 + 3 };
+    });
+    const point = (e) => {
+      const b = svg.getBoundingClientRect();
+      return [(e.clientX - b.left) / b.width * W, (e.clientY - b.top) / b.height * H];
+    };
+    let drag = null;
+    let armed = null;
+    const LIFT = 34;
+    const holeNear = (x, y, size) => {
+      let best = null, least = 34;
+      level3.holes.forEach((_, i) => {
+        if (i < 2) return;
+        const [a, b] = holeAt(level3, i), d = Math.hypot(X(a) - x, Y(b) - y);
+        if (d < least && typeof game.landing(size, i) === "number") [best, least] = [i, d];
+      });
+      return best;
+    };
+    function hand() {
+      const h = layer("hand");
+      h.replaceChildren();
+      const size = drag?.size ?? armed;
+      if (size === null) return;
+      for (let i = 2; i < level3.holes.length; i++) if (typeof game.landing(size, i) === "number") {
+        const [x2, y2] = holeAt(level3, i);
+        h.append(made(`<circle cx="${f(X(x2))}" cy="${f(Y(y2))}" r="15" fill="none" stroke="#ffe08a" stroke-width="3"/>`));
+      }
+      if (!drag) {
+        const s = spots.find((q) => q.size === size);
+        h.append(made(`<circle cx="${f(s.x)}" cy="${f(s.y)}" r="${size * 19 + 6}" fill="none" stroke="#ffe08a" stroke-width="2.5"/>`));
+        return;
+      }
+      const over = holeNear(drag.x, drag.y - LIFT, size) ?? holeNear(drag.x, drag.y, size);
+      const { g } = cogOf(size, over !== null && game.landing(size, over) === 1 ? "steel" : "brass");
+      const [x, y] = over === null ? [drag.x, drag.y - LIFT] : [X(holeAt(level3, over)[0]), Y(holeAt(level3, over)[1])];
+      g.setAttribute("transform", `translate(${f(x)} ${f(y)})`);
+      g.setAttribute("opacity", ".88");
+      g.append(made(cap("steel", 6)));
+      h.append(g);
+    }
+    svg.addEventListener("pointerdown", (e) => {
+      if (drag) return;
+      const [x, y] = point(e), spot = spots.find((s) => Math.hypot(x - s.x - 4, y - s.y) < Math.max(26, s.size * 19 + 8) && game.left(s.size) > 0);
+      if (spot) {
+        game.take(spot.size);
+        drag = { size: spot.size, x, y, x0: x, y0: y, id: e.pointerId, from: null };
+      } else {
+        if (armed !== null) {
+          const hole = holeNear(x, y, armed);
+          if (hole !== null) {
+            game.take(armed);
+            game.drop(hole);
+            armed = null;
+            lay();
+            hand();
+            return;
+          }
+        }
+        const on2 = [...game.placed].sort((a, b) => b.tier - a.tier || a.size - b.size).find((p) => {
+          const [a, b] = holeAt(level3, p.hole);
+          return Math.hypot(X(a) - x, Y(b) - p.tier * 5 - y) < p.size * 10 * S + 3;
+        });
+        if (!on2) {
+          armed = null;
+          hand();
+          return;
+        }
+        game.takeOff(on2.hole, on2.tier);
+        drag = { size: on2.size, x, y: y + LIFT, x0: x, y0: y + LIFT, id: e.pointerId, from: { hole: on2.hole, tier: on2.tier } };
+      }
+      armed = null;
+      svg.setPointerCapture(e.pointerId);
+      lay();
+      hand();
+      e.preventDefault();
+    });
+    svg.addEventListener("touchstart", (e) => {
+      if (drag) e.preventDefault();
+    }, { passive: false });
+    svg.addEventListener("pointermove", (e) => {
+      if (drag?.id !== e.pointerId) return;
+      const [x, y] = point(e);
+      drag.x = x;
+      drag.y = y + (drag.from ? LIFT : 0);
+      hand();
+    });
+    const up = (e, off) => {
+      if (drag?.id !== e.pointerId) return;
+      const { size, x, y, x0, y0, from } = drag, tapped = Math.hypot(x - x0, y - y0) < 9;
+      drag = null;
+      if (off) game.putBack();
+      else if (tapped && from) {
+        game.putBack();
+        game.move(from, { hole: from.hole, tier: 1 - from.tier });
+      } else if (tapped) {
+        game.drop(null);
+        armed = size;
+      } else game.drop(holeNear(x, y - LIFT, size) ?? holeNear(x, y, size));
+      lay();
+      hand();
+    };
+    svg.addEventListener("pointerup", (e) => up(e, false));
+    svg.addEventListener("pointercancel", (e) => up(e, true));
+    let on = !still, glow = 0;
+    const [backButton, stop] = fig.querySelectorAll("button");
+    const say = () => {
+      stop.innerHTML = icon(on ? "M3 2h3.6v12H3zM9.4 2H13v12H9.4z" : "M3.5 1.5l10 6.5-10 6.5z");
+      stop.setAttribute("aria-label", on ? "Stop" : "Start");
+    };
+    stop.addEventListener("click", () => {
+      on = !on;
+      say();
+    });
+    backButton.addEventListener("click", () => {
+      armed = null;
+      game.restart();
+      lay();
+      hand();
+    });
+    const shafts = [...svg.querySelectorAll("[data-shaft]")];
+    const me = {
+      game,
+      level: level3,
+      lay,
+      get on() {
+        return on;
+      },
+      step(dt) {
+        game.step(dt * QUICK);
+        const { motion } = game, spring2 = -motion.spring / TAU, yours = -motion.dials[0].hand / TAU;
+        for (const { el, hole, tier, light } of turns) turnTo(el, light, hole === 0 ? motion.spring : motion.angle(hole, tier));
+        mech.go(mechRoot, { spring: spring2, yours, right: game.solved, dt });
+        for (const el of shafts) {
+          const a = (el.getAttribute("data-shaft") === "spring" ? spring2 : yours) * TAU * 1.5;
+          [...el.children].forEach((line, i) => {
+            const b = a + i * Math.PI, near = Math.cos(b);
+            line.setAttribute("transform", `translate(${f(Math.sin(b) * 4)} 0)`);
+            line.setAttribute("opacity", f(Math.max(0, near) * 0.9));
+          });
+        }
+        glow += ((game.solved ? 1 : 0) - glow) * (1 - Math.exp(-dt * 3));
+        layer("warm").setAttribute("opacity", f(glow));
+      }
+    };
+    lay();
+    say();
+    me.step(0);
+    return me;
+  }
+  var shown = PUZZLES.map(puzzle);
+  var last = performance.now();
+  var tick = (t) => {
+    const dt = Math.min(0.05, (t - last) / 1e3);
+    last = t;
+    if (!window.held) {
+      for (const me of shown) if (me.on) me.step(dt);
+    }
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+  window.sketches = shown;
+})();
+</script>
+</body>
+</html>
