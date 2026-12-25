@@ -85,7 +85,33 @@ while teeth go by: a jump, a wait, a jump. Its rules, for when its plan is writt
   seconds: longer than that is waiting.
 - One to a level, and never one after another.
 
-It waits on Chris seeing it move in its new shape.
+Chris saw it move on 2026-12-25 and likes it "a lot", so that is its shape.
+
+### Which way round it goes
+
+Chris saw what follows from it: a cog that has to be put on the right way round, so
+that things line up. Nothing on the plate has cared for that until now. Two puzzles
+of it are drawn, to be tried by touch (`rough/facing.html`), and wait on Chris:
+
+- **Two steppers push one dial opposite ways.** Facing so that they take turns, they
+  swing it to and fro like a pendulum. Facing alike, both have hold of it at once,
+  and the train locks where it can be seen.
+- **Two dials wanted in turn,** each with a stepper of its own.
+
+What was found, by `rough/mech-facing.mjs`, which goes through every small layout:
+
+- A stepper of size 2 cannot swing a dial on any plate there is room for. **One of
+  size 1 can,** in 20 layouts, the least of them with four wheels to place. Dials in turn have
+  574 layouts with size 2 and 3543 with size 1.
+- **One stepper alone swings a dial** where it meets its wheel and one other at the
+  corner of a 3-4-5, with nothing to face.
+- Only a stepper is turned, by a quarter turn at a time. Its two stretches are alike,
+  so there are two ways to try and no more.
+- A stretch wants two teeth on a size 1, set a quarter of a tooth off its middle:
+  then no tooth is ever in another, even as the swing turns back. Three do not clear.
+- On a wheel of its own size a stepper is taken for a whole wheel, since the teeth
+  under it fill its gaps. What is under it has to be dark, or of another size.
+- **Not settled:** what turns it. A tap on a wheel moves it to the other tier.
 
 ## What the figures rest on
 

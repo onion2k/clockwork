@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clockwork orientation puzzles</title>
+<meta name="claude:search" content="Two clockwork puzzles to try by touch, with no words. Each has two blue cogs with teeth on part of the rim, and touching one turns it a quarter turn. In the first they push one dial to and fro like a pendulum, or jam it. In the second they move two dials in turn, or out of time.">
+<style>
+:root{color-scheme:dark;--bg:#0c0b0a;--gold:#e2bb78;--line:#c9a05a55}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:#efe6d3;font:16px/1.4 Palatino,Georgia,serif;overflow-x:clip}
+main{max-width:1240px;margin:auto;padding:16px;display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));align-items:start}
+figure{margin:0;position:relative}
+[data-j]{cursor:pointer;outline:none;-webkit-tap-highlight-color:transparent}
+[data-j]:focus-visible .cap{stroke:#fff;stroke-width:3}
+svg{display:block;width:100%;height:auto}
+button{position:absolute;right:8px;bottom:8px;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:#14110fcc;cursor:pointer;display:grid;place-items:center;padding:0}
+button svg{width:16px;height:16px;fill:var(--gold)}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+</style>
+</head>
+<body>
+<h1>Two puzzles of which way round a cog goes</h1>
+<main id="all"></main>
+<script>
+{
+const TAU = Math.PI * 2, deg = (a) => ((a * 180) / Math.PI).toFixed(3), W = 360, H = 320;
+const at = (r, a, x = 0, y = 0) => `${(x + r * Math.cos(a)).toFixed(2)} ${(y + r * Math.sin(a)).toFixed(2)}`;
+const circle = (r, x = 0, y = 0) => `M${x + r} ${y}A${r} ${r} 0 1 0 ${x - r} ${y}A${r} ${r} 0 1 0 ${x + r} ${y}Z`;
+
+/* ---- the metal ---- */
+/** A cog's outline, or with `inward` that of a ring whose teeth point to its middle. */
+const teeth = (R, n, inward) => {
+  const m = (2 * R) / n, s = inward ? -1 : 1;
+  return 'M' + Array.from({ length: n }, (_, k) => [[-1.15, -0.31], [0, -0.22], [0.9, -0.12], [0.9, 0.12], [0, 0.22], [-1.15, 0.31]]
+    .map(([out, w]) => at(R + s * out * m, ((k + w) / n) * TAU)).join('L')).join('L') + 'Z';
+};
+/** A cog of 16 with teeth only where `kept` says, in pitches from the middle of each half of its rim; the rest is cut down to where teeth begin. */
+const gapped = (R, kept) => {
+  const n = 16, m = (2 * R) / n, p = TAU / n, root = R - 1.15 * m, out = [];
+  for (const half of [0, Math.PI]) { for (const k of kept) for (const [o, w] of [[-1.15, -0.31], [0, -0.22], [0.9, -0.12], [0.9, 0.12], [0, 0.22], [-1.15, 0.31]]) out.push([R + o * m, half + (k + w) * p]); for (let a = kept.at(-1) + 0.5; a < kept[0] + n / 2 - 0.4; a += 0.25) out.push([root, half + a * p]); }
+  return 'M' + out.map(([r, a]) => at(r, a)).join('L') + 'Z';
+};
+const windows = (n, inner, outer, half) => Array.from({ length: n }, (_, i) => {
+  const a = (i / n) * TAU, b = a + TAU / n, o = half / outer, q = half / inner;
+  return `M${at(outer, a + o)}A${outer} ${outer} 0 0 1 ${at(outer, b - o)}L${at(inner, b - q)}A${inner} ${inner} 0 0 0 ${at(inner, a + q)}Z`;
+}).join('');
+const grooves = (from, to, every = 3) => { let d = ''; for (let r = from; r < to; r += every) d += `<circle r="${r}" fill="none" stroke="#000" stroke-opacity=".13" stroke-width=".7"/>`; return d; };
+/** Something that turns: `t` is its name, `body` its shape, with a shadow that falls the one way whichever way it is turned. */
+const turning = (t, x, y, body, d, lift = 5) => `<g transform="translate(${x + lift * 0.6} ${y + lift})"><path data-t="${t}" d="${d}" fill="#000" fill-opacity=".45" fill-rule="evenodd"/></g><g transform="translate(${x} ${y})"><g data-t="${t}">${body}</g></g>`;
+function cog(t, x, y, R, n, metal, { spokes = 0, phase = 0, lift, shape, set = 0 } = {}) {
+  const m = (2 * R) / n, inner = R * 0.3, outer = R - 1.15 * m - R * 0.13;
+  const d = (shape ?? teeth(R, n)) + (spokes ? windows(spokes, inner, outer, R * 0.055) : circle(R * 0.13, R * 0.5, 0));
+  return `<g data-p="${phase}">${turning(t, x, y, `<path data-m d="${d}" fill="url(#${metal})" fill-rule="evenodd" stroke="#000" stroke-opacity=".55" stroke-width=".8"/>${spokes ? grooves(outer + 2, R - 1.3 * m) : grooves(R * 0.7, R - 1.3 * m)}`, d, lift)}</g>`;
+}
+const ruby = (x, y, r = 9) => `<circle cx="${x}" cy="${y}" r="${r + 3}" fill="url(#brass)" stroke="#0009"/><circle cx="${x}" cy="${y}" r="${r}" fill="url(#ruby)"/>`;
+/** A dial: the hand is `t`'s, and the frame it is wanted in goes by itself. */
+const dial = (t, x, y, r) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#164d54" stroke="url(#gold)" stroke-width="${r * 0.1}"/>${[0.35, 0.55, 0.75].map((k) => `<circle cx="${x}" cy="${y}" r="${r * k}" fill="none" stroke="#3b8b90" stroke-opacity=".5" stroke-width="1.4" stroke-dasharray="2.4 2"/>`).join('')}
+  <g transform="translate(${x} ${y})"><g data-t="${t}frame"><path d="M${at(r * 0.48, -0.36)}L${at(r * 0.84, -0.3)}A${r * 0.84} ${r * 0.84} 0 0 1 ${at(r * 0.84, 0.3)}L${at(r * 0.48, 0.36)}Z" fill="none" stroke="#f0c768" stroke-width="${r * 0.085}" stroke-linejoin="round"/></g>
+  <g data-t="${t}hand"><path d="M${-r * 0.24} ${-r * 0.05}L${r * 0.5} ${-r * 0.045}L${r * 0.5} ${-r * 0.13}L${r * 0.74} 0L${r * 0.5} ${r * 0.13}L${r * 0.5} ${r * 0.045}L${-r * 0.24} ${r * 0.05}Z" fill="#fff6e2"/><circle r="${r * 0.16}" fill="#fff6e2" stroke="#0005"/></g></g>`;
+const screw = (x, y, a) => `<g transform="translate(${x} ${y}) rotate(${a})"><circle r="6" fill="url(#brass)" stroke="#000a"/><path d="M-4.6 0H4.6" stroke="#2a1c06" stroke-width="1.8"/></g>`;
+const plate = `<defs>
+<linearGradient id="brass" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f0cd84"/><stop offset=".5" stop-color="#bd8a37"/><stop offset="1" stop-color="#7a5320"/></linearGradient>
+<linearGradient id="steel" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#eceff3"/><stop offset=".5" stop-color="#9da5b0"/><stop offset="1" stop-color="#5c636e"/></linearGradient>
+<linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe39a"/><stop offset="1" stop-color="#c99a3c"/></linearGradient>
+<linearGradient id="blued" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#b9d0f7"/><stop offset=".45" stop-color="#5a82d6"/><stop offset="1" stop-color="#2f4f9e"/></linearGradient>
+<linearGradient id="bronze" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6b5026"/><stop offset=".5" stop-color="#45321a"/><stop offset="1" stop-color="#2a1e10"/></linearGradient>
+<radialGradient id="jam"><stop offset="0" stop-color="#ff7a4a"/><stop offset=".4" stop-color="#ff3a20" stop-opacity=".8"/><stop offset="1" stop-color="#ff3a20" stop-opacity="0"/></radialGradient>
+<radialGradient id="ruby" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#ff9a93"/><stop offset=".45" stop-color="#cc1a30"/><stop offset="1" stop-color="#5c0512"/></radialGradient>
+<radialGradient id="plate" cx=".35" cy=".2" r="1"><stop offset="0" stop-color="#4a4540"/><stop offset=".55" stop-color="#292624"/><stop offset="1" stop-color="#171514"/></radialGradient></defs>
+<rect x="1" y="1" width="${W - 2}" height="${H - 2}" rx="18" fill="url(#plate)" stroke="#000"/><rect x="9" y="9" width="${W - 18}" height="${H - 18}" rx="12" fill="none" stroke="#c9a05a" stroke-opacity=".55"/>${screw(24, 24, 20)}${screw(W - 24, 24, 80)}${screw(24, H - 24, -35)}`;
+
+/* ---- two puzzles. Each has two steppers of size 1, on wheels of size 1 that the spring turns, both the one way at the one speed ---- */
+const Q = Math.PI / 2, KEPT = new URLSearchParams(location.search).get('kept')?.split(',').map(Number) ?? [-0.75, 0.25];
+const mod = (v, by) => ((v % by) + by) % by;
+/** How far through its teeth a stepper is, with its neighbour above it: 0 to a quarter turn while they go by, and null while its smooth rim does. */
+const gone = (a, face) => { const x = mod(a + face * Q - Q + Q / 2, Math.PI); return x < Q - 1e-9 ? x : null; };
+const arrow = `<path d="M-6.2 2.2A6.6 6.6 0 1 1 1.4 6.4" fill="none" stroke="#f0c768" stroke-width="2.3" stroke-linecap="round"/><path d="M-9.6 1.2L-2.6 .4L-6.6 6.2Z" fill="#f0c768" transform="rotate(8)"/>`;
+const stepper = (i, x, y, U) => `<g data-j="${i}" data-x="${x}" data-y="${y}" role="button" tabindex="0" aria-label="Turn the ${i ? 'right' : 'left'} stepper"><circle cx="${x}" cy="${y}" r="${U * 1.15}" fill="#0000"/>${cog(`j${i}`, x, y, U, 16, 'blued', { shape: gapped(U, KEPT), lift: 7 })}<circle class="cap" cx="${x}" cy="${y}" r="13.5" fill="#14110f" stroke="#c9a05a"/><g transform="translate(${x} ${y}) scale(-1 1)">${arrow}</g></g>`;
+const glow = (x, y) => `<circle data-glow cx="${x}" cy="${y}" r="30" fill="url(#jam)" opacity="0" pointer-events="none"/>`;
+const pin = (x, y) => `<circle cx="${x}" cy="${y}" r="9" fill="url(#brass)" stroke="#000a"/><circle cx="${x}" cy="${y}" r="3.5" fill="#2a1c06"/>`;
+const below = (x, y, U) => cog('under', x - 2 * U, y, U, 16, 'bronze', { lift: 3 }) + cog('under', x + 2 * U, y, U, 16, 'bronze', { lift: 3 }) + cog('spring', x, y, U, 16, 'brass', { lift: 3 }) + ruby(x, y, 11);
+
+const PUZZLES = [
+  {
+    // one stepper pushes the dial's wheel, and the other pushes a wheel in its teeth, so the two push it opposite ways
+    name: 'Two part-toothed cogs push one dial opposite ways: turned to take turns they swing it to and fro, and turned alike they jam', U: 39, faces: [0, 0], jams: true,
+    art(U) { const x = W / 2, y = 121, j = y + 3 * U; return below(x, j, U) + cog('one', x - 2 * U, y, 2 * U, 32, 'steel', { lift: 7 }) + cog('two', x + 2 * U, y, 2 * U, 32, 'steel', { lift: 7 }) + stepper(0, x - 2 * U, j, U) + stepper(1, x + 2 * U, j, U) + pin(x + 2 * U, y) + dial('one', x - 2 * U, y, 40) + glow(x - 2 * U, y + 2 * U) + glow(x + 2 * U, y + 2 * U); },
+    start: { one: 0, wait: 0, frames: [0] },
+    /** What the two steppers do to the dial's wheel as they go on by `da`. */
+    push(s, da, g) { if (g[0] !== null) s.one -= da / 2; if (g[1] !== null) s.one += da / 2; },
+    turns: (s) => { const p = TAU / 32 / 4; return { one: s.one + p, two: -s.one + p, onehand: s.one }; }, hands: (s) => [s.one],
+    /** How the frame goes: down through a quarter, and back up through the next. */
+    want: (q, dq) => [q < Q ? -dq / 2 : dq / 2],
+  },
+  {
+    // each stepper has a dial of its own, and the two are wanted to take turns
+    name: 'Two part-toothed cogs each move a dial of their own, and the dials are wanted to take turns', U: 46, faces: [0, 0], jams: false,
+    art(U) { const x = W / 2, y = 114, j = y + 2 * U; return below(x, j, U) + cog('one', x - 2 * U, y, U, 16, 'steel', { lift: 7 }) + cog('two', x + 2 * U, y, U, 16, 'steel', { lift: 7 }) + stepper(0, x - 2 * U, j, U) + stepper(1, x + 2 * U, j, U) + dial('one', x - 2 * U, y, 31) + dial('two', x + 2 * U, y, 31); },
+    start: { one: 0, two: 0, frames: [0, 0] },
+    push(s, da, g) { if (g[0] !== null) s.one -= da; if (g[1] !== null) s.two -= da; },
+    turns: (s) => { const p = TAU / 16 / 4; return { one: s.one + p, two: s.two + p, onehand: s.one, twohand: s.two }; }, hands: (s) => [s.one, s.two],
+    want: (q, dq) => (q < Q ? [-dq, 0] : [0, -dq]),
+  },
+];
+
+/* ---- the page ---- */
+const still = matchMedia('(prefers-reduced-motion: reduce)').matches, RATE = 1.15, LIFT = 0.42;
+const icon = (on) => `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="${on ? 'M3 2h3.6v12H3zM9.4 2H13v12H9.4z' : 'M3.5 1.5l10 6.5-10 6.5z'}"/></svg>`;
+const shown = PUZZLES.map((p, i) => {
+  const fig = document.createElement('figure');
+  // the names in one picture's defs are its own, since they are all in the one page
+  const own = (t) => t.replace(/id="(\w+)"/g, `id="$1${i}"`).replace(/url\(#(\w+)\)/g, `url(#$1${i})`);
+  fig.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="group" aria-label="${p.name}">${own(plate + p.art(p.U))}</svg><button id="stop${i}"></button>`;
+  document.getElementById('all').append(fig);
+  const parts = [...fig.querySelectorAll('[data-t]')].map((el) => [el, el.dataset.t]), glows = [...fig.querySelectorAll('[data-glow]')], steppers = [...fig.querySelectorAll('[data-j]')];
+  // the lamp does not go round with the metal: what turns has a light of its own, turned back as far
+  const lights = [];
+  for (const [el, t] of parts) for (const lit of el.querySelectorAll('[fill^="url(#brass"],[fill^="url(#steel"],[fill^="url(#blued"],[fill^="url(#bronze"]')) {
+    const from = fig.querySelector(lit.getAttribute('fill').slice(4, -1)), light = from.cloneNode(true);
+    light.id = `${from.id}-${lights.length}`; from.after(light); lit.setAttribute('fill', `url(#${light.id})`); lights.push([light, t]);
+  }
+  // `off` is how far each frame is from its hand, and `q` where the frames are in their round of half a turn
+  const me = { a: -0.35, on: !still, faces: [...p.faces], seen: [...p.faces], s: { ...p.start }, off: p.start.frames.map(() => 0), q: 0, jam: 0, queue: [], lift: null,
+    right: () => (me.faces[0] + me.faces[1]) % 2 === 1,
+    /** On by this much, but no further than where a stretch of teeth begins or ends; true where it came to one. */
+    go(da) {
+      // the stretch it is in is counted in whole numbers, so that standing on an edge is always the start of the next one and never the end of the last
+      const next = (Math.floor((me.a + Q / 2) / Q + 1e-6) + 1) * Q - Q / 2, g = me.faces.map((f) => gone(me.a + 1e-6, f));
+      if (p.jams && g[0] !== null && g[1] !== null) return 'jam';
+      const end = me.a + da >= next - 1e-6, to = end ? next : me.a + da; p.push(me.s, to - me.a, g); me.a = to; return end;
+    },
+    step(dt) {
+      const before = p.hands(me.s), right = me.right();
+      if (me.lift) { me.lift.t += dt / LIFT; const { i, from } = me.lift, t = Math.min(1, me.lift.t); me.seen[i] = from + t * t * (3 - 2 * t); if (t >= 1) { me.faces[i] = from + 1; me.seen[i] = me.faces[i]; me.lift = null; } }
+      else { const hurry = me.queue.length ? 6 : 1; let left = RATE * dt * hurry, jam = false; for (let n = 0; n < 9 && left > 1e-9; n++) { const was = me.a, end = me.go(left); if (end === 'jam') { jam = true; break; } left -= me.a - was; if (end && me.queue.length) break; }
+        me.jam = jam ? me.jam + dt : 0; const edge = mod(me.a + Q / 2 + 1e-6, Q) < 2e-6; if (me.queue.length && (jam || edge)) { const i = me.queue.shift(); me.lift = { i, from: me.faces[i], t: 0 }; me.jam = 0; } }
+      // the frames go on by themselves, and where all is right they ease back round the hands
+      const after = p.hands(me.s);
+      if (right && !me.lift) { const g = gone(me.a + 1e-6, me.faces[0]); me.q = g ?? Q + (gone(me.a + 1e-6, me.faces[1]) ?? 0); me.off = me.off.map((o) => { const w = mod(o + Math.PI, TAU) - Math.PI; return w * Math.exp(-dt * 4); }); }
+      else { let dq = RATE * dt; if (!p.jams) { const g = gone(me.a + 1e-6, me.faces[0]); dq = mod((g ?? Q + mod(me.a + Q / 2 + 1e-6, Q)) - me.q, Math.PI); if (dq > Q) dq = 0; } const first = Math.min(dq, Q - mod(me.q, Q)); for (const by of [first, dq - first]) { p.want(me.q, by).forEach((d, k) => (me.off[k] += d)); me.q = mod(me.q + by, Math.PI); } me.off = me.off.map((o, k) => o - (after[k] - before[k])); }
+    },
+    draw() {
+      const shake = me.jam ? (me.jam < 0.5 ? 0.02 * Math.sin(me.jam * 70) * (1 - me.jam) : mod(me.jam, 1.5) < 0.16 ? 0.012 * Math.sin(me.jam * 60) : 0) : 0, a = me.a + shake, now = { under: a, spring: -a + Math.PI / 16, ...p.turns(me.s) };
+      me.seen.forEach((f, i) => (now[`j${i}`] = a + f * Q)); p.hands(me.s).forEach((h, k) => (now[`${['one', 'two'][k]}frame`] = h + me.off[k]));
+      for (const [el, t] of parts) el.setAttribute('transform', `rotate(${deg(now[t])})`);
+      for (const [el, t] of lights) el.setAttribute('gradientTransform', `rotate(${deg(-now[t])} .5 .5)`);
+      for (const el of glows) el.setAttribute('opacity', me.jam ? (0.75 + 0.25 * Math.cos(me.jam * 4.2)).toFixed(3) : 0);
+      steppers.forEach((el, i) => { const up = me.lift?.i === i ? 1 + 0.13 * Math.sin(Math.PI * Math.min(1, me.lift.t)) : 1, { x, y } = el.dataset; el.setAttribute('transform', `translate(${x} ${y}) scale(${up.toFixed(4)}) translate(${-x} ${-y})`); });
+    },
+    turn(i) { if (me.queue.length < 2) me.queue.push(i); if (!me.on) { me.on = true; say(); } },
+  };
+  steppers.forEach((el, i) => { el.addEventListener('click', () => me.turn(i)); el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); me.turn(i); } }); });
+  const button = fig.querySelector('button'), say = () => { button.innerHTML = icon(me.on); button.setAttribute('aria-label', me.on ? 'Stop' : 'Start'); };
+  button.onclick = () => { me.on = !me.on; say(); };
+  say(); me.step(0); me.draw();
+  return me;
+});
+let last = performance.now();
+const tick = (t) => { const dt = Math.min(0.05, (t - last) / 1000); last = t; for (const me of shown) if (me.on && !window.held) { me.step(dt); me.draw(); } requestAnimationFrame(tick); };
+requestAnimationFrame(tick);
+window.sketches = shown;
+}
+</script>
+</body>
+</html>
