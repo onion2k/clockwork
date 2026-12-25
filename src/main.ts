@@ -560,12 +560,13 @@ async function main() {
     machine: () => works,
     rung: () => ladder.rung,
     slow(ms) {
-      if (ladder.took(ms)) resize();
+      ladder.took(ms);
+      if (ladder.shown(ms)) resize();
     },
     events: eventLog,
   });
 
-  /** How long the GPU takes over the frame just drawn, now and then, and a rung given up where it is too long. */
+  /** How long the GPU says it takes over the frame just drawn, now and then, for the ladder to go by. */
   let asking = false,
     sinceAsked = 0;
   const askGpu = () => {
@@ -575,7 +576,7 @@ async function main() {
     const from = performance.now();
     void ctx.device.queue.onSubmittedWorkDone().then(() => {
       asking = false;
-      if (ladder.took(performance.now() - from)) resize();
+      ladder.took(performance.now() - from);
     });
   };
 
@@ -583,7 +584,8 @@ async function main() {
   const frame = (now: number) => {
     requestAnimationFrame(frame);
     // a frame's own timestamp can come before the moment the loop was set up, and the music refuses time that runs back
-    const dt = Math.min(Math.max((now - last) / 1000, 0), LONGEST_FRAME);
+    const since = Math.max(now - last, 0),
+      dt = Math.min(since / 1000, LONGEST_FRAME);
     last = now;
     if (measuring) return;
     if (paused) {
@@ -591,6 +593,8 @@ async function main() {
       return;
     }
     simulate(dt);
+    // before the frame is drawn, since the canvas is emptied as it is made another size
+    if (ladder.shown(since)) resize();
     draw(dt);
     askGpu();
   };

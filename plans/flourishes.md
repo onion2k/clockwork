@@ -59,5 +59,7 @@ that can be pressed; anything a level needs to be solved.
 ## What is not known
 
 - What it costs on a phone. On this Mac a frame went from 1.17 ms to 1.38, of the
-  8 there are. The steam and the dust go at the third rung, with the soft dark in
-  the corners; the shapes stay at every one.
+  8 there are. The steam and the dust are the first thing given up, with the soft dark
+  in the corners; the shapes stay at every rung. On the first phone it was seen on, on
+  2026-12-25, it was smeared: the ladder had believed what the phone said of its
+  GPU, and taken it to one pixel a point (`src/rungs.ts`).

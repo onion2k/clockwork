@@ -167,7 +167,7 @@ export interface GameApi {
   measureFrame(warm?: number): Promise<number>;
   /** What is being drawn, and what a slower machine has given up. */
   rung(): Rung;
-  /** Tells the ladder of a frame that took the GPU this long, as a slow machine's would. */
+  /** Tells the ladder of a frame that took the GPU this long, and was shown as long after the last, as a slow machine's would. */
   slow(ms: number): void;
 }
 

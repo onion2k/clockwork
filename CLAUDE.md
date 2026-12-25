@@ -155,9 +155,12 @@ it.
   and what is not lies lower than the lowest wheel. No gem is red and no gauge is blue.
   A clear coat on a thing this small is never as fine as the ruby's: the lamp in it is
   one pixel, and the bloom smears that. `plans/rough/sparks.mjs` looks for them.
-- `src/rungs.ts` is what a slower machine gives up, and when: judged by how
-  long the GPU takes and not by the frames shown, which a phone saving its
-  battery halves whatever they cost.
+- `src/rungs.ts` is what a slower machine gives up, and when: only where frames
+  are shown late and the GPU is slow over them too. A phone saving its battery
+  halves the frames whatever they cost, and one's word that a frame is done waits for
+  its screen, so neither is believed alone: by the second, the first phone the game
+  was seen on went down to a smear. What made nothing quicker is taken back. The
+  sharpness is the last thing given up, and never to one pixel a point.
 - `src/debug.ts` is `window.game`, the test API. `src/invariants.ts` lists
   the rules that must always hold. `src/autopilot.ts` plays the answers, for
   the gates. The save lives in `progress.ts`.
@@ -295,7 +298,7 @@ plays it with `step(frames)`, and reads it back with `state`, `levels`,
 middle of a chain's lane as well. `unchain` and `moveChain` are the chain's own
 `lift` and `move`, and `onChain` a point of the run it is taken by. `mute` and `wake`
 (the first gesture) work the sound. `measureFrame` and `bootMs` are the perf
-gate's; `slow(ms)` tells the ladder of a slow frame, and `rung` says where it
+gate's; `slow(ms)` tells the ladder of a late, slow frame, and `rung` says where it
 stands. `machine` is what the machine round the puzzle says. `hand`, `inTray`
 and `extent` (the boxes the plate and tray fill on the screen) are for tests
 that press and measure the real page, and `state().shown` is the step a hint is showing. Unit
@@ -323,7 +326,8 @@ Said so that a green `npm run check` is not read as more than it holds.
 - **A phone, or any other GPU.** Every figure is this machine's, headless,
   at 1280×800. The rungs a slower one steps down (`src/rungs.ts`) are each
   seen to draw, and nothing says which a given phone ends on; `look`'s
-  phone-width picture is drawn on this Mac.
+  phone-width picture is drawn on this Mac. `plans/rough/phone.mjs` acts like a phone
+  whose GPU gives its word late, which is not the same as being one.
 - **Moving pictures.** `look` is still scenes; motion is seen by a person.
 - **The sounds.** Nobody has listened to them. Their peaks and rms are held
   to each other, and that each is asked for at its moment; not how they sound.
