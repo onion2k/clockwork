@@ -6,6 +6,7 @@
 
 /** The size of a wheel, which is its radius; a wheel of size n has 16n teeth. */
 export type Size = 1 | 2 | 3 | 4;
+export const SIZES: readonly Size[] = [1, 2, 3, 4];
 export type Point = readonly [x: number, y: number];
 
 /** Always in lowest terms, d > 0. */

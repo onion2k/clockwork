@@ -3,9 +3,9 @@ import type { Vec2 } from 'artshape-render/geom/types';
 import { describe, expect, it } from 'vitest';
 import { answers } from '../src/solve';
 import { LEVELS } from '../src/levels';
-import type { Level, Size } from '../src/level';
+import { SIZES, type Level, type Size } from '../src/level';
 import { follow, TEETH } from '../src/phase';
-import { MODULE, toothOutline } from '../src/teeth';
+import { MODULE, rounds, toothOutline } from '../src/teeth';
 import { meshes, wheelsOf, type Part } from '../src/train';
 import { holeAt, UNIT } from '../src/view';
 
@@ -93,5 +93,24 @@ describe('the teeth', () => {
 
   it('run into each other when a wheel is set half a tooth out', () => {
     for (const [name, { level, a, b }] of pairs) expect(overlap(level, a, b, 0.5), name).toBeGreaterThan(0.5 * MODULE);
+  });
+});
+
+describe('where the parts of a wheel begin', () => {
+  it('has its roots where the teeth that are drawn have theirs', () => {
+    for (const size of SIZES)
+      expect(rounds(size).root).toBeCloseTo(Math.min(...toothOutline(size).map(([x, y]) => Math.hypot(x, y))), 9);
+  });
+  it('gives the smallest no spokes, and the rest a disc, spokes and a ring in that order', () => {
+    const { hub, disc, ring } = rounds(1);
+    expect([hub, disc]).toEqual([ring, ring]);
+    for (const size of [2, 3, 4] as const) {
+      const { hub, disc, ring, root } = rounds(size);
+      expect(disc).toBeGreaterThan(hub);
+      expect(ring - disc, 'long enough to be told as spokes').toBeGreaterThan(5);
+      expect(root - ring, 'a ring as wide on every size').toBeCloseTo(5.6 - 1.25 * MODULE, 9);
+      // the disc grows with the wheel, but is never lost under the hub
+      expect(disc).toBe(size === 2 ? 5.4 : size * UNIT * 0.27);
+    }
   });
 });

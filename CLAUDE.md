@@ -130,7 +130,8 @@ it.
   runs through a train that has come right is on each wheel and dial of it.
 - The plate is drawn by `src/picture.ts`, handed a `Picture` of the game each
   frame. `cogs.ts` has the shapes, `finishes.ts` what they are made of,
-  `lighting.ts` the lamps, and `teeth.ts` the outline of a wheel. `view.ts` is
+  `lighting.ts` the lamps, and `teeth.ts` the outline of a wheel and where its
+  parts begin, which its shape and the lathe's marks on it both go by. `view.ts` is
   the eye, how high things stand, and what a point of the screen is on the
   plate; `tray.ts` is where things lie in the tray. The finger is read by those two and the picture drawn
   by them, so the two cannot disagree. Where the buttons stand over and under

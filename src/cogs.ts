@@ -15,7 +15,7 @@ import { mergeMeshes, type Mesh } from 'artshape-render/mesh/types';
 import { LINK } from './chain';
 import { finished } from './finishes';
 import type { Size } from './level';
-import { toothOutline } from './teeth';
+import { rounds, toothOutline } from './teeth';
 import { THICK, TIER_Z, UNIT } from './view';
 
 export { THICK, TIER_Z };
@@ -96,9 +96,7 @@ const spoke = (start: number, u: number, inner: number, outer: number): Vec2 => 
 function openings(size: Size): { holes: Vec2[][]; ridges: Vec3[][] } {
   // the smallest has no room for spokes, and one round hole
   if (size === 1) return { holes: [cut(5.15, 0, 1.25, 24)], ridges: [] };
-  const R = size * UNIT,
-    inner = Math.max(5.2, R * 0.27),
-    outer = R - 5.6;
+  const { disc: inner, ring: outer } = rounds(size);
   const half = (u: number, r: number) => (1.55 + 0.75 * (1 - u) + 2 * (2 * u - 1) ** 6) / r;
   const holes: Vec2[][] = [],
     ridges: Vec3[][] = [];
@@ -144,7 +142,7 @@ export function wheel(size: Size): Mesh {
     for (const path of ridges)
       parts.push(finished(sweep(path, { profile: circle(0.42, 10), caps: true, taper: (t) => 1.25 - 0.45 * t })));
   }
-  const h = size > 1 ? 4.4 : 3.2;
+  const h = rounds(size).hub;
   const hub: Vec2[] = [
     [h, T - 0.2],
     [h, T + 0.45],

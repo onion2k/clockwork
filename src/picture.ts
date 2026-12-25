@@ -10,8 +10,8 @@ import type { Mesh } from 'artshape-render/mesh/types';
 import { passing, settling } from './arrival';
 import { layLinks, MOST_LINKS, type Loop } from './chain';
 import * as shape from './cogs';
-import { FINISH, type Finish } from './finishes';
-import type { Level, Point, Size } from './level';
+import { FINISH, turned, type Finish } from './finishes';
+import { SIZES, type Level, type Point, type Size } from './level';
 import { place } from './matrix';
 import type { Part, Tier } from './train';
 import { planTray, type TrayPlan } from './tray';
@@ -71,7 +71,6 @@ export interface Picture {
 export const MOST_HOLES = 9,
   MOST_DIALS = 3;
 const MOST_CUPS = 16;
-const SIZES: readonly Size[] = [1, 2, 3, 4];
 
 const BED_Z = -4.4;
 /** How far outside its teeth the light round a wheel stands, where a size is `UNIT` of the same. */
@@ -112,8 +111,8 @@ export class Pool {
 export class PlateScene {
   private readonly wheels = SIZES.map(shape.wheel);
   /** One pool to a size and a metal: brass is the lower tier's and the tray's, steel the upper's. */
-  private readonly brass = this.wheels.map((m) => new Pool(m, FINISH.brass, MOST_HOLES + 2));
-  private readonly steel = this.wheels.map((m) => new Pool(m, FINISH.steel, MOST_HOLES + 1));
+  private readonly brass = this.wheels.map((m, i) => new Pool(m, turned('brass', SIZES[i]), MOST_HOLES + 2));
+  private readonly steel = this.wheels.map((m, i) => new Pool(m, turned('steel', SIZES[i]), MOST_HOLES + 1));
   private readonly outlines = SIZES.map(shape.wheelLine);
   private readonly lines = this.outlines.map((m) => new Pool(m, FINISH.faint, 2));
   /** The light on a wheel as it goes through a train that has come right. */
