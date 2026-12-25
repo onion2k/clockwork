@@ -1,6 +1,6 @@
 # Clockwork: something to set working on every level
 
-State: built, and waiting for Chris to play it.
+State: built and played. `plans/machines.md` is what is planned in its place.
 
 ## Context
 
@@ -61,8 +61,10 @@ solved, and then open, and blink.
 - [x] **2. The twelve kinds.** `toy.ts` for what each is doing, and `toys.ts` for how it is
       drawn.
 - [x] **3. A sound for each.** Nobody has listened to them.
-- [ ] **4. Chris plays it.** Is each one plain at a glance on the phone? Does it make solving
+- [x] **4. Chris plays it.** Is each one plain at a glance on the phone? Does it make solving
       a level feel like something done? Is any of the sounds a nuisance after a minute?
+      Played on 2026-12-25: "There isn't much of a connection between the puzzle and the
+      mechanism on any of the puzzles."
 
 ## What they cost
 
