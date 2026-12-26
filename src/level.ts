@@ -117,8 +117,21 @@ export interface TrainsPlan extends Scaled {
   readonly blue: readonly Step[];
 }
 
-export const STAGES = ['smiths', 'cuckoo', 'frog', 'seals'] as const;
+export const STAGES = [
+  'smiths',
+  'cuckoo',
+  'frog',
+  'seals',
+  'bears',
+  'serpent',
+  'boat',
+  'mouse',
+  'sweets',
+  'horse',
+] as const;
 export type StageKind = (typeof STAGES)[number];
+/** Those that are worked by shafts that turn, and not by rods that are lifted: what is on a shaft goes round with it, so a turn of one is a beat. */
+export const TURNED: readonly StageKind[] = ['serpent', 'boat', 'mouse', 'sweets', 'horse'];
 
 /**
  * Two players on a stage, each worked by a cam on an axle of its own that a chain comes to from under the plate: the
@@ -361,6 +374,30 @@ export const AXLES: Readonly<Record<StageKind, readonly [Point, Point]>> = {
   seals: [
     [-1.2, -1.1],
     [1.2, -1.1],
+  ],
+  bears: [
+    [-1.55, -1.1],
+    [1.55, -1.1],
+  ],
+  serpent: [
+    [-1.7, -1.1],
+    [1.7, -1.1],
+  ],
+  boat: [
+    [-0.79, -1.1],
+    [1.31, -1.1],
+  ],
+  mouse: [
+    [-1.235, -1.1],
+    [1.145, -1.1],
+  ],
+  sweets: [
+    [-1.5, -1.1],
+    [0, -1.1],
+  ],
+  horse: [
+    [-1.75, -1.1],
+    [1.75, -1.1],
   ],
 };
 
@@ -617,6 +654,8 @@ function readStage(kind: StageKind, scale: number, raw: Record<string, unknown>,
   const teeth = 'its rig is a stage with a wheel of fewer than 6 teeth, or not a whole number';
   const beats = two(raw.beats, 1, 'its rig is a stage with no beats to a turn of an axle, or not a whole number');
   if (kind === 'frog' && beats[0] !== 1) refuse('its rig has a rope that goes round other than once to a beat');
+  if (TURNED.includes(kind) && beats.some((n) => n !== 1))
+    refuse(`its rig has a ${kind} on shafts that go round other than once to a beat`);
   return {
     kind,
     scale,

@@ -8,6 +8,7 @@
  * under the plate's face, and nothing of a machine is under the one or over the other.
  */
 import type { Mesh } from 'artshape-render/mesh/types';
+import { darker, sheet, type Dye } from '../carve';
 import type { Finish } from '../finishes';
 import type { Colour, Pool } from '../pool';
 import type { Rig } from '../rig';
@@ -24,6 +25,8 @@ export type Put = (
 ) => void;
 /** A pool for things that move, and how many of them there can be. It is made with the level, and written into each frame. */
 export type Make = (mesh: Mesh, finish: Finish, most: number, tinted?: boolean) => Pool;
+
+const TURN = Math.PI * 2;
 
 // ---- a stage ----
 
@@ -62,5 +65,27 @@ export interface Boards {
   ) => void;
   readonly shine: (pool: Pool, x: number, y: number, z: number, scale: number, colour: Colour, bright: number) => void;
 }
-/** Draws the players: with the light of the stage, and how far each rod is lifted. */
+/**
+ * A shaft that is turned by what is under the stage, where a rod would be lifted: it is cut in a twist, so that it is seen
+ * to go round and which way, and stands about its own middle from under the boards up to `top`.
+ */
+export function shaft(top: number, dye: Dye, r = 0.7): Mesh {
+  const long = top - FOOT,
+    /** How many ridges there are to it, how deep between them, and how many times one goes round it for each unit up. */
+    ridges = 3,
+    deep = 0.16,
+    twist = 0.05,
+    ridge = (u: number, v: number) => 0.5 + 0.5 * Math.cos(TURN * ridges * (u + twist * v * long));
+  return sheet(
+    18,
+    Math.max(6, Math.round(long * 1.2)),
+    (u, v) => {
+      const at = r * (1 - deep * (1 - ridge(u, v)));
+      return [at * Math.sin(TURN * u), FOOT + v * long, at * Math.cos(TURN * u)];
+    },
+    (u, v) => darker(dye, 0.35 + 0.75 * ridge(u, v)),
+  );
+}
+
+/** Draws the players: with the light of the stage, and how far each rod is lifted; or how far round it is, in turns, where it is turned and not lifted. */
 export type Play = (stage: Stage, light: number, red: number, blue: number) => void;

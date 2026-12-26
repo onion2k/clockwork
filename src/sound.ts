@@ -229,6 +229,78 @@ const RIGS = {
     punch: 0.3,
     volume: 0.1,
   },
+  // a saw drawn once through a log
+  bears: {
+    ...DEFAULT_PATCH,
+    wave: 'noise',
+    frequency: 900,
+    slide: -200,
+    attack: 0.06,
+    sustain: 0.12,
+    release: 0.12,
+    volume: 0.05,
+    cutoff: 1800,
+  },
+  // a wave that breaks a long way off
+  serpent: {
+    ...DEFAULT_PATCH,
+    wave: 'noise',
+    frequency: 300,
+    slide: -60,
+    attack: 0.18,
+    sustain: 0.2,
+    release: 0.4,
+    volume: 0.07,
+    cutoff: 700,
+  },
+  // two blades put in the water
+  boat: {
+    ...DEFAULT_PATCH,
+    wave: 'noise',
+    frequency: 500,
+    slide: 300,
+    attack: 0.01,
+    sustain: 0.05,
+    release: 0.18,
+    punch: 0.3,
+    volume: 0.06,
+    cutoff: 1100,
+  },
+  // a squeak
+  mouse: {
+    ...DEFAULT_PATCH,
+    wave: 'sine',
+    frequency: 1850,
+    slide: 900,
+    attack: 0.01,
+    sustain: 0.03,
+    release: 0.05,
+    volume: 0.05,
+  },
+  // the last of a run of sweets on the top of the rest
+  sweets: {
+    ...DEFAULT_PATCH,
+    wave: 'triangle',
+    frequency: 1500,
+    slide: -500,
+    attack: 0,
+    sustain: 0.01,
+    release: 0.07,
+    punch: 0.5,
+    volume: 0.08,
+  },
+  // a hoof
+  horse: {
+    ...DEFAULT_PATCH,
+    wave: 'triangle',
+    frequency: 420,
+    slide: -260,
+    attack: 0,
+    sustain: 0.012,
+    release: 0.07,
+    punch: 0.6,
+    volume: 0.12,
+  },
   // the last of a line, joined to the first: a glass that is touched
   slate: {
     ...DEFAULT_PATCH,

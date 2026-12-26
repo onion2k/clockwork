@@ -29,7 +29,7 @@ import { CAKE, CakeBelt } from '../src/rig';
 import { fromLine } from '../src/room';
 import { STAGE } from '../src/stage';
 import { MODULE } from '../src/teeth';
-import { amiss, reach, seat as seatOf, SIGNAL, strands, type Port, type Seat } from '../src/seat';
+import { amiss, apart, reach, seat as seatOf, SIGNAL, strands, type Port, type Seat } from '../src/seat';
 import { lanes, seen } from '../src/stand';
 import { allWheels, fits } from '../src/train';
 import { hides, holeAt, PLATE, THICK, TIER_Z, TILT, UNIT } from '../src/view';
@@ -624,10 +624,10 @@ describe('the ports that its chains are seen through', LONG, () => {
       seat(RIGGED.find((l) => l.id === id)!)!.ports.map((port) => Math.round(sized(port) * 10));
     // the spring's first, and the last wheel's has none, or less than it might
     expect(long('odd-and-even')).toEqual([55, 70]);
-    expect(long('dead-weight')).toEqual([70, 70]);
+    expect(long('three-to-one')).toEqual([70, 55]);
     // and the last wheel's first
-    expect(long('crooked-mile')).toEqual([70, 40]);
-    expect(long('full-house')).toEqual([70, 55]);
+    expect(long('three-times-over')).toEqual([70, 40]);
+    expect(long('tight-line')).toEqual([70, 40]);
   });
 });
 
@@ -723,6 +723,29 @@ describe('what is wrong with where one stands', LONG, () => {
     expect(amiss(hands(0, -0.1)).join()).toMatch(/the hands come -\d\.\d\d over/);
     expect(amiss(hands(-1.3, 0)).join()).toMatch(/the hands are not over the belt/);
   });
+  it('says how far two lines are from each other, and that it is no way at all where one goes over the other', () => {
+    const along = ([ax, ay]: Point, [bx, by]: Point, t: number): Point => [ax + (bx - ax) * t, ay + (by - ay) * t];
+    // a cross, whose ends are all well away from it
+    expect(apart([3, 1], [9, 8], [3, 7], [10, 2])).toBe(0);
+    expect(apart([3, 7], [10, 2], [9, 8], [3, 1])).toBe(0);
+    // each of them short of the other, or beside it
+    expect(apart([0, 0], [4, 0], [2, 1], [2, 5])).toBeCloseTo(1, 9);
+    expect(apart([2, 1], [2, 5], [0, 0], [4, 0])).toBeCloseTo(1, 9);
+    expect(apart([1, 1], [2, 2], [5, 1], [1, 5])).toBeCloseTo(Math.SQRT2, 9);
+    let crossed = 0;
+    for (let i = 0; i < 120; i++) {
+      const [a, b, c, d] = [0, 1, 2, 3].map((k): Point => [
+        ((i + 3) * (7 * k + 5)) % 23,
+        ((i + 11) * (5 * k + 3)) % 19,
+      ]);
+      // as near as any place on the one comes to the other
+      const near = Math.min(...Array.from({ length: 401 }, (_, t) => fromLine(along(a, b, t / 400), c, d)));
+      expect(apart(a, b, c, d), `${[a, b, c, d].join(' ')}`).toBeLessThanOrEqual(near + 1e-9);
+      expect(apart(a, b, c, d), `${[a, b, c, d].join(' ')}`).toBeGreaterThan(near - 0.05);
+      if (!apart(a, b, c, d)) crossed++;
+    }
+    expect(crossed).toBeGreaterThan(10);
+  });
   it('says where a wheel that turns a slate comes out from under the plate, though it is the one that is not seen', () => {
     const flower = IN_PLATE.find(({ id }) => id === 'first-flower')!,
       turned = (toward: number, by: number | null) =>
@@ -739,6 +762,11 @@ describe('what is wrong with where one stands', LONG, () => {
     ])
       expect(turned(toward, by), `${toward} ${by}`).toEqual([OUT]);
     expect(turned(312, 0)).toEqual([OUT]);
+    // past its foot as past its head, by its rim and not by its middle
+    const [x, y] = (flower.rig as SlatePlan).at,
+      lowered = (by: number) => amiss(readLevel({ ...flower, rig: { ...(flower.rig as SlatePlan), at: [x, y - by] } }));
+    expect(lowered(1.5)).not.toContain(OUT);
+    expect(lowered(2)).toContain(OUT);
   });
   it('says where a sponge is on the side of the chalk that wipes it as soon as it is drawn, whichever way the slate goes', () => {
     const flower = IN_PLATE.find(({ id }) => id === 'first-flower')!,

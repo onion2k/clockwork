@@ -241,14 +241,20 @@ test('every level’s rig: the spring’s half of it going from the start, all o
     ).toBeGreaterThan(0);
   }
   expect([...kinds].sort()).toEqual([
+    'bears',
+    'boat',
     'cakes',
     'cuckoo',
     'draughtsman',
     'frog',
+    'horse',
+    'mouse',
     'roll',
     'seals',
+    'serpent',
     'slate',
     'smiths',
+    'sweets',
     'trains',
   ]);
   expect(problems).toEqual([]);

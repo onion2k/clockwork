@@ -212,12 +212,7 @@ export const linked: readonly Level[] = [
     [[1, -1, 1, 0, 1]],
     [2, 5],
     parts(1, 1, 1, 2, 2),
-    {
-      kind: 'trains',
-      scale: 0.95,
-      red: [chain(8, 6, [-1.03, 7.27]), teeth(12, 24, [0.83, 8.33])],
-      blue: [chain(8, 6, [4.16, 8.04]), teeth(12, 24, [2.19, 8.87])],
-    },
+    stage('bears', 1.1, [2, 8.2], [8, 6], [8, 6], [2, 2]),
     CHAIN,
   ),
   level(

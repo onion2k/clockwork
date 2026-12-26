@@ -29,6 +29,12 @@ const EYED = {
   cuckoo: 7,
   frog: 7,
   seals: 7,
+  bears: 7,
+  serpent: 7,
+  boat: 7,
+  mouse: 7,
+  sweets: 7,
+  horse: 7,
   slate: 5,
   roll: 5,
   draughtsman: 6.4,
@@ -65,7 +71,7 @@ describe('the well a rig is in', () => {
       expect(Math.abs(v - y), level.id).toBeLessThan(1.2);
       kinds.add(plan.kind);
     }
-    expect(kinds.size).toBe(9);
+    expect(kinds.size).toBe(15);
   });
 
   it('is a little up the plate from where its plan has it, and no way to the side', () => {

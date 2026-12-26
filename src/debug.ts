@@ -320,7 +320,7 @@ export function createApi(host: DebugHost): GameApi {
           loose: cakes.loose.filter((c) => c.live).length,
         },
         trains: trains && { red: trains.red, blue: trains.blue, stopped: trains.stopped },
-        stage: stage && { a: stage.a, b: stage.b, red: stage.pose.red, blue: stage.pose.blue, jolt: stage.jolt },
+        stage: stage && { a: stage.a, b: stage.b, red: stage.act.red, blue: stage.act.blue, jolt: stage.jolt },
         drawing: drawing && {
           gone: drawing.gone,
           done: drawing.done,

@@ -12,7 +12,7 @@ import {
   type Step,
   type TrainsPlan,
 } from '../src/level';
-import type { Stage, StagePose } from '../src/stage';
+import type { Stage } from '../src/stage';
 import { LEVELS } from '../src/levels';
 import { SPRING_SPEED } from '../src/motion';
 import { LINK } from '../src/chain';
@@ -145,7 +145,7 @@ describe('what a rig wants', () => {
     expect(LEVELS.filter((l) => l.rig).length).toBe(60);
     const rigged = LEVELS.filter((l) => l.rig);
     // every kind there is
-    expect(new Set(rigged.map((l) => l.rig!.kind)).size).toBe(9);
+    expect(new Set(rigged.map((l) => l.rig!.kind)).size).toBe(15);
     // one that draws has a speed to each of its cranks, which `test/drawing.test.ts` has
     for (const { rig, dials } of rigged)
       if (!isDrawn(rig!)) expect(sameFraction(rigWants(rig!, Math.sign(dials[0].want.n)), dials[0].want)).toBe(true);
@@ -1271,11 +1271,11 @@ describe('what must always be so of a rig', () => {
 
   it('is broken by a stage whose players are through each other, or nowhere', () => {
     /** What is said of a stage of this kind with its players put so. */
-    const said = (kind: StageKind, pose: Partial<StagePose>, more: Partial<Stage> = {}) => {
+    const said = (kind: StageKind, act: object, more: Partial<Stage> = {}) => {
       const of = staged(kind),
         rig = new Rig();
       rig.opened(of);
-      Object.assign(rig.stage!.pose, pose);
+      Object.assign(rig.stage!.act, act);
       Object.assign(rig.stage!, more);
       return checkRig(rig, { level: of, solved: false } as unknown as Parameters<typeof checkRig>[1]);
     };
@@ -1283,11 +1283,9 @@ describe('what must always be so of a rig', () => {
     const through = (kind: string, v: number) => [`a player on the stage of the ${kind} is ${v} through its part`];
     expect(said('seals', { red: 1.1 })).toEqual(through('seals', 1.1));
     expect(said('seals', { blue: -0.1 })).toEqual(through('seals', -0.1));
-    expect(said('frog', { blue: 0, down: 2 })).toEqual(through('frog', 2));
+    expect(said('frog', { blue: 0, down: 2 })).toEqual(['the frog is 2 of the way over']);
     expect(said('seals', {}, { jolt: NaN })).toEqual(through('seals', NaN));
-    expect(said('seals', { ball: { live: true, x: 0, y: Infinity } })).toEqual([
-      'something on the stage of the seals is nowhere',
-    ]);
+    expect(said('seals', { ball: { live: true, x: 0, y: Infinity } })).toEqual(['the ball is nowhere']);
     expect(said('cuckoo', {}, { b: NaN })).toEqual(['something on the stage of the cuckoo is nowhere']);
     expect(said('smiths', { red: 0.2, blue: 0.2 })).toEqual(['one hammer is through the other']);
     expect(said('smiths', { red: 0.2, blue: 0.3 })).toEqual([]);
