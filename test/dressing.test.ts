@@ -12,7 +12,7 @@ import { Rigs } from '../src/rigs';
 import { fromLine } from '../src/room';
 import { seat } from '../src/seat';
 import { Toy } from '../src/toy';
-import { holeAt, PLATE, TIER_Z, TILT } from '../src/view';
+import { eyeFor, holeAt, PLATE, pointAt, seenAt, TIER_Z, TILT } from '../src/view';
 import { DEEP } from '../src/well';
 import { Works } from '../src/works';
 import { LONG } from './helpers';
@@ -61,6 +61,9 @@ const rigOf = (level: Level, over: number) => {
   for (let i = 0; i <= over * 600; i++) rig.step(1 / 60, -i / 60, n / d, over < 1 ? -1 : i / 60);
   return rig;
 };
+
+/** So many moments of a cake's coming on and going off again. */
+const CAKES = Array.from({ length: 30 }, (_, i) => 0.5 + i * 0.006);
 
 describe('the machine as it is drawn', LONG, () => {
   it('lies under the lowest chain wherever it is on the plate, whatever it is doing', () => {
@@ -170,6 +173,34 @@ describe('the machine as it is drawn', LONG, () => {
       }
       expect(over, level.id).toBe(0);
     });
+  });
+
+  it('has nothing of a rig come out from under the plate past its edge, where there is no plate over it', () => {
+    const rigs = new Rigs(),
+      eye = eyeFor(390, 844),
+      out = new Set<string>();
+    for (const level of LEVELS.filter((l) => l.rig))
+      // a cake is a second and a half going by, and is looked at all the way
+      for (const over of level.rig!.kind === 'cakes' ? CAKES : [0.5, 0.8, 1]) {
+        const { pools } = rigs.still(level);
+        for (const pool of rigs.pools) pool.count = 0;
+        rigs.write(rigOf(level, over), -over * 9, over * 5);
+        for (const pool of [...pools, ...rigs.pools]) {
+          const p = pool.mesh.positions;
+          for (let k = 0; k < pool.count; k++) {
+            const m = pool.matrices.subarray(k * 16, k * 16 + 16);
+            for (let i = 0; i < p.length; i += 3) {
+              const at = (n: number) => m[n] * p[i] + m[4 + n] * p[i + 1] + m[8 + n] * p[i + 2] + m[12 + n];
+              // past the bench it is not seen at all, and what is over the edge may be behind the plate from where the eye is
+              const [x, y, z] = [at(0), at(1), at(2)];
+              if (z < -11 || (Math.abs(x - PLATE.x) < PLATE.w / 2 && Math.abs(y - PLATE.y) < PLATE.h / 2 - 5)) continue;
+              const [u, v] = pointAt(eye, ...seenAt(eye, x, y, z));
+              if (Math.abs(u - PLATE.x) > PLATE.w / 2 || Math.abs(v - PLATE.y) > PLATE.h / 2) out.add(level.id);
+            }
+          }
+        }
+      }
+    expect([...out]).toEqual([]);
   });
 
   it('is drawn with few enough triangles for a phone, on the fullest plate there is', () => {

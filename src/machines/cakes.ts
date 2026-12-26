@@ -743,8 +743,11 @@ export function drawCakes(at: CakesSeat, { hands: n, sprocket, scale: k }: Cakes
     for (const c of now.cakes) {
       const x = (c.past * now.pitch) / k + c.knock * 1.6;
       if (x < LEFT - W / 2 || x > CLOSED + W / 2) continue;
-      const lean = -c.knock * 0.22;
-      show(cakes, x, 0, LINE, lean);
+      const lean = -c.knock * 0.22,
+        // what of it is not in the oven yet is not there at all, or it would be seen past the plate's edge
+        out = Math.max(0, LEFT + 0.3 - (x - W / 2)) / W;
+      if (out > 0.95) continue;
+      cakes.stretch(star[0] + way * (x + (out * W) / 2) * k, top, LINE * k, way * lean, k * (1 - out), k, k);
       // it is iced as far back as it has come through the curtain
       const through = Math.min(1, (x + ICED - POUR) / (2 * ICED));
       if (through > 0.02)
