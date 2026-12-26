@@ -24,6 +24,12 @@ const EYES: Readonly<Record<RigPlan['kind'], number>> = {
   cuckoo: 7,
   frog: 7,
   seals: 7,
+  bears: 7,
+  serpent: 7,
+  boat: 7,
+  mouse: 7,
+  sweets: 7,
+  horse: 7,
   // the face of what is drawn on
   slate: 5,
   roll: 5,

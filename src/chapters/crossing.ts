@@ -12,7 +12,7 @@ export const crossing: readonly Level[] = [
     [[1, -1, 1, 0, 1]],
     [2.5, -3],
     parts(),
-    stage('frog', 1.2, [2.08, -5.25], [12, 6], [12, 6], [1, 1]),
+    stage('horse', 1.2, [2.5, -4.8], [12, 6], [12, 6], [1, 1]),
     { ...BELT, tells: 'Crossed, it turns them opposite ways' },
   ),
   level(
@@ -45,7 +45,7 @@ export const crossing: readonly Level[] = [
     [[1, 1, 1, 1, 1]],
     [2.5, 1],
     parts(1, 1, 2),
-    stage('seals', 1.05, [2.48, -2.59], [8, 6], [8, 6], [2, 2], 'flipped'),
+    stage('sweets', 1.2, [2.5, -2.6], [8, 6], [8, 6], [1, 1]),
     BELT,
   ),
   level(
@@ -59,7 +59,7 @@ export const crossing: readonly Level[] = [
     [[1, 2, 1, 1, 1]],
     [2, 8],
     parts(1, 2, 2),
-    stage('smiths', 1, [1.75, 11.34], [8, 6], [8, 6], [2, 1], 'flipped'),
+    stage('bears', 1.15, [2, 10.6], [8, 6], [8, 6], [2, 1], 'flipped'),
     BELT,
   ),
   level(
@@ -74,7 +74,7 @@ export const crossing: readonly Level[] = [
     [[1, -2, 1, 1, 1]],
     [3, 7],
     parts(1, 2, 2, 2),
-    stage('cuckoo', 1, [3.14, 10.34], [12, 8], [12, 8], [2, 1], 'flipped'),
+    stage('seals', 1.1, [3, 10.2], [8, 6], [8, 6], [2, 1]),
     BELT,
   ),
   level(
@@ -89,16 +89,7 @@ export const crossing: readonly Level[] = [
     [[1, -1, 2, 1, 1]],
     [3, 4],
     parts(1, 1, 2),
-    {
-      kind: 'cakes',
-      scale: 0.85,
-      hands: 6,
-      apart: 3,
-      sprocket: 8,
-      long: -8,
-      belt: [chain(12, 8, [4.66, -0.446])],
-      star: [chain(8, 6, [3.11, 1.624])],
-    },
+    stage('mouse', 1.2, [3, 0.4], [8, 6], [16, 6], [1, 1]),
     BELT,
   ),
   level(
@@ -114,7 +105,7 @@ export const crossing: readonly Level[] = [
     [[1, 1, 1, 1, 1]],
     [3, 3],
     budget(3, 6),
-    stage('seals', 1.05, [3.1, -0.17], [14, 6], [14, 6], [1, 1]),
+    stage('boat', 1.2, [2.6, -0.4], [14, 6], [14, 6], [1, 1]),
     { ...BELT, tells: 'Any wheels you like, as few as you can' },
   ),
   level(
@@ -145,16 +136,7 @@ export const crossing: readonly Level[] = [
     [[1, 1, 2, 1, 1]],
     [4, 0],
     parts(1, 1, 2, 2),
-    {
-      kind: 'cakes',
-      scale: 0.8075,
-      hands: 6,
-      apart: 3,
-      sprocket: 8,
-      long: -8,
-      belt: [chain(12, 8, [4.6435, -4.6668])],
-      star: [chain(8, 6, [4.7115, -2.8138]), teeth(10, 10, [3.7085, -2.7032])],
-    },
+    stage('smiths', 1.1, [4, -4], [8, 6], [16, 6], [2, 2]),
     BELT,
   ),
   level(
@@ -169,7 +151,7 @@ export const crossing: readonly Level[] = [
     [[1, 2, 1, 1, 1]],
     [2, 6],
     parts(1, 1, 1, 2, 3),
-    stage('cuckoo', 0.95, [1.94, 9.46], [12, 8], [12, 8], [2, 1]),
+    stage('serpent', 1.05, [2, 9.2], [12, 6], [6, 6], [1, 1], 'flipped'),
     BELT,
   ),
   level(
@@ -206,7 +188,7 @@ export const crossing: readonly Level[] = [
     [[1, 1, 1, 0, 1]],
     [3, 5],
     parts(1, 1, 1, 2, 2),
-    stage('smiths', 0.9, [3.43, 8.53], [8, 6], [8, 6], [2, 2], 'flipped'),
+    stage('sweets', 1.15, [3, 7.6], [8, 6], [8, 6], [1, 1]),
     BELT,
   ),
   level(
@@ -222,7 +204,7 @@ export const crossing: readonly Level[] = [
     [[1, -2, 1, 0, 1]],
     [2, 4],
     parts(1, 1, 1, 2, 2),
-    stage('seals', 0.85, [2.6, 0.24], [8, 6], [8, 6], [2, 1], 'flipped'),
+    stage('horse', 1.2, [2.2, 0.6], [12, 6], [6, 6], [1, 1], 'flipped'),
     BELT,
   ),
 ];

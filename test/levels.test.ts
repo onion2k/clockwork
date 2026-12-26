@@ -183,6 +183,19 @@ describe('the levels', LONG, () => {
     }
   });
 
+  it('set something else working on each than on the one before it, and no one thing on more than five', async () => {
+    const { PARTS } = await import('../src/levels');
+    const [toys] = PARTS.map(({ chapters }) => chapters.flatMap(({ levels }) => levels)),
+      what = toys.map((l) => l.toy ?? l.rig!.kind),
+      often = new Map<string, number>();
+    what.forEach((kind, i) => {
+      often.set(kind, (often.get(kind) ?? 0) + 1);
+      expect(kind, toys[i].id).not.toBe(what[i - 1]);
+    });
+    expect(often.size).toBe(24);
+    for (const [kind, n] of often) expect(n, kind).toBeLessThanOrEqual(5);
+  });
+
   it('are in two parts, the toys and what is drawn in chalk, each numbered from one by itself', async () => {
     const { PARTS, CHAPTERS, placeOf } = await import('../src/levels');
     expect(PARTS.map(({ name, chapters }) => [name, chapters.map((c) => c.name)])).toEqual([

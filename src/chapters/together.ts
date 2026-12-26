@@ -1,6 +1,6 @@
 /** What came one at a time, together: wheels that will not come off, and a chain or a belt. */
 import type { Level } from '../level';
-import { BELT, CHAIN, budget, chain, level, parts, rust, stage, teeth } from './making';
+import { BELT, CHAIN, budget, chain, level, parts, rust, stage } from './making';
 
 export const together: readonly Level[] = [
   level(
@@ -39,7 +39,7 @@ export const together: readonly Level[] = [
     [[1, 1, 2, 1, 1]],
     [5, 2.5],
     parts(1, 1, 1, 2),
-    stage('frog', 0.95, [6.95, 0.5], [14, 6], [14, 6], [1, 2]),
+    stage('cuckoo', 1.15, [6.4, -0.3], [16, 6], [16, 6], [1, 2]),
     { ...BELT, rusted: [rust(2, 0, 1), rust(3, 0, 1)] },
   ),
   level(
@@ -55,7 +55,7 @@ export const together: readonly Level[] = [
     [[1, -2, 1, 0, 1]],
     [4, 2],
     parts(1, 1, 1, 2),
-    stage('smiths', 1.15, [5.3, -0.43], [10, 6], [10, 6], [2, 1], 'flipped'),
+    stage('boat', 1.2, [4.4, -1.4], [16, 6], [8, 6], [1, 1], 'flipped'),
     { ...BELT, rusted: [rust(2, 0, 1), rust(3, 1, 1)] },
   ),
   level(
@@ -70,7 +70,7 @@ export const together: readonly Level[] = [
     [[1, 1, 1, 1, 1]],
     [4, -1],
     parts(1, 1, 2),
-    stage('cuckoo', 1.2, [3.97, -3.46], [8, 6], [8, 6], [2, 2], 'flipped'),
+    stage('horse', 1.2, [4, -4], [12, 6], [12, 6], [1, 1], 'flipped'),
     { ...BELT, rusted: [rust(2, 0, 1)] },
   ),
   level(
@@ -140,7 +140,7 @@ export const together: readonly Level[] = [
     [[1, -2, 1, 1, 1]],
     [4, 3],
     parts(1, 1, 2, 2),
-    stage('frog', 1.05, [4.34, -0.47], [16, 6], [8, 6], [1, 1], 'flipped'),
+    stage('mouse', 1.15, [4.8, -0.4], [12, 6], [6, 6], [1, 1], 'flipped'),
     { ...CHAIN, rusted: [rust(2, 0, 2)] },
   ),
   level(
@@ -157,12 +157,7 @@ export const together: readonly Level[] = [
     [[1, -2, 1, 1, 1]],
     [4, 4],
     parts(1, 1, 2),
-    {
-      kind: 'trains',
-      scale: 1,
-      red: [chain(6, 6, [4.41, 8.1]), teeth(12, 22, [2.43, 7.34])],
-      blue: [chain(6, 12, [1.11, 4.01]), teeth(12, 22, [1.83, 6.01])],
-    },
+    stage('sweets', 1, [2.2, 5.8], [8, 6], [6, 9], [1, 1]),
     { ...BELT, rusted: [rust(2, 0, 1), rust(3, 1, 1), rust(4, 0, 1)] },
   ),
   level(
@@ -177,7 +172,7 @@ export const together: readonly Level[] = [
     [[1, -1, 2, 0, 1]],
     [3, 6],
     parts(1, 1, 1, 2),
-    stage('cuckoo', 1.05, [2.86, 9.28], [8, 6], [16, 6], [2, 2], 'flipped'),
+    stage('bears', 1.2, [3, 8.4], [8, 6], [16, 6], [2, 2]),
     { ...BELT, rusted: [rust(2, 0, 1)] },
   ),
   level(
@@ -193,7 +188,7 @@ export const together: readonly Level[] = [
     [[1, 2, 1, 1, 1]],
     [3, 2.5],
     parts(1, 1, 1, 2),
-    stage('seals', 1, [1.85, -0.25], [8, 6], [8, 6], [2, 1]),
+    stage('frog', 1.1, [1.4, -0.3], [12, 6], [6, 6], [1, 1]),
     { ...BELT, rusted: [rust(2, 0, 1)] },
   ),
   level(
@@ -209,12 +204,7 @@ export const together: readonly Level[] = [
     [[1, -2, 1, 1, 1]],
     [3, 5.5],
     parts(1, 1, 2),
-    {
-      kind: 'trains',
-      scale: 0.9,
-      red: [chain(8, 6, [5.04, 1.94]), teeth(14, 22, [3.05, 2.32])],
-      blue: [chain(8, 12, [-0.06, 2.78]), teeth(14, 22, [1.88, 2.2])],
-    },
+    stage('serpent', 1.05, [2.2, 1.9], [12, 6], [6, 6], [1, 1]),
     { ...BELT, rusted: [rust(2, 0, 1), rust(3, 0, 1)] },
   ),
 ];

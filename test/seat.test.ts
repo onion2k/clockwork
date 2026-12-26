@@ -624,10 +624,10 @@ describe('the ports that its chains are seen through', LONG, () => {
       seat(RIGGED.find((l) => l.id === id)!)!.ports.map((port) => Math.round(sized(port) * 10));
     // the spring's first, and the last wheel's has none, or less than it might
     expect(long('odd-and-even')).toEqual([55, 70]);
-    expect(long('dead-weight')).toEqual([70, 70]);
+    expect(long('three-to-one')).toEqual([70, 55]);
     // and the last wheel's first
-    expect(long('crooked-mile')).toEqual([70, 40]);
-    expect(long('full-house')).toEqual([70, 55]);
+    expect(long('three-times-over')).toEqual([70, 40]);
+    expect(long('tight-line')).toEqual([70, 40]);
   });
 });
 

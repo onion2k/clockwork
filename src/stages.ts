@@ -1,7 +1,7 @@
 /**
  * A stage: a box let into the plate with a raked floor, a row of footlights,
  * and two rods that come up through the boards, the spring's red and the last
- * wheel's blue, each with a player to work. What the players are doing is
+ * wheel's blue, each with a player to work: lifted, or turned as a shaft is. What the players are doing is
  * `stage.ts`, and each kind of them is drawn by a file of its own in
  * `machines`. What lifts the rods is under the floor, and is not seen.
  */
@@ -21,10 +21,16 @@ import {
   type Put,
   type Write,
 } from './machines/boards';
+import * as bears from './machines/bears';
+import * as boat from './machines/boat';
 import * as cuckoo from './machines/cuckoo';
 import * as frog from './machines/frog';
+import * as horse from './machines/horse';
+import * as mouse from './machines/mouse';
 import * as seals from './machines/seals';
+import * as serpent from './machines/serpent';
 import * as smiths from './machines/smiths';
+import * as sweets from './machines/sweets';
 import { lift, STAGE, type Stage } from './stage';
 import { inWell } from './well';
 
@@ -32,13 +38,27 @@ import { inWell } from './well';
 interface Show {
   readonly play: (boards: Boards) => Play;
   readonly rods: () => readonly [Mesh, Mesh];
+  /** Where its rods are shafts that are turned and not lifted, how far off the back of the well each of them stands. */
+  readonly stands?: readonly [number, number];
 }
-const SHOWS: Readonly<Record<Stage['kind'], Show>> = { smiths, cuckoo, frog, seals };
+const SHOWS: Readonly<Record<Stage['kind'], Show>> = {
+  smiths,
+  cuckoo,
+  frog,
+  seals,
+  bears,
+  serpent,
+  boat,
+  mouse,
+  sweets,
+  horse,
+};
 
 /** Where the boards end and the edge of the stage begins, and how thick that is. */
 const EDGE = BEFORE + 0.2,
   THICK = 0.8;
 const PLANKS = 7;
+const TURN = Math.PI * 2;
 
 /** The boards, laid across and going up to the back; the dirt gathers where the paint behind meets them. */
 function floor(w: number): Mesh {
@@ -107,29 +127,41 @@ export function drawStage(level: Level, plan: StagePlan, put: Put, pool: Make): 
       to.tint(X + s * x * k, Y + y * k, z * k, 0, k * scale, colour, bright);
     },
   };
-  const { set, actor, show, shine } = boards,
+  const { set, actor, show, pose, shine } = boards,
     w = STAGE.w - 0.6,
     lip = floorAt(EDGE),
-    axles = AXLES[kind];
+    axles = AXLES[kind],
+    { play, rods: made, stands } = SHOWS[kind];
   set(GRAIN, floor(w), shifted(dyed(blocked(w, 5, 0, THICK, 0.25), DYE.walnut), 0, lip - 2.5, EDGE - 0.1));
   set(
     VARNISH,
     each(LIGHTS, (i) => shifted(shell(), lightAt(i), LOW, EDGE + THICK - 0.5)),
     // a brass plate where each rod comes through
-    ...axles.map(([x]) =>
-      shifted(metalled(blocked(2.6, 1.1, 0, 0.35, 0.16, 0.5), DYE.brass, 0.9), x * 10, floorAt(ROD) + 0.1, ROD),
-    ),
+    ...axles.map(([x], i) => {
+      const z = stands?.[i] ?? ROD;
+      return shifted(
+        metalled(blocked(2.6, stands ? 2.6 : 1.1, 0, 0.35, 0.16, stands ? 1.25 : 0.5), DYE.brass, 0.9),
+        x * 10,
+        floorAt(z) + 0.1,
+        z,
+      );
+    }),
   );
 
-  const { play, rods: made } = SHOWS[kind],
-    rods = made().map((mesh, i) => actor(dyed(mesh, i ? DYE.blue : DYE.red), VARNISH)),
+  const rods = made().map((mesh, i) => actor(stands ? mesh : dyed(mesh, i ? DYE.blue : DYE.red), VARNISH)),
     lamps = actor(lamp(), PAINT.lamp, LIGHTS, true),
     act = play(boards);
   return ({ stage, lamps: light }) => {
     const now = stage!,
-      red = lift(kind, 0, now.a),
-      blue = lift(kind, 1, now.b);
-    for (let i = 0; i < 2; i++) show(rods[i], axles[i][0] * 10, THROW * (i ? blue : red));
+      // how far each is lifted, or in turns how far round it is
+      red = stands ? now.a / plan.beats[0] : lift(kind, 0, now.a),
+      blue = stands ? now.b / plan.beats[1] : lift(kind, 1, now.b);
+    for (let i = 0; i < 2; i++) {
+      const x = axles[i][0] * 10,
+        by = i ? blue : red;
+      if (stands) pose(rods[i], x, 0, stands[i], 0, TURN * by);
+      else show(rods[i], x, THROW * by);
+    }
     for (let i = 0; i < LIGHTS; i++) shine(lamps, lightAt(i), LOW, EDGE + THICK - 0.25, 0.6, WARM, 0.14 + 2 * light);
     act(now, light, red, blue);
   };

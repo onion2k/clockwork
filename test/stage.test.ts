@@ -1,6 +1,6 @@
 /** The rigs that are a stage with two players on it, one of them the spring's and the other the last wheel's. */
 import { describe, expect, it } from 'vitest';
-import { AXLES, STAGES, type StageKind, type StagePlan } from '../src/level';
+import { AXLES, STAGES, TURNED, type StageKind, type StagePlan } from '../src/level';
 import { KINDS, lift, Stage } from '../src/stage';
 import { level, played, SPRING, told, TURN } from './staging';
 
@@ -10,6 +10,12 @@ const EACH: Record<StageKind, { worst: readonly [number, number]; heard: number 
   cuckoo: { worst: [0, 0.5], heard: 1 },
   frog: { worst: [0, 0.75], heard: 1 },
   seals: { worst: [0.5, 0.5], heard: 2 },
+  bears: { worst: [0, 0.62], heard: 2 },
+  serpent: { worst: [0, 0.5], heard: 1 },
+  boat: { worst: [0, 0.5], heard: 1 },
+  mouse: { worst: [0, 0.5], heard: 1 },
+  sweets: { worst: [0, 0.5], heard: 3 },
+  horse: { worst: [0, 0.5], heard: 2 },
 };
 
 describe('the plan of a stage', () => {
@@ -45,6 +51,15 @@ describe('the plan of a stage', () => {
     bad({ flip: 1 }, /flip/);
     // a rope goes round once for each time it comes by
     expect(() => level('frog', 1, 1, { beats: [2, 2] })).toThrow(/rope/);
+    // and what is worked by shafts goes round with them
+    for (const kind of STAGES) {
+      expect(TURNED.includes(kind), kind).toBe(KINDS[kind].lift === undefined);
+      for (const beats of [
+        [2, 2],
+        [1, 2],
+      ] as const)
+        if (TURNED.includes(kind)) expect(() => level(kind, 1, 1, { beats, last: [12, 12] }), kind).toThrow(/shafts/);
+    }
     expect(level('smiths', 1, 1, { beats: [2, 2] }).rig).toBeTruthy();
   });
 

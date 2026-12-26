@@ -12,10 +12,16 @@
  * It is told what the other rigs are. The picture of it is `stages.ts`.
  */
 import { frac, off, type Act, type Cue, type Kind } from './acts/act';
+import { BEARS } from './acts/bears';
+import { BOAT } from './acts/boat';
 import { CUCKOO } from './acts/cuckoo';
 import { FROG } from './acts/frog';
+import { HORSE } from './acts/horse';
+import { MOUSE } from './acts/mouse';
 import { SEALS } from './acts/seals';
+import { SERPENT } from './acts/serpent';
 import { SMITHS } from './acts/smiths';
+import { SWEETS } from './acts/sweets';
 import { stageTurns, type Level, type StageKind, type StagePlan } from './level';
 import type { Told } from './rig';
 
@@ -28,7 +34,18 @@ const TURN = Math.PI * 2;
 export const STAGE = { w: 43, top: 17.5, foot: -8.6 } as const;
 
 /** Every kind of stage there is. The second player is found at the worst of it as a level is opened, so that a last wheel that stands still is seen to be wrong as well. */
-export const KINDS: Readonly<Record<StageKind, Kind>> = { smiths: SMITHS, cuckoo: CUCKOO, frog: FROG, seals: SEALS };
+export const KINDS: Readonly<Record<StageKind, Kind>> = {
+  smiths: SMITHS,
+  cuckoo: CUCKOO,
+  frog: FROG,
+  seals: SEALS,
+  bears: BEARS,
+  serpent: SERPENT,
+  boat: BOAT,
+  mouse: MOUSE,
+  sweets: SWEETS,
+  horse: HORSE,
+};
 
 /** How soon the two are in step once they go together, and how soon they are at the worst of it where they do not. */
 const EASE = 4,
@@ -36,7 +53,7 @@ const EASE = 4,
 /** How soon what has been knocked stands still. */
 const STEADY = 6;
 
-/** How far a player's rod is lifted, `beats` through its part, by what is under the stage. */
+/** How far a player's rod is lifted, `beats` through its part, by what is under the stage; and nought for one that is turned. */
 export const lift = (kind: StageKind, half: 0 | 1, beats: number): number => KINDS[kind].lift?.(half, frac(beats)) ?? 0;
 
 /** The figure under the fraction that this is, near enough. */

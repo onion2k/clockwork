@@ -14,12 +14,7 @@ export const rusted: readonly Level[] = [
     [[1, -1, 1, 1, 1]],
     [2, 6],
     parts(1, 1),
-    {
-      kind: 'trains',
-      scale: 1.2,
-      red: [chain(8, 8, [-0.85, 8.55]), teeth(12, 24, [1.77, 9.21])],
-      blue: [chain(6, 6, [4.38, 5.95]), teeth(12, 24, [3.53, 8.51])],
-    },
+    stage('boat', 1.2, [2, 8], [14, 6], [14, 6], [1, 1]),
     { rusted: [rust(2, 1, 1)], tells: 'A rusted wheel will not come off' },
   ),
   level(
@@ -33,7 +28,7 @@ export const rusted: readonly Level[] = [
     [[1, -1, 2, 1, 2]],
     [4, 3],
     parts(1, 2),
-    stage('smiths', 0.9, [6.09, 3.37], [8, 6], [16, 6], [2, 2]),
+    stage('mouse', 0.9, [6, 1.6], [8, 6], [16, 6], [1, 1]),
     { rusted: [rust(2, 0, 2)] },
   ),
   level(
@@ -47,7 +42,7 @@ export const rusted: readonly Level[] = [
     [[1, -1, 1, 1, 1]],
     [3.5, 8],
     parts(1, 2),
-    stage('seals', 0.95, [3.74, 11.46], [8, 6], [8, 6], [2, 2]),
+    stage('smiths', 1.1, [3.5, 11.2], [8, 6], [8, 6], [2, 2]),
     { rusted: [rust(2, 0, 1)] },
   ),
   level(
@@ -61,16 +56,7 @@ export const rusted: readonly Level[] = [
     [[1, 1, 2, 1, 2]],
     [3, 7],
     parts(1, 1, 2),
-    {
-      kind: 'cakes',
-      scale: 1.05,
-      hands: 6,
-      apart: 3,
-      sprocket: 8,
-      long: -9,
-      belt: [chain(12, 8, [6.09, 8.19])],
-      star: [chain(8, 6, [2.58, 11.19]), teeth(10, 10, [3.81, 10.74])],
-    },
+    stage('serpent', 1.2, [3.2, 9], [8, 6], [16, 6], [1, 1]),
     { ...CHAIN, rusted: [rust(2, 0, 1)] },
   ),
   level(
@@ -100,7 +86,7 @@ export const rusted: readonly Level[] = [
     [[1, -1, 1, 1, 1]],
     [3, 2],
     parts(1, 1, 2),
-    stage('frog', 1.05, [3.22, -1.23], [16, 6], [8, 6], [1, 2]),
+    stage('horse', 1.2, [3, -1.6], [12, 6], [12, 6], [1, 1]),
     { ...CHAIN, rusted: [rust(2, 0, 1)] },
   ),
   level(
@@ -116,12 +102,7 @@ export const rusted: readonly Level[] = [
     [[1, -1, 1, 0, 1]],
     [3.5, 4],
     budget(4, 6),
-    {
-      kind: 'trains',
-      scale: 1.1,
-      red: [chain(10, 10, [6.44, 4.7]), teeth(12, 22, [5.53, 6.85])],
-      blue: [chain(6, 6, [1.82, 7.36]), teeth(12, 22, [4.15, 7.25])],
-    },
+    stage('sweets', 1.15, [3.5, 6.6], [8, 6], [8, 6], [1, 1], 'flipped'),
     { ...CHAIN, rusted: [rust(2, 0, 1), rust(3, 0, 1)], tells: 'Any wheels you like, as few as you can' },
   ),
   level(
@@ -137,7 +118,7 @@ export const rusted: readonly Level[] = [
     [[1, -2, 1, 0, 1]],
     [3, 5],
     parts(1, 1, 1, 2),
-    stage('cuckoo', 1.05, [3.1, 1.83], [8, 6], [8, 6], [2, 1], 'flipped'),
+    stage('bears', 1.2, [3, 1.4], [8, 6], [8, 6], [2, 1]),
     { ...CHAIN, rusted: [rust(2, 0, 1)] },
   ),
   level(
@@ -152,7 +133,7 @@ export const rusted: readonly Level[] = [
     [[1, 2, 1, 1, 1]],
     [3, 2],
     parts(1, 1, 2, 2),
-    stage('smiths', 1.0185, [3.58, -1.59], [8, 6], [8, 6], [2, 1]),
+    stage('seals', 1.1, [3, -2], [8, 6], [8, 6], [2, 1], 'flipped'),
     { ...CHAIN, rusted: [rust(2, 0, 1)] },
   ),
   level(
@@ -168,7 +149,7 @@ export const rusted: readonly Level[] = [
     [[1, 2, 1, 1, 1]],
     [3, 7],
     parts(1, 1, 2),
-    stage('seals', 1.1, [2.96, 10.16], [8, 6], [8, 6], [2, 1]),
+    stage('mouse', 1.2, [3, 9], [12, 6], [6, 6], [1, 1], 'flipped'),
     { ...CHAIN, rusted: [rust(2, 0, 1)] },
   ),
   level(
@@ -208,7 +189,7 @@ export const rusted: readonly Level[] = [
     [[1, -1, 2, 0, 1]],
     [3, 7],
     parts(1, 1, 1, 2, 2),
-    stage('frog', 0.95, [2.64, 10.46], [14, 6], [14, 6], [1, 2], 'flipped'),
+    stage('serpent', 1.15, [3, 9.6], [8, 6], [16, 6], [1, 1], 'flipped'),
     { ...CHAIN, rusted: [rust(2, 0, 1)] },
   ),
   level(
@@ -224,12 +205,7 @@ export const rusted: readonly Level[] = [
     [[1, -2, 1, 1, 1]],
     [4, 6],
     parts(1, 1, 1, 2),
-    {
-      kind: 'trains',
-      scale: 0.95,
-      red: [chain(8, 6, [2.31, 9.48]), teeth(12, 24, [4.39, 8.98])],
-      blue: [chain(8, 12, [6.42, 6.99]), teeth(12, 24, [5.77, 9.02])],
-    },
+    stage('boat', 1.05, [4.2, 9.2], [16, 6], [8, 6], [1, 1]),
     { ...CHAIN, rusted: [rust(2, 0, 1)] },
   ),
 ];
