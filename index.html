@@ -220,6 +220,27 @@
     background: var(--gold);
     border-color: var(--gold);
   }
+  /* a phone whose owner has everything made larger is as narrow as this, and has all of the buttons all the same */
+  @media (max-width: 340px) {
+    :root {
+      --edge: max(10px, env(safe-area-inset-left), env(safe-area-inset-right));
+    }
+    header,
+    footer {
+      gap: 6px;
+    }
+    footer .middle {
+      gap: 10px;
+    }
+    #easel {
+      width: 54px;
+      height: 54px;
+      margin: -3px 0;
+    }
+    #next {
+      padding: 0 18px;
+    }
+  }
   #levels {
     position: fixed;
     inset: 0;

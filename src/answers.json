@@ -579,14 +579,14 @@
   ],
   "first-flower": [
     [
-      { "hole": 3, "tier": 0, "size": 1 },
-      { "hole": 3, "tier": 1, "size": 1 }
+      { "hole": 3, "tier": 0, "size": 3 },
+      { "hole": 3, "tier": 1, "size": 3 }
     ]
   ],
   "widdershins": [
     [
       { "hole": 4, "tier": 0, "size": 1 },
-      { "hole": 4, "tier": 1, "size": 1 },
+      { "hole": 4, "tier": 1, "size": 2 },
       { "tier": 0, "from": 0, "to": 4 }
     ]
   ],
@@ -599,7 +599,7 @@
   ],
   "snowflake": [
     [
-      { "hole": 3, "tier": 1, "size": 1 },
+      { "hole": 3, "tier": 1, "size": 2 },
       { "hole": 4, "tier": 0, "size": 1 },
       { "hole": 4, "tier": 1, "size": 2 },
       { "tier": 0, "from": 0, "to": 4 }
@@ -607,19 +607,19 @@
   ],
   "curiosity": [
     [
-      { "hole": 3, "tier": 1, "size": 1 },
-      { "hole": 4, "tier": 0, "size": 1 },
-      { "hole": 4, "tier": 1, "size": 2 },
-      { "tier": 0, "from": 0, "to": 4 }
+      { "hole": 2, "tier": 0, "size": 1 },
+      { "hole": 2, "tier": 1, "size": 2 },
+      { "hole": 3, "tier": 0, "size": 3 },
+      { "tier": 1, "from": 1, "to": 2 }
     ]
   ],
   "garland": [
     [
-      { "hole": 2, "tier": 0, "size": 2 },
-      { "hole": 3, "tier": 0, "size": 1 },
+      { "hole": 2, "tier": 1, "size": 1 },
+      { "hole": 3, "tier": 1, "size": 1 },
       { "hole": 5, "tier": 0, "size": 1 },
-      { "hole": 5, "tier": 1, "size": 1 },
-      { "tier": 1, "from": 1, "to": 5 }
+      { "hole": 5, "tier": 1, "size": 2 },
+      { "tier": 0, "from": 0, "to": 5 }
     ]
   ]
 }

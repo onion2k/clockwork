@@ -179,27 +179,27 @@ test.describe('on a phone', () => {
       'wrong',
       'curiosity',
       [
-        { hole: 4, tier: 0, size: 2 },
-        { hole: 4, tier: 1, size: 2 },
-        { hole: 3, tier: 1, size: 1 },
-        { tier: 0, from: 0, to: 4 },
+        { hole: 3, tier: 0, size: 3 },
+        { hole: 2, tier: 0, size: 1 },
+        { hole: 2, tier: 1, size: 1 },
+        { tier: 1, from: 1, to: 2 },
       ],
     ],
     [
       'wrong',
       'snowflake',
       [
-        { hole: 3, tier: 0, size: 1 },
-        { hole: 3, tier: 1, size: 1 },
         { hole: 4, tier: 0, size: 2 },
+        { hole: 4, tier: 1, size: 2 },
       ],
     ],
     [
       'wrong',
       'garland',
       [
-        { hole: 3, tier: 0, size: 1 },
-        { hole: 3, tier: 1, size: 1 },
+        { hole: 2, tier: 0, size: 1 },
+        { hole: 2, tier: 1, size: 1 },
+        { tier: 0, from: 0, to: 2 },
       ],
     ],
   ] as [string, string, Piece[]][])
