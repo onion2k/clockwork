@@ -154,6 +154,7 @@ test.describe('on a phone', () => {
 });
 
 for (const [width, height] of [
+  [270, 600],
   [320, 568],
   [768, 1024],
 ])

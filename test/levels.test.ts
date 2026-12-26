@@ -18,7 +18,7 @@ import {
 import { fraction, isDrawn, onEasel, readLevel, type Level } from '../src/level';
 import { seeded } from '../src/random';
 import { answers } from '../src/solve';
-import { fits, solved, speeds, wheelsOf, type Piece } from '../src/train';
+import { allWheels, fits, ROOM_H, ROOM_W, solved, speeds, wheelsOf, type Piece } from '../src/train';
 import { level as plate } from './plates';
 import { LONG } from './helpers';
 
@@ -167,6 +167,20 @@ describe('the levels', LONG, () => {
     for (const l of chalk.slice(1)) expect(answers({ ...l, chains: 0 }), l.id).toEqual([]);
     // and both kinds of loop are in what brings them together
     expect(new Set(together.map((l) => l.crossed))).toEqual(new Set([true, false]));
+  });
+
+  it('have the whole of their plate used where what they draw is on an easel, and nothing else is to go on it', async () => {
+    for (const l of (await load()).filter(onEasel)) {
+      const on = allWheels(l, file[l.id][0]),
+        // how far the wheels reach over the plate, and how far their middle is from its own
+        [wide, tall] = ([0, 1] as const).map((i) => {
+          const from = Math.min(...on.map((p) => l.holes[p.hole][i] - p.size)),
+            to = Math.max(...on.map((p) => l.holes[p.hole][i] + p.size));
+          expect(Math.abs((from + to) / 2 - l.middle[i]), l.id).toBeLessThanOrEqual(1);
+          return to - from;
+        });
+      expect((wide * tall) / (ROOM_W * ROOM_H), l.id).toBeGreaterThan(0.6);
+    }
   });
 
   it('are in two parts, the toys and what is drawn in chalk, each numbered from one by itself', async () => {

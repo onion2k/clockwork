@@ -333,6 +333,8 @@ test.describe('on a phone', () => {
 });
 
 const SCREENS = [
+  // a phone whose owner has everything on it made larger, which is how the game is played on one of them
+  { width: 270, height: 600 },
   { width: 320, height: 568 },
   { width: 390, height: 844 },
   { width: 844, height: 390 },

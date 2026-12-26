@@ -224,7 +224,8 @@ it.
   What a picture may share with a wrong one is `resembles`, over every moment the turn might begin at, held to the same 70%.
   `machines/draughtsman.ts` draws it, and `machines/chalk.ts` has what the two sorts share.
 - What draws may be on an easel (`easel: true` in its plan, `onEasel`), a board as large as the plate and to the right of it, and
-  then nothing of it is let into the plate: no window and no slot, and what is on the plate is only the player's. `view.ts` has
+  then nothing of it is let into the plate: no window and no slot, and what is on the plate is only the player's. The puzzle has
+  the whole of its plate, and is laid out over it (`test/levels.test.ts`). `view.ts` has
   where it is (`EASEL`) and how both are looked at (`eyesFor`): together, where the eye need stand hardly further back for it, or
   one at a time. `gaze.ts` is which of them, and the way between: the page's button turns it, it goes over by itself once when
   the plate comes right, and whatever is done to the plate (undo, clear, a hint) brings that back. It says how far over it is, and
@@ -356,7 +357,7 @@ For anything new on the plate, check what it does:
 - **the page:** what the line says of it, and in which order; pressed in the
   middle of a drag; pressed from the keyboard, and not while the list is open;
   nothing under 44 px, off the screen or over the plate or the tray at
-  320x568, 390x844, 844x390, 768x1024 and 1280x800; the list with each of its chapters open, all solved and none
+  270x600 (a phone whose owner has everything made larger), 320x568, 390x844, 844x390, 768x1024 and 1280x800; the list with each of its chapters open, all solved and none
 - **a pointer:** a finger covers what it is on, comes with a second one,
   leaves the screen; is put on the hole by some, and by others has the wheel
   put there; slips as it lets go; a mouse whose window loses the focus,
