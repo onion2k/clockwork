@@ -13,6 +13,7 @@
  * The types are shared with the smoke tests, so a test that calls something
  * that is not here does not compile.
  */
+import type { Clues } from './clue';
 import type { Hands } from './drag';
 import type { Game, Kind, Place, Refused } from './game';
 import type { Step } from './hint';
@@ -154,6 +155,8 @@ export interface GameApi {
   rig(): RigState;
   /** The box the toy or the rig fills on the screen, all of it that is on the plate; null where the level has neither. */
   toyBox(): Box | null;
+  /** How bright the arrow round each last wheel is, from 0 to 1, and the spring's. */
+  clues(): { each: number[]; spring: number };
   /** What is looked at, where a level's drawing is beside its plate. */
   gaze(): GazeState;
 
@@ -238,6 +241,7 @@ export interface DebugHost {
   toy(): Toy;
   rig(): Rig;
   toyBox(): Box | null;
+  clues(): Clues;
   gaze(): GazeState;
   rung(): Rung;
   slow(ms: number): void;
@@ -339,6 +343,7 @@ export function createApi(host: DebugHost): GameApi {
       };
     },
     toyBox: () => host.toyBox(),
+    clues: () => ({ each: host.clues().each.slice(0, game.level.dials.length), spring: host.clues().spring }),
     gaze: () => host.gaze(),
 
     open: (id) => game.open(id),

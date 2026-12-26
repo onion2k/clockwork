@@ -5,7 +5,8 @@
  * goes to, what a hint is showing, that it is solved, that it is locked, that
  * the wheel just let go can be tapped to the other tier, what a new player
  * needs told while the plate is bare, and what is wrong with the dials, or
- * with the blue wheel, which a level with a rig has and no dial. No figures.
+ * with the blue wheel, which a level with a rig has and no dial; of one that
+ * stands still, how it should go, which the arrows show. No figures.
  *
  * It is asked every frame, so every line it can give is made already.
  */
@@ -105,8 +106,39 @@ const STONES = table((a, b) =>
 const SIDEWAYS = named('Left', 'Right');
 const UPRIGHT = named('Upper', 'Lower');
 
+/** Every speed there is to be asked for, and what is said of it: a fraction, for the spring's one. */
+const PACES = [
+  [1, 1, 'the same speed'],
+  [1, 2, 'half as fast'],
+  [1, 4, 'a quarter as fast'],
+  [2, 3, 'two thirds as fast'],
+  [2, 1, 'twice as fast'],
+  [3, 1, 'three times as fast'],
+] as const;
+const goals = (who: string) =>
+  PACES.map(([n, d, pace]) => ({
+    n,
+    d,
+    same: `${who}: the same way, ${pace}`,
+    other: `${who}: the other way, ${pace}`,
+  }));
+const BLUE_GOALS = goals('Blue wheel'),
+  DIAL_GOALS = goals('Dial');
+
+/** What the one wheel that has to come right should do, said while it stands still, for there is nothing wrong with it yet. */
+function goal({ level }: Telling): string | null {
+  const { n, d } = level.dials[0].want,
+    at = PACES.findIndex((p) => p[0] === Math.abs(n) && p[1] === d);
+  if (at < 0) return null;
+  return (level.rig ? BLUE_GOALS : DIAL_GOALS)[at][n > 0 ? 'same' : 'other'];
+}
+
 function dials(game: Telling): string {
   const { level } = game;
+  if (level.dials.length < 2 && game.reading(0) === 'still') {
+    const line = goal(game);
+    if (line) return line;
+  }
   if (level.dials.length < 2) return (level.rig ? BLUE : ALONE)[game.reading(0)].right;
   if (level.rig) return STONES[game.reading(0)][game.reading(1)];
   const [ax, ay] = level.holes[level.dials[0].hole];

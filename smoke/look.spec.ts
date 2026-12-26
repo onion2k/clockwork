@@ -150,6 +150,24 @@ test.describe('on a phone', () => {
       expect(problems).toEqual([]);
     });
 
+  test('the arrows of a level just opened: which way the blue wheel should go, and how fast for the red', async ({
+    page,
+  }) => {
+    const problems = watch(page);
+    await start(page, { paused: true });
+    await bare(page);
+    const { each, spring } = await page.evaluate(() => {
+      const g = window.game!;
+      g.open('last-of-all');
+      g.restart();
+      g.step(100);
+      return g.clues();
+    });
+    expect([...each, spring]).toEqual([1, 1]);
+    await expect(page.locator('#view')).toHaveScreenshot('clue-bright-phone.png', TOLERANCE);
+    expect(problems).toEqual([]);
+  });
+
   test('a plate with a rig and nothing on it: the cakes going by bare, and a little of each chain in its port', async ({
     page,
   }) => {

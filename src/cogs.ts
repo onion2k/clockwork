@@ -494,6 +494,32 @@ export function frame(): Mesh {
   );
 }
 
+/** A bit of the tail of the arrow round a wheel, a unit each way, of which the tail is made; and its point, along +x. */
+export const tail = (): Mesh => flat(roundRect(1, 1, 0.01, 1));
+export const point = (): Mesh =>
+  flat([
+    [2.9, 0],
+    [-1.6, 2.6],
+    [-0.7, 0],
+    [-1.6, -2.6],
+  ]);
+/** A mark of light, with a front and nothing else to it. */
+const flat = (outline: Vec2[]): Mesh =>
+  finished(
+    {
+      positions: Float32Array.from(outline.flatMap(([x, y]) => [x, y, 0])),
+      normals: Float32Array.from(outline.flatMap(() => [0, 0, 1])),
+      uvs: new Float32Array(outline.length * 2),
+      // from the third of the point's four, which is where it is bent in, so that no triangle lies outside it
+      indices: Uint32Array.from(
+        outline.slice(2).flatMap((_, i) => [2, (i + 3) % outline.length, (i + 4) % outline.length]),
+      ),
+    },
+    1,
+    1,
+    1,
+  );
+
 // ---- the small things ----
 
 /** A cup sunk in the tray for each part there is, and the stud that sits in it. */

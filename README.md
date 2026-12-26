@@ -52,6 +52,8 @@ with `npm run dev`:
   tier. It comes off with a wheel it is on. A belt is put on as a chain is.
 - **Above the plate:** the list of levels, the level's number and name, and a
   hint, which shows one thing to put on or take off.
+- **Round the wheels:** an arrow that goes the way a wheel should, and as fast, with a
+  longer tail for a faster one. It is bright as a level opens, and then faint.
 - **Under it:** a line that says what is wrong with each dial, that the train
   is locked, which tier a wheel goes to and that a tap would move it, why a
   thing would not go on, or that it is solved; _Next_ once it is; undo, and

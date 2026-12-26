@@ -13,6 +13,8 @@ import { LEVELS } from '../src/levels';
 // with nothing to tell, so that what is said of a bare plate is what is read off it
 const exact: Level = { ...level('first-turn'), tells: '' };
 const budget: Level = { ...level('your-own-way'), tells: '' };
+/** What is said of the first of them while its dial stands: how it should go, there being nothing wrong with it yet. */
+const STILL = 'Dial: the same way, the same speed';
 
 interface Given {
   level?: Level;
@@ -98,7 +100,7 @@ describe('why the last thing did not go on', () => {
   });
 
   it('has nothing to say for the rest, and goes on to what is next', () => {
-    expect(say({ said: 'no hole' })).toBe('Still');
+    expect(say({ said: 'no hole' })).toBe(STILL);
     expect(say({ said: 'nothing there', locked: true })).toBe('Locked');
   });
 
@@ -116,8 +118,8 @@ describe('the tier a wheel goes to', () => {
   });
 
   it('is not said on a level that comes before any with two', () => {
-    expect(say({ going: 0, tiered: false })).toBe('Still');
-    expect(say({ going: 1, tiered: false })).toBe('Still');
+    expect(say({ going: 0, tiered: false })).toBe(STILL);
+    expect(say({ going: 1, tiered: false })).toBe(STILL);
   });
 
   it('is offered of one let go, before the dials and what a level tells, and after all else', () => {
@@ -136,8 +138,8 @@ describe('what a level tells of itself', () => {
 
   it('is said while its plate has no wheel on it, in place of a dial that is still', () => {
     expect(say({ level: told })).toBe('Drag the wheel into the hole');
-    expect(say({ level: told, spent: 1 })).toBe('Still');
-    expect(say()).toBe('Still');
+    expect(say({ level: told, spent: 1 })).toBe(STILL);
+    expect(say()).toBe(STILL);
   });
 
   it('gives way to a refusal and to a hint', () => {
@@ -166,7 +168,7 @@ describe('the rest, in their order', () => {
   });
 
   it.each([
-    ['still', 'Still'],
+    ['still', STILL],
     ['backwards', 'Backwards'],
     ['slow', 'Too slow'],
     ['fast', 'Too fast'],
@@ -174,6 +176,32 @@ describe('the rest, in their order', () => {
     ['locked', ''],
   ] as const)('says of one dial that is %s: "%s"', (reading, line) => {
     expect(say({ readings: [reading] })).toBe(line);
+  });
+});
+
+describe('a wheel that stands still', () => {
+  const asked = (n: number, d: number, of = exact) =>
+    say({ level: { ...of, dials: [{ ...of.dials[0], want: { n, d } }] } });
+
+  it('has said of it which way it should go, and how fast for the spring', () => {
+    expect(asked(-1, 1)).toBe('Dial: the other way, the same speed');
+    expect(asked(1, 2)).toBe('Dial: the same way, half as fast');
+    expect(asked(-1, 4)).toBe('Dial: the other way, a quarter as fast');
+    expect(asked(2, 3)).toBe('Dial: the same way, two thirds as fast');
+    expect(asked(-2, 1)).toBe('Dial: the other way, twice as fast');
+    expect(asked(3, 1)).toBe('Dial: the same way, three times as fast');
+    expect(asked(-2, 1, RIGGED)).toBe('Blue wheel: the other way, twice as fast');
+    expect(asked(1, 2, RIGGED)).toBe('Blue wheel: the same way, half as fast');
+  });
+
+  it('is only said to be still where there are no words for its speed', () => {
+    expect(asked(5, 7)).toBe('Still');
+    expect(asked(5, 7, RIGGED)).toBe('Blue wheel: still');
+  });
+
+  it('has words for its speed on every level there is, where it is the only one', () => {
+    const without = LEVELS.filter((l) => l.dials.length < 2 && /still/i.test(say({ level: { ...l, tells: '' } })));
+    expect(without.map((l) => l.id)).toEqual([]);
   });
 });
 
@@ -277,13 +305,23 @@ describe('what is said of a wheel that is rusted on', () => {
 
 describe('what is said on a level with a rig', () => {
   it.each([
-    ['still', 'Blue wheel: still'],
     ['backwards', 'Blue wheel: backwards'],
     ['slow', 'Blue wheel: too slow'],
     ['fast', 'Blue wheel: too fast'],
     ['right', ''],
   ] as const)('is of its last wheel and of no dial, where that is %s', (reading, line) => {
     expect(say({ level: RIGGED, readings: [reading] })).toBe(line);
+  });
+
+  it('is of the blue wheel first and then of the yellow, where it has two, and only of those that are wrong', () => {
+    const pair: Level = { ...LEVELS.find((l) => l.rig && l.dials.length > 1)!, tells: '' },
+      of = (...readings: Reading[]) => say({ level: pair, readings });
+    expect(of('still', 'fast')).toBe('Blue wheel: still, yellow wheel: too fast');
+    expect(of('slow', 'right')).toBe('Blue wheel: too slow');
+    expect(of('right', 'backwards')).toBe('Yellow wheel: backwards');
+    expect(of('right', 'right')).toBe('');
+    // and a wheel drawn to one of them may have been meant for either
+    expect(say({ level: pair, said: 'the dial' })).toBe('Nothing goes on that wheel');
   });
 
   it('is that nothing goes on that wheel, and on any other that nothing goes on a dial', () => {
