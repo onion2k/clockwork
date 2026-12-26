@@ -7,7 +7,7 @@ from [artshape-sound](https://github.com/onion2k/artshape-sound). The README
 says what the game is; this file says how it is made. The house rules in
 `~/.claude/CLAUDE.md` apply too. `plans/clockwork.md` is what is being built,
 part by part, and `plans/chains.md`, `plans/dials.md`, `plans/flourishes.md` and `plans/mechanisms.md` what
-came after. `plans/machines.md`, `plans/more.md`, `plans/under.md`, `plans/carved.md`, `plans/chalk.md` and `plans/drawings.md` are what is being built now. `plans/differentials.md` is what was built, played and taken out.
+came after. `plans/machines.md`, `plans/more.md`, `plans/under.md`, `plans/carved.md`, `plans/chalk.md`, `plans/drawings.md` and `plans/toys.md` are what is being built now. `plans/differentials.md` is what was built, played and taken out.
 
 ## The factory
 
