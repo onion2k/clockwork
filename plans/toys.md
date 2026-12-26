@@ -33,7 +33,12 @@ part of the game and are finished before the chalk is gone on with: "we'll finis
       place of: a stage needs less room about it than two rings of track.
       They are carved, and what each has come to is in `plans/carved.md`. The game's download went from 261 KB to 298 for the six
       of them, of the 400 it may be.
-- [ ] **3. The small ones larger,** where the puzzle can be slid or turned for it and still be the same puzzle.
+- [x] **3. The small ones larger.** They had been slid and turned as far as they go, so thirteen were looked for afresh by
+      `plans/rough/larger-search.ts`, which keeps a level's speeds, the fewest wheels it is done in, about the same odds of luck
+      and nearly as many ways of going wrong. Eleven were found. On a phone 390 wide they are from 113 points to 146 across,
+      from 79 to 115. All but one have the tray they had: _Last of all_ has five 1s and a 2 for three of each. _Opposite ways_
+      has one best answer, from two, and is still done in any way that works. _The long way_ (95) and _Five in hand_ (113) are as
+      they were: of some hundreds of thousands tried, none with more room was as good a puzzle.
 - [x] **Arrows, asked for while part 3 was being built.** "There's quite a lot of guesswork involved in solving the puzzles
       because there are few clues, like the direction the blue cog is expected to turn, the speed it should move at." A level
       with a rig had said nothing of either until something turned its wheel. Now an arrow goes round each wheel that has to come

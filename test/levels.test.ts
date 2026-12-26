@@ -44,7 +44,7 @@ describe('the levels', LONG, () => {
       ['Which on which', 1, 4],
       ['Anything goes', 4, 3],
       ['Half measures', 1, 2],
-      ['Opposite ways', 2, 3],
+      ['Opposite ways', 1, 3],
       ['Left over', 1, 3],
       ['Upper hand', 1, 4],
       ['Double time', 1, 4],
