@@ -12,6 +12,7 @@
  */
 import { followChain, LINK } from './chain';
 import {
+  isCranked,
   isStage,
   TRACK,
   turnsOf,
@@ -23,9 +24,12 @@ import {
   type TrainsPlan,
 } from './level';
 import { TEETH } from './phase';
+import { Draughtsman } from './draughtsman';
+import { Drawing } from './drawing';
 import { Stage } from './stage';
 import { lampLight } from './toy';
-import { onPlate, UNIT } from './view';
+import { UNIT } from './view';
+import { inWell } from './well';
 
 const TURN = Math.PI * 2;
 const mod = (v: number, by: number) => ((v % by) + by) % by;
@@ -57,6 +61,8 @@ export function alongRun(from: Point, run: readonly Step[], angle: number, into:
 export interface Told {
   readonly gone: number;
   readonly speed: number;
+  /** The speed of the other last wheel, where a level has two. */
+  readonly other?: number;
   readonly dt: number;
   readonly right: boolean;
   /** Whether it is lit, and so may be heard. */
@@ -73,6 +79,8 @@ export const CAKE = { wide: 9, tall: 5.2, cherry: 1.35 } as const;
 /** How far off the middle of a cake a hand may be and leave its cherry on it, and how far off it still hits it, in cakes. */
 const OVER = 0.12,
   HITS = 0.36;
+/** How far past the lowest a hand can still put its cherry down, in hands: one that was not over a cake there may be soon after. */
+const LATE = 0.3;
 /** How far before the lowest a hand comes to the cherries, as a share of the way round. */
 export const SPOUT = 1 / 4;
 /** How soon the hands are over the cakes once they go together, and how soon a cake that was hit stands still. */
@@ -87,10 +95,15 @@ const LOOSE = 14;
 
 export interface Cake {
   id: number;
-  /** How far it is past the lowest that a hand comes, in cakes, and whether it is on the belt at all. */
+  /**
+   * How far it is past the lowest that a hand comes, in cakes, and whether it is on the belt at all. The next to come on
+   * and the last to go off have a place as well, for as far as from one cake to the next, though neither is on it.
+   */
   past: number;
   live: boolean;
   topped: boolean;
+  /** How long ago its cherry was let go. */
+  laid: number;
   /** How hard it has just been hit, and which way: from 1 to nothing. */
   knock: number;
 }
@@ -113,8 +126,12 @@ export class CakeBelt {
   readonly before: number;
   readonly after: number;
   readonly cakes: readonly Cake[];
-  /** Whether each hand has a cherry. */
+  /** Whether each hand has a cherry: it takes one from the hopper, and has none from where it lets that go till it is there again. */
   readonly full: boolean[];
+  /** How long it is since each took the one it has, since each was opened at its lowest, and since the hopper let one go. */
+  readonly fed: number[];
+  readonly gave: number[];
+  poured = Infinity;
   readonly loose: readonly Cherry[];
   /** How many cakes have gone by, and how many hands, both the way the cakes go. A hand is lowest at a whole number. */
   gone = 0;
@@ -143,14 +160,18 @@ export class CakeBelt {
       );
     this.before = -Math.min(...ends);
     this.after = Math.max(...ends);
-    this.cakes = Array.from({ length: Math.ceil(this.before + this.after) + 1 }, () => ({
+    this.cakes = Array.from({ length: Math.ceil(this.before + this.after) + 3 }, () => ({
       id: NaN,
       past: 0,
       live: false,
       topped: false,
+      laid: Infinity,
       knock: 0,
     }));
-    this.full = Array<boolean>(plan.hands).fill(true);
+    // those that have been by the hopper and not yet come to the lowest: a hand is lowest at its own number
+    this.full = Array.from({ length: plan.hands }, (_, i) => i > this.hands && i <= this.hands + plan.hands * SPOUT);
+    this.fed = Array<number>(plan.hands).fill(Infinity);
+    this.gave = Array<number>(plan.hands).fill(Infinity);
     this.loose = Array.from({ length: LOOSE }, () => ({ live: false, x: 0, y: 0, vx: 0, vy: 0, down: false }));
     this.lay();
   }
@@ -167,34 +188,58 @@ export class CakeBelt {
       this.hands -= (off - Math.round(off)) * (atOnce ? 1 : 1 - Math.exp(-EASE * dt));
     }
     this.lay();
-    for (const cake of this.cakes) cake.knock *= Math.exp(-EASE * dt);
+    for (const cake of this.cakes) {
+      cake.knock *= Math.exp(-EASE * dt);
+      cake.laid += dt;
+    }
+    this.poured += dt;
+    for (let i = 0; i < this.full.length; i++) {
+      this.fed[i] += dt;
+      this.gave[i] += dt;
+    }
 
     const lo = Math.min(from, this.hands),
       hi = Math.max(from, this.hands),
       n = this.full.length,
       spout = n * SPOUT;
-    for (let k = Math.floor(lo + spout) + 1; k <= hi + spout; k++) this.full[mod(k, n)] = true;
+    for (let k = Math.floor(lo + spout) + 1; k <= hi + spout; k++) this.take(mod(k, n), calm);
     // how fast each goes, in the plate's units a second
     const pace = dt ? (belt * this.pitch) / dt : 0,
       sweep = dt ? (star * this.pitch) / dt : 0;
-    for (let k = Math.floor(lo) + 1; k <= hi; k++) this.lowest(mod(k, n), right, lit, calm, sweep, pace);
+    if (right) {
+      for (let i = 0; i < n; i++) if (this.full[i]) this.give(i, mod(this.hands - i, n), lit);
+    } else for (let k = Math.floor(lo) + 1; k <= hi; k++) this.lowest(mod(k, n), calm, sweep, pace);
+
     this.fly(dt, pace);
   }
 
-  /** A hand is at its lowest: its cherry goes on the cake there, or is knocked off it, or drops. */
-  private lowest(hand: number, right: boolean, lit: boolean, calm: boolean, sweep: number, pace: number) {
-    if (!this.full[hand]) return;
-    let under: Cake | null = null;
-    for (const cake of this.cakes) if (cake.live && Math.abs(cake.past) < HITS) under = cake;
-    if (right) {
-      // one that goes along with the cakes and is not over one yet keeps hold of it
-      if (!under || Math.abs(under.past) > OVER) return;
+  /** A hand goes by the hopper, and has a cherry of it where it had none. It falls there, but not where less motion was asked for. */
+  private take(hand: number, calm: boolean) {
+    if (this.full[hand]) return;
+    this.full[hand] = true;
+    if (!calm) this.fed[hand] = this.poured = 0;
+  }
+
+  /** A hand that goes along with the cakes is so far past its lowest. It is opened where there is a cake under it, and keeps hold where there is none. */
+  private give(hand: number, past: number, lit: boolean) {
+    if (past > LATE) return;
+    for (const cake of this.cakes) {
+      if (cake.topped || Math.abs(cake.past - past) > OVER) continue;
       this.full[hand] = false;
-      under.topped = true;
+      this.gave[hand] = cake.laid = 0;
+      cake.topped = true;
       this.rang = lit;
       return;
     }
+  }
+
+  /** A hand that does not is at its lowest, and is opened: its cherry is knocked off the cake there, or drops. */
+  private lowest(hand: number, calm: boolean, sweep: number, pace: number) {
+    this.gave[hand] = 0;
+    if (!this.full[hand]) return;
     this.full[hand] = false;
+    let under: Cake | null = null;
+    for (const cake of this.cakes) if (cake.live && Math.abs(cake.past) < HITS) under = cake;
     const way = Math.sign(sweep - pace) || 1;
     if (under) under.knock = way;
     if (calm) return;
@@ -228,21 +273,22 @@ export class CakeBelt {
     }
   }
 
-  /** Where every cake is. One that has gone off the end is the next to come on. */
+  /** Where every cake is. One that has gone off the end, and as far again as to the next, is the last of those to come on. */
   private lay() {
     const { cakes, gone } = this,
       n = cakes.length,
-      first = Math.ceil(gone - this.after);
+      first = Math.ceil(gone - this.after - 1);
     for (let i = 0; i < n; i++) {
       const cake = cakes[i],
         id = first + mod(i - first, n);
       if (cake.id !== id) {
         cake.id = id;
         cake.topped = false;
+        cake.laid = Infinity;
         cake.knock = 0;
       }
       cake.past = gone - id;
-      cake.live = cake.past >= -this.before;
+      cake.live = cake.past >= -this.before && cake.past <= this.after;
     }
   }
 }
@@ -311,7 +357,7 @@ export class TwoTrains {
   private right = false;
 
   constructor(plan: TrainsPlan, level: Level) {
-    const [a, b] = [plan.red, plan.blue].map((run) => onPlate(level, ...run.at(-1)!.at));
+    const [a, b] = [plan.red, plan.blue].map((run) => inWell(level, run.at(-1)!.at));
     this.middles = [a, b];
     this.tilt = Math.atan2(b[1] - a[1], b[0] - a[0]);
     this.rails = (plan.red.at(-1)!.to / TEETH) * plan.scale * UNIT * TRACK;
@@ -463,6 +509,8 @@ export class Rig {
   cakes: CakeBelt | null = null;
   trains: TwoTrains | null = null;
   stage: Stage | null = null;
+  drawing: Drawing | null = null;
+  draughtsman: Draughtsman | null = null;
   /** Which it is, or null where the level has none. */
   kind: RigPlan['kind'] | null = null;
   /** How bright its lamps are, from 0 to 1. */
@@ -472,6 +520,7 @@ export class Rig {
   private readonly told: { -readonly [K in keyof Told]: Told[K] } = {
     gone: 0,
     speed: 0,
+    other: 0,
     dt: 0,
     right: false,
     lit: false,
@@ -485,6 +534,8 @@ export class Rig {
     this.cakes = rig?.kind === 'cakes' ? new CakeBelt(rig) : null;
     this.trains = rig?.kind === 'trains' ? new TwoTrains(rig, level) : null;
     this.stage = rig && isStage(rig) ? new Stage(rig, level) : null;
+    this.drawing = rig && isCranked(rig) ? new Drawing(rig, level) : null;
+    this.draughtsman = rig?.kind === 'draughtsman' ? new Draughtsman(rig, level) : null;
     this.kind = rig?.kind ?? null;
     this.lamps = 0;
     this.was = NaN;
@@ -492,7 +543,7 @@ export class Rig {
 
   /** Whether it has just done what it is for, and is to be heard. */
   get rang(): boolean {
-    return !!(this.cakes ?? this.trains ?? this.stage)?.rang;
+    return !!(this.cakes ?? this.trains ?? this.stage ?? this.drawing ?? this.draughtsman)?.rang;
   }
 
   /** Its light, so long after the plate came right: -1 where it is not. */
@@ -500,14 +551,15 @@ export class Rig {
     this.lamps = this.kind ? lampLight(solvedFor) : 0;
   }
 
-  /** How far round the spring is now, how fast the last wheel goes for it, and how long the plate has stood solved. */
-  step(dt: number, spring: number, speed: number, solvedFor: number) {
+  /** How far round the spring is now, how fast the last wheel goes for it, how long the plate has stood solved, and how fast the other last wheel goes, where there are two. */
+  step(dt: number, spring: number, speed: number, solvedFor: number, other = 0) {
     this.light(solvedFor);
     const { told } = this;
     // the spring only ever goes down: where it has come back up, a plate has been put back as it was, which is no turning
     told.gone = Number.isNaN(this.was) ? 0 : Math.max(0, this.was - spring);
     this.was = spring;
     told.speed = speed;
+    told.other = other;
     told.dt = dt;
     told.right = solvedFor >= 0;
     told.lit = this.lamps === 1;
@@ -516,5 +568,7 @@ export class Rig {
     this.cakes?.step(told);
     this.trains?.step(told);
     this.stage?.step(told);
+    this.drawing?.step(told);
+    this.draughtsman?.step(told);
   }
 }

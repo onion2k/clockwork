@@ -208,6 +208,27 @@ export function checkRig(rig: Rig, { level, solved }: Game): string[] {
     for (const cake of cakes)
       if (cake.live && !(cake.past >= -before && cake.past <= after)) out.push(`a cake is ${cake.past} past the hands`);
   }
+  if (rig.drawing) {
+    const { gone, at, cranks, done, lifted } = rig.drawing;
+    if (!Number.isFinite(gone + lifted)) out.push('what is drawn on is nowhere');
+    if (!(done >= 0 && done <= 1)) out.push(`${done} of the drawing is made`);
+    cranks.forEach((crank, i) => {
+      const off = crank.off(at);
+      if (!Number.isFinite(off)) out.push(`chalk ${i} is nowhere`);
+      else if (done > 0 && off > 0.01) out.push(`the drawing is right, and chalk ${i} is ${off} off what is painted`);
+    });
+  }
+  if (rig.draughtsman) {
+    const { gone, blue, felt, lifted, done, off } = rig.draughtsman;
+    if (!Number.isFinite(gone + blue + off)) out.push('a cam is nowhere');
+    for (const [what, v] of [
+      ['of the picture is made', done],
+      ['of the way over is where the felt is', felt],
+      ['of the way up is where the chalk is', lifted],
+    ] as const)
+      if (!(v >= 0 && v <= 1)) out.push(`${v} ${what}`);
+    if (done > 0 && off > 0.01) out.push(`the picture is right, and the chalk is ${off} off what is painted`);
+  }
   if (rig.stage) {
     const { a, b, pose, jolt } = rig.stage;
     const { red, blue, down, ball } = pose;

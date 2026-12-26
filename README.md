@@ -23,11 +23,17 @@ track and never has to stop for it, a smith to strike between another's blows, a
 cuckoo to come out as its doors open, a frog to jump a rope, and a seal to send
 back a ball.
 
+In the last chapter the machine draws in chalk, and what is wanted is on the slate
+already, hardly to be seen. The spring turns a slate, or takes a cloth along, under
+a crank that your last wheel turns; or it takes a chalk from side to side while your
+wheel takes it up and down. The right speed draws a flower, a garland or a cat, and
+any other draws something that is not.
+
 On the rest the dial drives something let into the plate: a bell, a train on its
 track, an owl. It goes as the dial goes, so it runs slow, or backwards, or stands
 still, until the level is solved, and then its lamps are lit.
 
-There are sixty-nine levels in five chapters, all open from the start. Play them at
+There are seventy-five levels in six chapters, all open from the start. Play them at
 https://onion2k.github.io/clockwork/, on a phone or a desktop with WebGPU, or
 with `npm run dev`:
 
@@ -69,8 +75,11 @@ it is played on.
 The plans are `plans/clockwork.md`, for the game, `plans/chains.md`, for the
 chain, `plans/dials.md`, for the wheel each dial has, `plans/mechanisms.md`,
 for what each dial sets working, `plans/machines.md`, for the machines that take
-the dial's place, and `plans/more.md`, for the rusted wheels, the belt, four more
-machines and the levels as they are now: their parts are ticked as they land.
+the dial's place, `plans/more.md`, for the rusted wheels, the belt, four more
+machines and the levels as they are now, `plans/under.md`, for how the machines
+went under the plate, `plans/carved.md`, for how they are to look, and
+`plans/chalk.md` and `plans/drawings.md`, for the machines that draw: their parts
+are ticked as they land.
 `plans/look/` is the approved look, as a page that was rendered, and
 `plans/rough/` the solvers and the search the levels were found with. Both are
 kept to be read, and neither is built or linted.
@@ -147,8 +156,12 @@ gates hold, and the edge cases a new thing has to meet. `.claude/settings.json` 
     src/toys.ts        the twelve kinds, as they are drawn
     src/rig.ts         what a level's rig is doing: the machine that is solved, where there is no dial
     src/stage.ts       the same for those of its kinds that are two players on a stage
-    src/seat.ts        where all of it stands, and the ports its chains are seen through
-    src/rigs.ts        the kinds, as they are drawn; stages.ts has the stages (craft and sheet have the paints and shapes)
+    src/drawing.ts     the same for a slate or a cloth that is drawn on under a crank, and how like the right one a wrong one is
+    src/draughtsman.ts the same for a chalk between two cams; src/pictures.ts has what it draws
+    src/seat.ts        where all of it is under the plate, and what is cut for it to be seen: well and window have how
+    src/rigs.ts        the window, the well under it and the chains, as they are drawn; stages.ts has the stages
+    src/machines/      the machines themselves, a file to each, and what they are put on with
+    src/carve.ts       the shapes and the paints they are made of
     src/works.ts       what the machine round the puzzle is doing
     src/steam.ts       the steam and the dust in the air
     src/dressing.ts    the machine as it is drawn (ornaments, pool)

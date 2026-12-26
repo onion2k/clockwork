@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>The draughtsman</title>
+<meta name="claude:search" content="A moving sketch of a clockwork drawing machine for a puzzle game. Two cams push two rods, and a stick of chalk where the rods cross draws a boat, a cat, a fish or a key in one line. Buttons make the second cam right, still, slow, fast or backwards, and lift the plate off to show the works.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400;6..72,500&display=swap">
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#1d1712;color:#f1e4c8;font:17px/1.45 Newsreader,Georgia,serif}
+main{max-width:1040px;margin:auto;padding:20px 16px 32px;display:grid;gap:20px 40px;grid-template-columns:minmax(0,1fr)}
+h1{font-size:36px;line-height:1.05;font-weight:500;margin:0 0 8px}
+p{margin:0;max-width:34em;color:#d8c8a6}
+canvas{display:block;width:100%;max-width:470px;margin:auto;touch-action:pan-y}
+fieldset{border:0;margin:0 0 16px;padding:0}
+legend{padding:0;margin-bottom:8px;font-size:17px}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+button{font:inherit;min-height:44px;padding:6px 16px;border:1px solid #6d5632;border-radius:4px;background:#2b221a;color:#f1e4c8;cursor:pointer}
+button[aria-pressed=true]{background:#e0b566;border-color:#e0b566;color:#1d1712}
+button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+#said{min-height:1.5em;margin:0 0 16px;color:#f1e4c8}
+@media(min-width:800px){main{grid-template-columns:minmax(0,470px) minmax(0,1fr);align-items:center;min-height:100vh}}
+</style></head><body><main>
+<canvas id="c" role="img" aria-label="A dark metal plate with a slate let into it. A red rod and a blue rod cross over the slate, and chalk draws where they meet."></canvas>
+<div>
+<h1>The draughtsman</h1>
+<p>The spring’s cam slides the red rod from side to side. The blue wheel’s cam slides the blue rod up and down. The chalk is where they cross.</p>
+<p id="said" style="margin-top:12px" aria-live="polite"></p>
+<fieldset><legend>The blue wheel is</legend><div class="row" id="speeds"></div></fieldset>
+<fieldset><legend>The picture is</legend><div class="row" id="pictures"></div></fieldset>
+<div class="row"><button id="lift" aria-pressed="false">Lift the plate</button><button id="stop" aria-pressed="false">Pause</button></div>
+</div></main>
+<script>
+// The draughtsman, in the plate's units: a plate is 92 by 116, and a wheel of size 1 is 10 in radius.
+const TAU = Math.PI * 2;
+const PICTURES = {
+  fish: [[-1,.02],[-.86,.24],[-.6,.42],[-.28,.5],[-.02,.66],[.18,.6],[.2,.4],[.4,.24],[.6,.1],[.78,.26],[.98,.46],[.94,.2],[.88,0],[.94,-.2],[.98,-.46],[.78,-.26],[.6,-.08],[.4,-.2],[.12,-.36],[.02,-.52],[-.14,-.56],[-.2,-.42],[-.5,-.38],[-.82,-.22]],
+  boat: [[-1,-.42],[-.8,-.72],[-.5,-.84],[0,-.86],[.5,-.84],[.8,-.72],[1,-.42],[.55,-.44],[.1,-.45],[.05,-.3],[.05,.2],[.06,.86],[.3,.6],[.62,.12],[.8,-.26],[.45,-.29],[.05,-.27],[-.04,-.22],[-.05,.2],[-.06,.62],[-.3,.36],[-.55,.02],[-.68,-.26],[-.4,-.28],[-.1,-.29],[-.05,-.4],[-.12,-.45],[-.55,-.44]],
+  cat: [[-.5,-.9],[-.72,-.72],[-.7,-.4],[-.52,-.1],[-.4,.14],[-.5,.34],[-.56,.58],[-.52,.94],[-.34,.76],[-.1,.76],[.08,.94],[.12,.58],[.06,.34],[-.02,.16],[.16,-.06],[.36,-.36],[.42,-.7],[.6,-.74],[.72,-.5],[.62,-.2],[.56,.08],[.72,.24],[.8,.02],[.86,-.3],[.88,-.62],[.7,-.88],[.3,-.92],[-.1,-.92]],
+  key: [[-1,0],[-.92,.26],[-.7,.38],[-.46,.28],[-.36,.09],[-.1,.07],[.4,.07],[.86,.07],[1,0],[.92,-.08],[.84,-.12],[.83,-.38],[.7,-.4],[.67,-.14],[.58,-.12],[.55,-.28],[.42,-.3],[.39,-.1],[.1,-.07],[-.36,-.09],[-.46,-.28],[-.7,-.38],[-.92,-.26]],
+};
+const tilt = (pts, by, k = 1) => pts.map(([x, y]) => [(x * Math.cos(by) - y * Math.sin(by)) * k, (x * Math.sin(by) + y * Math.cos(by)) * k]);
+// one that is the same over and under its middle is drawn right by a wheel that goes backwards, so neither lies level
+PICTURES.fish = tilt(PICTURES.fish, -0.62, 1.02);
+PICTURES.key = tilt(PICTURES.key, 0.72, 1.06);
+/** A closed line through some places, that goes slower where it bends, and is no rougher than so many waves to a turn. */
+function line(points, size, waves = 26, slow = 1.4) {
+  const n = points.length, P = [], d = (a, b) => Math.sqrt(Math.hypot(a[0] - b[0], a[1] - b[1])) || 1e-3;
+  for (let i = 0; i < n; i++) {
+    const [a, b, c, e] = [-1, 0, 1, 2].map((k) => points[(i + k + n) % n]), t1 = d(a, b), t2 = t1 + d(b, c), t3 = t2 + d(c, e);
+    for (let j = 0; j < 40; j++) {
+      const t = t1 + ((t2 - t1) * j) / 40, mix = (p, q, s, r) => p.map((v, k) => (v * (r - t) + q[k] * (t - s)) / (r - s));
+      const A1 = mix(a, b, 0, t1), A2 = mix(b, c, t1, t2), A3 = mix(c, e, t2, t3), B1 = mix(A1, A2, 0, t2), B2 = mix(A2, A3, t1, t3);
+      P.push(mix(B1, B2, t1, t2));
+    }
+  }
+  const m = P.length, way = P.map((p, i) => Math.atan2(P[(i + 1) % m][1] - p[1], P[(i + 1) % m][0] - p[0])), W = [0];
+  for (let i = 0; i < m; i++) {
+    let bend = 0;
+    for (let k = -8; k <= 8; k++) { const a = way[(i + k + m) % m], b = way[(i + k - 1 + m) % m]; bend += Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b))); }
+    const q = P[(i + 1) % m]; W.push(W[i] + Math.hypot(q[0] - P[i][0], q[1] - P[i][1]) * (1 + slow * bend));
+  }
+  const N = 1024, S = [];
+  for (let k = 0, i = 1; k < N; k++) { const s = (k / N) * W[m]; while (W[i] < s) i++; const f = (s - W[i - 1]) / (W[i] - W[i - 1]), a = P[i - 1], b = P[i % m]; S.push([a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]); }
+  const C = [];
+  for (let h = 0; h <= waves; h++) { const c = [0, 0, 0, 0], fade = h ? Math.sin((Math.PI * h) / (waves + 1)) / ((Math.PI * h) / (waves + 1)) : 0.5; S.forEach((p, k) => { const a = (TAU * h * k) / N; c[0] += p[0] * Math.cos(a); c[1] += p[0] * Math.sin(a); c[2] += p[1] * Math.cos(a); c[3] += p[1] * Math.sin(a); }); C.push(c.map((v) => ((v * 2) / N) * fade * size)); }
+  const at = (axis) => { const T = new Float64Array(N + 1); for (let k = 0; k <= N; k++) C.forEach((c, h) => { const a = (TAU * h * k) / N; T[k] += c[axis * 2] * Math.cos(a) + c[axis * 2 + 1] * Math.sin(a); }); return (t) => { const u = (((t % 1) + 1) % 1) * N, i = Math.floor(u); return T[i] + (T[i + 1] - T[i]) * (u - i); }; };
+  return [at(0), at(1)];
+}
+/** A lever and the cam that swings it. `pin` it turns on, `rest` the way it lies in the middle, `long` to its end, `near` to its roller, `bent` how far round from the long arm the roller's is, `off` from the roller to the cam's middle, square to that arm and to one side of it. */
+function lever({ pin, rest, long, near, bent = 0, off, side, roller, way }, move, N = 720) {
+  const swing = (t) => Math.asin(move(t) / long) * way;
+  const point = (r, a) => [pin[0] + r * Math.cos(rest + a), pin[1] + r * Math.sin(rest + a)];
+  const middle = [point(near, bent)[0] - Math.sin(rest + bent) * off * side, point(near, bent)[1] + Math.cos(rest + bent) * off * side];
+  const pitch = [], cam = [];
+  for (let i = 0; i < N; i++) { const t = i / N, p = point(near, bent + swing(t)), x = p[0] - middle[0], y = p[1] - middle[1], a = t * TAU; pitch.push([x * Math.cos(a) + y * Math.sin(a), y * Math.cos(a) - x * Math.sin(a)]); }
+  let steep = 0, tight = Infinity;
+  for (let i = 0; i < N; i++) {
+    const a = pitch[(i + N - 1) % N], b = pitch[i], c = pitch[(i + 1) % N], tx = c[0] - a[0], ty = c[1] - a[1], l = Math.hypot(tx, ty), nx = -ty / l, ny = tx / l; // inwards, as it is drawn anticlockwise
+    cam.push([b[0] + nx * roller, b[1] + ny * roller]);
+    const t = i / N, p = point(near, bent + swing(t)), u = Math.atan2(p[1] - pin[1], p[0] - pin[0]) + Math.PI / 2, g = t * TAU, wx = nx * Math.cos(g) - ny * Math.sin(g), wy = nx * Math.sin(g) + ny * Math.cos(g);
+    steep = Math.max(steep, Math.acos(Math.min(1, Math.abs(wx * Math.cos(u) + wy * Math.sin(u)))));
+    const area = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]), R = (Math.hypot(b[0] - a[0], b[1] - a[1]) * Math.hypot(c[0] - b[0], c[1] - b[1]) * l) / (2 * area || 1e-9);
+    if (R > 0) tight = Math.min(tight, R); else tight = Math.min(tight, -R + 1e3 * 0 - 0 + (R < 0 && -R < roller ? 0 : 1e3));
+  }
+  const far = cam.map((p) => Math.hypot(...p));
+  return { swing, point, middle, cam, least: Math.min(...far), most: Math.max(...far), steep: (steep * 180) / Math.PI, tight };
+}
+
+{
+const BOARD = { x: -20, y: -32, w: 22, h: 21 };
+const SIZE = 18, TURN = 9, WIPE = 0.9;
+const RED = '#c23b33', BLUE = '#3f7fd0', BRASS = '#d9a94e';
+const DYES = { boat: '#f3ead6', cat: '#ffd866', fish: '#ffb3bd', key: '#b5dcff' };
+const SPEEDS = { Right: 1, Still: 0, 'Too slow': 0.5, 'Too fast': 2, Backwards: -1 };
+const SAID = { Right: 'It keeps to the painted line, and is finished in one turn.', Still: 'It goes side to side and no more: one straight line.', 'Too slow': 'Up and down at half the pace, so it strays.', 'Too fast': 'Up and down twice for once across, so it strays.', Backwards: 'Up where it should be down, so it strays.' };
+// the chalk is held out to one side of where the rods cross, or a line that goes straight would lie under one
+const OUT = 2.7;
+const ACROSS = { pin: [BOARD.x + OUT, BOARD.y + BOARD.h + 52], rest: -Math.PI / 2, long: 50, near: 7, bent: (120 * Math.PI) / 180, off: 18, side: -1, roller: 1.6, way: 1 };
+const UP = { pin: [BOARD.x + BOARD.w + 38.5, BOARD.y - OUT], rest: Math.PI, long: 36.5, near: 6, bent: (270 * Math.PI) / 180, off: 14, side: 1, roller: 1.6, way: -1 };
+const canvas = document.getElementById('c'), g = canvas.getContext('2d'), quiet = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const lines = document.createElement('canvas'), lg = lines.getContext('2d'), LINES = 16;
+lines.width = BOARD.w * 2 * LINES; lines.height = BOARD.h * 2 * LINES;
+let picture = 'boat', wheel = 'Right', open = false, stopped = quiet, u = 4;
+let move, across, up, red = 0, blue = 0, drawn = 0, wiping = 0, last = null, spin = [0, 0], from = 0;
+function set() {
+  move = line(PICTURES[picture], SIZE); across = lever(ACROSS, move[0]); up = lever(UP, move[1]);
+  wipe();
+}
+// the chalk is lifted, the felt goes over once, and the blue cam comes round to its place meanwhile if its wheel is right
+function wipe() { wiping = 1e-6; drawn = 0; last = null; from = blue - red - Math.round(blue - red); }
+function tick(dt) {
+  const k = SPEEDS[wheel], d = dt / TURN;
+  red += d; spin[0] += d; spin[1] += d * k;
+  if (wiping) {
+    wiping += dt / WIPE;
+    if (k === 1) { const s = Math.min(1, wiping), e = s * s * (3 - 2 * s); blue = red + from * (1 - e); } else blue += d * k;
+    const x = (Math.min(1, wiping) * 1.16 - 0.08) * lines.width; lg.clearRect(0, 0, x, lines.height);
+    if (wiping >= 1) wiping = 0;
+    return;
+  }
+  blue += d * k; drawn += d;
+  const p = [(move[0](red) + BOARD.w) * LINES, (BOARD.h - move[1](blue)) * LINES];
+  if (last) { const grain = 0.78 + 0.22 * Math.sin(red * 1900) * Math.sin(red * 733); lg.strokeStyle = DYES[picture]; lg.globalAlpha = k === 1 && drawn > 1.02 ? 0 : grain; lg.lineWidth = 0.36 * LINES; lg.lineCap = 'round'; lg.beginPath(); lg.moveTo(...last); lg.lineTo(...p); lg.stroke(); lg.globalAlpha = 1; }
+  last = p;
+  if (k !== 1 && drawn >= 1) wipe();
+}
+const box = (x, y, w, h, r) => { g.beginPath(); g.roundRect(x, y, w, h, r); };
+const disc = (x, y, r, fill) => { g.beginPath(); g.arc(x, y, r, 0, TAU); g.fillStyle = fill; g.fill(); };
+const shade = (on, d = 1) => { g.shadowColor = on ? 'rgba(0,0,0,.55)' : 'transparent'; g.shadowBlur = on ? d * 1.6 * u : 0; g.shadowOffsetX = on ? d * 0.7 * u : 0; g.shadowOffsetY = on ? d * 0.9 * u : 0; };
+function rod(a, b, wide, dye, d = 1) {
+  const n = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / n, ny = (b[0] - a[0]) / n, w = wide / 2, f = g.createLinearGradient(a[0] - nx * w, a[1] - ny * w, a[0] + nx * w, a[1] + ny * w), lit = nx * -0.5 + ny * 0.85 > 0;
+  f.addColorStop(0, lit ? mix(dye, '#000', 0.45) : mix(dye, '#fff', 0.45)); f.addColorStop(0.5, dye); f.addColorStop(1, lit ? mix(dye, '#fff', 0.45) : mix(dye, '#000', 0.45));
+  shade(true, d); g.strokeStyle = f; g.lineWidth = wide; g.lineCap = 'round'; g.beginPath(); g.moveTo(...a); g.lineTo(...b); g.stroke(); shade(false);
+}
+function mix(a, b, t) { const h = (c) => (c.length === 4 ? [1, 2, 3].map((i) => parseInt(c[i] + c[i], 16)) : [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16))), p = h(a), q = h(b); return '#' + p.map((v, i) => Math.round(v + (q[i] - v) * t).toString(16).padStart(2, '0')).join(''); }
+function stud(x, y, r) { const f = g.createRadialGradient(x - r * 0.35, y + r * 0.4, r * 0.1, x, y, r); f.addColorStop(0, '#fff2c8'); f.addColorStop(0.45, BRASS); f.addColorStop(1, '#7a5520'); shade(true, 0.5); disc(x, y, r, f); shade(false); }
+function cam(c, turn, dye) {
+  g.save(); g.translate(...c.middle); shade(true, 1.4);
+  const trace = () => { g.beginPath(); c.cam.forEach((p, i) => { const a = turn * TAU, x = p[0] * Math.cos(a) - p[1] * Math.sin(a), y = p[0] * Math.sin(a) + p[1] * Math.cos(a); i ? g.lineTo(x, y) : g.moveTo(x, y); }); g.closePath(); };
+  const f = g.createLinearGradient(-15, 20, 15, -20); f.addColorStop(0, mix(dye, '#fff', 0.22)); f.addColorStop(1, mix(dye, '#000', 0.3));
+  trace(); g.fillStyle = f; g.fill(); shade(false); g.lineWidth = 0.7; g.strokeStyle = mix(dye, '#fff', 0.5); g.stroke();
+  g.rotate(turn * TAU);
+  for (let i = 0; i < 5; i++) { g.rotate(TAU / 5); disc(c.least * 0.6, 0, c.least * 0.2, '#15110d'); g.lineWidth = 0.4; g.strokeStyle = mix(dye, '#000', 0.45); g.stroke(); }
+  g.restore(); stud(...c.middle, 2.2);
+}
+function works() {
+  const sa = across.swing(red), su = up.swing(blue);
+  chain([-34, 42], across.middle, RED, spin[0]); chain([34, 42], up.middle, BLUE, spin[1]);
+  cam(up, blue, BLUE); cam(across, red, RED);
+  for (const [c, plan, a, dye] of [[across, ACROSS, sa, RED], [up, UP, su, BLUE]]) {
+    const end = c.point(plan.long, a), at = c.point(plan.near, plan.bent + a), arm = mix(dye, '#9a9a9a', 0.25);
+    rod(plan.pin, at, 2.6, arm); rod(plan.pin, end, 2.6, arm); stud(...plan.pin, 1.9);
+    shade(true, 0.6); disc(...at, 1.6, '#e9e2d2'); shade(false); disc(...at, 0.6, '#6b5a3a');
+  }
+}
+function chain(a, b, dye, turn) {
+  const n = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = (-(b[1] - a[1]) / n) * 4, ny = ((b[0] - a[0]) / n) * 4, on = (((turn * TAU * 4) % 3) + 3) % 3;
+  for (const s of [1, -1]) { g.lineCap = 'round'; g.setLineDash([1.7, 1.3]); g.lineDashOffset = s * on; g.lineWidth = 1.5; g.strokeStyle = mix(dye, '#000', 0.12); g.beginPath(); g.moveTo(a[0] + s * nx, a[1] + s * ny); g.lineTo(b[0] + s * nx, b[1] + s * ny); g.stroke(); }
+  g.setLineDash([]);
+}
+function board() {
+  const { x, y, w, h } = BOARD; box(x - w, y - h, w * 2, h * 2, 3);
+  const f = g.createRadialGradient(x - 6, y + 8, 3, x, y, 34); f.addColorStop(0, '#39423f'); f.addColorStop(1, '#222a29'); shade(true, 1.2); g.fillStyle = f; g.fill(); shade(false);
+  g.lineWidth = 0.7; g.strokeStyle = '#8a5a34'; g.stroke();
+  g.beginPath(); for (let i = 0; i <= 900; i++) { const t = i / 900; i ? g.lineTo(x + move[0](t), y + move[1](t)) : g.moveTo(x + move[0](t), y + move[1](t)); }
+  g.lineWidth = 0.42; g.lineJoin = 'round'; g.strokeStyle = 'rgba(196,184,150,.23)'; g.stroke();
+  g.save(); g.translate(x - w, y + h); g.scale(1 / LINES, -1 / LINES); g.drawImage(lines, 0, 0); g.restore();
+  // the felt, and then the rods over it, with the chalk where they cross
+  if (wiping) { const at = x - w + (Math.min(1, wiping) * 1.16 - 0.08) * w * 2; g.save(); box(x - w, y - h, w * 2, h * 2, 3); g.clip(); rod([at, y - h], [at, y + h], 3.4, '#6b4527', 1.2); rod([at - 1.5, y - h], [at - 1.5, y + h], 1.1, '#d8c9a4', 0.2); g.restore(); }
+  const X = x + OUT + move[0](red), Y = y - OUT + move[1](blue), lifted = wiping ? 1.6 : 0.7;
+  rod([X, y - h - 1.4], [X, y + h + 4], 1.3, RED, lifted); rod([x - w - 1.4, Y], [x + w + 4, Y], 1.3, BLUE, lifted);
+  shade(true, lifted); g.fillStyle = BRASS; box(X - 1.9, Y - 1.9, 3.8, 3.8, 0.9); g.fill(); shade(false); stud(X, Y, 1.35);
+  rod([X - 1.2, Y + 1.2], [X - OUT, Y + OUT], 1, BRASS, lifted); shade(true, lifted * 0.7); disc(X - OUT, Y + OUT, 0.95, DYES[picture]); shade(false);
+}
+function gem(x, y, dye, turn, r = 10) {
+  g.save(); g.translate(x, y); g.rotate(turn * TAU); g.beginPath();
+  for (let i = 0; i < 16; i++) for (const [q, s] of [[-0.3, 0.88], [-0.13, 1.08], [0.13, 1.08], [0.3, 0.88]]) { const a = ((i + q) / 16) * TAU; g.lineTo(r * s * Math.cos(a), r * s * Math.sin(a)); }
+  g.closePath(); const f = g.createLinearGradient(-8, 8, 8, -8); f.addColorStop(0, '#f1cf7d'); f.addColorStop(1, '#8a6226'); shade(true, 1.6); g.fillStyle = f; g.fill(); shade(false);
+  g.lineWidth = 0.3; g.strokeStyle = 'rgba(80,50,10,.5)'; for (const q of [0.8, 0.62, 0.46]) { g.beginPath(); g.arc(0, 0, r * q, 0, TAU); g.stroke(); }
+  disc(5, 0, 1, '#241a10'); g.restore();
+  stud(x, y, 3.5); const b = g.createRadialGradient(x - 0.8, y + 1, 0.2, x, y, 2.5); b.addColorStop(0, '#fff'); b.addColorStop(0.35, dye); b.addColorStop(1, mix(dye, '#000', 0.5)); disc(x, y, 2.5, b);
+}
+// what is cut in the plate: over the slate and the ends of the levers, over each roller on its cam, and over each chain
+function holes() {
+  const { x, y, w, h } = BOARD, p = new Path2D(), a = across.point(ACROSS.near, ACROSS.bent), b = up.point(UP.near, UP.bent);
+  p.roundRect(x - w - 1.6, y - h - 1.6, w * 2 + 8, h * 2 + 8, 5);
+  for (const [q, m] of [[a, across.middle], [b, up.middle]]) { const n = Math.hypot(m[0] - q[0], m[1] - q[1]), cx = q[0] + ((m[0] - q[0]) / n) * 3, cy = q[1] + ((m[1] - q[1]) / n) * 3; p.moveTo(cx + 5.6, cy); p.arc(cx, cy, 5.6, 0, TAU); }
+  const mid = (s, e, t) => [s[0] + (e[0] - s[0]) * t, s[1] + (e[1] - s[1]) * t], c = mid([34, 42], up.middle, 0.3); p.moveTo(c[0] + 5.6, c[1]); p.arc(c[0], c[1], 5.6, 0, TAU);
+  return p;
+}
+function draw() {
+  const wide = canvas.clientWidth, dpr = Math.min(3, devicePixelRatio || 1); if (canvas.width !== Math.round(wide * dpr)) { canvas.width = Math.round(wide * dpr); canvas.height = Math.round((wide * dpr * 122) / 98); }
+  u = canvas.width / 98; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, canvas.width, canvas.height); g.setTransform(u, 0, 0, -u, canvas.width / 2, canvas.height / 2);
+  box(-46, -58, 92, 116, 6); g.fillStyle = '#100c09'; g.fill();
+  works(); board();
+  const cut = holes(), plate = new Path2D(); plate.roundRect(-46, -58, 92, 116, 6); plate.addPath(cut);
+  if (!open) {
+    const f = g.createLinearGradient(-40, 58, 40, -58); f.addColorStop(0, '#4d4b48'); f.addColorStop(0.5, '#383634'); f.addColorStop(1, '#2a2826');
+    shade(true, 1.6); g.fillStyle = f; g.fill(plate, 'evenodd'); shade(false);
+    g.lineWidth = 1.1; g.strokeStyle = '#9a6238'; g.stroke(cut); g.lineWidth = 0.35; g.strokeStyle = '#e0a56c'; g.stroke(cut);
+    g.lineWidth = 0.4; g.strokeStyle = '#a98545'; box(-43.6, -55.6, 87.2, 111.2, 4.6); g.stroke();
+    for (const q of [[8, 42], [8, 14]]) { stud(...q, 3.1); disc(...q, 1.7, '#0c0906'); }
+    for (const q of [[-40.5, 52.5], [40.5, 52.5], [-40.5, -52.5], [40.5, -52.5]]) stud(...q, 1.4);
+  } else { g.lineWidth = 0.6; g.strokeStyle = '#a98545'; g.stroke(plate); }
+  gem(-34, 42, '#e0252b', spin[0]); gem(34, 42, '#2f6be0', spin[1] + 0.03);
+}
+const press = (id, list, get, put) => { const row = document.getElementById(id); for (const name of list) { const b = document.createElement('button'); b.textContent = name[0].toUpperCase() + name.slice(1); b.id = id + '-' + name.replace(' ', '-'); b.onclick = () => { put(name); show(); }; row.append(b); } return () => [...row.children].forEach((b, i) => b.setAttribute('aria-pressed', String(list[i] === get()))); };
+const a = press('speeds', Object.keys(SPEEDS), () => wheel, (n) => { if (n !== wheel) { wheel = n; wipe(); } }), b = press('pictures', ['boat', 'cat', 'fish', 'key'], () => picture, (n) => { if (n !== picture) { picture = n; set(); } });
+const lift = document.getElementById('lift'), stop = document.getElementById('stop');
+lift.onclick = () => { open = !open; show(); }; stop.onclick = () => { stopped = !stopped; show(); };
+function show() { a(); b(); lift.setAttribute('aria-pressed', String(open)); stop.setAttribute('aria-pressed', String(stopped)); document.getElementById('said').textContent = SAID[wheel]; draw(); }
+const run = (s) => { for (let i = 0; i < s * 480; i++) tick(1 / 480); };
+window.sketch = { run, show, stop: () => { stopped = true; } };
+set(); show(); if (quiet) { run(TURN + WIPE + 0.2); draw(); }
+let was = 0; const frame = (now) => { const dt = Math.min(0.05, (now - was) / 1000); was = now; if (!stopped) { const n = Math.max(1, Math.ceil(dt * 480)); for (let i = 0; i < n; i++) tick(dt / n); draw(); } requestAnimationFrame(frame); }; requestAnimationFrame(frame);
+const watch = new ResizeObserver(draw); watch.observe(canvas);
+}
+</script></body></html>

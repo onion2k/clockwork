@@ -509,7 +509,7 @@ export function fuzz(seed: number, frames: number): FuzzResult {
         rig.opened(game.level);
       }
       toy.step(game.motion.dials, game.solvedFor);
-      rig.step(DT, game.motion.spring, game.motion.turning(0), game.solvedFor);
+      rig.step(DT, game.motion.spring, game.motion.turning(0), game.solvedFor, game.motion.turning(1));
       if (rig.rang) count(happened, 'rig');
       if ((rig.trains?.stopped ?? -1) >= 0) count(happened, 'stopped');
       if (rig.stage?.jolted) count(happened, 'knocked');

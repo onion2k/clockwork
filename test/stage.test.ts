@@ -141,7 +141,6 @@ describe('what keeps time on a stage', () => {
       stage = new Stage(at.rig as StagePlan, at);
     for (let i = 0; i < 300; i++) stage.step(told({ gone: SPRING / 60, speed: -1 }));
     expect(stage.b - HOLD.smiths).toBeCloseTo((300 * SPRING) / 60 / TURN / 0.5, 2);
-    expect(stage.ways).toEqual([-1, 1]);
   });
 });
 

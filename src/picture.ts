@@ -17,6 +17,7 @@ import { Pool } from './pool';
 import type { Part, Tier } from './train';
 import type { Rig } from './rig';
 import type { Toy } from './toy';
+import { roundRect } from './window';
 import type { Works } from './works';
 import { planTray, type TrayPlan } from './tray';
 import { DIAL_Z, HELD_Z, holeAt, inFront, PLATE, THICK, TIER_Z, TOP_Z, TRAY, UNIT, type Eye, type Vec3 } from './view';
@@ -116,10 +117,12 @@ export class PlateScene {
   private readonly meets = this.outlines.map((m) => new Pool(m, FINISH.pale, MOST_HOLES));
   private readonly lowAxles = new Pool(shape.axle(TIER_Z[0] + THICK / 2 + 1.6), FINISH.axle, MOST_HOLES);
   private readonly highAxles = new Pool(shape.axle(TIER_Z[1] + THICK / 2 + 1.6), FINISH.axle, MOST_HOLES);
-  private readonly setting = new Pool(shape.setting(), FINISH.gold, 2);
+  private readonly setting = new Pool(shape.setting(), FINISH.gold, 3);
   private readonly ruby = new Pool(shape.ruby(), FINISH.ruby, 1);
   /** On the last wheel of a level with a rig, for that wheel to be to its half as the spring is to the other. */
   private readonly sapphire = new Pool(shape.ruby(), FINISH.sapphire, 1);
+  /** And on the other, where there are two. */
+  private readonly topaz = new Pool(shape.ruby(), FINISH.topaz, 1);
   private readonly hands = new Pool(shape.hand(), FINISH.ivory, MOST_DIALS);
   private readonly frames = new Pool(shape.frame(), FINISH.lit, MOST_DIALS);
   private readonly studs = new Pool(shape.stud(), FINISH.brass, MOST_CUPS);
@@ -148,6 +151,7 @@ export class PlateScene {
     this.setting,
     this.ruby,
     this.sapphire,
+    this.topaz,
     this.hands,
     this.frames,
     this.studs,
@@ -163,6 +167,10 @@ export class PlateScene {
   ];
   /** What moves on the open one, in the order the renderer is given it: it is given it again with each level, for the toy or the rig. */
   pools: readonly Pool[] = [...this.always, ...this.dressing.pools];
+  /** The box that the window over a rig fills, for the well under it to be lit. */
+  get well() {
+    return this.dressing.well;
+  }
 
   // where the links being laid go: written before each loop, since nothing is made in a frame, a function included
   private readonly laying = { x: 0, y: 0, z: 0, scale: 1, top: 0, ex: 0, ey: 0, ez: 1, lines: false, belt: false };
@@ -222,6 +230,7 @@ export class PlateScene {
     const dials = level.rig ? [] : level.dials.map((d) => holes[d.hole]);
     const pools = [
       ...this.fittings.always,
+      this.fittings.benches[level.rig ? 1 : 0],
       ...dressed.pools,
       plate,
       at(bush, FINISH.brass, holes, 0),
@@ -253,9 +262,10 @@ export class PlateScene {
     for (const pool of this.pools) pool.count = 0;
     const { level, wheels, held, peek, hint } = picture;
     const isDial = (hole: number) => !level.rig && level.dials.some((d) => d.hole === hole);
-    // a rig's last wheel is the level's own, and the first there is
-    const { angle: last } = wheels[0];
-    this.dressing.write(picture.works, picture.toy, picture.rig, picture.spring + picture.shake, last);
+    // a rig's last wheels are the level's own, and the first there are
+    const { angle: last } = wheels[0],
+      { angle: other } = wheels[Math.min(1, wheels.length - 1)];
+    this.dressing.write(picture.works, picture.toy, picture.rig, picture.spring + picture.shake, last, other);
 
     const [sx, sy] = holeAt(level, 0),
       onSpring = TIER_Z[0] + THICK / 2;
@@ -264,11 +274,13 @@ export class PlateScene {
     this.setting.add(sx, sy, onSpring, picture.spring);
     this.ruby.add(sx, sy, onSpring);
     if (level.rig) {
-      const { hole, tier } = level.dials[0],
-        [x, y] = holeAt(level, hole),
-        top = TIER_Z[tier] + THICK / 2;
-      this.setting.add(x, y, top, last);
-      this.sapphire.add(x, y, top);
+      for (let i = 0; i < level.dials.length; i++) {
+        const { hole, tier } = level.dials[i],
+          [x, y] = holeAt(level, hole),
+          top = TIER_Z[tier] + THICK / 2;
+        this.setting.add(x, y, top, i ? other : last);
+        (i ? this.topaz : this.sapphire).add(x, y, top);
+      }
     }
 
     for (let hole = 1; hole < level.holes.length; hole++) {
@@ -444,7 +456,6 @@ function furniture() {
     for (const [x, y, z, angle] of places) pool.add(x, y, z, angle);
     always.push(pool);
   };
-  put(shape.bench(), FINISH.bench, [[0, 0, -11]]);
   put(shape.inlay(PLATE.w, PLATE.h), FINISH.gold, [[PLATE.x, PLATE.y, 0]]);
   put(shape.trayFrame(TRAY.w, TRAY.h), FINISH.plate, [[TRAY.x, TRAY.y, -3]]);
   put(shape.trayBed(TRAY.w, TRAY.h), FINISH.felt, [[TRAY.x, TRAY.y, -5]]);
@@ -473,7 +484,19 @@ function furniture() {
     FINISH.gold,
     corners.map(([x, y], k) => [x, y, 0, (k * Math.PI) / 2] as const),
   );
+  // the second is for a level whose machine goes down past the top of it: the room for that is nowhere to be seen, and it
+  // goes as far up as the plate does, since a well goes up under that as it goes down
+  const under = roundRect(PLATE.w - 8, PLATE.h - 3, 6).map(([x, y]): [number, number] => [
+      x + PLATE.x,
+      y + PLATE.y + 2.5,
+    ]),
+    benches = [shape.bench(), shape.bench(under)].map((mesh) => {
+      const pool = new Pool(mesh, FINISH.bench, 1);
+      pool.add(0, 0, -11);
+      return pool;
+    });
   return {
+    benches,
     always,
     bush: shape.bush(),
     dark: shape.dark(),

@@ -5,12 +5,15 @@
  * what fits on the bare plate, right or wrong, and never from the answers: a
  * bare place on the plate tells nobody anything.
  *
+ * A level with a rig has none of it: there everything on the plate is the
+ * player's and everything under it the machine's, and a wheel behind glass
+ * that is neither would be one more thing to wonder about.
+ *
  * The same level is always dressed the same, by its name.
  */
 import type { Level } from './level';
 import { seeded } from './random';
 import { APART, Room } from './room';
-import { seat, type Seat } from './seat';
 import { SHAFT_APART, stand, type Stand } from './stand';
 
 export type Kind = 'window' | 'gauge' | 'glass' | 'lever' | 'gem';
@@ -42,15 +45,11 @@ const MOST = 4;
 const seedOf = (word: string) => [...word].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7);
 
 /**
- * What the level's plate is dressed with, beside its toy or its rig, which has the first of the room. `rich` is from 0, where there
+ * What the level's plate is dressed with, beside its toy, which has the first of the room. `rich` is from 0, where there
  * is nothing, to 1: a new player's first plates are plain, so that there is nothing on them to wonder at but the puzzle.
  */
-export function dress(
-  level: Level,
-  rich: number,
-  toy: Stand | null = stand(level),
-  rig: Seat | null = seat(level),
-): Fitting[] {
+export function dress(level: Level, rich: number, toy: Stand | null = stand(level)): Fitting[] {
+  if (level.rig) return [];
   const random = seeded(seedOf(level.id)),
     room = new Room(level);
   if (toy) {
@@ -59,12 +58,6 @@ export function dress(
       shaft.slice(1).forEach((to, i) => {
         room.keepOffLine(shaft[i], to, SHAFT_APART);
       });
-  }
-
-  if (rig) {
-    for (const { x, y, r } of [...rig.rounds, ...(rig.sweep ? [rig.sweep] : [])]) room.keepOff([x, y], r + APART);
-    for (const box of rig.boxes) room.keepOffBox(box, APART);
-    for (const { from, to, r } of rig.ports) room.keepOffLine(from, to, Math.max(...r) + APART);
   }
 
   const all: Fitting[] = [],

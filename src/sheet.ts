@@ -5,9 +5,9 @@
 import { circleOutline } from 'artshape-render/geom/outline';
 import type { Vec2 } from 'artshape-render/geom/types';
 import type { Mesh } from 'artshape-render/mesh/types';
-import { roundRect } from './cogs';
 import { wound } from './craft';
 import { finished } from './finishes';
+import { roundRect } from './window';
 
 /** How wide the slope is round the edge of a sheet: what catches the light, on something this small. */
 const SLOPE = 0.16;

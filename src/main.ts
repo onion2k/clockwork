@@ -16,7 +16,7 @@ import { frameCost } from './frame-cost';
 import { Game, type GameEvents } from './game';
 import { InstallOffer, registerWorker, type WorkerState } from './install';
 import { CHAPTERS } from './levels';
-import type { Size } from './level';
+import { isDrawn, type Size } from './level';
 import { light } from './lighting';
 import { Page, type PageState } from './page';
 import { PlateScene, type DrawnChain, type Picture } from './picture';
@@ -36,7 +36,7 @@ import { words } from './words';
 import { Works } from './works';
 
 /** What the renderer is sized for: two lamps, and next to no effects or particles. */
-const LIGHT_CAPACITY = 2,
+const LIGHT_CAPACITY = 4,
   EFFECT_CAPACITY = 4,
   PARTICLE_CAPACITY = 16,
   MM_PER_UNIT = 1;
@@ -67,7 +67,7 @@ async function main() {
 
   const ctx = await createContext(canvas);
   const renderer = new GameRenderer(ctx, LIGHT_CAPACITY, EFFECT_CAPACITY, PARTICLE_CAPACITY, MM_PER_UNIT);
-  light(ctx, renderer);
+  const lightWell = light(ctx, renderer);
   // the working of the metals is the same every time: its chance is its own, and none of the game's
   renderer.setRelief(reliefs(seeded(7)));
   const scene = new PlateScene();
@@ -128,9 +128,11 @@ async function main() {
   const works = new Works(),
     toy = new Toy(),
     rig = new Rig();
+  // a plate is dressed the more the further on it is, among those that are: the levels that draw come after, and are not
+  const dressed = game.levels.filter((level) => !level.rig || !isDrawn(level.rig)).length;
   /** The open level laid out: what of it stands still, and what moves, which is another toy's with every level, or a rig's. */
   function laid() {
-    renderer.setStatic(scene.still(game.level, game.levels.indexOf(game.level) + 1, game.levels.length));
+    renderer.setStatic(scene.still(game.level, game.levels.indexOf(game.level) + 1, dressed));
     renderer.setDynamic(scene.dynamic());
     toy.opened(game.level);
     rig.opened(game.level);
@@ -430,6 +432,7 @@ async function main() {
     picture.used = game.spent + (hands.held ? 1 : 0);
     picture.shake = motion.shake;
     scene.write(picture, eye);
+    lightWell(scene.well, rig.lamps);
     renderer.setSprites(inAir, air(inAir, works));
     for (let i = 0; i < scene.pools.length; i++) {
       const pool = scene.pools[i];
@@ -481,7 +484,7 @@ async function main() {
     hands.step(dt);
     works.step(dt, game, game.motion.spring);
     toy.step(game.motion.dials, solvedFor());
-    rig.step(dt, game.motion.spring, game.motion.turning(0), solvedFor());
+    rig.step(dt, game.motion.spring, game.motion.turning(0), solvedFor(), game.motion.turning(1));
     // after the game, so that a game that is not stepping has no tick
     sound.turn(game.motion.spring);
     for (let i = 0; i < toy.rang.length; i++)

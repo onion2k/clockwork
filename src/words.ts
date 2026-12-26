@@ -56,7 +56,8 @@ const BELTED: typeof REFUSED = {
 const FULL = 'The plate takes no more wheels';
 
 /** A level with a rig has no dial that is seen: what turns one is its last wheel, which has a blue stone on it. */
-const LAST = 'Nothing goes on the blue wheel';
+const LAST = 'Nothing goes on the blue wheel',
+  EITHER = 'Nothing goes on that wheel';
 
 /** What a hint says of a wheel, of a chain, and of a belt. */
 const WHEEL = { add: 'This one goes here', lift: 'Take this one off' },
@@ -97,12 +98,17 @@ const named = (first: string, second: string) =>
 
 const ALONE = table((a) => capital(a));
 const BLUE = table((a) => a && `Blue wheel: ${a}`);
+/** Where a rig has two last wheels, they are told apart by the stones on them, and the blue is the first. */
+const STONES = table((a, b) =>
+  capital([a && `blue wheel: ${a}`, b && `yellow wheel: ${b}`].filter(Boolean).join(', ')),
+);
 const SIDEWAYS = named('Left', 'Right');
 const UPRIGHT = named('Upper', 'Lower');
 
 function dials(game: Telling): string {
   const { level } = game;
   if (level.dials.length < 2) return (level.rig ? BLUE : ALONE)[game.reading(0)].right;
+  if (level.rig) return STONES[game.reading(0)][game.reading(1)];
   const [ax, ay] = level.holes[level.dials[0].hole];
   const [bx, by] = level.holes[level.dials[1].hole];
   // whichever way the two are further apart is the way they are told apart
@@ -119,7 +125,13 @@ export function words(game: Telling, going: Tier | null): string {
   if (said) {
     const full = said === 'none left' && level.tray.kind === 'budget',
       last = said === 'the dial' && level.rig;
-    const line = full ? FULL : last ? LAST : ((level.crossed ? BELTED[said] : null) ?? REFUSED[said]);
+    const line = full
+      ? FULL
+      : last
+        ? level.dials.length > 1
+          ? EITHER
+          : LAST
+        : ((level.crossed ? BELTED[said] : null) ?? REFUSED[said]);
     if (line) return line;
   }
   if (going !== null && game.tiered) return GOES[going];

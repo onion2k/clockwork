@@ -229,6 +229,38 @@ const RIGS = {
     punch: 0.3,
     volume: 0.1,
   },
+  // the last of a line, joined to the first: a glass that is touched
+  slate: {
+    ...DEFAULT_PATCH,
+    wave: 'sine',
+    frequency: 1046,
+    slide: 0,
+    attack: 0.005,
+    sustain: 0.05,
+    release: 0.9,
+    volume: 0.09,
+  },
+  roll: {
+    ...DEFAULT_PATCH,
+    wave: 'sine',
+    frequency: 880,
+    slide: 0,
+    attack: 0.005,
+    sustain: 0.05,
+    release: 0.8,
+    volume: 0.09,
+  },
+  // the chalk lifted off a picture that is done
+  draughtsman: {
+    ...DEFAULT_PATCH,
+    wave: 'sine',
+    frequency: 988,
+    slide: 0,
+    attack: 0.005,
+    sustain: 0.05,
+    release: 1,
+    volume: 0.09,
+  },
 } as const satisfies Readonly<Record<RigPlan['kind'], Patch>>;
 
 export const PATCHES = {

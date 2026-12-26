@@ -7,7 +7,9 @@
  * Nothing here has a tolerance: the solver and the luck are the same every
  * time, so both are held exactly.
  */
-import type { Level, Size } from '../src/level';
+import { resembles } from '../src/draughtsman';
+import { likeness } from '../src/drawing';
+import { isDrawn, sameFraction, type Fraction, type Level, type Size } from '../src/level';
 import { linesUp } from '../src/phase';
 import { seeded, type Random } from '../src/random';
 import { amiss } from '../src/seat';
@@ -174,11 +176,11 @@ export function faults(levels: readonly Level[], figures: readonly Figures[], go
 
 /**
  * What is wrong with what the levels set working: a level that has nothing for its dials to drive, or none of the room
- * for it, or a rig that is over something, or whose chains are not seen. Slid along its plate, or turned on it, a level is the same puzzle, and often has the room it had not.
+ * for it, or a rig that is over something, or whose chains are not seen, or whose drawing a wrong wheel makes too. Slid along its plate, or turned on it, a level is the same puzzle, and often has the room it had not.
  */
 export function idle(levels: readonly Level[]): string[] {
   return levels.flatMap((level) => {
-    if (level.rig) return amiss(level).map((why) => `${level.id}: ${why}`);
+    if (level.rig) return [...amiss(level).map((why) => `${level.id}: ${why}`), ...misdrawn(level)];
     if (!level.toy) return [`${level.id}: its dials set nothing working`];
     const at = stand(level);
     if (!at) return [`${level.id}: there is no place for the ${level.toy}`];
@@ -186,6 +188,30 @@ export function idle(levels: readonly Level[]): string[] {
       ? [`${level.id}: the ${level.toy} has room for ${at.r.toFixed(1)}, and ${LEAST_ROOM} is the least`]
       : [];
   });
+}
+
+/** How like the right drawing one that another speed makes may be, from 0 to 1: more than this, and a wheel that is wrong looks right. */
+export const ALIKE = 0.7;
+
+/** What is wrong with what a level's wheels draw: a speed that can be come to on its plate, and is not the one that is wanted, and makes a drawing that could be taken for the right one. */
+export function misdrawn(level: Level): string[] {
+  if (!level.rig || !isDrawn(level.rig)) return [];
+  const made = level.dials.map(() => new Map<string, Fraction>());
+  answers(level, undefined, (turning) => {
+    level.dials.forEach(({ hole }, i) => {
+      const at = turning[hole] ?? { n: 0, d: 1 };
+      made[i].set(`${at.n}/${at.d}`, at);
+    });
+  });
+  return level.dials.flatMap(({ want }, i) =>
+    [...made[i]].flatMap(([said, at]) => {
+      if (sameFraction(at, want)) return [];
+      const like = level.rig?.kind === 'draughtsman' ? resembles(level, at.n / at.d) : likeness(level, i, at.n / at.d);
+      return like > ALIKE
+        ? [`${level.id}: a last wheel at ${said} makes ${percent(like)} of the drawing that is for ${want.n}/${want.d}`]
+        : [];
+    }),
+  );
 }
 
 export const percent = (share: number | undefined) =>

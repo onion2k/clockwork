@@ -5,6 +5,7 @@ import {
   changes,
   faults,
   idle,
+  misdrawn,
   loopAgainst,
   luck,
   named,
@@ -14,7 +15,7 @@ import {
   type Fits,
   type Randoms,
 } from '../scripts/levels';
-import { fraction, readLevel, type Level } from '../src/level';
+import { fraction, isDrawn, readLevel, type Level } from '../src/level';
 import { seeded } from '../src/random';
 import { answers } from '../src/solve';
 import { fits, solved, speeds, wheelsOf, type Piece } from '../src/train';
@@ -112,6 +113,14 @@ describe('the levels', LONG, () => {
       ['Round the houses', 1, 4],
       ['The last word', 1, 3],
     ],
+    Chalk: [
+      ['First flower', 1, 2],
+      ['Widdershins', 1, 2],
+      ['Full bloom', 1, 2],
+      ['Snowflake', 1, 3],
+      ['Curiosity', 1, 3],
+      ['Garland', 1, 4],
+    ],
   };
   const ROWS = Object.values(TABLE).flat();
 
@@ -119,7 +128,7 @@ describe('the levels', LONG, () => {
     const LEVELS = await load();
     expect(LEVELS.map((l) => l.name)).toEqual(ROWS.map(([name]) => name));
     expect(LEVELS[0].id).toBe('the-gap');
-    expect(LEVELS.at(-1)!.id).toBe('the-last-word');
+    expect(LEVELS.at(-1)!.id).toBe('garland');
     for (const level of LEVELS) expect(readLevel(level)).toEqual(level);
     expect(LEVELS.filter((l) => l.tray.kind === 'budget').map((l) => l.name)).toEqual([
       'Anything goes',
@@ -135,7 +144,7 @@ describe('the levels', LONG, () => {
     expect(all.map(({ name, levels }) => [name, levels.length])).toEqual(
       Object.entries(TABLE).map(([name, rows]) => [name, rows.length]),
     );
-    const [wheels, linked, rusted, crossing, together] = all.map(({ levels }) => levels);
+    const [wheels, linked, rusted, crossing, together, chalk] = all.map(({ levels }) => levels);
     for (const l of [...wheels, ...linked]) expect([l.crossed, l.rusted], l.id).toEqual([false, []]);
     for (const l of wheels) expect(l.chains, l.id).toBe(0);
     for (const l of [...linked, ...crossing, ...together]) {
@@ -152,6 +161,10 @@ describe('the levels', LONG, () => {
       ).toEqual([]);
     }
     for (const l of [...rusted, ...together]) expect(l.rusted.length, l.id).toBeGreaterThan(0);
+    // every one of the last is drawn, and no other is; and what loop it has is needed
+    for (const l of all.flatMap(({ levels }) => levels))
+      expect(l.rig !== null && isDrawn(l.rig), l.id).toBe(chalk.includes(l));
+    for (const l of chalk.slice(1)) expect(answers({ ...l, chains: 0 }), l.id).toEqual([]);
     // and both kinds of loop are in what brings them together
     expect(new Set(together.map((l) => l.crossed))).toEqual(new Set([true, false]));
   });
@@ -194,6 +207,9 @@ describe('the levels', LONG, () => {
       'crossed-over',
       'cross-as-you-like',
       'have-it-your-way',
+      'first-flower',
+      'snowflake',
+      'curiosity',
     ]);
     // as many letters as the longest thing said of two dials, which the page is measured with
     for (const { id, tells } of LEVELS) expect(tells.length, id).toBeLessThanOrEqual(44);
@@ -488,5 +504,25 @@ describe('what the levels set working', LONG, () => {
     const over = idle([{ ...wire, rig: { ...rig, red: up(rig.red), blue: up(rig.blue) } }]);
     expect(over.length).toBeGreaterThan(0);
     for (const line of over) expect(line).toMatch(/^high-wire: .+/);
+  });
+
+  it('is refused where a wheel that is wrong draws what looks right, by what speed it is and how like the two are', async () => {
+    const bloom = (await load()).find((l) => l.id === 'full-bloom')!,
+      { rig } = bloom;
+    if (rig?.kind !== 'slate') throw new Error('no slate');
+    expect(misdrawn(bloom)).toEqual([]);
+    // a dozen loops for its seven, as thick as it was first made
+    const [crank] = rig.cranks,
+      pens = [{ ...crank.pens[0], swing: 9.9 }],
+      thick = { ...bloom, rig: { ...rig, cranks: [{ ...crank, arm: [36, 8] as const, out: 13.5, pens }] } },
+      wrong = misdrawn(readLevel(thick));
+    expect(wrong.length).toBeGreaterThan(1);
+    for (const line of wrong)
+      expect(line).toMatch(
+        /^full-bloom: a last wheel at -?\d\/\d makes (7|8|9)\d(\.\d+)?% of the drawing that is for 2\/3$/,
+      );
+    expect(idle([readLevel(thick)])).toEqual(wrong);
+    // and what draws nothing has nothing to be taken for it
+    expect(misdrawn(level())).toEqual([]);
   });
 });

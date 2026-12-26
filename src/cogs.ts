@@ -17,6 +17,7 @@ import { finished } from './finishes';
 import type { Size } from './level';
 import { rounds, toothOutline } from './teeth';
 import { DIAL_R, THICK, TIER_Z, UNIT } from './view';
+import { roundRect } from './window';
 
 export { THICK, TIER_Z };
 
@@ -37,21 +38,6 @@ export const wire = (line: Vec2[], thick: number, z = 0, around = 8): Mesh =>
     line.map(([x, y]): Vec3 => [x, y, z]),
     { profile: circle(thick, around), closed: true },
   );
-
-export const roundRect = (w: number, h: number, r: number, corner = 12): Vec2[] => {
-  const middles: Vec2[] = [
-    [w / 2 - r, h / 2 - r],
-    [r - w / 2, h / 2 - r],
-    [r - w / 2, r - h / 2],
-    [w / 2 - r, r - h / 2],
-  ];
-  return middles.flatMap(([x, y], quarter) =>
-    Array.from({ length: corner + 1 }, (_, i): Vec2 => {
-      const a = ((quarter + i / corner) * Math.PI) / 2;
-      return [x + r * Math.cos(a), y + r * Math.sin(a)];
-    }),
-  );
-};
 
 /** A round hole to be cut out of something, wound the way a hole is. */
 export const cut = (x: number, y: number, r: number, segments = 40): Vec2[] =>
@@ -334,8 +320,8 @@ export const trayBed = (w: number, h: number): Mesh =>
   finished(extrude({ outline: roundRect(w - 8, h - 8, 5), thickness: 1 }), 1, 1);
 export const trayLine = (w: number, h: number): Mesh => finished(wire(roundRect(w - 7, h - 7, 6), 0.3));
 
-/** The bench under it all. */
-export const bench = (): Mesh =>
+/** The bench under it all, with the room in it that a machine under the plate goes down into. */
+export const bench = (room: readonly Vec2[] = []): Mesh =>
   finished(
     extrude({
       outline: [
@@ -344,6 +330,7 @@ export const bench = (): Mesh =>
         [400, 400],
         [-400, 400],
       ],
+      holes: room.length ? [[...room].reverse()] : [],
       thickness: 2,
     }),
     1,

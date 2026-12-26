@@ -11,9 +11,10 @@ import type { Vec2, Vec3 } from 'artshape-render/geom/types';
 import { extrude } from 'artshape-render/mesh/extrude';
 import { sweep } from 'artshape-render/mesh/sweep';
 import { mergeMeshes, type Mesh } from 'artshape-render/mesh/types';
-import { moved, roundRect, turned, wire } from './cogs';
+import { moved, turned, wire } from './cogs';
 import { finished } from './finishes';
 import { RED } from './works';
+import { roundRect } from './window';
 
 const TAU = Math.PI * 2;
 

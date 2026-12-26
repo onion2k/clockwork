@@ -1,6 +1,7 @@
 /** The solver: every train that solves a level, held to a brute force that tries every placing there is. */
 import { describe, expect, it } from 'vitest';
-import { fraction, readLevel, sameFraction, type Level, type Point, type Size } from '../src/level';
+import { fraction, readLevel, sameFraction, type Fraction, type Level, type Point, type Size } from '../src/level';
+import { seeded } from '../src/random';
 import { answers } from '../src/solve';
 import {
   chainsOf,
@@ -129,6 +130,37 @@ describe('the answers', () => {
   it('never hold a part that is not needed', () => {
     for (const level of [square, named('your-own-way'), named('twice-the-speed')])
       for (const answer of answers(level, 6)) expect(needed(level, answer), line(answer)).toBe(true);
+  });
+
+  it('are come to by way of every speed there is to be had, and those are told on the way', () => {
+    let come = 0;
+    for (const level of [square, named('four-holes'), named('locked'), named('twice-the-speed')]) {
+      const told = new Set<string>();
+      const say = (all: readonly (Fraction | null)[]) =>
+        level.dials.map(({ hole }) => JSON.stringify(all[hole])).join();
+      answers(level, undefined, (turning) => told.add(say(turning)));
+      expect(told.has(level.dials.map(() => 'null').join()), 'with nothing on').toBe(true);
+      expect(told.has(level.dials.map(({ want }) => JSON.stringify(want)).join()), 'and right').toBe(true);
+      // whatever is put on at random comes to one of them, and none is told that cannot be come to
+      const random = seeded(3),
+        met = new Set<string>();
+      for (let i = 0; i < 3000; i++) {
+        const on: Part[] = [];
+        for (let k = 0; k < 4; k++) {
+          const part = {
+            hole: 1 + Math.floor(random() * (level.holes.length - 1)),
+            tier: Math.floor(random() * 2) as Tier,
+            size: (1 + Math.floor(random() * 4)) as Size,
+          };
+          if (held(level, [...on, part]) && !fits(level, on, part)) on.push(part);
+        }
+        const turning = speeds(level, on);
+        if (turning !== 'locked') met.add(say(turning));
+      }
+      come += met.size;
+      for (const one of met) expect(told.has(one), `${level.id}: ${one}`).toBe(true);
+    }
+    expect(come).toBeGreaterThan(5);
   });
 
   it('never overdraw the tray', () => {

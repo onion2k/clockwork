@@ -25,8 +25,11 @@ const rise = (a: number, b: number, v: number) => {
   return t * t * (3 - 2 * t);
 };
 
-/** How wide a stage is, and how tall, its frame and all, where a wheel's size is ten and the rig's scale is one. */
-export const STAGE = { w: 43, h: 35 } as const;
+/**
+ * How wide a stage is, its frame and all, and how far from its middle its top is and its foot, where a wheel's size is ten
+ * and the rig's scale is one. What works it is under its floor, and is not seen.
+ */
+export const STAGE = { w: 43, top: 17.5, foot: -8.6 } as const;
 
 /** How far through its part the second player is as the first begins its own, where the two are in step. */
 export const BEAT: Readonly<Record<StageKind, number>> = { smiths: 0.5, cuckoo: 0, frog: 0.25, seals: 0.5 };
@@ -64,7 +67,7 @@ const hop = (u: number) => (u < HOP ? (4 * u * (HOP - u)) / HOP ** 2 : 0);
 /** A seal's nose goes up to meet the ball, and is up at the whole beat. */
 const nose = (u: number) => 1 - rise(0, 0.16, Math.min(u, 1 - u));
 
-/** How far a player's rod is lifted, `beats` through its part: what the rim of its cam is cut to. */
+/** How far a player's rod is lifted, `beats` through its part, by what is under the stage. */
 export function lift(kind: StageKind, half: 0 | 1, beats: number): number {
   const u = frac(beats);
   switch (kind) {
@@ -119,10 +122,6 @@ export class Stage {
   /** How many beats each has gone through; the second's may go back. */
   a = 0;
   b: number;
-  /** Which way round each one's cam goes as its beats go up: 1 is counter-clockwise. */
-  readonly ways: readonly [number, number];
-  /** How many beats there are to a turn of each cam. */
-  readonly beats: readonly [number, number];
   readonly pose: StagePose = { red: 0, blue: 0, down: 0, ball: { live: true, x: -1, y: 0 } };
   /** How hard something has just been knocked, from 1 to nothing, and whether it was in this step. */
   jolt = 0;
@@ -149,11 +148,9 @@ export class Stage {
     const [spring, last] = stageTurns(plan),
       want = level.dials[0].want;
     this.kind = plan.kind;
-    this.beats = plan.beats;
     this.aTo = (spring * plan.beats[0]) / TURN;
     this.bTo = (last * plan.beats[1] * Math.sign(want.n)) / TURN;
     // the spring goes clockwise, and a chain takes that along with it
-    this.ways = [-1, -Math.sign(want.n)];
     this.b = HOLD[plan.kind];
     this.act(0, false, true, false);
   }

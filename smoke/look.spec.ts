@@ -119,11 +119,11 @@ test.describe('on a phone', () => {
       expect(problems).toEqual([]);
     });
 
-  // each kind there is, on the first two levels that have it, and the smallest there is: in step, with as much of its
-  // chains as its ports show
+  // each kind there is, on the first two levels that have it, and the smallest there is: in step, in the window it is
+  // seen through
   const RIGGED = LEVELS.flatMap(({ id, rig }) => (rig ? [{ id, rig }] : []));
   const least = Math.min(...RIGGED.map(({ rig }) => rig.scale));
-  for (const { id } of RIGGED.filter(
+  for (const { id, rig } of RIGGED.filter(
     ({ rig }, i) => rig.scale === least || RIGGED.slice(0, i).filter((o) => o.rig.kind === rig.kind).length < 2,
   ))
     test(`the rig of ${id}`, async ({ page }) => {
@@ -134,16 +134,20 @@ test.describe('on a phone', () => {
         top: y,
         right,
         bottom,
-      } = (await page.evaluate(() => {
-        window.game!.step(420);
-        return window.game!.toyBox();
-      }))!;
+      } = (await page.evaluate(
+        // a picture takes a whole turn of its cams, and is wiped of what was there first
+        (frames) => {
+          window.game!.step(frames);
+          return window.game!.toyBox();
+        },
+        rig.kind === 'draughtsman' ? 640 : 420,
+      ))!;
       const clip = { x, y, width: right - x, height: bottom - y };
       await expect(page).toHaveScreenshot(`rig-${id}.png`, { ...TOLERANCE, clip });
       expect(problems).toEqual([]);
     });
 
-  test('a plate with a rig and nothing on it: the cakes going by bare, and the chains seen under it', async ({
+  test('a plate with a rig and nothing on it: the cakes going by bare, and a little of each chain in its port', async ({
     page,
   }) => {
     const problems = watch(page);
@@ -161,6 +165,63 @@ test.describe('on a phone', () => {
     await expect(page.locator('#view')).toHaveScreenshot('rig-still-phone.png', TOLERANCE);
     expect(problems).toEqual([]);
   });
+
+  // a crank that stands draws only the ring or the line that what is under it goes by in, a cam that stands a line across,
+  // and a wrong one what is not painted
+  for (const [how, id, on] of [
+    ['still', 'first-flower', []],
+    ['still', 'garland', []],
+    ['still', 'curiosity', []],
+    [
+      'wrong',
+      'curiosity',
+      [
+        { hole: 4, tier: 0, size: 2 },
+        { hole: 4, tier: 1, size: 2 },
+        { hole: 3, tier: 1, size: 1 },
+        { tier: 0, from: 0, to: 4 },
+      ],
+    ],
+    [
+      'wrong',
+      'snowflake',
+      [
+        { hole: 3, tier: 0, size: 1 },
+        { hole: 3, tier: 1, size: 1 },
+        { hole: 4, tier: 0, size: 2 },
+      ],
+    ],
+    [
+      'wrong',
+      'garland',
+      [
+        { hole: 3, tier: 0, size: 1 },
+        { hole: 3, tier: 1, size: 1 },
+      ],
+    ],
+  ] as [string, string, Piece[]][])
+    test(`the chalk of ${id}, ${how}`, async ({ page }) => {
+      const problems = watch(page);
+      await start(page, { paused: true });
+      await bare(page);
+      const { box, done, lifted, refused } = await page.evaluate(
+        ([level, put]) => {
+          const g = window.game!;
+          g.open(level);
+          g.restart();
+          const refused = put.map((p) => g.place(p));
+          g.step(500);
+          const { drawing, draughtsman } = g.rig();
+          return { box: g.toyBox()!, done: (drawing ?? draughtsman)!.done, lifted: drawing?.lifted ?? 0, refused };
+        },
+        [id, on] as const,
+      );
+      expect(refused).toEqual(on.map(() => null));
+      expect([done, lifted]).toEqual([0, 0]);
+      const clip = { x: box.left, y: box.top, width: box.right - box.left, height: box.bottom - box.top };
+      await expect(page).toHaveScreenshot(`chalk-${id}-${how}.png`, { ...TOLERANCE, clip });
+      expect(problems).toEqual([]);
+    });
 
   // what is put on, where it is to be wrong: the bird before the doors, the frog under the rope, a hammer and a seal late
   for (const [kind, still, wrong, on] of [

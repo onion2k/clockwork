@@ -1,6 +1,7 @@
 /** What a level's rig does: the gearing of it, that it is in step at the speed its level asks for and at no other, and what is seen of a wrong one. */
 import { describe, expect, it } from 'vitest';
 import {
+  isDrawn,
   readLevel,
   rigWants,
   sameFraction,
@@ -16,7 +17,10 @@ import { LEVELS } from '../src/levels';
 import { SPRING_SPEED } from '../src/motion';
 import { LINK } from '../src/chain';
 import { alongRun, CAKE, CAR, meshed, PUFFS, Rig, type Cherry, type TwoTrains } from '../src/rig';
-import { onPlate, UNIT } from '../src/view';
+import { UNIT } from '../src/view';
+import { inWell } from '../src/well';
+import type { Draughtsman } from '../src/draughtsman';
+import type { Drawing } from '../src/drawing';
 import { checkRig } from '../src/invariants';
 import { contentOf } from './plates';
 import { DT, newGame } from './helpers';
@@ -139,11 +143,12 @@ describe('what a rig wants', () => {
 
   it('is on every level that has one the speed that solves it', () => {
     const rigged = LEVELS.filter((l) => l.rig);
-    expect(rigged.length).toBe(54);
+    expect(rigged.length).toBe(60);
     // every kind there is
-    expect(new Set(rigged.map((l) => l.rig!.kind)).size).toBe(6);
+    expect(new Set(rigged.map((l) => l.rig!.kind)).size).toBe(9);
+    // one that draws has a speed to each of its cranks, which `test/drawing.test.ts` has
     for (const { rig, dials } of rigged)
-      expect(sameFraction(rigWants(rig!, Math.sign(dials[0].want.n)), dials[0].want)).toBe(true);
+      if (!isDrawn(rig!)) expect(sameFraction(rigWants(rig!, Math.sign(dials[0].want.n)), dials[0].want)).toBe(true);
   });
 
   it('is refused, by the name of its level, where it is not a rig', () => {
@@ -311,22 +316,29 @@ describe('a belt of cakes', () => {
   it('has nothing on any cake, nothing loose and nothing to be heard before it has gone', () => {
     const { cakes, rig } = new Run(HALF());
     expect(rig.rang).toBe(false);
-    for (const c of cakes.cakes) expect(c).toMatchObject({ topped: false, knock: 0 });
-    expect(cakes.full).toEqual([true, true, true, true, true, true]);
+    for (const c of cakes.cakes) expect(c).toMatchObject({ topped: false, laid: Infinity, knock: 0 });
+    // the hands on their way down from the hopper have a cherry, and those that have not come to it yet have none
+    expect(cakes.full).toEqual([false, true, true, false, false, false]);
+    for (const since of [...cakes.fed, ...cakes.gave, cakes.poured]) expect(since).toBe(Infinity);
     for (const c of cakes.loose) expect(c).toEqual({ live: false, x: 0, y: 0, vx: 0, vy: 0, down: false });
+    // and they lie along it already, for the picture that is taken before it goes
+    expect(cakes.cakes.filter((c) => c.live)).toHaveLength(Math.round(cakes.before + cakes.after));
   });
 
   it('eases the hands over the cakes, most of the way in a fifth of a second', () => {
     const run = new Run(HALF()).go(0, 2.3);
+    // to the same side of them the whole way, and never to and fro over them
     const off = () => {
       const by = run.cakes.hands - run.cakes.gone;
-      return Math.abs(by - Math.round(by));
+      return by - Math.round(by);
     };
     const was = off();
-    expect(was).toBeGreaterThan(0.1);
+    expect(Math.abs(was)).toBeGreaterThan(0.1);
     // from the very frame it came right in
-    for (let i = 0; i < 12; i++) run.go(-0.5, DT / 2);
-    expect(off() / was).toBeCloseTo(Math.exp(-5 * 12 * DT), 9);
+    for (let i = 1; i <= 12; i++) {
+      run.go(-0.5, DT / 2);
+      expect(off() / was).toBeCloseTo(Math.exp(-5 * i * DT), 9);
+    }
     run.go(-0.5, 0.8);
     expect(off() / was).toBeLessThan(0.01);
   });
@@ -345,7 +357,8 @@ describe('a belt of cakes', () => {
       run.go(speed, 20, () => {
         cakes.full.forEach((full, i) => {
           if (was[i] && !full) lost[i] = cakes.hands;
-          if (!was[i] && full) {
+          // the first time it has one it has never lost any
+          if (!was[i] && full && lost[i]) {
             seen++;
             expect(Math.abs(cakes.hands - lost[i])).toBeCloseTo(to, 1);
           }
@@ -353,6 +366,109 @@ describe('a belt of cakes', () => {
         });
       });
       expect(seen).toBeGreaterThan(8);
+    }
+  });
+
+  it('has a cherry only in a hand between the hopper and the lowest, however fast the hands go along with the belt', () => {
+    for (const speed of [-0.25, -0.5, -1, -2]) {
+      const run = new Run(HALF()),
+        { cakes } = run;
+      let held = 0;
+      const look = () =>
+        cakes.full.forEach((full, i) => {
+          if (!full) return;
+          held++;
+          const toGo = (((i - cakes.hands) % 6) + 6) % 6;
+          expect(toGo).toBeLessThanOrEqual(1.5 + 1e-9);
+        });
+      look();
+      // where they go as the cakes do, one that came down before it was over a cake may take its cherry once round with it
+      if (speed === -0.5) run.go(speed, 8);
+      run.go(speed, 20, look);
+      expect(held).toBeGreaterThan(100);
+    }
+  });
+
+  it('tells how long it is since a hand took its cherry and since it was opened, and since the hopper let one go', () => {
+    const run = new Run(HALF()),
+      { cakes } = run;
+    let took = 0,
+      opened = 0;
+    for (let i = 0; i < 60 * 20; i++) {
+      const full = [...cakes.full],
+        fed = [...cakes.fed],
+        gave = [...cakes.gave],
+        { poured } = cakes;
+      run.go(-0.7, DT / 2);
+      cakes.full.forEach((now, k) => {
+        if (now && !full[k]) {
+          took++;
+          expect(cakes.fed[k]).toBe(0);
+          expect(cakes.poured).toBe(0);
+        } else expect(cakes.fed[k]).toBe(fed[k] + DT);
+        if (full[k] && !now) {
+          opened++;
+          expect(cakes.gave[k]).toBe(0);
+        }
+        // it is opened at the lowest and nowhere else, whether there is anything in it or not
+        if (cakes.gave[k] === 0) expect(Math.abs(((cakes.hands - k + 3) % 6) - 3)).toBeLessThan(0.1);
+        else expect(cakes.gave[k]).toBe(gave[k] + DT);
+      });
+      if (cakes.poured) expect(cakes.poured).toBe(poured + DT);
+    }
+    expect(took).toBeGreaterThan(10);
+    expect(opened).toBeGreaterThan(10);
+  });
+
+  it('has a cherry in the hand at once where less motion was asked for, and none seen to fall into it', () => {
+    const run = new Run(HALF());
+    run.rig.calm = true;
+    let full = 0;
+    run.go(-1, 20, () => {
+      full += run.cakes.full.filter(Boolean).length;
+      for (const since of [...run.cakes.fed, run.cakes.poured]) expect(since).toBe(Infinity);
+    });
+    expect(full).toBeGreaterThan(100);
+  });
+
+  it('has a hand that keeps hold of its cherry stay shut', () => {
+    let kept = 0;
+    for (let i = 0; i < 40; i++) {
+      const run = new Run(HALF()).go(-0.7, 1 + i * 0.07),
+        { cakes } = run;
+      for (let k = 0; k < 60; k++) {
+        const lowest = Math.floor(cakes.hands);
+        run.go(-0.5, DT / 2);
+        const hand = ((Math.floor(cakes.hands) % 6) + 6) % 6;
+        if (Math.floor(cakes.hands) === lowest || !cakes.full[hand]) continue;
+        kept++;
+        expect(cakes.gave[hand]).toBeGreaterThan(0);
+      }
+    }
+    expect(kept).toBeGreaterThan(2);
+  });
+
+  it('knows where the next cake is before it is on the belt and where the last is when it is off, with what is on it', () => {
+    for (const made of SIZED) {
+      const { cakes } = new Run(made),
+        run = new Run(made);
+      expect(cakes.cakes.length).toBe(Math.ceil(cakes.before + cakes.after) + 3);
+      const topped = new Set<number>();
+      let off = 0;
+      run.go(-0.5, 25, () => {
+        const all = run.cakes.cakes.map((c) => c.past).sort((a, b) => a - b);
+        all.forEach((past, i) => i && expect(past - all[i - 1]).toBeCloseTo(1, 9));
+        expect(all[0]).toBeLessThanOrEqual(-cakes.before - 1 + 1e-9);
+        expect(all.at(-1)!).toBeGreaterThan(cakes.after);
+        for (const c of run.cakes.cakes) {
+          if (c.past > 0.2 && c.live && c.topped) topped.add(c.id);
+          if (c.past <= cakes.after) continue;
+          expect(c.live).toBe(false);
+          if (topped.has(c.id)) off++;
+          expect(c.topped).toBe(topped.has(c.id));
+        }
+      });
+      expect(off).toBeGreaterThan(20);
     }
   });
 
@@ -381,6 +497,7 @@ describe('a belt of cakes', () => {
 
   it('has a hand keep hold of its cherry, once it goes as the cakes do, till it is well over one', () => {
     let topped = 0,
+      late = 0,
       kept = 0;
     for (let i = 0; i < 80; i++) {
       const run = new Run(HALF()).go(-0.7, 1 + i * 0.07),
@@ -393,13 +510,20 @@ describe('a belt of cakes', () => {
         cakes.cakes.forEach((c, n) => {
           if (was[n] !== false || !c.topped) return;
           topped++;
-          expect(Math.abs(c.past)).toBeLessThan(0.121);
+          // the hand that put it there was as far past the lowest as the cake is, and no further than it can still reach
+          const by = cakes.gave.indexOf(0),
+            on = ((((cakes.hands - by) % 6) + 9) % 6) - 3;
+          expect(Math.abs(c.past - on)).toBeLessThan(0.121);
+          expect(on).toBeGreaterThanOrEqual(0);
+          expect(on).toBeLessThanOrEqual(0.3);
+          late += on > 0.02 ? 1 : 0;
+          expect(c.laid).toBe(0);
         });
         if (Math.floor(cakes.hands) === lowest) continue;
         // one that came by a cake too far off has its cherry yet
         const hand = ((Math.floor(cakes.hands) % 6) + 6) % 6;
         const nearest = Math.min(...cakes.cakes.filter((c) => c.live).map((c) => Math.abs(c.past)));
-        if (nearest > 0.13 && full[hand]) {
+        if (nearest > 0.16 && full[hand]) {
           kept++;
           expect(cakes.full[hand]).toBe(true);
         }
@@ -407,6 +531,65 @@ describe('a belt of cakes', () => {
     }
     expect(topped).toBeGreaterThan(20);
     expect(kept).toBeGreaterThan(2);
+    // most that were kept are let go as soon as the cake has come under them
+    expect(late).toBeGreaterThan(kept / 2);
+  });
+
+  /** Along with the cakes till a hand is just short of its lowest, with a cake coming under it: which hand, and which cake. */
+  const almost = () => {
+    const run = new Run(HALF()).go(-0.5, 3),
+      { cakes } = run;
+    while (cakes.hands - Math.floor(cakes.hands) < 0.8) run.go(-0.5, DT / 2);
+    const lowest = Math.ceil(cakes.hands);
+    return { run, hand: lowest % 6, cake: cakes.cakes.reduce((a, b) => (Math.abs(b.past) < Math.abs(a.past) ? b : a)) };
+  };
+  it('has a hand with no cherry put none on the cake it goes over', () => {
+    const { run, hand, cake } = almost();
+    run.cakes.full[hand] = false;
+    let gave = 0;
+    for (let i = 0; i < 60; i++) {
+      run.go(-0.5, DT / 2);
+      gave += run.cakes.gave[hand] === 0 ? 1 : 0;
+    }
+    expect(cake.past).toBeGreaterThan(0.1);
+    expect(cake.topped).toBe(false);
+    expect(gave).toBe(0);
+  });
+  it('has a hand keep its cherry over a cake that has one', () => {
+    const { run, hand, cake } = almost();
+    cake.topped = true;
+    cake.laid = 3;
+    for (let i = 0; i < 60; i++) run.go(-0.5, DT / 2);
+    expect(cake.past).toBeGreaterThan(0.1);
+    expect(cake.laid).toBeGreaterThan(3);
+    expect(run.cakes.full[hand]).toBe(true);
+  });
+  it('has the hopper let none go for a hand that has one', () => {
+    const { run } = almost(),
+      { cakes } = run;
+    // one that would go round full, whatever let it: the next hand is by the hopper before the last of these is past the lowest
+    cakes.full.fill(true);
+    cakes.fed.fill(7);
+    cakes.poured = 7;
+    const was = Math.floor(cakes.hands + 1.5);
+    while (Math.floor(cakes.hands + 1.5) === was) run.go(-0.5, DT / 2);
+    expect(cakes.poured).toBeGreaterThan(7);
+    for (const since of cakes.fed) expect(since).toBeGreaterThan(7);
+  });
+
+  it('tells how long a cherry has lain on its cake', () => {
+    const run = new Run(HALF()).go(-0.5, 4);
+    let seen = 0;
+    for (let i = 0; i < 300; i++) {
+      const was = run.cakes.cakes.map((c) => ({ ...c }));
+      run.go(-0.5, DT / 2);
+      run.cakes.cakes.forEach((c, k) => {
+        if (!c.topped || !was[k].topped || c.id !== was[k].id) return;
+        seen++;
+        expect(c.laid).toBe(was[k].laid + DT);
+      });
+    }
+    expect(seen).toBeGreaterThan(300);
   });
 
   it('has a cake that is hit jump the way it was hit, and stand still soon after', () => {
@@ -722,7 +905,7 @@ describe('where the trains are', () => {
       { n, d } = rigWants(long),
       made = level(long, n, d),
       { trains } = new Run(made);
-    expect(trains.middles).toEqual([onPlate(made, 3, 0), onPlate(made, 2.75, 1.08)]);
+    expect(trains.middles).toEqual([inWell(made, [3, 0]), inWell(made, [2.75, 1.08])]);
     expect(trains.rails).toBeCloseTo(0.76 * UNIT, 9);
   });
 
@@ -1031,6 +1214,59 @@ describe('what must always be so of a rig', () => {
     trains.apart = () => 9;
     trains.blue = NaN;
     expect(checkRig(rig, game)).toEqual(['a train is nowhere']);
+  });
+
+  it('is broken by a drawing that is nowhere, or that is right and has its chalk off what is painted', () => {
+    for (const id of ['first-flower', 'garland'])
+      for (const solve of [false, true]) {
+        const { game, rig } = played(id, solve, 10);
+        expect([game.solved, rig.drawing!.done]).toEqual([solve, solve ? 1 : 0]);
+        expect(checkRig(rig, game), id).toEqual([]);
+      }
+    /** What is said of one with something of it put so, and of its one crank with the chalk so far off. */
+    const said = (more: Partial<Drawing>, off?: number) => {
+      const { game, rig } = played('first-flower', false, 1);
+      Object.assign(rig.drawing!, more);
+      if (off !== undefined) rig.drawing!.cranks[0].off = () => off;
+      return checkRig(rig, game);
+    };
+    expect(said({ gone: NaN }, 0)).toEqual(['what is drawn on is nowhere']);
+    expect(said({ lifted: Infinity }, 0)).toEqual(['what is drawn on is nowhere']);
+    // and not where the one makes up for the other
+    expect(said({ gone: Infinity, lifted: Infinity }, 0)).toEqual(['what is drawn on is nowhere']);
+    expect(said({ gone: Infinity, lifted: -Infinity }, 0)).toEqual(['what is drawn on is nowhere']);
+    expect(said({ done: -0.1 })).toEqual(['-0.1 of the drawing is made']);
+    expect(said({ done: 1.1 }, 0)).toEqual(['1.1 of the drawing is made']);
+    expect(said({ done: 1 }, 0)).toEqual([]);
+    expect(said({}, NaN)).toEqual(['chalk 0 is nowhere']);
+    expect(said({ done: 0 }, 0.5)).toEqual([]);
+    expect(said({ done: 0.2 }, 0.01)).toEqual([]);
+    expect(said({ done: 0.2 }, 0.5)).toEqual(['the drawing is right, and chalk 0 is 0.5 off what is painted']);
+  });
+
+  it('is broken by a draughtsman whose cam is nowhere, or whose chalk is off a picture that is right', () => {
+    for (const solve of [false, true]) {
+      const { game, rig } = played('curiosity', solve, 11);
+      expect([game.solved, rig.draughtsman!.done]).toEqual([solve, solve ? 1 : 0]);
+      expect(checkRig(rig, game)).toEqual([]);
+    }
+    /** What is said of one with something of it put so, and with the chalk so far off. */
+    const said = (more: Partial<Draughtsman>, off = 0) => {
+      const { game, rig } = played('curiosity', false, 1);
+      Object.defineProperty(Object.assign(rig.draughtsman!, more), 'off', { value: off });
+      return checkRig(rig, game);
+    };
+    for (const more of [{ gone: NaN }, { blue: Infinity }, { gone: Infinity, blue: Infinity }])
+      expect(said(more)).toEqual(['a cam is nowhere']);
+    expect(said({}, NaN)).toEqual(['a cam is nowhere']);
+    expect(said({ done: 1.1 })).toEqual(['1.1 of the picture is made']);
+    expect(said({ done: -0.1 })).toEqual(['-0.1 of the picture is made']);
+    expect(said({ felt: 2 })).toEqual(['2 of the way over is where the felt is']);
+    expect(said({ lifted: NaN })).toEqual(['NaN of the way up is where the chalk is']);
+    expect(said({ done: 1, felt: 1, lifted: 1 })).toEqual([]);
+    expect(said({ done: 0 }, 0.5)).toEqual([]);
+    expect(said({ done: 0.2 }, 0.01)).toEqual([]);
+    expect(said({ done: 0.2 }, 0.5)).toEqual(['the picture is right, and the chalk is 0.5 off what is painted']);
   });
 
   it('is broken by a stage whose players are through each other, or nowhere', () => {

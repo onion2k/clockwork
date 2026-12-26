@@ -16,7 +16,7 @@ import { Pool, type Colour } from './pool';
 import { PLAQUE } from './room';
 import { stand } from './stand';
 import type { Rig } from './rig';
-import { opening, Rigs } from './rigs';
+import { Rigs } from './rigs';
 import type { Toy } from './toy';
 import { Toys } from './toys';
 import { roman } from './words';
@@ -35,17 +35,13 @@ const CLEAR = 2.6,
 /** The pipes lie on the bench, behind the plate. */
 const PIPE_Z = -6.6;
 
-/**
- * The colours a gem can be. None is red, which is the spring's, nor the gold that says a thing is right; and beside a rig
- * none is blue, which is its last wheel's.
- */
+/** The colours a gem can be. None is red, which is the spring's, nor the gold that says a thing is right. */
 const GEMS: readonly Colour[] = [
   [0.01, 0.3, 0.1],
   [0.02, 0.08, 0.55],
   [0.24, 0.03, 0.42],
   [0.01, 0.28, 0.34],
 ];
-const NOT_BLUE: readonly Colour[] = GEMS.filter((_, i) => i !== 1);
 const EMBER: Colour = [1, 0.34, 0.07];
 
 /** The works behind a pane: which wheel, where, how deep, and how fast it goes against the spring. */
@@ -106,7 +102,6 @@ export class Dressing {
   pools: readonly Pool[] = [...this.always, ...this.toys.pools, ...this.rigs.pools];
 
   private fittings: readonly Fitting[] = [];
-  private stones = GEMS;
   private tubes: readonly Tube[] = [];
   private readonly round = surround();
   private readonly parts = {
@@ -132,7 +127,6 @@ export class Dressing {
   still(level: Level, number: number, of: number): { pools: Pool[]; panes: Vec3[]; ports: Vec2[][] } {
     const at = stand(level);
     this.fittings = dress(level, of > 1 ? (number - 1) / (of - 1) : 1, at);
-    this.stones = level.rig ? NOT_BLUE : GEMS;
     const { parts } = this,
       rig = this.rigs.still(level),
       pools: Pool[] = [...this.round, ...this.toys.still(level, at), ...rig.pools];
@@ -203,14 +197,18 @@ export class Dressing {
     return {
       pools,
       panes: rounds.map(({ x, y, r }): Vec3 => [x, y, r * shape.PANE]),
-      ports: rig.ports.map((port) => opening(port)),
+      ports: rig.openings.map((o) => [...o]),
     };
   }
 
-  /** Everything of it that moves, where it is this frame: a rig by how far round the spring is, and the level's last wheel. */
-  write(works: Works, toy: Toy, rig: Rig, spring: number, last: number) {
+  /** The box that a rig's window fills, for the well under it to be lit. */
+  get well() {
+    return this.rigs.well;
+  }
+  /** Everything of it that moves, where it is this frame: a rig by how far round the spring is, and each of the level's last wheels. */
+  write(works: Works, toy: Toy, rig: Rig, spring: number, last: number, other: number) {
     this.toys.write(toy);
-    this.rigs.write(rig, spring, last);
+    this.rigs.write(rig, spring, last, other);
     for (const f of this.fittings) {
       const { kind, x, y, r, chance } = f,
         k = r / ROUND;
@@ -226,15 +224,7 @@ export class Dressing {
         this.arms.add(x, y - r * 0.12, 0, over, k * 0.82);
         this.knobs.add(x, y - r * 0.12, 0, over, k * 0.82);
       } else if (kind === 'gem')
-        this.gems.tint(
-          x,
-          y,
-          0.3,
-          chance * 6,
-          k,
-          this.stones[Math.floor(chance * this.stones.length)],
-          0.55 + 2.2 * works.light,
-        );
+        this.gems.tint(x, y, 0.3, chance * 6, k, GEMS[Math.floor(chance * GEMS.length)], 0.55 + 2.2 * works.light);
     }
     this.needles.add(GAUGE.x, GAUGE.y, GAUGE.z, shape.FROM - shape.SWEEP * works.needle, GAUGE.r / ROUND);
     for (const tube of this.tubes) this.fill(tube, works);

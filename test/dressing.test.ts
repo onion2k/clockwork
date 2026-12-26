@@ -1,18 +1,34 @@
 /** The machine as it is drawn: that nothing of it stands in the way of what is played with. */
+import type { Vec2 } from 'artshape-render/geom/types';
 import { describe, expect, it, vi } from 'vitest';
-import { outerLink, pins } from '../src/cogs';
+import { outerLink, pins, plate } from '../src/cogs';
 import { Dressing } from '../src/dressing';
-import type { Level } from '../src/level';
+import { FINISH } from '../src/finishes';
+import type { Level, Point } from '../src/level';
 import { LEVELS } from '../src/levels';
 import type { Pool } from '../src/pool';
 import { Rig } from '../src/rig';
+import { Rigs } from '../src/rigs';
+import { fromLine } from '../src/room';
+import { seat } from '../src/seat';
 import { Toy } from '../src/toy';
-import { PLATE, TIER_Z } from '../src/view';
+import { eyeFor, holeAt, PLATE, pointAt, seenAt, TIER_Z, TILT } from '../src/view';
+import { DEEP } from '../src/well';
 import { Works } from '../src/works';
 import { LONG } from './helpers';
 
-/** A little over what the machine and its toy or its rig took when those were made; the plate and the wheels on it are about as many again. */
-const MOST_DRAWN = 54_000;
+/**
+ * A little over what the pipes and gauges, about 23,000, and the fullest of the machines took when those were carved in the
+ * round. The plate and the wheels on it are about as many again. It was 54,000 when they were cut from flat sheets, and
+ * the most of it, on Old iron, came to 0.04 ms of a frame more.
+ */
+const MOST_DRAWN = 57_000;
+/** How high one that is turned over goes from where it is. */
+const leaning = ({ mesh: { positions: p } }: Pool, m: Float32Array) => {
+  let most = -Infinity;
+  for (let i = 0; i < p.length; i += 3) most = Math.max(most, m[2] * p[i] + m[6] * p[i + 1] + m[10] * p[i + 2]);
+  return most;
+};
 const height = ({ mesh }: Pool) => {
   let most = -Infinity;
   for (let i = 2; i < mesh.positions.length; i += 3) most = Math.max(most, mesh.positions[i]);
@@ -41,17 +57,22 @@ const toyOf = (level: Level, over: number) => {
 const rigOf = (level: Level, over: number) => {
   const rig = new Rig();
   rig.opened(level);
-  const { n, d } = level.dials[0].want;
-  for (let i = 0; i <= over * 600; i++) rig.step(1 / 60, -i / 60, n / d, over < 1 ? -1 : i / 60);
+  const [one, other = 0] = level.dials.map(({ want: { n, d } }) => n / d);
+  for (let i = 0; i <= over * 600; i++) rig.step(1 / 60, -i / 60, one, over < 1 ? -1 : i / 60, other);
   return rig;
 };
+
+/** So many moments of a cake's coming on and going off again. */
+const CAKES = Array.from({ length: 30 }, (_, i) => 0.5 + i * 0.006);
+/** A slate that is wrong, and then so many moments of its coming right. */
+const SPONGED = [0.5, 0.8, ...Array.from({ length: 14 }, (_, i) => 1 + (i + 1) / 100), 2];
 
 describe('the machine as it is drawn', LONG, () => {
   it('lies under the lowest chain wherever it is on the plate, whatever it is doing', () => {
     const dressing = new Dressing(),
       tops = new Map<Pool, number>();
     const top = (pool: Pool) => tops.get(pool) ?? tops.set(pool, height(pool)).get(pool)!;
-    // a rig stands higher, where there is never a chain nor a wheel: `rigs.test.ts` has that
+    // a rig is not on the plate at all, as is said below
     LEVELS.filter((l) => !l.rig).forEach((level) => {
       const { pools } = dressing.still(level, LEVELS.indexOf(level) + 1, LEVELS.length);
       for (const over of [0, 0.5, 1]) {
@@ -62,7 +83,7 @@ describe('the machine as it is drawn', LONG, () => {
           turned: over * 9,
         });
         for (const pool of dressing.pools) pool.count = 0;
-        dressing.write(works, toyOf(level, over), rigOf(level, over), 0, 0);
+        dressing.write(works, toyOf(level, over), rigOf(level, over), 0, 0, 0);
         for (const pool of [...pools, ...dressing.pools])
           for (let k = 0; k < pool.count; k++) {
             const m = pool.matrices.subarray(k * 16, k * 16 + 16);
@@ -74,12 +95,122 @@ describe('the machine as it is drawn', LONG, () => {
     });
   });
 
+  it('has all of a rig under the plate and in an opening of it, but for the frames round them: what is on top is the player’s', () => {
+    const rigs = new Rigs(),
+      tops = new Map<Pool, number>();
+    const top = (pool: Pool) => tops.get(pool) ?? tops.set(pool, height(pool)).get(pool)!;
+    let red = 0;
+    // half of them in step, and half not
+    LEVELS.filter((l) => l.rig).forEach((level, i) => {
+      const { pools, openings } = rigs.still(level),
+        { ports, eyes, scale } = seat(level)!,
+        // the chains are made first of all that moves: three pools to each
+        links = new Set(rigs.pools.slice(0, 3 * ports.length));
+      expect(openings, level.id).toHaveLength(1 + ports.length + eyes.length);
+      const over = i % 2 || 0.5;
+      for (const pool of rigs.pools) pool.count = 0;
+      rigs.write(rigOf(level, over), -over * 9, over * 5, over * 4);
+      let frames = 0;
+      for (const pool of [...pools, ...rigs.pools])
+        for (let k = 0; k < pool.count; k++) {
+          const m = pool.matrices.subarray(k * 16, k * 16 + 16),
+            high = m[14] + (m[2] || m[6] ? leaning(pool, m) : m[10] * top(pool)),
+            what = `${level.id}: ${pools.indexOf(pool)}, ${rigs.pools.indexOf(pool)}`;
+          // the frames are the plate's own, and lie lower than anything of the player's
+          if (high > 0) {
+            frames++;
+            expect(pool.finish, what).toBe(FINISH.bronze);
+            expect(high, what).toBeLessThan(1.2);
+            continue;
+          }
+          // and none of it goes down past the floor of the well
+          expect(m[14], what).toBeGreaterThan(-DEEP - 0.01);
+          // a chain that drives it is drawn at its own port and nowhere else
+          if (!links.has(pool)) continue;
+          red++;
+          const at: Point = [m[12], m[13] + m[14] * Math.tan(TILT)];
+          expect(Math.min(...ports.map((port) => fromLine(at, port!.from, port!.to) - port!.r)), what).toBeLessThan(
+            3.4 * scale,
+          );
+        }
+      expect(frames, level.id).toBe(openings.length);
+    });
+    expect(red).toBeGreaterThan(500);
+  });
+
+  it('is seen through openings with none of the plate left over them, on every level that has a rig', () => {
+    const dressing = new Dressing();
+    const inside = (line: readonly (readonly number[])[], x: number, y: number) => {
+      let is = false;
+      line.forEach(([ax, ay], i) => {
+        const [bx, by] = line[(i || line.length) - 1];
+        if (ay > y !== by > y && x < ((bx - ax) * (y - ay)) / (by - ay) + ax) is = !is;
+      });
+      return is;
+    };
+    LEVELS.forEach((level, i) => {
+      if (!level.rig) return;
+      const from = ([x, y]: readonly number[]): Vec2 => [x - PLATE.x, y - PLATE.y],
+        ports = dressing.still(level, i + 1, LEVELS.length).ports.map((line) => line.map(from)),
+        holes = level.holes.map((_, hole) => from(holeAt(level, hole))),
+        { positions: p, indices } = plate(PLATE.w, PLATE.h, holes, [], ports);
+      const asked = ports.flatMap((line) => {
+        const [xs, ys] = [0, 1].map((k) => line.map((at) => at[k])),
+          [left, low] = [Math.min(...xs), Math.min(...ys)],
+          [wide, tall] = [Math.max(...xs) - left, Math.max(...ys) - low];
+        return Array.from({ length: 81 }, (_, k): Vec2 => [
+          left + (wide * (1 + (k % 9))) / 10,
+          low + (tall * (1 + Math.floor(k / 9))) / 10,
+        ]).filter(([x, y]) => inside(line, x, y));
+      });
+      const side = (a: number, b: number, x: number, y: number) =>
+        (p[b] - p[a]) * (y - p[a + 1]) - (p[b + 1] - p[a + 1]) * (x - p[a]);
+      let over = 0;
+      for (let t = 0; t < indices.length; t += 3) {
+        const [a, b, c] = [0, 1, 2].map((k) => indices[t + k] * 3);
+        for (const [x, y] of asked) {
+          const [u, v, w] = [side(a, b, x, y), side(b, c, x, y), side(c, a, x, y)];
+          if ((u > 1e-4 && v > 1e-4 && w > 1e-4) || (u < -1e-4 && v < -1e-4 && w < -1e-4)) over++;
+        }
+      }
+      expect(over, level.id).toBe(0);
+    });
+  });
+
+  it('has nothing of a rig come out from under the plate past its edge, where there is no plate over it', () => {
+    const rigs = new Rigs(),
+      eye = eyeFor(390, 844),
+      out = new Set<string>();
+    for (const level of LEVELS.filter((l) => l.rig))
+      // a cake is a second and a half going by, and is looked at all the way, and so is a sponge on its way off a slate
+      for (const over of level.rig!.kind === 'cakes' ? CAKES : level.rig!.kind === 'slate' ? SPONGED : [0.5, 0.8, 1]) {
+        const { pools } = rigs.still(level);
+        for (const pool of rigs.pools) pool.count = 0;
+        rigs.write(rigOf(level, over), -over * 9, over * 5, over * 4);
+        for (const pool of [...pools, ...rigs.pools]) {
+          const p = pool.mesh.positions;
+          for (let k = 0; k < pool.count; k++) {
+            const m = pool.matrices.subarray(k * 16, k * 16 + 16);
+            for (let i = 0; i < p.length; i += 3) {
+              const at = (n: number) => m[n] * p[i] + m[4 + n] * p[i + 1] + m[8 + n] * p[i + 2] + m[12 + n];
+              // past the bench it is not seen at all, and what is over the edge may be behind the plate from where the eye is
+              const [x, y, z] = [at(0), at(1), at(2)];
+              if (z < -11 || (Math.abs(x - PLATE.x) < PLATE.w / 2 && Math.abs(y - PLATE.y) < PLATE.h / 2 - 5)) continue;
+              const [u, v] = pointAt(eye, ...seenAt(eye, x, y, z));
+              if (Math.abs(u - PLATE.x) > PLATE.w / 2 || Math.abs(v - PLATE.y) > PLATE.h / 2) out.add(level.id);
+            }
+          }
+        }
+      }
+    expect([...out]).toEqual([]);
+  });
+
   it('is drawn with few enough triangles for a phone, on the fullest plate there is', () => {
     const dressing = new Dressing();
     const drawn = LEVELS.map((level, i) => {
       const { pools } = dressing.still(level, i + 1, LEVELS.length);
       for (const pool of dressing.pools) pool.count = 0;
-      dressing.write(new Works(), toyOf(level, 1), rigOf(level, 1), 0, 0);
+      dressing.write(new Works(), toyOf(level, 1), rigOf(level, 1), 0, 0, 0);
       return [...pools, ...dressing.pools].reduce((n, pool) => n + (pool.count * pool.mesh.indices.length) / 3, 0);
     });
     expect(Math.max(...drawn)).toBeLessThan(MOST_DRAWN);
@@ -93,14 +224,15 @@ describe('the machine as it is drawn', LONG, () => {
       dressing.still(level, i + 1, LEVELS.length);
       const asked = dressing.pools.map((pool) => {
         pool.count = 0;
-        return vi.spyOn(pool, pool.tints ? 'tint' : 'stretch');
+        // one that is turned over is put there by `pose`, and every other by one of these
+        return [vi.spyOn(pool, pool.tints ? 'tint' : 'stretch'), vi.spyOn(pool, 'pose'), vi.spyOn(pool, 'dab')];
       });
-      dressing.write(new Works(), toyOf(level, 1), rigOf(level, 1), 0, 0);
+      dressing.write(new Works(), toyOf(level, 1), rigOf(level, 1), 0, 0, 0);
       expect(
         dressing.pools.map((pool) => pool.count),
         level.id,
-      ).toEqual(asked.map((spy) => spy.mock.calls.length));
-      for (const spy of asked) spy.mockRestore();
+      ).toEqual(asked.map((spies) => spies.reduce((n, spy) => n + spy.mock.calls.length, 0)));
+      for (const spy of asked.flat()) spy.mockRestore();
     });
   });
 });

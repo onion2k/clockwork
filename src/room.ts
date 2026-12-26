@@ -89,13 +89,6 @@ export class Room {
     this.over((x, y, was) => Math.min(was, fromLine([x, y], from, to) - r));
   }
 
-  /** And an upright box, by its middle, and whatever is within `r` of it. */
-  keepOffBox({ x, y, w, h }: { x: number; y: number; w: number; h: number }, r: number) {
-    this.over((a, b, was) =>
-      Math.min(was, long2(Math.max(0, Math.abs(a - x) - w / 2), Math.max(0, Math.abs(b - y) - h / 2)) - r),
-    );
-  }
-
   /** Where a point is on the plate. */
   at(k: number): Point {
     return [LEFT + (k % (ACROSS + 1)), FOOT + Math.floor(k / (ACROSS + 1))];

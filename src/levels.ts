@@ -12,6 +12,7 @@
  */
 import type { Level } from './level';
 import { linked } from './chapters/chain';
+import { chalk } from './chapters/chalk';
 import { crossing } from './chapters/crossing';
 import { rusted } from './chapters/rusted';
 import { together } from './chapters/together';
@@ -24,6 +25,7 @@ export const CHAPTERS: readonly { readonly name: string; readonly levels: readon
   { name: 'Rusted on', levels: rusted },
   { name: 'The crossing', levels: crossing },
   { name: 'All together', levels: together },
+  { name: 'Chalk', levels: chalk },
 ];
 
 export const LEVELS: readonly Level[] = CHAPTERS.flatMap(({ levels }) => levels);
