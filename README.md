@@ -17,11 +17,13 @@ crosses over itself between its two wheels, and turns them opposite ways.
 
 On most levels there is no dial, and a machine on the plate is what is solved.
 The spring runs half of it from the start, and your wheels run the other half, by
-the wheel with the blue stone, which has to keep step. There are six: a hand to
+the wheel with the blue stone, which has to keep step. There are twelve: a hand to
 put a cherry on each cake as it goes by, a blue train that crosses a red one's
 track and never has to stop for it, a smith to strike between another's blows, a
-cuckoo to come out as its doors open, a frog to jump a rope, and a seal to send
-back a ball.
+cuckoo to come out as its doors open, a frog to jump a rope, a seal to send
+back a ball, a bear at the other end of a saw, half the back of a sea serpent, an
+oar of a rowing boat, a mouse to run as fast as the cheese under it, a spout that
+lets sweets down each with its own colour, and the front half of a horse.
 
 On the rest the dial drives something let into the plate: a bell, a train on its
 track, an owl. It goes as the dial goes, so it runs slow, or backwards, or stands

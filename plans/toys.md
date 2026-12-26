@@ -1,6 +1,6 @@
 # Clockwork: the toy levels finished
 
-State: part 1 agreed on 2026-12-26 ("yes, carve the twelve toys first"), and the rest a draft. The toys are the first
+State: part 1 agreed on 2026-12-26 ("yes, carve the twelve toys first") and live, part 2 agreed the same day ("Build those six"), and the rest a draft. The toys are the first
 part of the game and are finished before the chalk is gone on with: "we'll finish the toy levels, polish them, and make them the first part of the game."
 
 ## What looking at all 69 shows
@@ -26,8 +26,11 @@ part of the game and are finished before the chalk is gone on with: "we'll finis
       the most there was took 0.95.
 - [ ] **2. More machines, for the forty levels after XXIX.** Eleven were sketched with the chalk flower and never used
       (`plans/rough/twelve`): a galloping horse, a tea tray, water wheels, a loom, a bell barrel, a sweet sorter, a wallpaper
-      press, a sea serpent, a rowing boat, a two-bear saw and a mouse on a cheese. Six of them would bring it to twelve machines,
-      and none more than six times over. _Check:_ `amiss` finds the room for each where it goes, and Chris picks which.
+      press, a sea serpent, a rowing boat, a two-bear saw and a mouse on a cheese. Six of them bring it to twelve machines:
+      the two-bear saw, the sea serpent, the rowing boat, the mouse on a cheese, the sweet sorter and the galloping horse.
+      _Check:_ `amiss` finds the room for each where it goes; the puzzles keep their answers and their odds. Each new one is on four
+      levels of the last forty, no machine is on more than five in all, and none is on two running. Most stand larger than what they took the
+      place of: a stage needs less room about it than two rings of track.
 - [ ] **3. The small ones larger,** where the puzzle can be slid or turned for it and still be the same puzzle.
 - [ ] **4. Played through from I to LXIX** by Chris, on a phone, and what that finds put right.
 

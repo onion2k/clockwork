@@ -189,8 +189,10 @@ it.
   rig is (`RigPlan`): how large, and the run of chains and teeth to each half, with the level's `want` refused unless it
   is the speed that brings the two together (`rigWants`). `rig.ts` is what it is doing: a belt of cakes under hands with
   cherries, two trains whose rings cross, or a stage (`stage.ts`) with a player to each half: two smiths, a cuckoo and its
-  doors, a frog and its rope, two seals and a ball. A stage's two are worked by rods that come up through its floor,
-  lifted (`lift`) so many beats to a turn of what is under it. What each two do is a file of its own in
+  doors, a frog and its rope, two seals and a ball, two bears and a saw, a sea serpent, a rowing boat, a mouse on a cheese, a sorter
+  of sweets, a horse in two halves. A stage's two are worked by rods that come up through its floor,
+  lifted (`lift`) so many beats to a turn of what is under it; or, for the five in `TURNED`, by shafts that turn, once to a beat and
+  no other way, so that whatever is on one goes as it does. What each two do is a file of its own in
   `src/acts`, which knows nothing of the others, and `stage.ts` is when: it gives them their beats, brings them into step, and
   where they are wrong brings them to the worst of it. The second is out of step at every speed and either
   way round but the one. The trains never touch, whatever the wheels do and whenever: one that is in
@@ -380,7 +382,7 @@ For anything new on the plate, check what it does:
 - **a level's toy:** its dial still, slow, the wrong way and right; two dials with one of them right;
   a lock; a level opened solved, where it is lit at once and not heard for it; a wheel or a chain
   over it, right or wrong; less motion asked for, where it stands and its lamps say it all; muted
-- **a level's rig:** nothing on the plate; its last wheel slow, fast, the wrong way and right; a lock, which stops the
+- **a level's rig:** its kind on no more than five levels and never on two running; nothing on the plate; its last wheel slow, fast, the wrong way and right; a lock, which stops the
   spring's half too; a wheel lifted with a train in the middle of a crossing, one that was put in step there with it; a
   level opened solved, in step at once and not heard for it; a chain over its ports, and no wheel ever; the biggest wheel there could be beside its window; less motion asked for,
   where it goes, being the game, and nothing flies or puffs; a stage the other way about, with the spring's player on

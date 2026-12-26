@@ -236,13 +236,36 @@ test.describe('on a phone', () => {
     [
       'seals',
       'low-and-high',
-      'figure-of-eight',
+      'quick-step',
       [
         { hole: 2, tier: 0, size: 2 },
         { hole: 2, tier: 1, size: 1 },
         { tier: 1, from: 1, to: 2 },
       ],
     ],
+    ['bears', 'tight-line', 'red-dust', [{ hole: 3, tier: 0, size: 2 }]],
+    [
+      'serpent',
+      'set-in-its-ways',
+      'the-last-word',
+      [
+        { hole: 3, tier: 1, size: 1 },
+        { tier: 0, from: 0, to: 3 },
+      ],
+    ],
+    ['boat', 'stuck-fast', 'back-to-front', [{ tier: 0, from: 0, to: 1 }]],
+    [
+      'mouse',
+      'on-top-of-it',
+      'half-a-mind',
+      [
+        { hole: 3, tier: 0, size: 1 },
+        { hole: 3, tier: 1, size: 1 },
+        { tier: 1, from: 1, to: 3 },
+      ],
+    ],
+    ['sweets', 'any-old-how', 'tangle', [{ tier: 0, from: 0, to: 1 }]],
+    ['horse', 'dead-weight', 'star-crossed', [{ tier: 0, from: 0, to: 1 }]],
   ] as [string, string, string, Piece[]][])
     for (const [how, id, pieces] of [
       ['still', still, []],
