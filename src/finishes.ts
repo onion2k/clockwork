@@ -92,6 +92,7 @@ export const FINISH = {
   ruby: { albedo: [0.62, 0.008, 0.03], roughness: 0.25, surface: { metal: 0.55, coat: 1, coatRoughness: 0.03 } },
   /** The same for the last wheel of a level with a rig, whose half of it is blue. */
   sapphire: { albedo: [0.01, 0.06, 0.66], roughness: 0.25, surface: { metal: 0.55, coat: 1, coatRoughness: 0.03 } },
+  topaz: { albedo: [0.95, 0.5, 0.01], roughness: 0.25, surface: { metal: 0.4, coat: 1, coatRoughness: 0.03 } },
   ivory: { albedo: [0.8, 0.74, 0.62], roughness: 0.35, surface: { coat: 0.8, coatRoughness: 0.12 } },
   dark: { albedo: [0.006, 0.005, 0.004], roughness: 1, surface: {} },
   /** A wheel that does not come off: eaten into, and with none of the shine of one that may be taken up. */

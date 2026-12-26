@@ -11,7 +11,7 @@
  * behind one. The levels gate holds that, by `amiss`.
  */
 import { LINK } from './chain';
-import { halves, isStage, reachOf, type Level, type Point, type RigPlan } from './level';
+import { halves, isDrawn, isStage, reachOf, SLATE, type Level, type Point, type RigPlan } from './level';
 import { CAKE } from './rig';
 import { fromLine, type Room } from './room';
 import { STAGE } from './stage';
@@ -27,8 +27,8 @@ export interface Under {
   readonly from: Point;
   readonly to: Point;
   readonly teeth: readonly [number, number];
-  /** The half of the rig it is of: 0 the spring's, 1 the last wheel's. */
-  readonly half: 0 | 1;
+  /** What it drives: 0 the spring's part of the rig, 1 the last wheel's, and 2 the other last wheel's, where there are two. */
+  readonly half: 0 | 1 | 2;
 }
 
 /** A slot in the plate that a little of a chain is seen through: from one place to another along it, and `r` to either side. */
@@ -64,7 +64,7 @@ export interface Seat {
   readonly boxes: readonly Box[];
   /** Where the signals at two rings' crossings stand: the one the blue train comes to is the one it goes by. */
   readonly signals: readonly Point[];
-  /** The middles of two trains' rings, the spring's first. */
+  /** The middles of two trains' rings, the spring's first; or of what is drawn on, by itself. */
   readonly middles: readonly Point[];
   readonly under: readonly Under[];
   /** The outline of the one opening that all of it but the chains is seen through. */
@@ -92,7 +92,9 @@ const ROUND = 0.9;
 /** How far off the top of a cake a hand's cherry may be and be seen to go on it. */
 const NEAR = 0.4;
 /** How far under the plate's face the chains run: the spring's deeper, so that the two can cross. */
-export const UNDER_Z = [-8.9, -7] as const;
+export const UNDER_Z = [-8.9, -7, -7] as const;
+/** How far down from the edge of a cloth the top of its pinion is seen. */
+const PEEP = 5;
 /** How far apart the points of a chain are that are asked about. */
 const ALONG = 0.5;
 
@@ -140,9 +142,9 @@ export function seat(level: Level): Seat | null {
     signals: Point[] = [],
     middles: Point[] = [];
   const under = halves(plan).map(([first], i): Under => {
-    const half = i as 0 | 1;
+    const half = i as Under['half'];
     return {
-      from: holeAt(level, half ? level.dials[0].hole : 0),
+      from: holeAt(level, half ? level.dials[half - 1].hole : 0),
       to: inWell(level, first.at),
       teeth: [first.from, first.to],
       half,
@@ -171,6 +173,15 @@ export function seat(level: Level): Seat | null {
       w: STAGE.w * scale,
       h: (STAGE.top - STAGE.foot) * scale,
     });
+  } else if (isDrawn(plan)) {
+    const [x, y] = inWell(level, plan.at);
+    middles.push([x, y]);
+    if (plan.kind === 'slate') rounds.push({ x, y, r: SLATE.hoop * scale });
+    else {
+      boxes.push({ x, y, w: plan.wide * scale, h: plan.tall * scale });
+      // the top of the pinion, where its teeth are in the cloth's
+      rounds.push({ x: x + plan.along * scale, y: y - (plan.tall / 2) * scale, r: PEEP * scale });
+    }
   } else {
     const ring = plan.red.at(-1)!,
       [ax, ay] = inWell(level, ring.at),
@@ -226,16 +237,16 @@ const long = (port: Port | null) => (port ? Math.hypot(port.to[0] - port.from[0]
 
 /**
  * The port over each chain: along one run of it, where nothing can ever be over it, and there as near the rig as it can be.
- * The one that is cut first has the better of it, so it is tried both ways about for which leaves the shorter the longer.
+ * The one that is cut first has the better of it, so it is tried every way about for which leaves the shortest the longest.
  */
 function portsOf(level: Level, scale: number, under: readonly Under[], window: readonly Point[]): (Port | null)[] {
   const room = seen(level, false);
-  /** The nearest to the rig that there is room for, and the longest it can be, clear of the other one. */
-  const cut = (chain: Under, other: Port | null): Port | null => {
+  /** The nearest to the rig that there is room for, and the longest it can be, clear of the others. */
+  const cut = (chain: Under, others: readonly (Port | null)[]): Port | null => {
     const open = (p: Point) =>
       room.round(...p) >= PORT &&
       beyond(window, ...p) >= PORT + BETWEEN &&
-      (!other || fromLine(p, other.from, other.to) >= 2 * PORT + BETWEEN);
+      others.every((other) => !other || fromLine(p, other.from, other.to) >= 2 * PORT + BETWEEN);
     let best: Port | null = null,
       least = Infinity;
     for (const length of LONG) {
@@ -254,14 +265,24 @@ function portsOf(level: Level, scale: number, under: readonly Under[], window: r
     }
     return best;
   };
-  const [spring, last] = under,
-    red = cut(spring, null),
-    blue = cut(last, null),
-    first = [red, cut(last, red)],
-    second = [cut(spring, blue), blue],
-    worth = (two: (Port | null)[]) => Math.min(...two.map(long));
-  return worth(second) > worth(first) ? second : first;
+  let ports: (Port | null)[] = [],
+    most = -1;
+  for (const order of orders(under.length)) {
+    const cuts: (Port | null)[] = under.map(() => null);
+    for (const i of order) cuts[i] = cut(under[i], cuts);
+    const worth = Math.min(...cuts.map(long));
+    if (worth > most) [ports, most] = [cuts, worth];
+  }
+  return ports;
 }
+
+/** Every order that so many things can be taken in, beginning with the one they are in. */
+const orders = (n: number): number[][] =>
+  n === 0
+    ? [[]]
+    : orders(n - 1).flatMap((rest) =>
+        Array.from({ length: n }, (_, at) => [...rest.slice(0, n - 1 - at), n - 1, ...rest.slice(n - 1 - at)]),
+      );
 
 /** The box that all of it fills, as it is seen. */
 export function reach({ window }: Seat): Box {
@@ -314,7 +335,7 @@ export function amiss(level: Level, room: Room = seen(level)): string[] {
       out.push('the hands are not over the belt');
   }
   at.ports.forEach((port, i) => {
-    if (!port) out.push(`the chain from the ${i ? 'last wheel' : 'spring'} is seen nowhere`);
+    if (!port) out.push(`the chain from the ${['spring', 'last wheel', 'other last wheel'][i]} is seen nowhere`);
   });
   return out;
 }

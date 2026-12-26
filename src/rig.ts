@@ -12,6 +12,7 @@
  */
 import { followChain, LINK } from './chain';
 import {
+  isDrawn,
   isStage,
   TRACK,
   turnsOf,
@@ -23,6 +24,7 @@ import {
   type TrainsPlan,
 } from './level';
 import { TEETH } from './phase';
+import { Drawing } from './drawing';
 import { Stage } from './stage';
 import { lampLight } from './toy';
 import { UNIT } from './view';
@@ -58,6 +60,8 @@ export function alongRun(from: Point, run: readonly Step[], angle: number, into:
 export interface Told {
   readonly gone: number;
   readonly speed: number;
+  /** The speed of the other last wheel, where a level has two. */
+  readonly other?: number;
   readonly dt: number;
   readonly right: boolean;
   /** Whether it is lit, and so may be heard. */
@@ -504,6 +508,7 @@ export class Rig {
   cakes: CakeBelt | null = null;
   trains: TwoTrains | null = null;
   stage: Stage | null = null;
+  drawing: Drawing | null = null;
   /** Which it is, or null where the level has none. */
   kind: RigPlan['kind'] | null = null;
   /** How bright its lamps are, from 0 to 1. */
@@ -513,6 +518,7 @@ export class Rig {
   private readonly told: { -readonly [K in keyof Told]: Told[K] } = {
     gone: 0,
     speed: 0,
+    other: 0,
     dt: 0,
     right: false,
     lit: false,
@@ -526,6 +532,7 @@ export class Rig {
     this.cakes = rig?.kind === 'cakes' ? new CakeBelt(rig) : null;
     this.trains = rig?.kind === 'trains' ? new TwoTrains(rig, level) : null;
     this.stage = rig && isStage(rig) ? new Stage(rig, level) : null;
+    this.drawing = rig && isDrawn(rig) ? new Drawing(rig, level) : null;
     this.kind = rig?.kind ?? null;
     this.lamps = 0;
     this.was = NaN;
@@ -533,7 +540,7 @@ export class Rig {
 
   /** Whether it has just done what it is for, and is to be heard. */
   get rang(): boolean {
-    return !!(this.cakes ?? this.trains ?? this.stage)?.rang;
+    return !!(this.cakes ?? this.trains ?? this.stage ?? this.drawing)?.rang;
   }
 
   /** Its light, so long after the plate came right: -1 where it is not. */
@@ -541,14 +548,15 @@ export class Rig {
     this.lamps = this.kind ? lampLight(solvedFor) : 0;
   }
 
-  /** How far round the spring is now, how fast the last wheel goes for it, and how long the plate has stood solved. */
-  step(dt: number, spring: number, speed: number, solvedFor: number) {
+  /** How far round the spring is now, how fast the last wheel goes for it, how long the plate has stood solved, and how fast the other last wheel goes, where there are two. */
+  step(dt: number, spring: number, speed: number, solvedFor: number, other = 0) {
     this.light(solvedFor);
     const { told } = this;
     // the spring only ever goes down: where it has come back up, a plate has been put back as it was, which is no turning
     told.gone = Number.isNaN(this.was) ? 0 : Math.max(0, this.was - spring);
     this.was = spring;
     told.speed = speed;
+    told.other = other;
     told.dt = dt;
     told.right = solvedFor >= 0;
     told.lit = this.lamps === 1;
@@ -557,5 +565,6 @@ export class Rig {
     this.cakes?.step(told);
     this.trains?.step(told);
     this.stage?.step(told);
+    this.drawing?.step(told);
   }
 }

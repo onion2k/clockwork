@@ -113,6 +113,7 @@ export interface RigState {
   cakes: { gone: number; hands: number; topped: number; loose: number } | null;
   trains: { red: number; blue: number; stopped: number } | null;
   stage: { a: number; b: number; red: number; blue: number; jolt: number } | null;
+  drawing: { gone: number; done: number; lifted: number; off: number[]; marks: number[] } | null;
 }
 
 export interface GameApi {
@@ -144,7 +145,9 @@ export interface GameApi {
    * The level's rig: which it is, or null; its lamps from 0 to 1; how many cakes have gone by and how many hands, how many
    * of the cakes on the belt have a cherry and how many cherries are loose; and where the two trains are, and at which
    * crossing the blue one is stopped, or -1; and on a stage how many beats each of the two has gone through, how far
-   * through its part each is seen to be, and how hard one has just been knocked.
+   * through its part each is seen to be, and how hard one has just been knocked; and of a drawing how far what is drawn on
+   * has gone, how much of the one that stays is made, how far the sponge is lifted, and of each crank how far its chalk is
+   * off what is painted and how many marks there are of it to be seen.
    */
   rig(): RigState;
   /** The box the toy or the rig fills on the screen, all of it that is on the plate; null where the level has neither. */
@@ -292,7 +295,7 @@ export function createApi(host: DebugHost): GameApi {
       return { kind, turned: [...turned], shafts, lamps };
     },
     rig() {
-      const { kind, cakes, trains, stage, lamps } = host.rig();
+      const { kind, cakes, trains, stage, drawing, lamps } = host.rig();
       return {
         kind,
         lamps,
@@ -304,6 +307,13 @@ export function createApi(host: DebugHost): GameApi {
         },
         trains: trains && { red: trains.red, blue: trains.blue, stopped: trains.stopped },
         stage: stage && { a: stage.a, b: stage.b, red: stage.pose.red, blue: stage.pose.blue, jolt: stage.jolt },
+        drawing: drawing && {
+          gone: drawing.gone,
+          done: drawing.done,
+          lifted: drawing.lifted,
+          off: drawing.cranks.map((crank) => crank.off(drawing.gone)),
+          marks: drawing.cranks.map((crank) => crank.marks.ends.filter((_, i) => drawing.bright(crank, i) > 0).length),
+        },
       };
     },
     toyBox: () => host.toyBox(),

@@ -127,10 +127,94 @@ export interface StagePlan extends Scaled {
   readonly beats: readonly [number, number];
 }
 
+export const CHALKS = ['white', 'rose', 'lemon', 'sky'] as const;
+export type ChalkDye = (typeof CHALKS)[number];
+
+/** A stick of chalk in a crank: how far out it is from the crank's axle, and whether it is on the side across from the first. */
+export interface Pen {
+  readonly swing: number;
+  readonly dye: ChalkDye;
+  readonly across: boolean;
+}
+
+/**
+ * A crank that swings chalk round over what is drawn on. One of the level's last wheels turns it, by a chain under the
+ * plate and then by another along the arm that holds it. Lengths are in the rig's own measure.
+ */
+export interface Crank {
+  readonly chain: readonly [number, number];
+  readonly arm: readonly [number, number];
+  /** Which way from the middle the arm comes in, in degrees; and how far out from there the crank's axle is. */
+  readonly toward: number;
+  readonly out: number;
+  readonly pens: readonly Pen[];
+}
+
+/** A round slate that the spring turns, under one crank or two, each a last wheel's; and which way from the middle its sponge is. */
+export interface SlatePlan extends Scaled {
+  readonly kind: 'slate';
+  readonly at: Point;
+  readonly spring: readonly [number, number];
+  readonly sponge: number;
+  readonly cranks: readonly Crank[];
+}
+
+/**
+ * A long cloth to chalk on, that has no end and goes by under a crank: the spring turns a pinion in the teeth along its
+ * foot. `out` is then how far along from the middle the crank is.
+ */
+export interface RollPlan extends Scaled {
+  readonly kind: 'roll';
+  readonly at: Point;
+  readonly spring: readonly [number, number];
+  /** How much of the cloth is seen, across and up; how far along the pinion is, and the teeth on it. */
+  readonly wide: number;
+  readonly tall: number;
+  readonly along: number;
+  readonly pinion: number;
+  readonly cranks: readonly Crank[];
+}
+export type DrawnPlan = SlatePlan | RollPlan;
+
 /** What a level is solved to bring into step: see `rig.ts`. The spring runs half of it, and its last wheel the other half. */
-export type RigPlan = CakesPlan | TrainsPlan | StagePlan;
+export type RigPlan = CakesPlan | TrainsPlan | StagePlan | DrawnPlan;
 
 export const isStage = (plan: RigPlan): plan is StagePlan => 'beats' in plan;
+export const isDrawn = (plan: RigPlan): plan is DrawnPlan => 'cranks' in plan;
+
+/** How far out the slate goes, and the hoop round it, where a rig's scale is one. */
+export const SLATE = { r: 26, hoop: 28.4 } as const;
+/** How much of each end of a cloth is in its case, where it comes from and goes to. */
+export const CASE = 4.6;
+/** How far past what is seen of what is drawn on the axle stands that an arm's chain comes from. */
+const PAST = 5;
+/** How far it is from the middle of a pinion's teeth to its axle. */
+export const pinionR = ({ pinion }: RollPlan): number => (pinion / 16) * 10;
+
+const DEGREE = Math.PI / 180;
+/** Where a crank's own axle is, and where the one at the far end of its arm is, from the middle and in the rig's measure. */
+export function armOf(plan: DrawnPlan, { toward, out }: Crank): readonly [axle: Point, post: Point] {
+  const c = Math.cos(toward * DEGREE),
+    s = Math.sin(toward * DEGREE);
+  if (plan.kind === 'roll')
+    return [
+      [out, 0],
+      [out, Math.sign(s) * (plan.tall / 2 + PAST)],
+    ];
+  return [
+    [out * c, out * s],
+    [(SLATE.hoop + PAST) * c, (SLATE.hoop + PAST) * s],
+  ];
+}
+
+/** How far what is drawn on goes for a turn of the spring, as a share of a turn; and a crank, for a turn of its last wheel. */
+export const bedTurns = ({ spring: [from, to] }: DrawnPlan): number => from / to;
+export const crankTurns = ({ chain, arm }: Crank): number => (chain[0] * arm[0]) / (chain[1] * arm[1]);
+
+/** How many times a crank goes round to once of the slate, with its last wheel at this speed: a drawing joins up where it is a whole number. */
+export function loopsOf({ spring }: SlatePlan, { chain, arm }: Crank, want: Fraction): Fraction {
+  return fraction(want.n * chain[0] * arm[0] * spring[1], want.d * chain[1] * arm[1] * spring[0]);
+}
 
 /** Where the axles of a stage's two rods are, under it, from its middle and in wheel sizes at a scale of one. */
 export const AXLES: Readonly<Record<StageKind, readonly [Point, Point]>> = {
@@ -152,10 +236,17 @@ export const AXLES: Readonly<Record<StageKind, readonly [Point, Point]>> = {
   ],
 };
 
-/** The steps from the spring to one half of a rig, and those from the last wheel to the other. */
-export function halves(plan: RigPlan): readonly [readonly Step[], readonly Step[]] {
+/** The steps from the spring to its part of a rig, and those from the last wheel to the other; and from another last wheel, where there are two. */
+export function halves(plan: RigPlan): readonly (readonly Step[])[] {
   if (plan.kind === 'cakes') return [plan.belt, plan.star];
   if (plan.kind === 'trains') return [plan.red, plan.blue];
+  if (isDrawn(plan)) {
+    const by = ([from, to]: readonly [number, number], [x, y]: Point): Step[] => [
+      { by: 'chain', from, to, at: [plan.at[0] + (x * plan.scale) / 10, plan.at[1] + (y * plan.scale) / 10] },
+    ];
+    const first: Point = plan.kind === 'slate' ? [0, 0] : [plan.along, -plan.tall / 2 - pinionR(plan)];
+    return [by(plan.spring, first), ...plan.cranks.map((crank) => by(crank.chain, armOf(plan, crank)[1]))];
+  }
   const { at, flip, scale } = plan,
     step = ([from, to]: readonly [number, number], [x, y]: Point): Step[] => [
       { by: 'chain', from, to, at: [at[0] + (flip ? -x : x) * scale, at[1] + y * scale] },
@@ -333,7 +424,7 @@ export const reachOf = (teeth: number, scale: number) => (teeth / 16) * scale;
  * opposite ways: a hand's end is under the star's axle and a cake is over the belt's, and two trains that go round
  * opposite ways come to the two crossings alike. A stage's second player will have either, and `way` says which.
  */
-export function rigWants(plan: RigPlan, way = 1): Fraction {
+export function rigWants(plan: Exclude<RigPlan, DrawnPlan>, way = 1): Fraction {
   if (isStage(plan)) {
     const { spring, last, beats } = plan;
     return fraction(way * spring[0] * last[1] * beats[0], spring[1] * last[0] * beats[1]);
@@ -396,11 +487,67 @@ function readStage(kind: StageKind, scale: number, raw: Record<string, unknown>,
   };
 }
 
+/** Something that is drawn on: it wants no speed of its own, for what is painted on it is what the level's own speeds draw. */
+function readDrawn(scale: number, raw: Record<string, unknown>, dials: readonly Dial[], refuse: Refuse): DrawnPlan {
+  const { kind, at, spring, sponge, wide, tall, along, pinion, cranks: rawCranks } = raw;
+  const number = (v: unknown, what: string): number => (Number.isFinite(v) ? (v as number) : refuse(what));
+  const teeth = (of: unknown): readonly [number, number] => {
+    const [a, b] = list(of);
+    if (list(of).length !== 2 || !whole(a) || !whole(b) || a < 6 || b < 6)
+      refuse('its rig is a drawing with a wheel of fewer than 6 teeth, or not a whole number');
+    return [a, b];
+  };
+  const [x, y] = list(at);
+  if (list(at).length !== 2 || !Number.isFinite(x) || !Number.isFinite(y))
+    refuse('its rig is a drawing that is nowhere');
+  const cranks = list(rawCranks).map((of): Crank => {
+    const { chain, arm, toward, out, pens } = fields(of);
+    if (list(pens).length === 0) refuse('its rig has a crank with no chalk in it');
+    return {
+      chain: teeth(chain),
+      arm: teeth(arm),
+      toward: number(toward, 'its rig has an arm that comes from nowhere'),
+      out: number(out, 'its rig has a crank that is nowhere'),
+      pens: list(pens).map((pen): Pen => {
+        const { swing, dye, across = false } = fields(pen);
+        if (typeof swing !== 'number' || !(swing > 0)) refuse('its rig has chalk at the middle of its crank');
+        const known = CHALKS.find((d) => d === dye) ?? refuse('its rig has chalk of no colour there is');
+        return { swing, dye: known, across: across === true };
+      }),
+    };
+  });
+  if (cranks.length !== dials.length)
+    refuse(`its rig has ${cranks.length} cranks, and the level ${dials.length} last wheels`);
+  const same = { scale, at: [x as number, y as number] as Point, spring: teeth(spring), cranks };
+  if (kind === 'roll') {
+    const plan: RollPlan = {
+      ...same,
+      kind,
+      wide: number(wide, 'its rig has a cloth of no size'),
+      tall: number(tall, 'its rig has a cloth of no size'),
+      along: number(along, 'its rig has a pinion that is nowhere'),
+      pinion: number(pinion, 'its rig has a pinion with no teeth'),
+    };
+    if (cranks.some(({ pens }) => pens.some(({ swing }) => swing > plan.tall / 2 - 1)))
+      refuse('its rig has chalk that goes off the cloth');
+    return plan;
+  }
+  const plan: SlatePlan = { ...same, kind: 'slate', sponge: number(sponge, 'its rig has a sponge that is nowhere') };
+  cranks.forEach((crank, i) => {
+    const { n, d } = loopsOf(plan, crank, dials[i].want);
+    if (d !== 1 || Math.abs(n) < 2) refuse(`its rig has a drawing of ${n}/${d} loops, which does not join up`);
+    if (crank.pens.some(({ swing }) => crank.out + swing > SLATE.r - 0.8))
+      refuse('its rig has chalk that goes off the slate');
+  });
+  return plan;
+}
+
 function readRig(raw: unknown, dials: readonly Dial[], refuse: Refuse): RigPlan | null {
   if (raw === undefined || raw === null) return null;
   const { kind, scale, hands, apart, sprocket, long, belt, star, red, blue } = fields(raw);
   if (typeof scale !== 'number' || !(scale > 0)) refuse('its rig is of no size');
-  let plan: RigPlan;
+  if (kind === 'slate' || kind === 'roll') return readDrawn(scale, fields(raw), dials, refuse);
+  let plan: Exclude<RigPlan, DrawnPlan>;
   if (kind === 'cakes') {
     if (!whole(hands) || hands < 3 || !whole(apart) || apart < 1)
       refuse('its rig has too few hands, or cakes no way apart');

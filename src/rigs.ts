@@ -12,9 +12,10 @@ import type { Mesh } from 'artshape-render/mesh/types';
 import { dyed, faded, POURED, shaded, walled, type Dye } from './carve';
 import { wire } from './cogs';
 import { FINISH, finished, type Finish } from './finishes';
-import { halves, isStage, type Level, type Point, type Step } from './level';
+import { halves, isDrawn, isStage, type Level, type Point, type Step } from './level';
 import type { Make, Put, Write } from './machines/boards';
 import { drawCakes } from './machines/cakes';
+import { drawDrawing } from './machines/drawing';
 import { HALF } from './machines/halves';
 import { lay, runOf, type Run } from './machines/links';
 import { drawTrains } from './machines/trains';
@@ -27,9 +28,10 @@ import { TILT } from './view';
 import { aslant, DEEP } from './well';
 
 /** A half's chain, which is seen in the dark under the plate and gives a little light of its own. */
-const LINKS: readonly [Finish, Finish] = [
+const LINKS: readonly [Finish, Finish, Finish] = [
   { ...HALF[0], surface: { ...HALF[0].surface, glow: 0.95 } },
   { ...HALF[1], surface: { ...HALF[1].surface, glow: 0.7 } },
+  { ...HALF[2], surface: { ...HALF[2].surface, glow: 0.8 } },
 ];
 /** How far a chain under the plate is flattened. */
 const FLAT = 0.7;
@@ -124,14 +126,12 @@ export class Rigs {
   private runs: readonly Run[] = [];
   private thing: Write = () => undefined;
   /** How far round each wheel along each half is, written each frame. */
-  private readonly angles: readonly [number[], number[]] = [[], []];
-  private readonly turned: [number, number] = [0, 0];
-  private steps: readonly [readonly Step[], readonly Step[]] = [[], []];
+  private readonly angles: readonly number[][] = [[], [], []];
+  private readonly turned: number[] = [0, 0, 0];
+  private readonly from: number[] = [0, 0, 0];
+  private steps: readonly (readonly Step[])[] = [];
   /** Where each begins, by the level's own measure, as its steps are. */
-  private starts: readonly [Point, Point] = [
-    [0, 0],
-    [0, 0],
-  ];
+  private starts: readonly Point[] = [];
 
   /** The level's rig made, what of it stands still, and the openings it wants in the plate. */
   still(level: Level): { pools: Pool[]; openings: readonly (readonly Vec2[])[] } {
@@ -159,8 +159,7 @@ export class Rigs {
     const pool: Make = (mesh, finish, most, tinted) => sunk(deep(mesh, finish, most, tinted));
 
     this.steps = halves(plan);
-    const last = level.dials[0].hole;
-    this.starts = [level.holes[0], level.holes[last]];
+    this.starts = [level.holes[0], ...level.dials.map(({ hole }) => level.holes[hole])];
 
     // ---- the chains under the plate, and the slots they are seen through ----
 
@@ -186,16 +185,21 @@ export class Rigs {
         ? drawCakes(at.cakes!, plan, put, pool)
         : isStage(plan)
           ? drawStage(level, plan, put, pool)
-          : drawTrains(at, plan.red.at(-1)!.to, put, pool);
+          : isDrawn(plan)
+            ? drawDrawing(at.middles[0], level, plan, put, pool)
+            : drawTrains(at, plan.red.at(-1)!.to, put, pool);
     this.pools = moving;
     return { pools: still, openings: [outline(at, UNDER_FRAME), ...ports.map((port) => slot(port))] };
   }
 
-  /** Everything of it that moves: with the spring and the last wheel this far round. */
-  write(rig: Rig, spring: number, last: number) {
+  /** Everything of it that moves: with the spring and each last wheel this far round. */
+  write(rig: Rig, spring: number, last: number, other: number) {
     if (!this.seat || !rig.kind) return;
-    const from = [spring, last];
-    for (let half = 0; half < 2; half++) {
+    const { from } = this;
+    from[0] = spring;
+    from[1] = last;
+    from[2] = other;
+    for (let half = 0; half < this.steps.length; half++) {
       alongRun(this.starts[half], this.steps[half], from[half], this.angles[half]);
       this.turned[half] = this.angles[half][this.steps[half].length - 1];
     }

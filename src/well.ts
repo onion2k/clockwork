@@ -22,6 +22,9 @@ const EYED: Readonly<Record<RigPlan['kind'], number>> = {
   cuckoo: 7,
   frog: 7,
   seals: 7,
+  // the face of what is drawn on
+  slate: 5,
+  roll: 5,
 };
 /** How far up the plate a rig is from where its plan has it: what is deep is seen low, and the foot of the window would hide it. */
 const RAISED = 1.08;

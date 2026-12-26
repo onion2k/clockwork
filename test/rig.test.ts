@@ -1,6 +1,7 @@
 /** What a level's rig does: the gearing of it, that it is in step at the speed its level asks for and at no other, and what is seen of a wrong one. */
 import { describe, expect, it } from 'vitest';
 import {
+  isDrawn,
   readLevel,
   rigWants,
   sameFraction,
@@ -140,11 +141,12 @@ describe('what a rig wants', () => {
 
   it('is on every level that has one the speed that solves it', () => {
     const rigged = LEVELS.filter((l) => l.rig);
-    expect(rigged.length).toBe(54);
+    expect(rigged.length).toBe(59);
     // every kind there is
-    expect(new Set(rigged.map((l) => l.rig!.kind)).size).toBe(6);
+    expect(new Set(rigged.map((l) => l.rig!.kind)).size).toBe(8);
+    // one that draws has a speed to each of its cranks, which `test/drawing.test.ts` has
     for (const { rig, dials } of rigged)
-      expect(sameFraction(rigWants(rig!, Math.sign(dials[0].want.n)), dials[0].want)).toBe(true);
+      if (!isDrawn(rig!)) expect(sameFraction(rigWants(rig!, Math.sign(dials[0].want.n)), dials[0].want)).toBe(true);
   });
 
   it('is refused, by the name of its level, where it is not a rig', () => {

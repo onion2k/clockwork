@@ -13,6 +13,7 @@ import type { Point } from '../level';
 import { TEETH } from '../phase';
 import type { Pool } from '../pool';
 import type { Port } from '../seat';
+import { cut } from '../sheet';
 import { TILT } from '../view';
 import type { Make } from './boards';
 
@@ -57,6 +58,36 @@ const pins = (): Mesh =>
     ),
   );
 
+/** Half of the links of a chain so small that how they are made is not seen: their plates, and the pins through those. */
+const smallLink = (z: number, tall: number): Mesh => {
+  const half = LINK / 2,
+    end: Vec2[] = [
+      [half, -CHEEK],
+      [half + CHEEK, -CHEEK * 0.45],
+      [half + CHEEK, CHEEK * 0.45],
+      [half, CHEEK],
+    ];
+  return cut([...end, [0, WAIST], ...end.map(([x, y]): Vec2 => [-x, -y]), [0, -WAIST]], z, tall, 0.3);
+};
+const smallPins = (): Mesh =>
+  mergeMeshes(
+    [-1, 1].map((side) =>
+      moved(
+        lathed(
+          [
+            [0.95, 2.1],
+            [0.8, 2.8],
+            [0, 3.06],
+          ],
+          2,
+          8,
+        ),
+        (side * LINK) / 2,
+        0,
+      ),
+    ),
+  );
+
 /** A chain that goes round two wheels: where, how high, how far it is flattened, and what is drawn of it. */
 export interface Run {
   readonly loop: { a: Point; sizeA: number; b: Point; sizeB: number; angle: number };
@@ -73,13 +104,13 @@ export interface Run {
 /** A place on the plate, by the measure a rig's shapes are made to. */
 const small = ([x, y]: Point, k: number): Point => [x / k, y / k];
 
-/** A chain round a wheel of `n` teeth at `a` and one of `m` at `b`, where a rig is of this scale. */
+/** A chain round a wheel of `n` teeth at `a` and one of `m` at `b`, where a rig is of this scale: a fine one is too small to be made with care. */
 export function runOf(
   make: Make,
   finish: Finish,
   [a, n]: readonly [Point, number],
   [b, m]: readonly [Point, number],
-  { z, flat, scale, port }: Pick<Run, 'z' | 'flat' | 'scale' | 'port'>,
+  { z, flat, scale, port, fine }: Pick<Run, 'z' | 'flat' | 'scale' | 'port'> & { readonly fine?: boolean },
 ): Run {
   const loop = { a: small(a, scale), sizeA: n / TEETH, b: small(b, scale), sizeB: m / TEETH, angle: 0 },
     half = linksIn(loop.a, loop.sizeA, loop.b, loop.sizeB) / 2;
@@ -89,9 +120,9 @@ export function runOf(
     flat,
     scale,
     port,
-    inner: make(innerLink(), finish, half),
-    outer: make(outerLink(), finish, half),
-    pins: make(pins(), FINISH.axle, half),
+    inner: make(fine ? smallLink(0.2, 1.1) : innerLink(), finish, half),
+    outer: make(fine ? smallLink(1.4, 0.9) : outerLink(), finish, half),
+    pins: make(fine ? smallPins() : pins(), FINISH.axle, half),
   };
 }
 

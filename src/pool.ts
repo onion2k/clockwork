@@ -44,6 +44,17 @@ export class Pool {
     t[o + 3] = this.finish.roughness;
     this.add(x, y, z, angle, scale);
   }
+  /** One that is so long and so wide, of a colour of its own: a mark of chalk, of which there are hundreds. */
+  dab(x: number, y: number, z: number, angle: number, long: number, wide: number, colour: Colour, bright: number) {
+    if (this.count >= this.most) return;
+    const o = this.count * 4,
+      t = this.tints!;
+    t[o] = colour[0] * bright;
+    t[o + 1] = colour[1] * bright;
+    t[o + 2] = colour[2] * bright;
+    t[o + 3] = this.finish.roughness;
+    this.stretch(x, y, z, angle, long, wide, 1);
+  }
   group(): GameGroup {
     const { albedo, roughness, surface } = this.finish;
     // what gives light of its own is a mark and not a thing, and a mark throws no shadow

@@ -57,8 +57,8 @@ const toyOf = (level: Level, over: number) => {
 const rigOf = (level: Level, over: number) => {
   const rig = new Rig();
   rig.opened(level);
-  const { n, d } = level.dials[0].want;
-  for (let i = 0; i <= over * 600; i++) rig.step(1 / 60, -i / 60, n / d, over < 1 ? -1 : i / 60);
+  const [one, other = 0] = level.dials.map(({ want: { n, d } }) => n / d);
+  for (let i = 0; i <= over * 600; i++) rig.step(1 / 60, -i / 60, one, over < 1 ? -1 : i / 60, other);
   return rig;
 };
 
@@ -81,7 +81,7 @@ describe('the machine as it is drawn', LONG, () => {
           turned: over * 9,
         });
         for (const pool of dressing.pools) pool.count = 0;
-        dressing.write(works, toyOf(level, over), rigOf(level, over), 0, 0);
+        dressing.write(works, toyOf(level, over), rigOf(level, over), 0, 0, 0);
         for (const pool of [...pools, ...dressing.pools])
           for (let k = 0; k < pool.count; k++) {
             const m = pool.matrices.subarray(k * 16, k * 16 + 16);
@@ -102,12 +102,12 @@ describe('the machine as it is drawn', LONG, () => {
     LEVELS.filter((l) => l.rig).forEach((level, i) => {
       const { pools, openings } = rigs.still(level),
         { ports, scale } = seat(level)!,
-        // the chains are made first of all that moves: three pools to each of the two
-        links = new Set(rigs.pools.slice(0, 6));
-      expect(openings, level.id).toHaveLength(3);
+        // the chains are made first of all that moves: three pools to each
+        links = new Set(rigs.pools.slice(0, 3 * ports.length));
+      expect(openings, level.id).toHaveLength(1 + ports.length);
       const over = i % 2 || 0.5;
       for (const pool of rigs.pools) pool.count = 0;
-      rigs.write(rigOf(level, over), -over * 9, over * 5);
+      rigs.write(rigOf(level, over), -over * 9, over * 5, over * 4);
       let frames = 0;
       for (const pool of [...pools, ...rigs.pools])
         for (let k = 0; k < pool.count; k++) {
@@ -131,7 +131,7 @@ describe('the machine as it is drawn', LONG, () => {
             3.4 * scale,
           );
         }
-      expect(frames, level.id).toBe(3);
+      expect(frames, level.id).toBe(openings.length);
     });
     expect(red).toBeGreaterThan(500);
   });
@@ -184,7 +184,7 @@ describe('the machine as it is drawn', LONG, () => {
       for (const over of level.rig!.kind === 'cakes' ? CAKES : [0.5, 0.8, 1]) {
         const { pools } = rigs.still(level);
         for (const pool of rigs.pools) pool.count = 0;
-        rigs.write(rigOf(level, over), -over * 9, over * 5);
+        rigs.write(rigOf(level, over), -over * 9, over * 5, over * 4);
         for (const pool of [...pools, ...rigs.pools]) {
           const p = pool.mesh.positions;
           for (let k = 0; k < pool.count; k++) {
@@ -208,7 +208,7 @@ describe('the machine as it is drawn', LONG, () => {
     const drawn = LEVELS.map((level, i) => {
       const { pools } = dressing.still(level, i + 1, LEVELS.length);
       for (const pool of dressing.pools) pool.count = 0;
-      dressing.write(new Works(), toyOf(level, 1), rigOf(level, 1), 0, 0);
+      dressing.write(new Works(), toyOf(level, 1), rigOf(level, 1), 0, 0, 0);
       return [...pools, ...dressing.pools].reduce((n, pool) => n + (pool.count * pool.mesh.indices.length) / 3, 0);
     });
     expect(Math.max(...drawn)).toBeLessThan(MOST_DRAWN);
@@ -223,9 +223,9 @@ describe('the machine as it is drawn', LONG, () => {
       const asked = dressing.pools.map((pool) => {
         pool.count = 0;
         // one that is turned over is put there by `pose`, and every other by one of these
-        return [vi.spyOn(pool, pool.tints ? 'tint' : 'stretch'), vi.spyOn(pool, 'pose')];
+        return [vi.spyOn(pool, pool.tints ? 'tint' : 'stretch'), vi.spyOn(pool, 'pose'), vi.spyOn(pool, 'dab')];
       });
-      dressing.write(new Works(), toyOf(level, 1), rigOf(level, 1), 0, 0);
+      dressing.write(new Works(), toyOf(level, 1), rigOf(level, 1), 0, 0, 0);
       expect(
         dressing.pools.map((pool) => pool.count),
         level.id,

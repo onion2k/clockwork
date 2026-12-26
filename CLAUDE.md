@@ -200,6 +200,10 @@ it.
   thing to draw, and are held to the five points in `plans/carved.md`: every thing has a form, what moves is seen to be
   moved by something, it is read at a glance on a phone, what is wrong is seen to be, and none of it is taken for the
   player's. A stage (`stages.ts`) has a raked floor, so that it is seen, and `floorAt` says how high it is.
+- A rig that draws (`isDrawn`) is a slate or a cloth that the spring takes along under a crank for each last wheel, so it
+  is the one rig that can have two. `drawing.ts` is what it is doing: what the right speed would draw is painted there, laid
+  under the chalk again whenever the train changes, so that a right wheel keeps to it from wherever it began and a wrong one
+  leaves it. The marks are a ring of so many, and never more. `machines/drawing.ts` draws it.
 - `src/rungs.ts` is what a slower machine gives up, and when: only where frames
   are shown late and the GPU is slow over them too. A phone saving its battery
   halves the frames whatever they cost, and one's word that a frame is done waits for

@@ -1,6 +1,19 @@
 /** Where a level's rig stands: that nothing that could ever be on the plate comes over it, and that its chains are seen. */
 import { beforeEach, describe, expect, it } from 'vitest';
-import { AXLES, halves, readLevel, SIZES, STAGES, type Level, type Point, type RigPlan } from '../src/level';
+import {
+  armOf,
+  AXLES,
+  halves,
+  isDrawn,
+  pinionR,
+  readLevel,
+  SIZES,
+  SLATE,
+  STAGES,
+  type Level,
+  type Point,
+  type RigPlan,
+} from '../src/level';
 import { LEVELS } from '../src/levels';
 import { LINK } from '../src/chain';
 import { CAKE, CakeBelt } from '../src/rig';
@@ -15,7 +28,10 @@ import { inWell } from '../src/well';
 import { beyond, outside } from '../src/window';
 import { LONG } from './helpers';
 
-const RIGGED = LEVELS.filter((level) => level.rig);
+const RIGGED = LEVELS.filter((level) => level.rig),
+  /** What the machines that draw are, which is less than what the others are: nothing of them stands by itself. */
+  DRAWN = RIGGED.filter(({ rig }) => isDrawn(rig!)),
+  BUILT = RIGGED.filter(({ rig }) => !isDrawn(rig!));
 /**
  * Where a level's rig stands, worked out once to a test, and never once for all of them: the mutation gate runs for a fault
  * the tests that went through the line it is in, and one that is told what another worked out went through nothing.
@@ -111,7 +127,8 @@ describe('where a rig stands', LONG, () => {
       expect(PLATE.h / 2 - Math.abs(y - PLATE.y) - h / 2, level.id).toBeGreaterThanOrEqual(4.9);
       // and is worth looking at, and is not most of the plate: that is the player's
       expect(w * h, level.id).toBeGreaterThan(400);
-      expect(w * h, level.id).toBeLessThan(0.32 * PLATE.w * PLATE.h);
+      // but a drawing is what the level is, and has a little more
+      expect(w * h, level.id).toBeLessThan((isDrawn(level.rig!) ? 0.36 : 0.32) * PLATE.w * PLATE.h);
     }
   });
 
@@ -141,10 +158,10 @@ describe('what of a rig is where', () => {
   it('is each chain under the plate, from the hole that drives it to the axle it comes to', () => {
     for (const level of RIGGED) {
       const { under, scale } = seat(level)!;
-      expect(under).toHaveLength(2);
+      expect(under).toHaveLength(1 + level.dials.length);
       halves(level.rig!).forEach(([chain], half) => {
         const { from, to, teeth, half: its } = under[half];
-        near(from, holeAt(level, half ? level.dials[0].hole : 0));
+        near(from, holeAt(level, half ? level.dials[half - 1].hole : 0));
         near(to, inWell(level, chain.at));
         expect(teeth).toEqual([chain.from, chain.to]);
         expect(its).toBe(half);
@@ -154,7 +171,7 @@ describe('what of a rig is where', () => {
   });
 
   it('is the two rings of the trains by their lawns, whose teeth are out past them, and nothing else that turns', () => {
-    for (const level of RIGGED) {
+    for (const level of BUILT) {
       const { rounds, scale } = seat(level)!,
         { rig } = level;
       expect(rounds).toHaveLength(rig?.kind === 'trains' ? 4 : rig?.kind === 'cakes' ? 1 : 0);
@@ -192,7 +209,7 @@ describe('what of a rig is where', () => {
   });
 
   it('is a belt with an oven where the cakes come on, a crate where they go off, and the hands over it between', () => {
-    for (const level of RIGGED) {
+    for (const level of BUILT) {
       const at = seat(level)!,
         { cakes, boxes, scale, rounds } = at,
         { rig } = level;
@@ -270,12 +287,45 @@ describe('what of a rig is where', () => {
           expect(Math.abs(p[1] - box.y)).toBeLessThanOrEqual(box.h / 2 - 0.8 * 0.8 + 1e-9);
         }
         under.forEach(({ to, half }) => {
-          const [ax, ay] = AXLES[kind][half];
+          const [ax, ay] = AXLES[kind][half as 0 | 1];
           near(to, [x + (flip ? -1 : 1) * ax * 8, y + ay * 8]);
           // under the floor, where it is not seen
           expect(to[1]).toBeLessThan(box.y - box.h / 2);
         });
       }
+  });
+
+  it('is a slate by its hoop, or a cloth with the top of the pinion that has hold of it, and the chain to each crank’s arm', () => {
+    expect(new Set(DRAWN.map(({ rig }) => rig!.kind))).toEqual(new Set(['slate', 'roll']));
+    for (const level of DRAWN) {
+      const { rig } = level;
+      if (!isDrawn(rig!)) throw new Error('nothing drawn');
+      const { rounds, boxes, middles, under, scale, window } = seat(level)!,
+        [x, y] = inWell(level, rig.at),
+        [round] = rounds;
+      expect(middles).toEqual([[x, y]]);
+      expect(rounds).toHaveLength(1);
+      if (rig.kind === 'slate') {
+        expect(boxes).toEqual([]);
+        near([round.x, round.y], [x, y]);
+        expect(round.r).toBeCloseTo(SLATE.hoop * scale, 9);
+      } else {
+        expect(boxes).toEqual([{ x, y, w: rig.wide * scale, h: rig.tall * scale }]);
+        near([round.x, round.y], [x + rig.along * scale, y - (rig.tall / 2) * scale]);
+        // its teeth are seen where they meet the cloth's, and its lower half is not
+        expect(round.r).toBeGreaterThan(2 * MODULE * scale);
+        expect(round.r).toBeLessThan(pinionR(rig) * scale);
+      }
+      expect(under).toHaveLength(1 + rig.cranks.length);
+      rig.cranks.forEach((crank, i) => {
+        // the end of the arm is under the edge of the plate, where its chain comes to it
+        const [axle, post] = armOf(rig, crank),
+          at = ([u, v]: Point): Point => [x + u * scale, y + v * scale];
+        near(under[i + 1].to, at(post));
+        expect(beyond(window, ...at(post)), level.id).toBeGreaterThan(0);
+        expect(beyond(window, ...at(axle)), level.id).toBeLessThan(0);
+      });
+    }
   });
 
   it('is a belt that goes the other way where the wheels that drive it turn it so, with the oven at the other end', () => {
@@ -326,7 +376,7 @@ describe('the ports that its chains are seen through', LONG, () => {
   it('are one to each chain, small, and longer than they are wide, or they would be taken for a hole', () => {
     for (const level of RIGGED) {
       const { ports, window } = seat(level)!;
-      expect(ports, level.id).toHaveLength(2);
+      expect(ports, level.id).toHaveLength(1 + level.dials.length);
       for (const port of ports) {
         const long = sized(port) + 2 * port!.r;
         expect(port!.r, level.id).toBe(2.5);
@@ -369,14 +419,17 @@ describe('the ports that its chains are seen through', LONG, () => {
   it('are clear of each other and of the window by some of the plate, and inside its lines', () => {
     for (const level of RIGGED) {
       const { ports, window } = seat(level)!,
-        [a, b] = ports.map((port) => along(port!.from, port!.to));
-      for (const p of [...a, ...b]) {
+        all = ports.map((port) => along(port!.from, port!.to));
+      for (const p of all.flat()) {
         expect(beyond(window, ...p) - 2.5, level.id).toBeGreaterThan(2.4);
         expect(PLATE.w / 2 - Math.abs(p[0] - PLATE.x) - 2.5, level.id).toBeGreaterThan(4.9);
         expect(PLATE.h / 2 - Math.abs(p[1] - PLATE.y) - 2.5, level.id).toBeGreaterThan(4.9);
       }
-      for (const p of a)
-        for (const q of b) expect(Math.hypot(p[0] - q[0], p[1] - q[1]) - 5, level.id).toBeGreaterThan(2.4);
+      all.forEach((a, i) => {
+        for (const p of a)
+          for (const q of all.slice(i + 1).flat())
+            expect(Math.hypot(p[0] - q[0], p[1] - q[1]) - 5, level.id).toBeGreaterThan(2.4);
+      });
     }
   });
 
@@ -390,14 +443,14 @@ describe('the ports that its chains are seen through', LONG, () => {
           long = sized(port),
           [ux, uy] = [(to[0] - from[0]) / long, (to[1] - from[1]) / long],
           next: Point = [to[0] + ux * 0.5, to[1] + uy * 0.5],
-          other = ports[1 - half]!,
+          others = ports.filter((_, i) => i !== half),
           end = strands(under[half], scale).some(([, b]) => Math.hypot(next[0] - b[0], next[1] - b[1]) < 0.5 + 1e-9);
         if (end) return;
         nearer++;
         const least = Math.min(
           room.round(...next) - 2.5,
           beyond(window, ...next) - 5,
-          fromLine(next, other.from, other.to) - 7.5,
+          ...others.map((other) => fromLine(next, other!.from, other!.to) - 7.5),
         );
         expect(least, `${level.id}, ${half}`).toBeLessThan(1e-9);
       });

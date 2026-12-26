@@ -207,6 +207,18 @@ test('every level’s rig: the spring’s half of it going from the start, all o
       const { red, blue } = was.lit.trains!;
       expect(Math.abs(red - was.dark.trains.red), id).toBeGreaterThan(5);
       expect(Math.abs(blue - was.dark.trains.blue), id).toBeGreaterThan(5);
+    } else if (was.dark.drawing) {
+      // what is drawn on goes by from the start, with nothing of the painting drawn, and then all of it is
+      const { dark, lit } = { dark: was.dark.drawing, lit: was.lit.drawing! };
+      expect([dark.gone > 0.3, dark.done, lit.done, lit.lifted > 0.999], id).toEqual([
+        true,
+        0,
+        1,
+        // a cloth has no sponge to it: what is drawn goes away into its case
+        was.lit.kind === 'slate',
+      ]);
+      expect(Math.max(...lit.off), id).toBeLessThan(1e-6);
+      expect(Math.min(...lit.marks), id).toBeGreaterThan(80);
     } else {
       // the spring's player is at it from the start and the other waits, and then both are
       const { a, b } = was.dark.stage!,
@@ -220,6 +232,6 @@ test('every level’s rig: the spring’s half of it going from the start, all o
       id,
     ).toBeGreaterThan(0);
   }
-  expect([...kinds].sort()).toEqual(['cakes', 'cuckoo', 'frog', 'seals', 'smiths', 'trains']);
+  expect([...kinds].sort()).toEqual(['cakes', 'cuckoo', 'frog', 'roll', 'seals', 'slate', 'smiths', 'trains']);
   expect(problems).toEqual([]);
 });

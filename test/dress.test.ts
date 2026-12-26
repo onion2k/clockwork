@@ -1,7 +1,7 @@
 /** What a plate is dressed with, and that it is never in the way of the puzzle nor says anything of it. */
 import { describe, expect, it } from 'vitest';
 import { dress, KINDS, type Fitting } from '../src/dress';
-import { SIZES, type Level } from '../src/level';
+import { isDrawn, SIZES, type Level } from '../src/level';
 import { LEVELS } from '../src/levels';
 import { fromLine, PLAQUE } from '../src/room';
 import { stand } from '../src/stand';
@@ -9,7 +9,7 @@ import { fits, fixed } from '../src/train';
 import { holeAt, PLATE, UNIT } from '../src/view';
 import { LONG, small } from './helpers';
 
-const rich = (level: Level) => LEVELS.indexOf(level) / (LEVELS.length - 1);
+const rich = (level: Level) => LEVELS.indexOf(level) / (LEVELS.filter(({ rig }) => !rig || !isDrawn(rig)).length - 1);
 const apart = (a: { x: number; y: number }, [x, y]: readonly [number, number]) => Math.hypot(a.x - x, a.y - y);
 /** Plates with their holes all to one side, so that there is room by turns at every edge, the foot and its plaque with them. */
 const BARE = (

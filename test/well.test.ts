@@ -6,7 +6,7 @@ import { aslant, DEEP, inWell, ROOM } from '../src/well';
 
 const RIGGED = LEVELS.filter((level) => level.rig);
 /** How high each kind has what is seen just where the plate says it is, by its own measure. */
-const EYED = { cakes: 6, trains: 6, smiths: 7, cuckoo: 7, frog: 7, seals: 7 } as const;
+const EYED = { cakes: 6, trains: 6, smiths: 7, cuckoo: 7, frog: 7, seals: 7, slate: 5, roll: 5 } as const;
 
 describe('the well a rig is in', () => {
   it('has the room for the largest there is, made as high as one may be, just under the plate’s face', () => {
@@ -28,7 +28,7 @@ describe('the well a rig is in', () => {
       expect(Math.abs(v - y), level.id).toBeLessThan(1.2);
       kinds.add(plan.kind);
     }
-    expect(kinds.size).toBe(6);
+    expect(kinds.size).toBe(8);
   });
 
   it('is a little up the plate from where its plan has it, and no way to the side', () => {

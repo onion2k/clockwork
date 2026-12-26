@@ -1,0 +1,142 @@
+/** Machines that draw: the speed of the last wheel is the drawing, and what the right one draws is painted there to begin with. */
+import type { Level } from '../level';
+import { BELT, CHAIN, level, parts } from './making';
+
+export const chalk: readonly Level[] = [
+  level(
+    'First flower',
+    [
+      [0, 2],
+      [2, 0],
+      [6, 1],
+      [0, 0],
+    ],
+    [[1, 1, 1, 1, 1]],
+    [3, 4],
+    parts(1, 1),
+    {
+      kind: 'slate',
+      scale: 1.04,
+      at: [3.35, 5.44],
+      spring: [18, 12],
+      sponge: 63,
+      cranks: [
+        { chain: [24, 8], arm: [15, 6], toward: 0, out: 14.3, pens: [{ swing: 9.1, dye: 'white', across: false }] },
+      ],
+    },
+    { tells: 'Make the chalk follow the painted flower' },
+  ),
+  level(
+    'Widdershins',
+    [
+      [1, 2],
+      [1, 0],
+      [4, 2],
+      [7, 2],
+      [3, 0],
+    ],
+    [[1, -1, 1, 1, 1]],
+    [4, -1],
+    parts(1, 1, 2),
+    {
+      kind: 'slate',
+      scale: 0.94,
+      at: [5.15, -3.36],
+      spring: [18, 12],
+      sponge: 248,
+      cranks: [
+        { chain: [24, 8], arm: [18, 6], toward: 204, out: 15.6, pens: [{ swing: 7.3, dye: 'rose', across: false }] },
+      ],
+    },
+    CHAIN,
+  ),
+  level(
+    'Full bloom',
+    [
+      [1, 1],
+      [1, 3],
+      [3, 1],
+      [6, 3],
+      [5, 1],
+    ],
+    [[1, 2, 3, 1, 1]],
+    [4, -1],
+    parts(1, 1, 2, 3),
+    {
+      kind: 'slate',
+      scale: 0.74,
+      at: [2.55, -3.86],
+      spring: [14, 12],
+      sponge: 175,
+      cranks: [
+        { chain: [36, 6], arm: [21, 6], toward: 90, out: 13.5, pens: [{ swing: 9.9, dye: 'lemon', across: false }] },
+      ],
+    },
+    BELT,
+  ),
+  level(
+    'Snowflake',
+    [
+      [8, 4],
+      [2, 0],
+      [2, 2],
+      [2, 4],
+      [5, 4],
+    ],
+    [
+      [1, 2, 1, 1, 1],
+      [2, -2, 1, 1, 1],
+    ],
+    [5, 1],
+    parts(1, 1, 2),
+    {
+      kind: 'slate',
+      scale: 1.02,
+      at: [5.95, -1.16],
+      spring: [18, 12],
+      sponge: 130,
+      cranks: [
+        { chain: [18, 6], arm: [16, 8], toward: 96, out: 17.2, pens: [{ swing: 5.7, dye: 'sky', across: false }] },
+        { chain: [18, 12], arm: [15, 6], toward: 56, out: 6.8, pens: [{ swing: 4.7, dye: 'lemon', across: false }] },
+      ],
+    },
+    { ...BELT, tells: 'Two wheels, and a chalk to each' },
+  ),
+  level(
+    'Garland',
+    [
+      [0, 2],
+      [4, 2],
+      [2, 5],
+      [2, 2],
+      [0, 5],
+      [5, 5],
+    ],
+    [[1, -1, 1, 1, 1]],
+    [2, 2],
+    parts(1, 1, 1, 2),
+    {
+      kind: 'roll',
+      scale: 1,
+      at: [2, -0.48],
+      spring: [20, 12],
+      wide: 76,
+      tall: 22,
+      along: 22,
+      pinion: 10,
+      cranks: [
+        {
+          chain: [36, 8],
+          arm: [9, 6],
+          toward: -90,
+          out: -19,
+          pens: [
+            { swing: 9.4, dye: 'white', across: false },
+            { swing: 4, dye: 'rose', across: true },
+          ],
+        },
+      ],
+    },
+    CHAIN,
+  ),
+];

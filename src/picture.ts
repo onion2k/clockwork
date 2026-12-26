@@ -117,10 +117,12 @@ export class PlateScene {
   private readonly meets = this.outlines.map((m) => new Pool(m, FINISH.pale, MOST_HOLES));
   private readonly lowAxles = new Pool(shape.axle(TIER_Z[0] + THICK / 2 + 1.6), FINISH.axle, MOST_HOLES);
   private readonly highAxles = new Pool(shape.axle(TIER_Z[1] + THICK / 2 + 1.6), FINISH.axle, MOST_HOLES);
-  private readonly setting = new Pool(shape.setting(), FINISH.gold, 2);
+  private readonly setting = new Pool(shape.setting(), FINISH.gold, 3);
   private readonly ruby = new Pool(shape.ruby(), FINISH.ruby, 1);
   /** On the last wheel of a level with a rig, for that wheel to be to its half as the spring is to the other. */
   private readonly sapphire = new Pool(shape.ruby(), FINISH.sapphire, 1);
+  /** And on the other, where there are two. */
+  private readonly topaz = new Pool(shape.ruby(), FINISH.topaz, 1);
   private readonly hands = new Pool(shape.hand(), FINISH.ivory, MOST_DIALS);
   private readonly frames = new Pool(shape.frame(), FINISH.lit, MOST_DIALS);
   private readonly studs = new Pool(shape.stud(), FINISH.brass, MOST_CUPS);
@@ -149,6 +151,7 @@ export class PlateScene {
     this.setting,
     this.ruby,
     this.sapphire,
+    this.topaz,
     this.hands,
     this.frames,
     this.studs,
@@ -259,9 +262,10 @@ export class PlateScene {
     for (const pool of this.pools) pool.count = 0;
     const { level, wheels, held, peek, hint } = picture;
     const isDial = (hole: number) => !level.rig && level.dials.some((d) => d.hole === hole);
-    // a rig's last wheel is the level's own, and the first there is
-    const { angle: last } = wheels[0];
-    this.dressing.write(picture.works, picture.toy, picture.rig, picture.spring + picture.shake, last);
+    // a rig's last wheels are the level's own, and the first there are
+    const { angle: last } = wheels[0],
+      { angle: other } = wheels[Math.min(1, wheels.length - 1)];
+    this.dressing.write(picture.works, picture.toy, picture.rig, picture.spring + picture.shake, last, other);
 
     const [sx, sy] = holeAt(level, 0),
       onSpring = TIER_Z[0] + THICK / 2;
@@ -270,11 +274,13 @@ export class PlateScene {
     this.setting.add(sx, sy, onSpring, picture.spring);
     this.ruby.add(sx, sy, onSpring);
     if (level.rig) {
-      const { hole, tier } = level.dials[0],
-        [x, y] = holeAt(level, hole),
-        top = TIER_Z[tier] + THICK / 2;
-      this.setting.add(x, y, top, last);
-      this.sapphire.add(x, y, top);
+      for (let i = 0; i < level.dials.length; i++) {
+        const { hole, tier } = level.dials[i],
+          [x, y] = holeAt(level, hole),
+          top = TIER_Z[tier] + THICK / 2;
+        this.setting.add(x, y, top, i ? other : last);
+        (i ? this.topaz : this.sapphire).add(x, y, top);
+      }
     }
 
     for (let hole = 1; hole < level.holes.length; hole++) {

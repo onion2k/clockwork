@@ -205,10 +205,10 @@ export class Dressing {
   get well() {
     return this.rigs.well;
   }
-  /** Everything of it that moves, where it is this frame: a rig by how far round the spring is, and the level's last wheel. */
-  write(works: Works, toy: Toy, rig: Rig, spring: number, last: number) {
+  /** Everything of it that moves, where it is this frame: a rig by how far round the spring is, and each of the level's last wheels. */
+  write(works: Works, toy: Toy, rig: Rig, spring: number, last: number, other: number) {
     this.toys.write(toy);
-    this.rigs.write(rig, spring, last);
+    this.rigs.write(rig, spring, last, other);
     for (const f of this.fittings) {
       const { kind, x, y, r, chance } = f,
         k = r / ROUND;

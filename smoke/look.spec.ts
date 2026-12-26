@@ -162,6 +162,50 @@ test.describe('on a phone', () => {
     expect(problems).toEqual([]);
   });
 
+  // a crank that stands draws only the ring or the line that what is under it goes by in, and a wrong one what is not painted
+  for (const [how, id, on] of [
+    ['still', 'first-flower', []],
+    ['still', 'garland', []],
+    [
+      'wrong',
+      'snowflake',
+      [
+        { hole: 3, tier: 0, size: 1 },
+        { hole: 3, tier: 1, size: 1 },
+        { hole: 4, tier: 0, size: 2 },
+      ],
+    ],
+    [
+      'wrong',
+      'garland',
+      [
+        { hole: 3, tier: 0, size: 1 },
+        { hole: 3, tier: 1, size: 1 },
+      ],
+    ],
+  ] as [string, string, Piece[]][])
+    test(`the chalk of ${id}, ${how}`, async ({ page }) => {
+      const problems = watch(page);
+      await start(page, { paused: true });
+      await bare(page);
+      const { box, drawing, refused } = await page.evaluate(
+        ([level, put]) => {
+          const g = window.game!;
+          g.open(level);
+          g.restart();
+          const refused = put.map((p) => g.place(p));
+          g.step(500);
+          return { box: g.toyBox()!, drawing: g.rig().drawing!, refused };
+        },
+        [id, on] as const,
+      );
+      expect(refused).toEqual(on.map(() => null));
+      expect([drawing.done, drawing.lifted]).toEqual([0, 0]);
+      const clip = { x: box.left, y: box.top, width: box.right - box.left, height: box.bottom - box.top };
+      await expect(page).toHaveScreenshot(`chalk-${id}-${how}.png`, { ...TOLERANCE, clip });
+      expect(problems).toEqual([]);
+    });
+
   // what is put on, where it is to be wrong: the bird before the doors, the frog under the rope, a hammer and a seal late
   for (const [kind, still, wrong, on] of [
     ['cuckoo', 'odd-and-even', 'odd-and-even', [{ hole: 3, tier: 0, size: 2 }]],

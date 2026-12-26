@@ -14,7 +14,7 @@ import type { Rig } from '../rig';
 import type { Stage } from '../stage';
 
 /** What is drawn of the thing itself in a frame: it is told how far round the last wheel of each half is, the spring's and then the player's. */
-export type Write = (rig: Rig, turned: readonly [number, number]) => void;
+export type Write = (rig: Rig, turned: readonly number[]) => void;
 /** Things that stand still, each where it is told on the plate. */
 export type Put = (
   mesh: Mesh,
