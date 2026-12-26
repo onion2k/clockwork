@@ -14,6 +14,8 @@ import { onPlate, TILT } from './view';
 export const DEEP = 14,
   EASEL_DEEP = 18;
 export const deep = (plan: RigPlan): number => ('easel' in plan && plan.easel ? EASEL_DEEP : DEEP);
+/** How thick the plate is: an opening in it has a cut edge so deep, which has to be lined, or it is black. */
+export const PLATE_THICK = 6.1;
 /** How high a rig may be made, where its scale is one: the largest there is then stays under the plate's face. */
 export const ROOM = 11;
 /** How high that part of each kind is which is seen just where the plate says it is; what is deeper is seen a little lower. */

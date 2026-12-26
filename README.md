@@ -50,6 +50,8 @@ with `npm run dev`:
   then between them, or on one and then the other. It shows which two it would
   go round. Drag it off by either run, and tap a run to move it to the other
   tier. It comes off with a wheel it is on. A belt is put on as a chain is.
+- **Look round it:** drag the bare plate, or drag with two fingers anywhere, and the
+  whole of it turns a little way under your finger. Let go and it swings back.
 - **Above the plate:** the list of levels, the level's number and name, and a
   hint, which shows one thing to put on or take off.
 - **Round the wheels:** an arrow that goes the way a wheel should, and as fast, with a
@@ -179,6 +181,7 @@ gates hold, and the edge cases a new thing has to meet. `.claude/settings.json` 
     src/progress.ts    the save, and where it is kept
     src/page.ts        the buttons, the words' line and the list of levels
     src/gaze.ts        what is looked at, where a level's drawing is on an easel beside its plate
+    src/orbit.ts       the eye turned a little way round by a finger on nothing, and back
     src/little.ts      that drawing, very small, on the button that goes over to it
     src/words.ts       what the line says
     src/sound.ts       the game's side of artshape-sound, and its sounds

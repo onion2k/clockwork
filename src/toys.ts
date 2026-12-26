@@ -33,7 +33,7 @@ import * as planets from './toybox/planets';
 import * as pump from './toybox/pump';
 import * as ship from './toybox/ship';
 import * as train from './toybox/train';
-import { TOY_ASLANT, toyScale, WIDE } from './well';
+import { PLATE_THICK, TOY_ASLANT, toyScale, WIDE } from './well';
 import type { Box } from './window';
 
 const DRAWN: Readonly<Record<ToyKind, { readonly draw: Toymaker }>> = {
@@ -61,13 +61,18 @@ const SIDES = 72;
 
 /**
  * The side and the floor of a toy's well, by the toy's own measure: straight down from the lip and then drawn in like a
- * bowl, and as far up the plate as it goes down as brings the toy to the middle of it.
+ * bowl, and as far up the plate as it goes down as brings the toy to the middle of it. The cut edge of the plate has a lining
+ * of its own, straight down: the bowl goes behind that edge at the top, and an eye that is turned to it sees it.
  */
-const bowl = (): Mesh => {
+const bowl = (k: number): Mesh => {
   const step = (out: number, down: number) => [out, -down, (down / WIDE) * TOY_ASLANT] as const;
   return shaded(
     faded(
       mergeMeshes([
+        walled(circleOutline(WIDE, SIDES), [
+          [0.1 / k, 0],
+          [0.1 / k, -(PLATE_THICK + 0.1) / k],
+        ]),
         walled(circleOutline(WIDE, SIDES), [
           step(0.1, 0.05),
           step(0.1, 5),
@@ -179,7 +184,7 @@ export class Toys {
       }),
     };
 
-    const well = new Pool(bowl(), POURED, 1),
+    const well = new Pool(bowl(k), POURED, 1),
       frame = new Pool(finished(wire(circleOutline(edge, SIDES), 0.85, 0.2, 8), 1, 1), FINISH.bronze, 1);
     well.add(x, y, 0, 0, k);
     frame.add(x, y, 0);

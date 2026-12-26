@@ -237,6 +237,7 @@ describe('the levels', LONG, () => {
     expect(LEVELS.filter((l) => l.tells).map((l) => l.id)).toEqual([
       'the-gap',
       'round-about',
+      'odd-and-even',
       'piggyback',
       'up-and-over',
       'low-and-high',

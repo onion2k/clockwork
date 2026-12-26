@@ -85,7 +85,7 @@ const round = (r: number, u: number, y: number): Vec3 => {
   return [r * Math.sin(a), y, r * Math.cos(a)];
 };
 /** How far out the cloth is, so far up it from the eaves to the top: it sweeps in, and then up. */
-const TALL = 3.8;
+const TALL = 3.2;
 const cloth = (v: number): Vec2 => [0.42 + (OUT - 0.42) * (1 - v) ** 1.55, TALL * v ** 0.9];
 
 /** A slice of the canopy: a stripe of its cloth, its share of the gilt round the eaves, a flap under that, and the ceiling. */
@@ -732,7 +732,7 @@ export const draw: Toymaker = (box, last) => {
         glow,
       );
     }
-    shine(bulbs, 0, EAVES + TALL + 0.9, MIDDLE + 0.2, 0.6, BULB, glow);
+    shine(bulbs, 0, EAVES + TALL + 0.85, MIDDLE + 0.2, 0.5, BULB, glow);
     for (let i = 0; i < SIDES; i++) {
       lit(drums, 0.75 + 0.75 * lamps, 1.5 * lamps);
       slice(box, drums, DECK, a + (i / SIDES) * TAU, 0);

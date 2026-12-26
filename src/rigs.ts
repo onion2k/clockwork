@@ -27,7 +27,7 @@ import { reach, seat, UNDER_Z, type Box, type Port, type Seat } from './seat';
 import { cut } from './sheet';
 import { drawStage } from './stages';
 import { EASEL, PLATE, TILT } from './view';
-import { aslant, DEEP, deep } from './well';
+import { aslant, DEEP, PLATE_THICK, deep } from './well';
 
 /** A half's chain, which is seen in the dark under the plate and gives a little light of its own. */
 const LINKS: readonly [Finish, Finish, Finish] = [
@@ -69,11 +69,10 @@ const ALONG = Math.tan(TILT),
   SEEN = 0.5 * ALONG;
 
 /**
- * How thick the plate is, whose cut edge is lined; and how far under its frame the opening in it goes. It goes no further,
- * or the slope round its edge runs into a slot's, and the plate cannot be cut.
+ * How far under its frame the opening in the plate goes. It goes no further, or the slope round its edge runs into a
+ * slot's, and the plate cannot be cut.
  */
-const PLATE_THICK = 6.1,
-  UNDER_FRAME = 0.25;
+const UNDER_FRAME = 0.25;
 /** Where the chains to an easel are seen: from just under the plate's edge to just under its own. */
 const OVER: readonly [number, number] = [PLATE.x + PLATE.w / 2 - 3, EASEL.x - EASEL.w / 2 + 3];
 /**

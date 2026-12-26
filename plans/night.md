@@ -23,8 +23,8 @@ Most useful first, so that a night cut short still leaves something whole. Each 
 
 | #   | Part                                                                | Goes live                                      |
 | --- | ------------------------------------------------------------------- | ---------------------------------------------- |
-| 1   | Arrows that work back from the blue wheel                           | when every check passes                        |
-| 2   | A camera that turns a little                                        | when every check passes                        |
+| 1   | Arrows that work back from the blue wheel                           | done, 2026-12-26 (`4d06ec6`)                   |
+| 2   | A camera that turns a little                                        | done, 2026-12-26                               |
 | 3   | A better way to make puzzles, and up to ten levels replaced with it | when every check passes                        |
 | 4   | First flower as a raked sand garden, then the other five            | when every check passes, and it looks finished |
 

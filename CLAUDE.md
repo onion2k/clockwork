@@ -239,6 +239,13 @@ it.
   under the slate or off it. All that is seen of a cam is where it meets its roller, through a small opening (`Seat.eyes`).
   What a picture may share with a wrong one is `resembles`, over every moment the turn might begin at, held to the same 70%.
   `machines/draughtsman.ts` draws it, and `machines/chalk.ts` has what the two sorts share.
+- The eye can be turned a little way round the plate, for a look into a machine: a finger that has hold of nothing turns it, or two
+  anywhere, and it swings back when they are off, so that a puzzle is always played from where it was laid out to be seen from.
+  `orbit.ts` is how far round it is, `drag.ts` says what the fingers have turned (`turn`), and `leaned` in `view.ts` puts the eye
+  there: `pointAt` and `seenAt` take whatever eye they are given, so a press lands where it is seen to while it goes back. The lamps
+  go the other way as it goes (`lighting.ts`), or their reflections meet it and the steel is a white glare. What is under the
+  plate was made to be seen from one place, and is now seen from any of these: every edge that is cut in the plate has a
+  lining as deep as the plate is thick (`PLATE_THICK`). `plans/rough/leans.mjs` pictures every level from as far round as it goes.
 - What draws may be on an easel (`easel: true` in its plan, `onEasel`), a board as large as the plate and to the right of it, and
   then nothing of it is let into the plate: no window and no slot, and what is on the plate is only the player's. The puzzle has
   the whole of its plate, and is laid out over it (`test/levels.test.ts`). `view.ts` has
@@ -382,6 +389,9 @@ For anything new on the plate, check what it does:
   leaves the screen; is put on the hole by some, and by others has the wheel
   put there; slips as it lets go; a mouse whose window loses the focus,
   whose button comes up unseen, or whose up comes after its capture has gone; a target under 44 px
+- **the eye turned:** by one finger on nothing and by two on anything, with a wheel in the hand, which goes back; a wheel that is
+  ready in the tray, which stays so; a press while it is still going back; a slip off a wheel, which never turns it; the easel;
+  a screen that shows both; less motion asked for; what is seen into a well, a slot or under a wheel from the four furthest turns
 - **a wheel in the hand:** reload, hidden page, undo, hint or another level;
   the save and the undo list wait for it to be let go
 - **the save:** a level half done, a level that has gone or changed, a field
@@ -423,7 +433,7 @@ middle of a chain's lane as well. `unchain` and `moveChain` are the chain's own
 (the first gesture) work the sound. `measureFrame` and `bootMs` are the perf
 gate's; `slow(ms)` tells the ladder of a late, slow frame, and `rung` says where it
 stands. `machine` is what the machine round the puzzle says, `toy` and `rig` what the level's toy or rig is doing and
-`toyBox` the box it fills on the screen, `gaze` how far over to an easel the eye is, `clues` how bright the arrows are and what each asks, and `app` where the worker has got to and
+`toyBox` the box it fills on the screen, `gaze` how far over to an easel the eye is, `turned` how far round the plate and `turnTo` what puts it there, `clues` how bright the arrows are and what each asks, and `app` where the worker has got to and
 whether there is an offer to install. `hand`, `inTray`
 and `extent` (the boxes the plate and tray fill on the screen) are for tests
 that press and measure the real page, and `state().shown` is the step a hint is showing. Unit

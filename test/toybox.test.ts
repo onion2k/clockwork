@@ -1,12 +1,14 @@
 /** The toys as they are made: each in its own well, all of it, whatever its dials do, and nothing made while it goes. */
 import { describe, expect, it } from 'vitest';
 import type { Level } from '../src/level';
+import { PAINT } from '../src/craft';
 import { LEVELS } from '../src/levels';
 import type { Pool } from '../src/pool';
 import { stand } from '../src/stand';
 import { Toy } from '../src/toy';
 import { Toys } from '../src/toys';
-import { FRAME, HIGH, TOY_ASLANT, toyScale, WIDE } from '../src/well';
+import { TILT } from '../src/view';
+import { FRAME, HIGH, PLATE_THICK, TOY_ASLANT, toyScale, WIDE } from '../src/well';
 import { LONG } from './helpers';
 
 const TOYED = LEVELS.filter((level) => level.toy);
@@ -27,7 +29,11 @@ const toyOf = (level: Level, over: number, lit: boolean) => {
   return toy;
 };
 /** Goes over every point of everything that is drawn, by the toy's own measure. */
-function points(level: Level, pools: readonly Pool[], each: (r: number, z: number, pool: Pool) => void) {
+function points(
+  level: Level,
+  pools: readonly Pool[],
+  each: (r: number, z: number, pool: Pool, x: number, y: number) => void,
+) {
   const { x, y, r } = stand(level)!,
     k = toyScale(r);
   for (const pool of pools) {
@@ -35,13 +41,55 @@ function points(level: Level, pools: readonly Pool[], each: (r: number, z: numbe
     for (let n = 0; n < pool.count; n++) {
       const m = pool.matrices.subarray(n * 16, n * 16 + 16);
       const at = (i: number, a: number) => m[a] * p[i] + m[4 + a] * p[i + 1] + m[8 + a] * p[i + 2] + m[12 + a];
-      for (let i = 0; i < p.length; i += 3)
-        each(Math.hypot((at(i, 0) - x) / k, (at(i, 1) - y) / k - TOY_ASLANT), at(i, 2) / k + WIDE, pool);
+      for (let i = 0; i < p.length; i += 3) {
+        const [u, v] = [(at(i, 0) - x) / k, (at(i, 1) - y) / k];
+        each(Math.hypot(u, v - TOY_ASLANT), at(i, 2) / k + WIDE, pool, u, v);
+      }
     }
   }
 }
 
 describe('a toy as it is made', LONG, () => {
+  it('has the cut edge of the plate lined all the way round and as deep as it goes, for the eye may be turned to it', () => {
+    for (const level of TOYED) {
+      const { pools } = new Toys().still(level, stand(level)),
+        { x, y, r } = stand(level)!,
+        { mesh, matrices } = pools[0],
+        round = new Set<number>();
+      for (let i = 0; i < mesh.positions.length; i += 3) {
+        const at = (a: number) =>
+          [0, 1, 2].reduce((all, n) => all + matrices[n * 4 + a] * mesh.positions[i + n], matrices[12 + a]);
+        // the opening goes a quarter past the window, and what lines it is between the two
+        const out = Math.hypot(at(0) - x, at(1) - y) - (r - FRAME);
+        if (at(2) <= -PLATE_THICK && out > 0 && out < 0.25)
+          round.add(Math.round((Math.atan2(at(1) - y, at(0) - x) / Math.PI) * 18));
+      }
+      expect(round.size, level.id).toBeGreaterThanOrEqual(36);
+    }
+  });
+
+  it('has no lamp that the cut edge of the plate is before, from where the plate is looked at', () => {
+    const toys = new Toys(),
+      cut: string[] = [];
+    for (const level of TOYED) {
+      toys.still(level, stand(level));
+      const k = toyScale(stand(level)!.r),
+        lamps = toys.pools.filter((pool) => pool.finish === PAINT.lamp);
+      let most = 0;
+      for (let i = 0; i < 24; i++) {
+        for (const pool of toys.pools) pool.count = 0;
+        toys.write(toyOf(level, i * 0.37 - 2, true));
+        // where each is seen as the eye goes by the foot of that edge, which is up the plate from here for what is deeper
+        points(level, lamps, (_r, z, _a, x, y) => {
+          const under = WIDE - z - PLATE_THICK / k;
+          if (under > 0) most = Math.max(most, Math.hypot(x, y - under * Math.tan(TILT)) - WIDE);
+        });
+      }
+      if (most > 0.1) cut.push(`${level.id}: ${most.toFixed(2)} of a lamp`);
+    }
+    expect(cut).toEqual([]);
+  });
+
   it('is all in its own well, under the plate’s face and over the floor, wherever its dials have taken it', () => {
     const toys = new Toys();
     for (const level of TOYED) {
