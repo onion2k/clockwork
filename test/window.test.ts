@@ -1,7 +1,7 @@
 /** The one opening that a number of things are seen through. */
 import { describe, expect, it } from 'vitest';
 import type { Point } from '../src/level';
-import { around, beyond, outside, type Round } from '../src/window';
+import { around, beyond, outside, roundRect, type Round } from '../src/window';
 
 const anywhere = () => Infinity;
 /** How much is inside a line, by its corners; more than nought where it goes counter-clockwise. */
@@ -26,6 +26,26 @@ describe('how far a point is outside a thing', () => {
     expect(outside(box, 9, 2)).toBeCloseTo(-2, 9);
     // the corner's round is 1.6: from its middle a three and a four away, and so outside it by the rest
     expect(outside(box, 11 - 1.6 + 3, 7 - 1.6 + 4)).toBeCloseTo(5 - 1.6, 9);
+  });
+});
+
+describe('a box with round corners', () => {
+  it('goes round once, the way the plate does, with every corner a quarter of a round and so many steps to it', () => {
+    const [w, h, r] = [20, 12, 3];
+    for (const corner of [4, 12]) {
+      const line = roundRect(w, h, r, corner);
+      expect(line).toHaveLength(4 * (corner + 1));
+      // what the four corners leave out of it, but for how nearly so many sides are a round
+      const sides = (corner * 2 * Math.sin(Math.PI / 2 / corner)) / Math.PI;
+      expect(inside(line as Point[])).toBeCloseTo(w * h - (4 - Math.PI * sides) * r * r, 9);
+      // the first is at the right-hand side and the next corner begins at the top
+      expect(line[0]).toEqual([w / 2, h / 2 - r]);
+      expect(line[corner + 1][0]).toBeCloseTo(r - w / 2, 9);
+      expect(line[corner + 1][1]).toBeCloseTo(h / 2, 9);
+      for (const [x, y] of line)
+        expect(Math.hypot(Math.abs(x) - (w / 2 - r), Math.abs(y) - (h / 2 - r))).toBeCloseTo(r, 9);
+    }
+    expect(roundRect(w, h, r)).toHaveLength(52);
   });
 });
 
@@ -61,6 +81,8 @@ describe('one opening round a number of things', () => {
     expect(Math.min(...near.map(([x]) => x))).toBeCloseTo(-9, 0);
     // half way there is room between them that is neither's, and the opening goes over it
     expect(beyond(near, 9, 0)).toBeLessThan(-1);
+    // just there it is a quarter of what it goes by, over the one further out: both are 3.25 off, and it is as if they were 1
+    expect(Math.abs(beyond(near, 9, Math.sqrt(11.25 ** 2 - 81)))).toBeLessThan(0.05);
     // harder, there is less of it
     const hard = around(two(18), 1, 3, anywhere);
     expect(beyond(hard, 9, 3)).toBeGreaterThan(beyond(near, 9, 3));
@@ -86,20 +108,29 @@ describe('one opening round a number of things', () => {
     expect(Math.min(...line.map(([x]) => x))).toBeCloseTo(-14, 1);
   });
 
-  it('is one line where two parts of it come to the same corner of the mesh', () => {
-    // across a square from corner to corner, either way about
+  it('is round one of two that come to the same square of the mesh and do not meet', () => {
+    // across one square from corner to corner, either way about: the two that are out are between the two that are in
     for (const side of [1, -1]) {
       const line = around(
         [
           { x: 0, y: 0, r: 5 },
-          { x: 7.4, y: 7.4 * side, r: 5 },
+          { x: 7.6, y: 7.6 * side, r: 5 },
         ],
         0.2,
         0.5,
         anywhere,
       );
-      expect(inside(line)).toBeGreaterThan(70);
+      // they are two that do not meet, and it is all the way round the one of them, and nothing of the other
+      expect(inside(line)).toBeGreaterThan(84);
+      expect(inside(line)).toBeLessThan(Math.PI * 5.2 ** 2);
+      const [to, other] = [beyond(line, 0, 0), beyond(line, 7.6, 7.6 * side)].sort((a, b) => a - b);
+      expect(to).toBeLessThan(-5);
+      expect(other).toBeGreaterThan(5);
       expect(new Set(line.map(String)).size).toBe(line.length);
+      line.forEach(([x, y], k) => {
+        const [u, v] = line[(k + 1) % line.length];
+        expect(Math.hypot(u - x, v - y)).toBeLessThan(Math.SQRT2 + 1e-9);
+      });
     }
   });
 });
@@ -118,6 +149,19 @@ describe('how far a point is outside a line', () => {
     expect(beyond(square, -2, 5)).toBeCloseTo(2, 9);
     expect(beyond(square, 5, -2)).toBeCloseTo(2, 9);
     expect(beyond(square, 9, 5)).toBeCloseTo(-1, 9);
+  });
+
+  it('is told by a side that slopes as by one that does not', () => {
+    const three: Point[] = [
+      [0, 0],
+      [10, 0],
+      [0, 10],
+    ];
+    for (const line of [three, [...three].reverse()]) {
+      expect(beyond(line, 6, 3)).toBeCloseTo(-Math.SQRT1_2, 9);
+      expect(beyond(line, 6, 5)).toBeCloseTo(Math.SQRT1_2, 9);
+      expect(beyond(line, 2, 7)).toBeCloseTo(-Math.SQRT1_2, 9);
+    }
   });
 
   it('is the same whichever way about the line goes, and in a notch of one', () => {

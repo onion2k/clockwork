@@ -218,9 +218,8 @@ export class CakeBelt {
   /** A hand that goes along with the cakes is so far past its lowest. It is opened where there is a cake under it, and keeps hold where there is none. */
   private give(hand: number, past: number, lit: boolean) {
     if (past > LATE) return;
-
     for (const cake of this.cakes) {
-      if (!cake.live || cake.topped || Math.abs(cake.past - past) > OVER) continue;
+      if (cake.topped || Math.abs(cake.past - past) > OVER) continue;
       this.full[hand] = false;
       this.gave[hand] = cake.laid = 0;
       cake.topped = true;

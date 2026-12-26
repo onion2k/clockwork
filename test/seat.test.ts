@@ -1,5 +1,5 @@
 /** Where a level's rig stands: that nothing that could ever be on the plate comes over it, and that its chains are seen. */
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { AXLES, halves, readLevel, SIZES, STAGES, type Level, type Point, type RigPlan } from '../src/level';
 import { LEVELS } from '../src/levels';
 import { LINK } from '../src/chain';
@@ -16,8 +16,14 @@ import { beyond, outside } from '../src/window';
 import { LONG } from './helpers';
 
 const RIGGED = LEVELS.filter((level) => level.rig);
-/** Where a level's rig stands, worked out once: it is asked by nearly every test here, of every level there is. */
+/**
+ * Where a level's rig stands, worked out once to a test, and never once for all of them: the mutation gate runs for a fault
+ * the tests that went through the line it is in, and one that is told what another worked out went through nothing.
+ */
 const seats = new Map<Level, Seat | null>();
+beforeEach(() => {
+  seats.clear();
+});
 const seat = (level: Level): Seat | null => {
   if (!seats.has(level)) seats.set(level, seatOf(level));
   return seats.get(level)!;

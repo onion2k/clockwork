@@ -69,8 +69,10 @@ it is played on.
 The plans are `plans/clockwork.md`, for the game, `plans/chains.md`, for the
 chain, `plans/dials.md`, for the wheel each dial has, `plans/mechanisms.md`,
 for what each dial sets working, `plans/machines.md`, for the machines that take
-the dial's place, and `plans/more.md`, for the rusted wheels, the belt, four more
-machines and the levels as they are now: their parts are ticked as they land.
+the dial's place, `plans/more.md`, for the rusted wheels, the belt, four more
+machines and the levels as they are now, `plans/under.md`, for how the machines
+went under the plate, and `plans/carved.md`, for how they are to look: their
+parts are ticked as they land.
 `plans/look/` is the approved look, as a page that was rendered, and
 `plans/rough/` the solvers and the search the levels were found with. Both are
 kept to be read, and neither is built or linted.
@@ -148,7 +150,9 @@ gates hold, and the edge cases a new thing has to meet. `.claude/settings.json` 
     src/rig.ts         what a level's rig is doing: the machine that is solved, where there is no dial
     src/stage.ts       the same for those of its kinds that are two players on a stage
     src/seat.ts        where all of it is under the plate, and what is cut for it to be seen: well and window have how
-    src/rigs.ts        the kinds, as they are drawn; stages.ts has the stages (craft and sheet have the paints and shapes)
+    src/rigs.ts        the window, the well under it and the chains, as they are drawn; stages.ts has the stages
+    src/machines/      the six machines themselves, a file to each, and what they are put on with
+    src/carve.ts       the shapes and the paints they are made of
     src/works.ts       what the machine round the puzzle is doing
     src/steam.ts       the steam and the dust in the air
     src/dressing.ts    the machine as it is drawn (ornaments, pool)

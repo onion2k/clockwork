@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clockwork new machines</title>
+<meta name="claude:search" content="Twelve moving sketches of small clockwork machines, each with a red half and a blue half. Buttons change how fast the blue half turns, so every machine can be seen working and going wrong: a chalk flower, a galloping horse, a tea tray, a loom, a rowing boat and more. Dark green page, copper-framed windows.">
+<style>
+:root{color-scheme:dark;--bg:#17332a;--plate:#262a2c;--copper:#b87445;--gold:#ecc67f;--ink:#f4ecd9;--soft:#c5cfc3}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 Palatino,"Palatino Linotype","Book Antiqua",Georgia,serif;overflow-x:clip;padding-bottom:108px}
+header,main{max-width:1240px;margin:auto;padding-inline:max(16px,3vw)}
+header{padding-block:28px 20px}
+h1{font-size:clamp(32px,6vw,48px);line-height:1.05;margin:0 0 10px;text-wrap:balance}
+header p{margin:0;max-width:62ch;color:var(--soft)}
+header b:first-of-type{color:#ff9384}header b:last-of-type{color:#93bbff}
+main{display:grid;gap:34px 28px;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr))}
+canvas{display:block;width:100%;height:auto;aspect-ratio:360/210;border:5px solid var(--copper);border-radius:14px;background:var(--plate);box-shadow:inset 0 0 0 1px #0006,0 0 0 1.5px #59341e,0 6px 0 -1px #0004}
+.small canvas{width:176px;border-width:3px;border-radius:9px;margin:20px auto}
+h2{font-size:24px;line-height:1.15;margin:14px 0 2px}
+article p{margin:6px 0 0;max-width:58ch}
+article .kind{margin:0;color:var(--gold)}
+article .wrong{color:var(--soft)}
+nav{position:fixed;inset:auto 0 0;background:#0f221c;border-top:2px solid var(--copper);padding:8px max(10px,3vw) calc(10px + env(safe-area-inset-bottom,0px));z-index:2}
+nav div{max-width:640px;margin:auto}
+nav .top{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:15px;color:var(--soft);padding-bottom:4px}
+nav label{display:flex;align-items:center;gap:8px;min-height:30px;cursor:pointer}
+nav input{width:20px;height:20px;accent-color:var(--gold);margin:0}
+#speed{display:flex;gap:6px}#speed button{flex:1 1 auto;padding-inline:4px}
+button{font:inherit;font-size:16px;color:var(--ink);background:#2c3f39;border:1px solid #4d655c;border-radius:8px;min-height:46px;padding:2px;cursor:pointer}
+button[aria-pressed=true]{background:#2f73dc;border-color:#a9c9ff;color:#fff;font-weight:700}
+.hear{margin-top:10px;padding:2px 16px}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+@media(max-width:380px){button{font-size:15px}}
+</style>
+</head>
+<body>
+<header>
+<h1>Twelve new machines</h1>
+<p>In each one the spring turns the <b>red</b> half, and your last cog turns the <b>blue</b> half. Use the buttons below to change how fast blue goes. These are flat, rough sketches to judge the ideas by. The real ones would be carved in the round like the new six.</p>
+</header>
+<main id="all"></main>
+<nav aria-label="How the blue half turns">
+<div class="top"><span>Blue is turning</span><label for="small"><input type="checkbox" id="small"> Size in the game</label></div>
+<div id="speed"></div>
+</nav>
+<script src="draw.js"></script>
+<script src="one.js"></script>
+<script src="two.js"></script>
+<script>
+{
+  const SPEEDS = [['Still', 0], ['Slow', 0.5], ['Right', 1], ['Fast', 1.5], ['Backwards', -1]];
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let k = 1, going = !calm, sound = null;
+  const NOTES = [523.25, 587.33, 659.25, 783.99, 880];
+  const ring = (n) => {
+    if (!sound) return;
+    const at = sound.currentTime, out = sound.createGain(); out.connect(sound.destination);
+    out.gain.setValueAtTime(0.0001, at); out.gain.exponentialRampToValueAtTime(0.16, at + 0.006); out.gain.exponentialRampToValueAtTime(0.0001, at + 1.5);
+    for (const [f, g] of [[1, 1], [2.76, 0.25], [5.4, 0.08]]) { const o = sound.createOscillator(), a = sound.createGain(); o.frequency.value = NOTES[n] * f; a.gain.value = g; o.connect(a); a.connect(out); o.start(at); o.stop(at + 1.6); }
+  };
+  document.getElementById('all').innerHTML = MACHINES.map((m, i) => `<article><canvas id="m${i}" width="360" height="210" role="img" aria-label="${m.name}, moving"></canvas><h2>${m.name}</h2><p class="kind">${m.kind}</p><p>${m.how}</p><p class="wrong">Out of step: ${m.wrong[0].toLowerCase() + m.wrong.slice(1)}</p>${m.sound ? '<button class="hear" id="hear" aria-pressed="false">Hear it</button>' : ''}</article>`).join('');
+  const bar = document.getElementById('speed');
+  bar.innerHTML = SPEEDS.map(([name, s]) => `<button data-s="${s}" id="s${name}">${name}</button>`).join('');
+  const show = () => { for (const b of bar.children) b.setAttribute('aria-pressed', String(Number(b.dataset.s) === k)); };
+  bar.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; k = Number(b.dataset.s); going = true; show(); });
+  document.getElementById('small').addEventListener('change', (e) => document.body.classList.toggle('small', e.target.checked));
+  document.getElementById('hear').addEventListener('click', (e) => { if (sound) { sound.close(); sound = null; } else sound = new AudioContext(); e.target.setAttribute('aria-pressed', String(!!sound)); e.target.textContent = sound ? 'Stop the sound' : 'Hear it'; });
+  const all = MACHINES.map((m, i) => ({ m, el: document.getElementById('m' + i), it: m.make(ring), u: 0, v: 0, seen: false }));
+  const DT = 1 / 60;
+  const step = (a) => { const du = DT / a.m.every, dv = du * k; a.u += du; a.v += dv; if (k === 1) { const e = a.v - a.u; a.v -= (e - Math.round(e)) * (1 - Math.exp(-5 * DT)); } a.it.step(DT, a.u, a.v, du, dv, k === 1); };
+  const draw = (a) => {
+    const wide = Math.max(1, Math.round(a.el.clientWidth * Math.min(3, devicePixelRatio || 1)));
+    if (a.el.width !== wide) { a.el.width = wide; a.el.height = Math.round((wide * H) / W); }
+    const c = a.el.getContext('2d'); c.setTransform(wide / W, 0, 0, wide / W, 0, 0); a.it.draw(c, a.u, a.v);
+  };
+  for (const a of all) { for (let i = 0; i < 420; i++) step(a); draw(a); }
+  const watch = new IntersectionObserver((es) => { for (const e of es) all.find((a) => a.el === e.target).seen = e.isIntersecting; }, { rootMargin: '80px' });
+  for (const a of all) watch.observe(a.el);
+  show();
+  let last = 0, owed = 0;
+  const frame = (now) => { requestAnimationFrame(frame); owed = Math.min(0.1, owed + (now - last) / 1000); last = now; if (!going) return; let n = 0; while (owed >= DT) { owed -= DT; n++; } if (n) for (const a of all) if (a.seen) { for (let i = 0; i < n; i++) step(a); draw(a); } };
+  requestAnimationFrame(frame);
+  // for whoever is checking the page: every one put on by so many seconds at this speed, seen or not
+  window.sketches = (speed, secs) => { k = speed; show(); going = false; for (const a of all) { for (let i = 0; i < secs * 60; i++) step(a); draw(a); } };
+}
+</script>
+</body>
+</html>

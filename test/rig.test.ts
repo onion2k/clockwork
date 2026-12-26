@@ -317,19 +317,24 @@ describe('a belt of cakes', () => {
     expect(cakes.full).toEqual([false, true, true, false, false, false]);
     for (const since of [...cakes.fed, ...cakes.gave, cakes.poured]) expect(since).toBe(Infinity);
     for (const c of cakes.loose) expect(c).toEqual({ live: false, x: 0, y: 0, vx: 0, vy: 0, down: false });
+    // and they lie along it already, for the picture that is taken before it goes
+    expect(cakes.cakes.filter((c) => c.live)).toHaveLength(Math.round(cakes.before + cakes.after));
   });
 
   it('eases the hands over the cakes, most of the way in a fifth of a second', () => {
     const run = new Run(HALF()).go(0, 2.3);
+    // to the same side of them the whole way, and never to and fro over them
     const off = () => {
       const by = run.cakes.hands - run.cakes.gone;
-      return Math.abs(by - Math.round(by));
+      return by - Math.round(by);
     };
     const was = off();
-    expect(was).toBeGreaterThan(0.1);
+    expect(Math.abs(was)).toBeGreaterThan(0.1);
     // from the very frame it came right in
-    for (let i = 0; i < 12; i++) run.go(-0.5, DT / 2);
-    expect(off() / was).toBeCloseTo(Math.exp(-5 * 12 * DT), 9);
+    for (let i = 1; i <= 12; i++) {
+      run.go(-0.5, DT / 2);
+      expect(off() / was).toBeCloseTo(Math.exp(-5 * i * DT), 9);
+    }
     run.go(-0.5, 0.8);
     expect(off() / was).toBeLessThan(0.01);
   });
@@ -524,6 +529,48 @@ describe('a belt of cakes', () => {
     expect(kept).toBeGreaterThan(2);
     // most that were kept are let go as soon as the cake has come under them
     expect(late).toBeGreaterThan(kept / 2);
+  });
+
+  /** Along with the cakes till a hand is just short of its lowest, with a cake coming under it: which hand, and which cake. */
+  const almost = () => {
+    const run = new Run(HALF()).go(-0.5, 3),
+      { cakes } = run;
+    while (cakes.hands - Math.floor(cakes.hands) < 0.8) run.go(-0.5, DT / 2);
+    const lowest = Math.ceil(cakes.hands);
+    return { run, hand: lowest % 6, cake: cakes.cakes.reduce((a, b) => (Math.abs(b.past) < Math.abs(a.past) ? b : a)) };
+  };
+  it('has a hand with no cherry put none on the cake it goes over', () => {
+    const { run, hand, cake } = almost();
+    run.cakes.full[hand] = false;
+    let gave = 0;
+    for (let i = 0; i < 60; i++) {
+      run.go(-0.5, DT / 2);
+      gave += run.cakes.gave[hand] === 0 ? 1 : 0;
+    }
+    expect(cake.past).toBeGreaterThan(0.1);
+    expect(cake.topped).toBe(false);
+    expect(gave).toBe(0);
+  });
+  it('has a hand keep its cherry over a cake that has one', () => {
+    const { run, hand, cake } = almost();
+    cake.topped = true;
+    cake.laid = 3;
+    for (let i = 0; i < 60; i++) run.go(-0.5, DT / 2);
+    expect(cake.past).toBeGreaterThan(0.1);
+    expect(cake.laid).toBeGreaterThan(3);
+    expect(run.cakes.full[hand]).toBe(true);
+  });
+  it('has the hopper let none go for a hand that has one', () => {
+    const { run } = almost(),
+      { cakes } = run;
+    // one that would go round full, whatever let it: the next hand is by the hopper before the last of these is past the lowest
+    cakes.full.fill(true);
+    cakes.fed.fill(7);
+    cakes.poured = 7;
+    const was = Math.floor(cakes.hands + 1.5);
+    while (Math.floor(cakes.hands + 1.5) === was) run.go(-0.5, DT / 2);
+    expect(cakes.poured).toBeGreaterThan(7);
+    for (const since of cakes.fed) expect(since).toBeGreaterThan(7);
   });
 
   it('tells how long a cherry has lain on its cake', () => {
