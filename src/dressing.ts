@@ -201,6 +201,10 @@ export class Dressing {
     };
   }
 
+  /** The box that a rig's window fills, for the well under it to be lit. */
+  get well() {
+    return this.rigs.well;
+  }
   /** Everything of it that moves, where it is this frame: a rig by how far round the spring is, and the level's last wheel. */
   write(works: Works, toy: Toy, rig: Rig, spring: number, last: number) {
     this.toys.write(toy);

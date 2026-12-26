@@ -320,8 +320,8 @@ export const trayBed = (w: number, h: number): Mesh =>
   finished(extrude({ outline: roundRect(w - 8, h - 8, 5), thickness: 1 }), 1, 1);
 export const trayLine = (w: number, h: number): Mesh => finished(wire(roundRect(w - 7, h - 7, 6), 0.3));
 
-/** The bench under it all. */
-export const bench = (): Mesh =>
+/** The bench under it all, with the room in it that a machine under the plate goes down into. */
+export const bench = (room: readonly Vec2[] = []): Mesh =>
   finished(
     extrude({
       outline: [
@@ -330,6 +330,7 @@ export const bench = (): Mesh =>
         [400, 400],
         [-400, 400],
       ],
+      holes: room.length ? [[...room].reverse()] : [],
       thickness: 2,
     }),
     1,

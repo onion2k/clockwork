@@ -312,7 +312,7 @@ export class TwoTrains {
   private right = false;
 
   constructor(plan: TrainsPlan, level: Level) {
-    const [a, b] = [plan.red, plan.blue].map((run) => inWell(level, plan, run.at(-1)!.at));
+    const [a, b] = [plan.red, plan.blue].map((run) => inWell(level, run.at(-1)!.at));
     this.middles = [a, b];
     this.tilt = Math.atan2(b[1] - a[1], b[0] - a[0]);
     this.rails = (plan.red.at(-1)!.to / TEETH) * plan.scale * UNIT * TRACK;

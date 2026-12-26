@@ -43,6 +43,8 @@ export interface CakesSeat {
   readonly kind: 'cakes';
   /** The star's axle, how far out the hands reach, and the top of the belt. */
   readonly star: Point;
+  /** The axle of the wheel that drives the belt, which is at one end of it or the other. */
+  readonly drive: Point;
   readonly reach: number;
   readonly top: number;
   /** Which way the cakes go; and where the belt starts and ends, that way. */
@@ -62,6 +64,8 @@ export interface Seat {
   readonly boxes: readonly Box[];
   /** Where the signals at two rings' crossings stand: the one the blue train comes to is the one it goes by. */
   readonly signals: readonly Point[];
+  /** The middles of two trains' rings, the spring's first. */
+  readonly middles: readonly Point[];
   readonly under: readonly Under[];
   /** The outline of the one opening that all of it but the chains is seen through. */
   readonly window: readonly Point[];
@@ -98,8 +102,8 @@ export const radius = (teeth: number, scale: number) => reachOf(teeth, scale) * 
 /** What there is of a belt of cakes. */
 function cakesAt(level: Level, plan: Extract<RigPlan, { kind: 'cakes' }>): CakesSeat {
   const k = plan.scale,
-    star = inWell(level, plan, plan.star.at(-1)!.at),
-    [x, y] = inWell(level, plan, plan.belt.at(-1)!.at),
+    star = inWell(level, plan.star.at(-1)!.at),
+    [x, y] = inWell(level, plan.belt.at(-1)!.at),
     far = x + plan.long * LINK * k,
     turns = plan.belt.reduce((n, { by }) => (by === 'teeth' ? -n : n), 1),
     // the spring goes clockwise, and so the top of a belt that goes round as it does goes right
@@ -114,6 +118,7 @@ function cakesAt(level: Level, plan: Extract<RigPlan, { kind: 'cakes' }>): Cakes
   return {
     kind: 'cakes',
     star,
+    drive: [x, y],
     reach,
     top,
     way,
@@ -132,12 +137,13 @@ export function seat(level: Level): Seat | null {
   const { scale } = plan,
     rounds: Round[] = [],
     boxes: Box[] = [],
-    signals: Point[] = [];
+    signals: Point[] = [],
+    middles: Point[] = [];
   const under = halves(plan).map(([first], i): Under => {
     const half = i as 0 | 1;
     return {
       from: holeAt(level, half ? level.dials[0].hole : 0),
-      to: inWell(level, plan, first.at),
+      to: inWell(level, first.at),
       teeth: [first.from, first.to],
       half,
     };
@@ -158,7 +164,7 @@ export function seat(level: Level): Seat | null {
     });
     rounds.push({ x: star[0], y: star[1], r: reach + CAKE.cherry * 1.4 * scale });
   } else if (isStage(plan)) {
-    const [x, y] = inWell(level, plan, plan.at);
+    const [x, y] = inWell(level, plan.at);
     boxes.push({
       x,
       y: y + ((STAGE.top + STAGE.foot) / 2) * scale,
@@ -167,13 +173,14 @@ export function seat(level: Level): Seat | null {
     });
   } else {
     const ring = plan.red.at(-1)!,
-      [ax, ay] = inWell(level, plan, ring.at),
-      [bx, by] = inWell(level, plan, plan.blue.at(-1)!.at),
+      [ax, ay] = inWell(level, ring.at),
+      [bx, by] = inWell(level, plan.blue.at(-1)!.at),
       apart = Math.hypot(bx - ax, by - ay),
       lawn = radius(ring.to, scale) - LAWN * scale,
       out = lawn + SIGNAL * scale,
       // in the notch on each side, just clear of both lawns
       up = Math.sqrt(out * out - (apart / 2) ** 2) / apart;
+    middles.push([ax, ay], [bx, by]);
     rounds.push({ x: ax, y: ay, r: lawn }, { x: bx, y: by, r: lawn });
     for (const side of [-1, 1]) {
       const x = (ax + bx) / 2 - side * (by - ay) * up,
@@ -183,7 +190,7 @@ export function seat(level: Level): Seat | null {
     }
   }
   const window = windowOf(level, plan, rounds, boxes);
-  return { scale, cakes, rounds, boxes, signals, under, window, ports: portsOf(level, scale, under, window) };
+  return { scale, cakes, rounds, boxes, signals, middles, under, window, ports: portsOf(level, scale, under, window) };
 }
 
 /** The opening that all of it is seen through: a stage's is its frame, and the others' goes round what there is. */

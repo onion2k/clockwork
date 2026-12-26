@@ -12,11 +12,18 @@ import { fromLine } from '../src/room';
 import { seat } from '../src/seat';
 import { Toy } from '../src/toy';
 import { PLATE, TIER_Z, TILT } from '../src/view';
+import { DEEP } from '../src/well';
 import { Works } from '../src/works';
 import { LONG } from './helpers';
 
 /** A little over what the machine and its toy or its rig took when those were made; the plate and the wheels on it are about as many again. */
 const MOST_DRAWN = 54_000;
+/** How high one that is turned over goes from where it is. */
+const leaning = ({ mesh: { positions: p } }: Pool, m: Float32Array) => {
+  let most = -Infinity;
+  for (let i = 0; i < p.length; i += 3) most = Math.max(most, m[2] * p[i] + m[6] * p[i + 1] + m[10] * p[i + 2]);
+  return most;
+};
 const height = ({ mesh }: Pool) => {
   let most = -Infinity;
   for (let i = 2; i < mesh.positions.length; i += 3) most = Math.max(most, mesh.positions[i]);
@@ -86,7 +93,9 @@ describe('the machine as it is drawn', LONG, () => {
     // half of them in step, and half not
     LEVELS.filter((l) => l.rig).forEach((level, i) => {
       const { pools, openings } = rigs.still(level),
-        { ports } = seat(level)!;
+        { ports, scale } = seat(level)!,
+        // the chains are made first of all that moves: three pools to each of the two
+        links = new Set(rigs.pools.slice(0, 6));
       expect(openings, level.id).toHaveLength(3);
       const over = i % 2 || 0.5;
       for (const pool of rigs.pools) pool.count = 0;
@@ -95,7 +104,7 @@ describe('the machine as it is drawn', LONG, () => {
       for (const pool of [...pools, ...rigs.pools])
         for (let k = 0; k < pool.count; k++) {
           const m = pool.matrices.subarray(k * 16, k * 16 + 16),
-            high = m[14] + m[10] * top(pool),
+            high = m[14] + (m[2] || m[6] ? leaning(pool, m) : m[10] * top(pool)),
             what = `${level.id}: ${pools.indexOf(pool)}, ${rigs.pools.indexOf(pool)}`;
           // the frames are the plate's own, and lie lower than anything of the player's
           if (high > 0) {
@@ -104,14 +113,15 @@ describe('the machine as it is drawn', LONG, () => {
             expect(high, what).toBeLessThan(1.2);
             continue;
           }
-          // what drives it is under the rest, and only what of it is at a port is drawn at all
-          if (m[14] > -6.5) continue;
+          // and none of it goes down past the floor of the well
+          expect(m[14], what).toBeGreaterThan(-DEEP - 0.01);
+          // a chain that drives it is drawn at its own port and nowhere else
+          if (!links.has(pool)) continue;
+          red++;
           const at: Point = [m[12], m[13] + m[14] * Math.tan(TILT)];
-          const near = ports.map((port) => fromLine(at, port!.from, port!.to) - port!.r);
-          if (pool.finish.surface?.metal && m[12]) {
-            red++;
-            expect(Math.min(...near), what).toBeLessThan(3.4 * level.rig!.scale);
-          }
+          expect(Math.min(...ports.map((port) => fromLine(at, port!.from, port!.to) - port!.r)), what).toBeLessThan(
+            3.4 * scale,
+          );
         }
       expect(frames, level.id).toBe(3);
     });

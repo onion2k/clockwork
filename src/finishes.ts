@@ -15,6 +15,8 @@ export interface Finish {
   readonly albedo: [number, number, number];
   readonly roughness: number;
   readonly surface?: GroupSurface;
+  /** Whether it throws a shadow. Left out, it does unless it gives light of its own. */
+  readonly solid?: boolean;
 }
 
 /** The layers of relief, counted from one as the renderer does. The wheels' come after these, one to a size. */

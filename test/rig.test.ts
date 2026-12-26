@@ -723,7 +723,7 @@ describe('where the trains are', () => {
       { n, d } = rigWants(long),
       made = level(long, n, d),
       { trains } = new Run(made);
-    expect(trains.middles).toEqual([inWell(made, long, [3, 0]), inWell(made, long, [2.75, 1.08])]);
+    expect(trains.middles).toEqual([inWell(made, [3, 0]), inWell(made, [2.75, 1.08])]);
     expect(trains.rails).toBeCloseTo(0.76 * UNIT, 9);
   });
 

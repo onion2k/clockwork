@@ -36,7 +36,7 @@ import { words } from './words';
 import { Works } from './works';
 
 /** What the renderer is sized for: two lamps, and next to no effects or particles. */
-const LIGHT_CAPACITY = 2,
+const LIGHT_CAPACITY = 4,
   EFFECT_CAPACITY = 4,
   PARTICLE_CAPACITY = 16,
   MM_PER_UNIT = 1;
@@ -67,7 +67,7 @@ async function main() {
 
   const ctx = await createContext(canvas);
   const renderer = new GameRenderer(ctx, LIGHT_CAPACITY, EFFECT_CAPACITY, PARTICLE_CAPACITY, MM_PER_UNIT);
-  light(ctx, renderer);
+  const lightWell = light(ctx, renderer);
   // the working of the metals is the same every time: its chance is its own, and none of the game's
   renderer.setRelief(reliefs(seeded(7)));
   const scene = new PlateScene();
@@ -430,6 +430,7 @@ async function main() {
     picture.used = game.spent + (hands.held ? 1 : 0);
     picture.shake = motion.shake;
     scene.write(picture, eye);
+    lightWell(scene.well, rig.lamps);
     renderer.setSprites(inAir, air(inAir, works));
     for (let i = 0; i < scene.pools.length; i++) {
       const pool = scene.pools[i];

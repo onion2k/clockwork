@@ -121,7 +121,7 @@ describe('where a rig stands', LONG, () => {
       if (!at || level.rig?.kind !== 'cakes') continue;
       expect(at.way, level.id).toBe(new CakeBelt(level.rig).way);
       expect(at.way * (at.end - at.start), level.id).toBeGreaterThan(0);
-      expect(at.star).toEqual(inWell(level, level.rig, level.rig.star.at(-1)!.at));
+      expect(at.star).toEqual(inWell(level, level.rig.star.at(-1)!.at));
     }
   });
 });
@@ -139,7 +139,7 @@ describe('what of a rig is where', () => {
       halves(level.rig!).forEach(([chain], half) => {
         const { from, to, teeth, half: its } = under[half];
         near(from, holeAt(level, half ? level.dials[0].hole : 0));
-        near(to, inWell(level, level.rig!, chain.at));
+        near(to, inWell(level, chain.at));
         expect(teeth).toEqual([chain.from, chain.to]);
         expect(its).toBe(half);
       });
@@ -156,7 +156,7 @@ describe('what of a rig is where', () => {
       [rig.red, rig.blue].forEach((run, i) => {
         const ring = run.at(-1)!,
           o = rounds[i];
-        near([o.x, o.y], inWell(level, rig, ring.at));
+        near([o.x, o.y], inWell(level, ring.at));
         // a tooth is a sixteenth of a wheel of size 1, and this is to the middle of one
         expect(o.r).toBeCloseTo((ring.to / 16) * UNIT * scale - 1.35 * MODULE * scale, 9);
       });
@@ -171,7 +171,7 @@ describe('what of a rig is where', () => {
         expect(signals).toEqual([]);
         continue;
       }
-      const [red, blue] = [rig.red, rig.blue].map((run) => inWell(level, rig, run.at(-1)!.at)),
+      const [red, blue] = [rig.red, rig.blue].map((run) => inWell(level, run.at(-1)!.at)),
         out = rounds[0].r + SIGNAL * scale;
       expect(signals).toHaveLength(2);
       for (const [x, y] of signals) {
@@ -195,7 +195,7 @@ describe('what of a rig is where', () => {
         expect(boxes, level.id).toHaveLength(rig?.kind === 'trains' ? 0 : 1);
         continue;
       }
-      const [x, y] = inWell(level, rig, rig.belt.at(-1)!.at),
+      const [x, y] = inWell(level, rig.belt.at(-1)!.at),
         long = rig.long * LINK * scale,
         wheel = (rig.sprocket / 16) * UNIT * scale;
       expect([cakes.start, cakes.end].sort((a, b) => a - b)[0]).toBeCloseTo(Math.min(x, x + long), 9);
@@ -251,7 +251,7 @@ describe('what of a rig is where', () => {
           rig: { kind, scale: 0.8, at: [4, 3], flip, spring: [12, 6], last: [12, 6], beats: [1, 1] },
         });
         const { boxes, rounds, under, signals } = seat(level)!,
-          [x, y] = inWell(level, level.rig!, [4, 3]),
+          [x, y] = inWell(level, [4, 3]),
           [box] = boxes;
         expect([rounds, signals]).toEqual([[], []]);
         expect(boxes).toHaveLength(1);

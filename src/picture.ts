@@ -17,6 +17,7 @@ import { Pool } from './pool';
 import type { Part, Tier } from './train';
 import type { Rig } from './rig';
 import type { Toy } from './toy';
+import { roundRect } from './window';
 import type { Works } from './works';
 import { planTray, type TrayPlan } from './tray';
 import { DIAL_Z, HELD_Z, holeAt, inFront, PLATE, THICK, TIER_Z, TOP_Z, TRAY, UNIT, type Eye, type Vec3 } from './view';
@@ -163,6 +164,10 @@ export class PlateScene {
   ];
   /** What moves on the open one, in the order the renderer is given it: it is given it again with each level, for the toy or the rig. */
   pools: readonly Pool[] = [...this.always, ...this.dressing.pools];
+  /** The box that the window over a rig fills, for the well under it to be lit. */
+  get well() {
+    return this.dressing.well;
+  }
 
   // where the links being laid go: written before each loop, since nothing is made in a frame, a function included
   private readonly laying = { x: 0, y: 0, z: 0, scale: 1, top: 0, ex: 0, ey: 0, ez: 1, lines: false, belt: false };
@@ -222,6 +227,7 @@ export class PlateScene {
     const dials = level.rig ? [] : level.dials.map((d) => holes[d.hole]);
     const pools = [
       ...this.fittings.always,
+      this.fittings.benches[level.rig ? 1 : 0],
       ...dressed.pools,
       plate,
       at(bush, FINISH.brass, holes, 0),
@@ -444,7 +450,6 @@ function furniture() {
     for (const [x, y, z, angle] of places) pool.add(x, y, z, angle);
     always.push(pool);
   };
-  put(shape.bench(), FINISH.bench, [[0, 0, -11]]);
   put(shape.inlay(PLATE.w, PLATE.h), FINISH.gold, [[PLATE.x, PLATE.y, 0]]);
   put(shape.trayFrame(TRAY.w, TRAY.h), FINISH.plate, [[TRAY.x, TRAY.y, -3]]);
   put(shape.trayBed(TRAY.w, TRAY.h), FINISH.felt, [[TRAY.x, TRAY.y, -5]]);
@@ -473,7 +478,15 @@ function furniture() {
     FINISH.gold,
     corners.map(([x, y], k) => [x, y, 0, (k * Math.PI) / 2] as const),
   );
+  // the second is for a level whose machine goes down past the top of it: the room for that is nowhere to be seen
+  const under = roundRect(PLATE.w - 8, PLATE.h - 8, 6).map(([x, y]): [number, number] => [x + PLATE.x, y + PLATE.y]),
+    benches = [shape.bench(), shape.bench(under)].map((mesh) => {
+      const pool = new Pool(mesh, FINISH.bench, 1);
+      pool.add(0, 0, -11);
+      return pool;
+    });
   return {
+    benches,
     always,
     bush: shape.bush(),
     dark: shape.dark(),
