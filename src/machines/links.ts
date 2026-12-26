@@ -1,36 +1,62 @@
 /**
  * A machine's own chains: the two under the plate, of which a link or so is
- * seen at a port, and the one a belt goes round on. There are a hundred links
- * and more, so each is a tenth of what one of the player's is.
+ * seen at a port, and any that a machine has in sight. One under the plate has
+ * thirty links and more, and no more of it is drawn than its port shows.
  */
 import type { Vec2 } from 'artshape-render/geom/types';
 import { mergeMeshes, type Mesh } from 'artshape-render/mesh/types';
 import { LINK, layLinks, linksIn } from '../chain';
+import { carved, lathed } from '../carve';
 import { moved } from '../cogs';
-import { dome } from '../craft';
 import { FINISH, type Finish } from '../finishes';
 import type { Point } from '../level';
 import { TEETH } from '../phase';
 import type { Pool } from '../pool';
 import type { Port } from '../seat';
-import { cut } from '../sheet';
 import { TILT } from '../view';
 import type { Make } from './boards';
 
-/** A link's upper plate: the narrower by turns, which the other goes over; and the pins at its joints. */
+/** How far out a link goes round its joint, and how narrow it is between the two. */
 const CHEEK = 1.2,
-  WAIST = 0.72;
-function cheek(z: number): Mesh {
+  WAIST = 0.7;
+/** A link's upper plate, along x, on `z`: like an eight, with its edge taken off round for the light to run along. */
+function cheek(z: number, tall: number): Mesh {
   const half = LINK / 2,
-    round = Array.from({ length: 5 }, (_, i): Vec2 => {
-      const a = -2.1 + (4.2 * i) / 4;
+    end = Array.from({ length: 9 }, (_, i): Vec2 => {
+      const a = -2.1 + (4.2 * i) / 8;
       return [half + CHEEK * Math.cos(a), CHEEK * Math.sin(a)];
     });
-  return cut([...round, [0, WAIST], ...round.map(([x, y]): Vec2 => [-x, -y]), [0, -WAIST]], z, 0.9);
+  return carved([...end, [0, WAIST], ...end.map(([x, y]): Vec2 => [-x, -y]), [0, -WAIST]], z, tall, {
+    edge: 0.32,
+    swell: 0.1,
+    steps: 2,
+  });
 }
-const innerLink = (): Mesh => cheek(1);
-const outerLink = (): Mesh => cheek(1.5);
-const pins = (): Mesh => mergeMeshes([-1, 1].map((side) => moved(dome(0.66, 0.5, 2.3, 8), (side * LINK) / 2, 0)));
+/** The narrower by turns, which goes between the plates of the next: and its roller is seen at each joint. */
+const innerLink = (): Mesh => cheek(0.2, 1.1);
+const outerLink = (): Mesh => cheek(1.4, 0.9);
+/** The pins at an outer link's joints, riveted over a washer. */
+const pins = (): Mesh =>
+  mergeMeshes(
+    [-1, 1].map((side) =>
+      moved(
+        lathed(
+          [
+            [0.86, 2.2],
+            [0.86, 2.5],
+            [0.6, 2.56],
+            [0.52, 2.86],
+            [0.3, 3.02],
+            [0, 3.06],
+          ],
+          2,
+          16,
+        ),
+        (side * LINK) / 2,
+        0,
+      ),
+    ),
+  );
 
 /** A chain that goes round two wheels: where, how high, how far it is flattened, and what is drawn of it. */
 export interface Run {

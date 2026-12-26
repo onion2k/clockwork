@@ -28,11 +28,11 @@ import { aslant, DEEP } from './well';
 
 /** A half's chain, which is seen in the dark under the plate and gives a little light of its own. */
 const LINKS: readonly [Finish, Finish] = [
-  { ...HALF[0], surface: { ...HALF[0].surface, glow: 0.6 } },
-  { ...HALF[1], surface: { ...HALF[1].surface, glow: 0.4 } },
+  { ...HALF[0], surface: { ...HALF[0].surface, glow: 0.95 } },
+  { ...HALF[1], surface: { ...HALF[1].surface, glow: 0.7 } },
 ];
-/** How far a chain under the plate is flattened, where the two can pass over each other. */
-const FLAT = 0.34;
+/** How far a chain under the plate is flattened. */
+const FLAT = 0.7;
 /** What is seen past a chain: the back of the machine, dimly lit, and how far down it is. */
 const BACK: Finish = { albedo: [0.12, 0.055, 0.02], roughness: 1, surface: { metal: 0, glow: 0.55 } };
 const BACK_Z = -9.95;
@@ -101,12 +101,16 @@ const side = (at: Seat, box: boolean): Mesh =>
   );
 /** The side of a slot: straight down past the chain, for nothing but the chain to be seen in it. */
 const sleeve = (port: Port): Mesh =>
-  dyed(
+  faded(
     walled(slot(port), [
       [0.3, -0.2],
       [0.3, BACK_Z, -BACK_Z * ALONG],
     ]),
+    2,
+    BACK_Z,
+    0,
     LINING,
+    LIP,
   );
 
 export class Rigs {

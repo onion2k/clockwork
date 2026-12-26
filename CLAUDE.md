@@ -7,7 +7,7 @@ from [artshape-sound](https://github.com/onion2k/artshape-sound). The README
 says what the game is; this file says how it is made. The house rules in
 `~/.claude/CLAUDE.md` apply too. `plans/clockwork.md` is what is being built,
 part by part, and `plans/chains.md`, `plans/dials.md`, `plans/flourishes.md` and `plans/mechanisms.md` what
-came after. `plans/machines.md`, `plans/more.md` and `plans/under.md` are what is being built now. `plans/differentials.md` is what was built, played and taken out.
+came after. `plans/machines.md`, `plans/more.md`, `plans/under.md` and `plans/carved.md` are what is being built now. `plans/differentials.md` is what was built, played and taken out.
 
 ## The factory
 
@@ -192,9 +192,14 @@ it.
   to be looked at: a chain to each half, from the spring's axle and the last wheel's, of which a link or two is seen in one
   short slot, never round, or it would be taken for a hole. Nothing else is let into the plate of a level that has a rig.
   `seat.ts` says where all of it stands, and `amiss` what is wrong with that, which the levels gate refuses: some of each
-  chain is seen whatever wheels are on. `rigs.ts` draws it, from the paints and shapes in `craft.ts`, which `toys.ts` uses
-  too. There are a hundred links and more, so each is a tenth of what one of the player's is, and one that its own port
-  does not show is not drawn. `rigs.ts` writes it all as if it stood on the plate, and its pools let it down.
+  chain is seen whatever wheels are on. `rigs.ts` draws the window, the well under it and the slots, and lets down what is
+  in the well, which is written as if it stood on the plate. A link that its own slot does not show is not drawn.
+  A well has two lamps of its own under the lip of its window (`lighting.ts`), which light nothing on the plate.
+- Each machine is a file of its own in `src/machines`, and knows nothing of the others: `boards.ts` is what they are put on
+  with. They are carved in the round (`carve.ts`) and painted by the vertex, so that a figure in all its colours is one
+  thing to draw, and are held to the five points in `plans/carved.md`: every thing has a form, what moves is seen to be
+  moved by something, it is read at a glance on a phone, what is wrong is seen to be, and none of it is taken for the
+  player's. A stage (`stages.ts`) has a raked floor, so that it is seen, and `floorAt` says how high it is.
 - `src/rungs.ts` is what a slower machine gives up, and when: only where frames
   are shown late and the GPU is slow over them too. A phone saving its battery
   halves the frames whatever they cost, and one's word that a frame is done waits for
