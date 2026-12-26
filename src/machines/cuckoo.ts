@@ -1101,7 +1101,7 @@ export function play(boards: Boards): Play {
     );
   };
 
-  return ({ pose: at, jolt, b }, light, red, blue) => {
+  return ({ act: at, jolt, b }, light, red, blue) => {
     const out = at.blue,
       shake = jolt * Math.sin(jolt * 22);
     // the door is as far up as its rod has it, or lies on what is under it

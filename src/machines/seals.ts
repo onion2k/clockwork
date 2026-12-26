@@ -8,6 +8,7 @@
  */
 import type { Vec2, Vec3 } from 'artshape-render/geom/types';
 import { mergeMeshes, SURFACE_VERTEX, type Mesh } from 'artshape-render/mesh/types';
+import type { Seals } from '../acts/seals';
 import {
   ball,
   carved,
@@ -33,7 +34,7 @@ import { each, mirrored, PAINT, WARM } from '../craft';
 import { finished } from '../finishes';
 import { AXLES } from '../level';
 import type { Colour } from '../pool';
-import { STAGE, type StagePose } from '../stage';
+import { STAGE } from '../stage';
 import { floorAt, FOOT, RAKE, ROD, THROW, type Boards, type Play } from './boards';
 
 const TAU = Math.PI * 2;
@@ -773,7 +774,7 @@ const LEVEL = -0.5,
  * How far back a seal has its head, from how it holds it as it meets the ball. Near its own beat it does its part: back as the
  * ball comes, to it as it is there, and up after it. Otherwise it watches the ball, down to the floor if it goes there.
  */
-function gaze(beat: number, { x, y, live }: StagePose['ball'], left: number): number {
+function gaze(beat: number, { x, y, live }: Seals['ball'], left: number): number {
   const u = beat - Math.round(beat),
     busy = rise(-0.36, -0.16, u) * (1 - rise(0.1, 0.34, u)),
     part = BACK * (rise(-0.34, -0.12, u) - rise(-0.1, 0, u)) + AFTER * (rise(0.01, 0.08, u) - rise(0.1, 0.3, u));
@@ -851,7 +852,8 @@ export function play({ set, actor, show, shine }: Boards): Play {
     shine(under, x + 0.2, floorAt(back) + 0.1, back, 1.1 - 0.35 * high, UNDER, spot(x, back));
   };
 
-  return ({ a, b, pose: { ball: now }, jolt }, light, red, blue) => {
+  return ({ a, b, act, jolt }, light, red, blue) => {
+    const { ball: now } = act as Seals;
     // how much there is to go before the first seal has a ball to toss again
     const left = 1 - (a - Math.floor(a)),
       gone = now.live && now.x > 1;

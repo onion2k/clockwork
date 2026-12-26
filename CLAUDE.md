@@ -190,7 +190,9 @@ it.
   is the speed that brings the two together (`rigWants`). `rig.ts` is what it is doing: a belt of cakes under hands with
   cherries, two trains whose rings cross, or a stage (`stage.ts`) with a player to each half: two smiths, a cuckoo and its
   doors, a frog and its rope, two seals and a ball. A stage's two are worked by rods that come up through its floor,
-  lifted (`lift`) so many beats to a turn of what is under it. The second is out of step at every speed and either
+  lifted (`lift`) so many beats to a turn of what is under it. What each two do is a file of its own in
+  `src/acts`, which knows nothing of the others, and `stage.ts` is when: it gives them their beats, brings them into step, and
+  where they are wrong brings them to the worst of it. The second is out of step at every speed and either
   way round but the one. The trains never touch, whatever the wheels do and whenever: one that is in
   a crossing goes on out of it. Once the plate is right the blue one catches up, and is never stopped after.
   Everything on the plate is the player's, and everything of the machine's is under it (`well.ts`), so that nobody has to

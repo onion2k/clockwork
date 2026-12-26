@@ -11,6 +11,7 @@
  */
 import type { Vec2, Vec3 } from 'artshape-render/geom/types';
 import { mergeMeshes, type Mesh } from 'artshape-render/mesh/types';
+import type { Frog } from '../acts/frog';
 import {
   ball,
   blocked,
@@ -983,26 +984,27 @@ export function play(boards: Boards): Play {
     stars = actor(star(), PAINT.lamp, 3, true);
   // one that has been down sits out what is left of a hop it was not there for the start of, or it would be up in the air at once
   let waits = false;
-  return ({ pose, jolt, a, b }, light, red, blue) => {
-    if (pose.down) waits = true;
-    else if (!pose.blue) waits = false;
-    const round = pose.red * TAU;
+  return ({ act, jolt, a, b }, light, red, blue) => {
+    const now = act as Frog;
+    if (now.down) waits = true;
+    else if (!now.blue) waits = false;
+    const round = now.red * TAU;
     turned(round, red);
     const kicked = CAP.y + THROW * blue;
     show(cap, CAP.x, kicked, CAP.z);
 
     // how long it has been down: what has been knocked is that much stiller
-    const since = pose.down && jolt > 0 ? -Math.log(jolt) / 6 : 1,
-      over = pose.down ? rise(0, 0.26, since) : 0,
-      down = pose.down === 1 ? over : pose.down,
+    const since = now.down && jolt > 0 ? -Math.log(jolt) / 6 : 1,
+      over = now.down ? rise(0, 0.26, since) : 0,
+      down = now.down === 1 ? over : now.down,
       u = waits ? SITTING : b - Math.floor(b);
-    const soles = Math.max(kicked, CAP.y + (waits ? 0 : JUMP * pose.blue)),
+    const soles = Math.max(kicked, CAP.y + (waits ? 0 : JUMP * now.blue)),
       hips = soles + stands(u) * (1 - down) + SITS * down;
     // it is in the way of a rope that comes down on it while it is on its feet
     const low = CRANK.y - SWING.y * Math.cos(round),
-      stuck = pose.down
+      stuck = now.down
         ? 1 - rise(0, 0.07, since)
-        : pose.red > 0.6
+        : now.red > 0.6
           ? rise(soles - 0.5, soles + 0.4, low) * (1 - rise(soles + 5, soles + 7, low))
           : 0;
     swung(round, stuck);
@@ -1010,11 +1012,11 @@ export function play(boards: Boards): Play {
     const air = rise(0.065, 0.13, u) - rise(0.4, 0.49, u),
       joy = rise(0.05, 0.2, u) - rise(0.36, 0.5, u),
       // it goes over sideways on to its back, and on round the same way to its feet again
-      spin = pose.down === 1 ? 2.8 * over : 2.8 + (TAU - 2.8) * (1 - pose.down),
+      spin = now.down === 1 ? 2.8 * over : 2.8 + (TAU - 2.8) * (1 - now.down),
       flat = down * 0.4,
-      flown = pose.down === 1 ? Math.sin(Math.PI * over) * 4 : Math.sin(Math.PI * pose.down) * 2,
+      flown = now.down === 1 ? Math.sin(Math.PI * over) * 4 : Math.sin(Math.PI * now.down) * 2,
       wag = down * Math.sin(since * 34) * 0.3;
-    if (pose.down) {
+    if (now.down) {
       // about the middle of it, which is this far over its hips
       const m = 2.4,
         x = CAP.x + TUMBLED.x * down,
@@ -1057,7 +1059,7 @@ export function play(boards: Boards): Play {
         FLY,
         1.7 * (0.55 + 0.45 * Math.sin(a * 5 + i * 1.7)),
       );
-    if (pose.down && jolt > 0.05)
+    if (now.down && jolt > 0.05)
       for (let i = 0; i < 3; i++) {
         const w = (i / 3) * TAU + since * 9;
         shine(stars, CAP.x + TUMBLED.x + 3.8 * Math.cos(w), 1.8 + 0.9 * Math.sin(w), 10.4, 0.85 * over, STAR, 1.6);

@@ -13,6 +13,7 @@
  */
 import type { Vec2, Vec3 } from 'artshape-render/geom/types';
 import { mergeMeshes, SURFACE_VERTEX, type Mesh } from 'artshape-render/mesh/types';
+import type { Smiths } from '../acts/smiths';
 import {
   ball,
   blocked,
@@ -1113,7 +1114,9 @@ export function play({ set, actor, show, pose: turnTo, shine }: Boards): Play {
   const [across, high] = [SHOULDER.x - WAIST.x, SHOULDER.y - WAIST.y],
     [neckAcross, neckHigh] = [NECK.x - WAIST.x, NECK.y - WAIST.y];
 
-  return ({ pose, sparks: since, jolt, a }, light) => {
+  return ({ act, jolt, a }, light) => {
+    const pose = act as Smiths,
+      since = pose.sparks;
     for (let i = 0; i < COALS; i++) {
       const x = (i - (COALS - 1) / 2) * 0.56;
       shine(

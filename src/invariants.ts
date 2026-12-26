@@ -36,7 +36,6 @@ import {
   type Piece,
 } from './train';
 import type { Rig } from './rig';
-import { AJAR, HEAD, SILL } from './stage';
 import type { Toy } from './toy';
 import { holeAt } from './view';
 import { RED, type Plate, type Works } from './works';
@@ -230,14 +229,11 @@ export function checkRig(rig: Rig, { level, solved }: Game): string[] {
     if (done > 0 && off > 0.01) out.push(`the picture is right, and the chalk is ${off} off what is painted`);
   }
   if (rig.stage) {
-    const { a, b, pose, jolt } = rig.stage;
-    const { red, blue, down, ball } = pose;
-    if (!Number.isFinite(a + b + ball.x + ball.y)) out.push(`something on the stage of the ${kind} is nowhere`);
-    for (const v of [red, blue, down, jolt])
+    const { a, b, act, jolt } = rig.stage;
+    if (!Number.isFinite(a + b)) out.push(`something on the stage of the ${kind} is nowhere`);
+    for (const v of [act.red, act.blue, jolt])
       if (!(v >= 0 && v <= 1)) out.push(`a player on the stage of the ${kind} is ${v} through its part`);
-    if (kind === 'smiths' && red < HEAD - 1e-9 && blue < HEAD - 1e-9) out.push('one hammer is through the other');
-    if (kind === 'cuckoo' && blue > SILL + 0.02 && red < AJAR - 1e-9) out.push('the cuckoo is through its door');
-    if (kind === 'frog' && down > 0 && blue > 0) out.push('a frog that is knocked down is in the air');
+    out.push(...act.amiss());
   }
   return out;
 }

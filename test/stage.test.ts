@@ -1,56 +1,16 @@
 /** The rigs that are a stage with two players on it, one of them the spring's and the other the last wheel's. */
 import { describe, expect, it } from 'vitest';
-import { AXLES, readLevel, type StageKind, type StagePlan } from '../src/level';
-import { BEAT, HOLD, lift, Stage, type StagePose } from '../src/stage';
-import type { Told } from '../src/rig';
+import { AXLES, STAGES, type StageKind, type StagePlan } from '../src/level';
+import { KINDS, lift, Stage } from '../src/stage';
+import { level, played, SPRING, told, TURN } from './staging';
 
-const TURN = Math.PI * 2,
-  /** How fast the spring goes. */
-  SPRING = 0.9;
-const STAGES: StageKind[] = ['smiths', 'cuckoo', 'frog', 'seals'];
-
-/** A level whose last wheel should go at `n/d`, and has this stage for it. */
-const level = (kind: StageKind, n: number, d: number, more: Partial<StagePlan> = {}) =>
-  readLevel({
-    id: 'staged',
-    name: 'Staged',
-    holes: [
-      [0, 0],
-      [0, 6],
-      [0, 3],
-    ],
-    dials: [{ hole: 1, want: { n, d }, tier: 0, size: 1 }],
-    middle: [2, 3],
-    tray: { kind: 'parts', sizes: [1] },
-    rig: { kind, scale: 1, at: [4, 3], spring: [12, 6], last: [12, 6], beats: [1, 1], ...more },
-  });
-
-/** The stage of a level played for so long with its last wheel at this speed; `each` is told of every step of it. */
-function played(
-  kind: StageKind,
-  speed: number,
-  seconds: number,
-  each: (s: Stage, t: number) => void = () => undefined,
-) {
-  const at = level(kind, 1, 1),
-    stage = new Stage(at.rig as StagePlan, at);
-  const right = speed === 1;
-  for (let t = 0; t < seconds; t += 1 / 60) {
-    stage.step(told({ gone: SPRING / 60, speed, right, lit: right && t > 3 }));
-    each(stage, t);
-  }
-  return stage;
-}
-const told = (more: Partial<Told>): Told => ({
-  gone: 0,
-  speed: 0,
-  dt: 1 / 60,
-  right: false,
-  lit: false,
-  atOnce: false,
-  calm: false,
-  ...more,
-});
+/** Where the two of each are most in each other's way, and how many times in a beat it is heard. */
+const EACH: Record<StageKind, { worst: readonly [number, number]; heard: number }> = {
+  smiths: { worst: [0, 0], heard: 2 },
+  cuckoo: { worst: [0, 0.5], heard: 1 },
+  frog: { worst: [0, 0.75], heard: 1 },
+  seals: { worst: [0.5, 0.5], heard: 2 },
+};
 
 describe('the plan of a stage', () => {
   it('is read, and gives the speed at which the two keep time, whichever way round', () => {
@@ -106,7 +66,7 @@ describe('what keeps time on a stage', () => {
         const [a, b] = all[Math.round(5 * (TURN / SPRING) * 60)];
         expect(stage.a - a, kind).toBeCloseTo(2, 1);
         expect(stage.b - b, `${kind} at ${speed}`).toBeCloseTo(2 * speed, 1);
-        const out = stage.b - stage.a - BEAT[kind];
+        const out = stage.b - stage.a - KINDS[kind].beat;
         if (speed === 1) expect(out - Math.round(out), kind).toBeCloseTo(0, 6);
       }
   });
@@ -114,7 +74,7 @@ describe('what keeps time on a stage', () => {
   it('is come into in a moment, and at once where the plate was found right', () => {
     const at = level('frog', 1, 1),
       off = (s: Stage) => {
-        const o = s.b - s.a - BEAT.frog;
+        const o = s.b - s.a - KINDS.frog.beat;
         return Math.abs(o - Math.round(o));
       };
     const eased = new Stage(at.rig as StagePlan, at),
@@ -140,7 +100,7 @@ describe('what keeps time on a stage', () => {
     const at = level('smiths', -1, 1),
       stage = new Stage(at.rig as StagePlan, at);
     for (let i = 0; i < 300; i++) stage.step(told({ gone: SPRING / 60, speed: -1 }));
-    expect(stage.b - HOLD.smiths).toBeCloseTo((300 * SPRING) / 60 / TURN / 0.5, 2);
+    expect(stage.b - KINDS.smiths.worst[1]).toBeCloseTo((300 * SPRING) / 60 / TURN / 0.5, 2);
   });
 });
 
@@ -151,7 +111,7 @@ describe('where the two are brought to', () => {
   };
   /** How far out of step the second is, with its sign. */
   const out = (s: Stage) => {
-    const o = s.b - s.a - BEAT[s.kind];
+    const o = s.b - s.a - KINDS[s.kind].beat;
     return o - Math.round(o);
   };
 
@@ -160,7 +120,7 @@ describe('where the two are brought to', () => {
       stage = new Stage(at.rig as StagePlan, at);
     for (let i = 0; i < 600; i++) stage.step(told({ gone: TURN / 600, speed: 1.5, right: true, atOnce: true }));
     expect(stage.a).toBeCloseTo(3, 6);
-    expect(stage.b - 3 - BEAT.smiths).toBeCloseTo(Math.round(stage.b - 3 - BEAT.smiths), 6);
+    expect(stage.b - 3 - KINDS.smiths.beat).toBeCloseTo(Math.round(stage.b - 3 - KINDS.smiths.beat), 6);
   });
 
   it('goes by the beats there are to a turn of its cam, where they are more than one', () => {
@@ -176,14 +136,13 @@ describe('where the two are brought to', () => {
   it('is come nearer to by the same share of what is left in each step, and never gone past', () => {
     for (const kind of STAGES) {
       const stage = plan(kind);
-      stage.b = BEAT[kind] + 0.3;
+      stage.b = KINDS[kind].beat + 0.3;
       stage.step(told({ gone: 1e-9, speed: 1, right: true }));
       expect(out(stage), kind).toBeCloseTo(0.3 * Math.exp(-4 / 60), 5);
     }
   });
 
   it('is the worst of it where all is not well: each comes to be where the other is most in its way', () => {
-    const worst = { smiths: [0, 0], cuckoo: [0, 0.5], frog: [0, 0.75], seals: [0.5, 0.5] } as const;
     for (const kind of STAGES)
       for (const [speed, under] of [
         [0, 1],
@@ -204,7 +163,7 @@ describe('where the two are brought to', () => {
           stage.step(told({ speed, atOnce: true }));
           // by the shortest way: there are as many places for it in a beat as the figure under the speed
           expect(Math.abs(stage.b - b), `${kind} at ${speed}`).toBeLessThanOrEqual(0.5 / under + 1e-9);
-          const [first, second] = worst[kind],
+          const [first, second] = EACH[kind].worst,
             // where the second is each time the first comes round to its worst
             there = Array.from({ length: under }, (_, i) => {
               const v = stage.b + speed * (Math.floor(a) + 1 + i + first - a) - second;
@@ -216,12 +175,9 @@ describe('where the two are brought to', () => {
 
   it('is somewhere wrong before anything has been told, with nothing knocked and nothing heard', () => {
     for (const kind of STAGES) {
-      const { a, b, rang, jolt, sparks, pose } = plan(kind);
-      expect([a, b, rang, jolt, sparks]).toEqual([0, HOLD[kind], false, 0, Infinity]);
-      expect(pose.ball).toEqual({ live: true, x: -1, y: 0 });
-      expect(pose.down).toBe(0);
+      const { a, b, rang, jolt, jolted } = plan(kind);
+      expect([a, b, rang, jolt, jolted]).toEqual([0, EACH[kind].worst[1], false, 0, false]);
     }
-    expect([plan('frog').jolted, plan('seals').jolted]).toEqual([false, false]);
   });
 });
 
@@ -256,8 +212,7 @@ describe('what each does right and wrong', () => {
       };
       // and a little over, so that no beat falls where the counting does
       expect(beats(3.1, false), kind).toBe(0);
-      // two smiths and two seals to a beat, and one cuckoo and one frog
-      expect(beats(10, true), kind).toBe(kind === 'smiths' || kind === 'seals' ? 20 : 10);
+      expect(beats(10, true), kind).toBe(10 * EACH[kind].heard);
       played(kind, 0.5, 20, (s) => {
         expect(s.rang).toBe(false);
       });
@@ -294,176 +249,13 @@ describe('what each does right and wrong', () => {
     expect(stage.jolt).toBe(0);
   });
 
-  const poses = (kind: StageKind, speed: number, seconds = 60) => {
-    const out: (StagePose & { a: number; b: number })[] = [];
-    played(kind, speed, seconds, (s) => out.push({ ...s.pose, ball: { ...s.pose.ball }, a: s.a, b: s.b }));
-    return out;
-  };
-
-  it('a hammer is never through the other: where both are down the one is on top', () => {
-    for (const speed of [1, 0.5, 2, -1, 1.5])
-      for (const { red, blue } of poses('smiths', speed)) expect(Math.max(red, blue)).toBeGreaterThanOrEqual(0.3);
-    // and at the right speed each comes all the way down
-    const late = poses('smiths', 1).slice(300);
-    expect(Math.min(...late.map((p) => p.red))).toBeCloseTo(0, 2);
-    expect(Math.min(...late.map((p) => p.blue))).toBeCloseTo(0, 2);
-  });
-
-  it('of two hammers that meet, the one that comes to it last is on top till they part, and it sparks once', () => {
-    let tops = '';
-    for (const speed of [0.5, 2, -1, 1.5]) {
-      let top: 'red' | 'blue' | null = null,
-        since = 0,
-        // they are found together as the level opens, with nothing told of it
-        found = true;
-      played('smiths', speed, 60, ({ a, b, pose, sparks, jolted }) => {
-        const red = lift('smiths', 0, a),
-          blue = lift('smiths', 1, b);
-        if (red >= 0.3 || blue >= 0.3) {
-          expect([pose.red, pose.blue]).toEqual([red, blue]);
-          top = null;
-          found = false;
-          return;
-        }
-        if (!top) {
-          top = red > blue ? 'red' : 'blue';
-          tops += top;
-          since = 0;
-          if (!found) expect(jolted).toBe(true);
-        } else since += 1 / 60;
-        if (!found) expect(sparks).toBeCloseTo(since, 6);
-        expect(pose[top]).toBe(0.3);
-        expect(top === 'red' ? pose.blue : pose.red).toBe(top === 'red' ? blue : red);
-      });
-    }
-    expect(tops).toMatch(/red/);
-    expect(tops).toMatch(/blue/);
-  });
-
-  it('a hammer sparks as it comes down on the anvil, and not as it lies there', () => {
-    const at = level('smiths', 1, 1),
-      stage = new Stage(at.rig as StagePlan, at);
-    let blows = 0;
-    for (let i = 0; i < 2000; i++) {
-      stage.step(told({ gone: TURN / 400, speed: 1, right: true, atOnce: true }));
-      if (stage.sparks) continue;
-      blows++;
-      expect(Math.min(stage.pose.red, stage.pose.blue)).toBeLessThan(0.02);
-    }
-    expect(blows).toBe(20);
-  });
-
-  it('a cuckoo is never through its door: out past it only while it stands open', () => {
-    let out = 0,
-      held = 0;
-    for (const speed of [1, 0.5, 2, -1, 1.5, 0.25])
-      for (const { red, blue } of poses('cuckoo', speed)) {
-        if (blue > 0.4) {
-          out++;
-          expect(red).toBeGreaterThanOrEqual(0.5);
-        }
-        if (blue > 0.25 && blue < 0.4 && red < 0.5) held++;
-      }
-    expect(out).toBeGreaterThan(100);
-    expect(held).toBeGreaterThan(100);
-  });
-
-  it('a cuckoo goes no faster than it flies, does not open a door from within, and holds one it is out of', () => {
-    for (const speed of [1, 0.5, 2, -1, 1.5, 0.25, 9]) {
-      let was = 0,
-        holding = 0;
-      played('cuckoo', speed, 60, ({ a, pose: { red, blue } }) => {
-        const open = lift('cuckoo', 0, a);
-        expect(Math.abs(blue - was)).toBeLessThanOrEqual(9 / 60 + 1e-9);
-        // from behind a door that is not half open it comes as far as the door
-        if (was <= 0.38 && open < 0.5) expect(blue).toBeLessThanOrEqual(0.33 + 1e-9);
-        if (blue <= 0.38) expect(red).toBe(open);
-        else if (open < 0.5) {
-          holding++;
-          expect(red).toBe(0.5);
-        }
-        was = blue;
-      });
-      if (speed === 0.5) expect(holding).toBeGreaterThan(20);
-      if (speed === 1) expect(holding).toBeLessThan(40);
-    }
-  });
-
-  it('a frog that is knocked down lies for half a second, and is up in as little again', () => {
-    let since = -1,
-      falls = 0;
-    played('frog', 0, 40, ({ jolted, pose: { down } }) => {
-      if (jolted) {
-        since = 0;
-        falls++;
-      } else if (since >= 0) since += 1 / 60;
-      if (since < 0 || since > 0.86) expect(down).toBe(0);
-      else if (since < 0.49) expect(down).toBe(1);
-      else if (since > 0.55 && since < 0.8) {
-        expect(down).toBeGreaterThan(0);
-        expect(down).toBeLessThan(1);
-      }
-    });
-    expect(falls).toBeGreaterThan(5);
-  });
-
-  it('a frog is over the rope when it comes by, or is knocked down by it and gets up again', () => {
-    const right = poses('frog', 1).slice(300);
-    expect(right.every((p) => p.down === 0)).toBe(true);
-    for (const { a, blue } of right) if (Math.abs(a - Math.round(a)) < 0.02) expect(blue).toBeGreaterThan(0.5);
-    const still = poses('frog', 0.5);
-    expect(still.some((p) => p.down > 0.9)).toBe(true);
-    expect(still.some((p) => p.down === 0)).toBe(true);
-    for (const p of still) if (p.down > 0) expect(p.blue).toBe(0);
-  });
-
-  it('a ball goes from the one seal to the other and back, or is dropped on the floor and another begun', () => {
-    for (const { ball, a } of poses('seals', 1).slice(300)) {
-      expect(ball.live).toBe(true);
-      const u = a - Math.floor(a);
-      // on the red one's nose at a whole beat, and on the blue one's half way to the next
-      if (u < 0.01 || u > 0.99) expect(Math.abs(ball.x + 1)).toBeLessThan(0.1);
-      if (Math.abs(u - 0.5) < 0.01) expect(Math.abs(ball.x - 1)).toBeLessThan(0.1);
-      // up and over by the same arc each way
-      const t = (2 * u) % 1;
-      expect(ball.y).toBeCloseTo(4 * t * (1 - t), 9);
-      expect(ball.x).toBeCloseTo(u < 0.5 ? 4 * u - 1 : 3 - 4 * u, 9);
-    }
-    const missed = poses('seals', 0.5);
-    expect(missed.some(({ ball }) => ball.live && ball.y < -0.5)).toBe(true);
-    for (const { ball } of missed) expect(ball.y).toBeGreaterThanOrEqual(-1);
-  });
-
-  it('a ball that is missed falls past the seal, comes half as fast off the floor, and is still', () => {
-    let since = -1,
-      misses = 0;
-    const lands = Math.sqrt(1 / 3);
-    played('seals', 0, 40, ({ a, jolted, pose: { ball } }) => {
-      if (jolted) {
-        since = 0;
-        misses++;
-      }
-      if (a - Math.floor(a) < 0.5) since = -1;
-      if (since < 0) return;
-      since += 1 / 60;
-      expect(ball.x).toBeCloseTo(1 + since / 2, 6);
-      if (since < lands) expect(ball.y).toBeCloseTo(-3 * since ** 2, 6);
-      else if (since < 2 * lands) {
-        // off the floor at half of what it came down with, and so up a quarter of the way
-        const t = (since - lands) / lands;
-        expect(ball.y).toBeCloseTo(-1 + t * (1 - t), 6);
-      } else expect(ball.y).toBe(-1);
-    });
-    expect(misses).toBeGreaterThan(5);
-  });
-
-  it('is only itself with less motion asked for: nothing shakes, flies or tumbles', () => {
+  it('does not shake with less motion asked for', () => {
     for (const kind of STAGES) {
       const at = level(kind, 1, 1),
         stage = new Stage(at.rig as StagePlan, at);
       for (let i = 0; i < 3000; i++) {
         stage.step(told({ gone: SPRING / 60, speed: 0.5, calm: true }));
-        expect([stage.jolt, stage.sparks < 0.4, stage.pose.down]).toEqual([0, false, 0]);
+        expect(stage.jolt).toBe(0);
       }
     }
   });
@@ -471,13 +263,13 @@ describe('what each does right and wrong', () => {
   it('never has anything in it that is not a number, or out of its range, at any speed', () => {
     for (const kind of STAGES)
       for (const speed of [0, 1, -7, 12, 0.01])
-        for (const { red, blue, down, ball } of poses(kind, speed, 20)) {
-          for (const v of [red, blue, down]) {
+        played(kind, speed, 20, ({ act }) => {
+          for (const v of [act.red, act.blue]) {
             expect(v).toBeGreaterThanOrEqual(0);
             expect(v).toBeLessThanOrEqual(1);
           }
-          expect(Number.isFinite(ball.x + ball.y)).toBe(true);
-        }
+          expect(act.amiss()).toEqual([]);
+        });
   });
 });
 
@@ -499,8 +291,8 @@ describe('the lift of a cam', () => {
     near(at('seals', 0, 0, 0.08, 0.16, 0.5, 0.92), 1, 0.5, 0, 0, 0.5);
   });
 
-  it('is what its rim is cut to: from nought to one, joined where a beat ends', () => {
-    for (const kind of STAGES)
+  it('is what its rim is cut to: from nought to one, joined where a beat ends; and there is none under what is turned', () => {
+    for (const kind of STAGES.filter((k) => KINDS[k].lift))
       for (const half of [0, 1] as const) {
         const all = Array.from({ length: 1000 }, (_, i) => lift(kind, half, i / 1000));
         expect(Math.min(...all)).toBeGreaterThanOrEqual(0);
