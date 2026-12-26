@@ -1,9 +1,9 @@
 /**
  * How a level's rig is drawn: the belt of cakes and the hands over it, or the
- * two trains on their rings, and what drives them. The spring's half is red,
- * as its ruby is, and the last wheel's is blue, as its sapphire is, all the
- * way from the axle to what it moves: the chains under the plate, the wheels
- * in each other's teeth on it, and the thing itself.
+ * two trains on their rings. The spring's half is red, as its ruby is, and the
+ * last wheel's is blue, as its sapphire is. What drives them is under the plate,
+ * and all that is seen of it is a link or two of each chain, through a port
+ * small enough that nobody takes it for a thing to be played with.
  *
  * It is made again with the level, in pools sized then, and written each
  * frame from what the rig is doing. Where everything stands is `seat.ts`.
@@ -11,18 +11,20 @@
 import type { Vec2 } from 'artshape-render/geom/types';
 import { mergeMeshes, type Mesh } from 'artshape-render/mesh/types';
 import { LINK, layLinks, linksIn } from './chain';
-import { moved, roundRect, wire } from './cogs';
+import { moved, wire } from './cogs';
 import { dome, each, lamp, mirrored, PAINT, ring, rod, spun, tin, WARM } from './craft';
 import { FINISH, finished, type Finish } from './finishes';
 import { halves, isStage, TRACK, type Level, type Point, type Step } from './level';
 import { TEETH } from './phase';
 import { Pool, type Colour } from './pool';
 import { alongRun, CAKE, CAR, PUFF_LASTS, PUFFS, type CakeBelt, type Rig, type TwoTrains } from './rig';
-import { radius, seat, UNDER_Z, type CakesSeat, type Port, type Seat } from './seat';
+import { LAWN, radius, seat, UNDER_Z, type CakesSeat, type Port, type Seat } from './seat';
 import { block, cut, disc } from './sheet';
 import { drawStage } from './stages';
 import { MODULE, toothOutline } from './teeth';
-import { holeAt, onPlate } from './view';
+import { TILT } from './view';
+import { DEEP, flat, inWell } from './well';
+import { roundRect } from './window';
 
 const TAU = Math.PI * 2;
 
@@ -33,17 +35,18 @@ export const HALF: readonly [Finish, Finish] = [
 ];
 /** The same for a chain, which is seen in the dark under the plate and gives a little light of its own. */
 const LINKS: readonly [Finish, Finish] = [
-  { ...HALF[0], surface: { ...HALF[0].surface, glow: 0.12 } },
-  { ...HALF[1], surface: { ...HALF[1].surface, glow: 0.2 } },
+  { ...HALF[0], surface: { ...HALF[0].surface, glow: 0.6 } },
+  { ...HALF[1], surface: { ...HALF[1].surface, glow: 0.4 } },
 ];
-/** What is seen past a chain: the back of the machine, dimly lit. */
+/** What is seen past a chain, and past the thing itself: the back of the machine, dimly lit. The chains go by behind the second. */
 const BACK: Finish = { albedo: [0.12, 0.055, 0.02], roughness: 1, surface: { metal: 0, glow: 0.55 } };
-const BACK_Z = -9.95;
+const BACK_Z = -9.95,
+  WALL_Z = -DEEP - 0.3;
 
-/** How far a chain is flattened: under the plate, where two pass over each other, and on it. */
+/** How far a chain is flattened: under the plate, where two pass over each other, and round the cakes' belt. */
 const FLAT = 0.34,
   LAID = 0.55;
-/** How high a wheel of each half stands on the plate, and how thick they are: the one passes over the other. */
+/** How high each of the trains' rings stands, and how thick they are: the one passes over the other. */
 const LOW = 0.5,
   HIGH = 2.1,
   THIN = 1.3;
@@ -81,22 +84,24 @@ const innerLink = (): Mesh => cheek(1);
 const outerLink = (): Mesh => cheek(1.5);
 const pins = (): Mesh => mergeMeshes([-1, 1].map((side) => moved(dome(0.66, 0.5, 2.3, 8), (side * LINK) / 2, 0)));
 
-/** The outline of an opening from one place to another, as large at each end as it is told. */
-export function opening({ from, to, r }: Port, out = 0): Vec2[] {
-  const across = Math.atan2(to[1] - from[1], to[0] - from[0]),
-    long = Math.hypot(to[0] - from[0], to[1] - from[1]),
-    lean = Math.asin((r[0] - r[1]) / long),
+/** The outline of the opening all of it is seen through, and of a port. */
+export const outline = ({ window }: Seat, out = 0, up = 0): Vec2[] =>
+  window.map(([x, y], i): Vec2 => {
+    const [ax, ay] = window[(i || window.length) - 1],
+      [bx, by] = window[(i + 1) % window.length],
+      long = Math.hypot(bx - ax, by - ay);
+    return [x + (out * (by - ay)) / long, y + up - (out * (bx - ax)) / long];
+  });
+export function slot({ from, to, r }: Port, out = 0, up = 0): Vec2[] {
+  const along = Math.atan2(to[1] - from[1], to[0] - from[0]),
     n = 14;
-  const end = ([x, y]: Point, wide: number, a: number, turn: number) =>
-    Array.from({ length: n + 1 }, (_, i): Vec2 => {
-      const b = a + (turn * i) / n;
-      return [x + (wide + out) * Math.cos(b), y + (wide + out) * Math.sin(b)];
-    });
   // round the far end from one side to the other, and round the near end back
-  return [
-    ...end(to, r[1], across - Math.PI / 2 + lean, Math.PI - 2 * lean),
-    ...end(from, r[0], across + Math.PI / 2 - lean, Math.PI + 2 * lean),
-  ];
+  return [to, from].flatMap(([x, y], end) =>
+    Array.from({ length: n + 1 }, (_, i): Vec2 => {
+      const a = along + (end - 0.5 + i / n) * Math.PI;
+      return [x + (r + out) * Math.cos(a), y + up + (r + out) * Math.sin(a)];
+    }),
+  );
 }
 
 const cherry = (): Mesh => dome(CAKE.cherry, CAKE.cherry, 0, 16);
@@ -269,6 +274,8 @@ interface Run {
   readonly loop: { a: Point; sizeA: number; b: Point; sizeB: number; angle: number };
   readonly z: number;
   readonly flat: number;
+  /** The port that one under the plate is seen through: it is drawn there and nowhere else, not in the other's either. */
+  readonly port?: Port | null;
   readonly inner: Pool;
   readonly outer: Pool;
   readonly pins: Pool;
@@ -314,9 +321,10 @@ export class Rigs {
   private laying: Run | null = null;
   private readonly link = (x: number, y: number, along: number, inner: boolean) => {
     const to = this.laying!,
-      { z, flat } = to,
-      { scale: k, ports } = this.seat!;
-    if (z < 0 && !seenIn(ports, x * k, y * k, LINK * k - z * 0.5)) return;
+      { z, flat, port } = to,
+      { scale: k } = this.seat!;
+    // what is under the plate is seen aslant, that much further up; and a link is this long from its middle, with its round
+    if (port !== undefined && !seenIn(port, x * k, y * k + z * Math.tan(TILT), LINK * 0.8 * k)) return;
     if (inner) to.inner.stretch(x * k, y * k, z, along, k, k, k * flat);
     else {
       to.outer.stretch(x * k, y * k, z, along, k, k, k * flat);
@@ -325,26 +333,30 @@ export class Rigs {
   };
 
   /** The level's rig made, what of it stands still, and the openings it wants in the plate. */
-  still(level: Level): { pools: Pool[]; ports: readonly Port[] } {
+  still(level: Level): { pools: Pool[]; openings: readonly (readonly Vec2[])[] } {
     const at = (this.seat = seat(level)),
       plan = level.rig;
     this.level = level;
     this.pools = this.runs = this.belts = this.turning = [];
     this.thing = () => undefined;
-    if (!at || !plan) return { pools: [], ports: [] };
+    if (!at || !plan) return { pools: [], openings: [] };
     const k = at.scale,
       still: Pool[] = [],
       moving: Pool[] = [];
+    /** Lets down what is made to stand on the plate. */
+    const low = flat(plan),
+      sunk = (pool: Pool) => Object.assign(pool, { flat: low, down: DEEP });
     const put = (mesh: Mesh, finish: Finish, places: readonly (readonly [number, number, number?])[], z = 0) => {
-      const pool = new Pool(mesh, finish, places.length);
+      const pool = sunk(new Pool(mesh, finish, places.length));
       for (const [x, y, angle] of places) pool.add(x, y, z * k, angle, k);
       still.push(pool);
     };
-    const pool = (mesh: Mesh, finish: Finish, most: number, tinted = false) => {
+    const deep = (mesh: Mesh, finish: Finish, most: number, tinted = false) => {
       const made = new Pool(mesh, finish, most, tinted);
       moving.push(made);
       return made;
     };
+    const pool = (mesh: Mesh, finish: Finish, most: number, tinted = false) => sunk(deep(mesh, finish, most, tinted));
 
     this.steps = halves(plan);
     const last = level.dials[0].hole;
@@ -352,58 +364,62 @@ export class Rigs {
 
     // ---- the chains under the plate, their wheels, and the ports they are seen through ----
 
-    const run = (a: Point, n: number, b: Point, m: number, z: number, flat: number, finish: Finish): Run => {
+    const run = (
+      a: Point,
+      n: number,
+      b: Point,
+      m: number,
+      z: number,
+      flat: number,
+      finish: Finish,
+      port?: Port | null,
+    ): Run => {
+      const make = port === undefined ? pool : deep;
       const loop = { a: small(a, k), sizeA: n / TEETH, b: small(b, k), sizeB: m / TEETH, angle: 0 };
       const half = linksIn(loop.a, loop.sizeA, loop.b, loop.sizeB) / 2;
       return {
         loop,
         z,
         flat,
-        inner: pool(innerLink(), finish, half),
-        outer: pool(outerLink(), finish, half),
-        pins: pool(pins(), FINISH.axle, half),
+        port,
+        inner: make(innerLink(), finish, half),
+        outer: make(outerLink(), finish, half),
+        pins: make(pins(), FINISH.axle, half),
       };
     };
     this.runs = at.under.map(({ from, to, teeth: [n, m], half }) =>
-      run(from, n, to, m, UNDER_Z[half], FLAT, LINKS[half]),
+      run(from, n, to, m, UNDER_Z[half], FLAT, LINKS[half], at.ports[half]),
     );
-    for (const { from, to, r } of at.ports) {
-      const port = { from, to, r };
-      still.push(whole(cut(opening(port, 1.4), BACK_Z, 0.05), BACK));
-      still.push(whole(finished(wire(opening(port, 0.5), 0.62, 0.1, 6), 1, 1), FINISH.bronze));
+    if (!isStage(plan)) still.push(whole(cut(outline(at, 1.8, -WALL_Z * Math.tan(TILT)), WALL_Z, 0.05), BACK));
+    still.push(whole(finished(wire(outline(at), 0.75, 0.3, 6), 1, 1), FINISH.bronze));
+    const ports = at.ports.filter((port) => port !== null);
+    for (const port of ports) {
+      // what is this far down is seen that much further up
+      still.push(whole(cut(slot(port, 2.4, -BACK_Z * Math.tan(TILT)), BACK_Z, 0.05), BACK));
+      still.push(whole(finished(wire(slot(port, 0.4), 0.55, 0.1, 6), 1, 1), FINISH.bronze));
     }
 
-    // ---- the wheels ----
+    // ---- the wheels: the trains' own rings, whose teeth are seen round their lawns, and no others ----
 
-    const turning: Turning[] = [];
-    this.steps.forEach((steps, side) => {
-      const half = side as 0 | 1;
-      let from = holeAt(level, half ? last : 0);
-      steps.forEach(({ by, from: n, to: m, at: place }, i) => {
-        const to = onPlate(level, ...place),
-          under = by === 'chain';
-        const wheel = (teeth: number, where: Point, step: number) => {
-          if (under && !seenIn(at.ports, ...where, radius(teeth, k) + 3)) return;
-          const z = under ? UNDER_Z[half] - 0.45 * k : (half && plan.kind === 'trains' ? HIGH : LOW) * k;
-          turning.push({ half, step, at: where, z, pool: pool(gear(teeth, under ? 0.9 : THIN), HALF[half], 1) });
-        };
-        wheel(n, from, i - 1);
-        wheel(m, to, i);
-        // an axle from the one under the plate to what it turns on it
-        if (under) put(disc(1, UNDER_Z[half] / k, HIGH + THIN + 1 - UNDER_Z[half] / k, 14), FINISH.axle, [to]);
-        from = to;
-      });
-    });
-    this.turning = turning;
+    this.turning =
+      plan.kind !== 'trains'
+        ? []
+        : this.steps.map((steps, i): Turning => ({
+            half: i as 0 | 1,
+            step: steps.length - 1,
+            at: inWell(level, plan, steps.at(-1)!.at),
+            z: (i ? HIGH : LOW) * k,
+            pool: pool(gear(steps.at(-1)!.to), HALF[i], 1),
+          }));
 
     this.thing =
       plan.kind === 'cakes'
         ? this.cakes(at.cakes!, plan.hands, plan.sprocket, run, put, pool)
         : isStage(plan)
-          ? drawStage(level, plan, HALF, put, pool)
+          ? drawStage(level, plan, put, pool)
           : this.trains(at, plan.red.at(-1)!.to, put, pool);
     this.pools = moving;
-    return { pools: still, ports: at.ports };
+    return { pools: still, openings: [outline(at), ...ports.map((port) => slot(port))] };
   }
 
   private cakes(
@@ -416,9 +432,9 @@ export class Rigs {
   ): Write {
     const k = this.seat!.scale,
       { star, way, start, end, top, oven: o, crate: c, spout: s } = at,
-      drive = onPlate(this.level!, ...this.steps[0].at(-1)!.at),
+      drive = inWell(this.level!, this.level!.rig!, this.steps[0].at(-1)!.at),
       far: Point = [drive[0] === start || Math.abs(drive[0] - start) < 0.01 ? end : start, drive[1]],
-      belt = run(drive, sprocket, far, sprocket, 1.9 * k, LAID, LINKS[0]);
+      belt = run(drive, sprocket, far, sprocket, 1.9 * k, LAID, HALF[0]);
     this.belts = [belt];
     // the wheel at the far end goes as the one that drives it does, and so does nothing else
     const spare = pool(gear(sprocket, 1), HALF[0], 2);
@@ -482,8 +498,8 @@ export class Rigs {
 
   private trains(at: Seat, teeth: number, put: Put, pool: Make): Write {
     const k = at.scale,
-      middles = this.steps.map((run) => onPlate(this.level!, ...run.at(-1)!.at)),
-      out = (radius(teeth, k) - 1.35 * MODULE * k) / k,
+      middles = this.steps.map((run) => inWell(this.level!, this.level!.rig!, run.at(-1)!.at)),
+      out = radius(teeth, k) / k - LAWN,
       ground = HIGH + THIN + 0.2,
       r = (radius(teeth, k) * TRACK) / k;
     // one lawn over both rings, with their teeth out all round it
@@ -548,7 +564,7 @@ export class Rigs {
         puffs.add(
           x + t * 1.5 * k,
           y + t * 3 * k,
-          top + 1.2 * long * k + t * 2 * k,
+          top + (0.6 * long + t) * k,
           0,
           (0.5 + 1.6 * Math.sin(Math.PI * t ** 0.7)) * 0.8 * k,
         );
@@ -578,18 +594,14 @@ export class Rigs {
   }
 }
 
-/** Whether anything within `r` of a place under the plate can be seen through one of its ports. It is asked of every link in every frame. */
-function seenIn(ports: readonly Port[], x: number, y: number, r: number): boolean {
-  for (const { from, to, r: wide } of ports) {
-    const dx = to[0] - from[0],
-      dy = to[1] - from[1],
-      t = Math.min(1, Math.max(0, ((x - from[0]) * dx + (y - from[1]) * dy) / (dx * dx + dy * dy))),
-      ox = x - from[0] - t * dx,
-      oy = y - from[1] - t * dy,
-      far = Math.max(wide[0], wide[1]) + r;
-    if (ox * ox + oy * oy < far * far) return true;
-  }
-  return false;
+/** Whether anything within `r` of a place under the plate can be seen through a port. It is asked of every link in every frame. */
+function seenIn(port: Port | null, x: number, y: number, r: number): boolean {
+  if (!port) return false;
+  const { from, to, r: wide } = port,
+    dx = to[0] - from[0],
+    dy = to[1] - from[1],
+    t = Math.min(1, Math.max(0, ((x - from[0]) * dx + (y - from[1]) * dy) / (dx * dx + dy * dy)));
+  return Math.hypot(x - from[0] - t * dx, y - from[1] - t * dy) < wide + r;
 }
 
 /** A place on the plate, by the measure a rig's shapes are made to. */

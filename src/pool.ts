@@ -11,6 +11,9 @@ export class Pool {
   readonly matrices: Float32Array;
   /** The colour and roughness of each, where they are not all the finish's own. */
   readonly tints: Float32Array | null;
+  /** How much less high all of it is drawn than it is told, and how far down: what is let down into the plate is written as if it stood on it. */
+  flat = 1;
+  down = 0;
   constructor(
     readonly mesh: Mesh,
     readonly finish: Finish,
@@ -25,7 +28,8 @@ export class Pool {
   }
   /** One that is not as large every way. */
   stretch(x: number, y: number, z: number, angle: number, sx: number, sy: number, sz: number) {
-    if (this.count < this.most) place(this.matrices, this.count++, x, y, z, angle, sx, sy, sz);
+    if (this.count < this.most)
+      place(this.matrices, this.count++, x, y, z * this.flat - this.down, angle, sx, sy, sz * this.flat);
   }
   /** One of a colour of its own, so many times as bright. */
   tint(x: number, y: number, z: number, angle: number, scale: number, colour: Colour, bright: number) {

@@ -7,7 +7,7 @@ from [artshape-sound](https://github.com/onion2k/artshape-sound). The README
 says what the game is; this file says how it is made. The house rules in
 `~/.claude/CLAUDE.md` apply too. `plans/clockwork.md` is what is being built,
 part by part, and `plans/chains.md`, `plans/dials.md`, `plans/flourishes.md` and `plans/mechanisms.md` what
-came after. `plans/machines.md` and `plans/more.md` are what is being built now. `plans/differentials.md` is what was built, played and taken out.
+came after. `plans/machines.md`, `plans/more.md` and `plans/under.md` are what is being built now. `plans/differentials.md` is what was built, played and taken out.
 
 ## The factory
 
@@ -157,7 +157,7 @@ it.
   screen to keep clear, and stands back only where it must.
 - The machine round the puzzle is a picture and no part of the game: nothing in it
   is pressed, and nothing asks it anything. `dress.ts` says what a level's plate is
-  dressed with and where, by the level's name, and never where a wheel could be put,
+  dressed with and where, by the level's name, where it has no rig, and never where a wheel could be put,
   right or wrong, so that it is worked out from what fits and not from the answers.
   `works.ts` is what the machine is doing: it wakes as the dials come right, stops
   with a lock, and the needle is in the red for a lock and nothing else. `steam.ts` is
@@ -183,14 +183,18 @@ it.
   rig is (`RigPlan`): how large, and the run of chains and teeth to each half, with the level's `want` refused unless it
   is the speed that brings the two together (`rigWants`). `rig.ts` is what it is doing: a belt of cakes under hands with
   cherries, two trains whose rings cross, or a stage (`stage.ts`) with a player to each half: two smiths, a cuckoo and its
-  doors, a frog and its rope, two seals and a ball. A stage's two are lifted by cams, so many beats to a turn, and the
-  rims are cut (`stages.ts`) to the very `lift` that moves them. The second is out of step at every speed and either
+  doors, a frog and its rope, two seals and a ball. A stage's two are worked by rods that come up through its floor,
+  lifted (`lift`) so many beats to a turn of what is under it. The second is out of step at every speed and either
   way round but the one. The trains never touch, whatever the wheels do and whenever: one that is in
   a crossing goes on out of it. Once the plate is right the blue one catches up, and is never stopped after.
-  `seat.ts` says where all of it stands, and `amiss` what is wrong with that, which the levels gate refuses. Its chains
-  run under the plate, and are seen through ports cut where nothing but a wheel or a chain ever comes; some of each is
-  seen whatever is on. `rigs.ts` draws it, from the paints and shapes in `craft.ts`, which `toys.ts` uses too. There are
-  a hundred links and more, so each is a tenth of what one of the player's is, and one that no port shows is not drawn.
+  Everything on the plate is the player's, and everything of the machine's is under it (`well.ts`), so that nobody has to
+  ask which is which. The thing itself is seen through one window cut close round it (`window.ts`). What drives it is not
+  to be looked at: a chain to each half, from the spring's axle and the last wheel's, of which a link or two is seen in one
+  short slot, never round, or it would be taken for a hole. Nothing else is let into the plate of a level that has a rig.
+  `seat.ts` says where all of it stands, and `amiss` what is wrong with that, which the levels gate refuses: some of each
+  chain is seen whatever wheels are on. `rigs.ts` draws it, from the paints and shapes in `craft.ts`, which `toys.ts` uses
+  too. There are a hundred links and more, so each is a tenth of what one of the player's is, and one that its own port
+  does not show is not drawn. `rigs.ts` writes it all as if it stood on the plate, and its pools let it down.
 - `src/rungs.ts` is what a slower machine gives up, and when: only where frames
   are shown late and the GPU is slow over them too. A phone saving its battery
   halves the frames whatever they cost, and one's word that a frame is done waits for
@@ -338,9 +342,9 @@ For anything new on the plate, check what it does:
   over it, right or wrong; less motion asked for, where it stands and its lamps say it all; muted
 - **a level's rig:** nothing on the plate; its last wheel slow, fast, the wrong way and right; a lock, which stops the
   spring's half too; a wheel lifted with a train in the middle of a crossing, one that was put in step there with it; a
-  level opened solved, in step at once and not heard for it; a chain or a wheel over its ports; less motion asked for,
+  level opened solved, in step at once and not heard for it; a chain over its ports, and no wheel ever; the biggest wheel there could be beside its window; less motion asked for,
   where it goes, being the game, and nothing flies or puffs; a stage the other way about, with the spring's player on
-  the right, whose picture is a mirror's and whose cams still go the way the wheels do
+  the right, whose picture is a mirror's
 - **the page as an app:** opened with no network, or with one that has a newer build;
   the worker refused; the offer to install made before the game is ready, while the list is
   open, or never (Safari); installed from the browser's own menu

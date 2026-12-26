@@ -67,7 +67,7 @@ export const linked: readonly Level[] = [
     [[1, 2, 1, 1, 1]],
     [4, -5.25],
     parts(1, 2, 2),
-    stage('seals', 1.05, [4.16, -8.36], [12, 8], [12, 8], [2, 1]),
+    stage('seals', 1.05, [4.04, -8.78], [12, 8], [12, 8], [2, 1]),
     CHAIN,
   ),
   level(
@@ -82,7 +82,7 @@ export const linked: readonly Level[] = [
     [[1, 2, 1, 0, 1]],
     [3, 8],
     parts(1, 2, 2, 2),
-    stage('smiths', 1, [3.05, 11.4], [12, 8], [12, 8], [2, 1], 'flipped'),
+    stage('smiths', 1, [3.05, 11.34], [12, 8], [12, 8], [2, 1], 'flipped'),
     CHAIN,
   ),
   level(
@@ -115,7 +115,7 @@ export const linked: readonly Level[] = [
     [[1, -3, 1, 1, 1]],
     [1, 3],
     parts(1, 1, 1, 2, 3),
-    stage('cuckoo', 0.95, [0.64, -0.29], [8, 8], [6, 6], [3, 1], 'flipped'),
+    stage('cuckoo', 0.95, [0.7, -0.35], [8, 8], [6, 6], [3, 1], 'flipped'),
     CHAIN,
   ),
   level(
@@ -147,7 +147,7 @@ export const linked: readonly Level[] = [
     [[1, 2, 1, 0, 1]],
     [4, 3],
     parts(1, 1, 1, 2),
-    stage('frog', 1.05, [3.86, -0.11], [12, 6], [6, 6], [1, 1]),
+    stage('frog', 1.05, [3.86, -0.29], [12, 6], [6, 6], [1, 1]),
     CHAIN,
   ),
   level(
@@ -215,8 +215,8 @@ export const linked: readonly Level[] = [
     {
       kind: 'trains',
       scale: 0.95,
-      red: [chain(8, 6, [-0.97, 7.03]), teeth(12, 24, [0.89, 8.09])],
-      blue: [chain(8, 6, [4.22, 7.8]), teeth(12, 24, [2.25, 8.63])],
+      red: [chain(8, 6, [-1.03, 7.27]), teeth(12, 24, [0.83, 8.33])],
+      blue: [chain(8, 6, [4.16, 8.04]), teeth(12, 24, [2.19, 8.87])],
     },
     CHAIN,
   ),

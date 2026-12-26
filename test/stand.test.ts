@@ -243,25 +243,6 @@ describe('the room on a plate', () => {
     expect(rigged).toBeGreaterThan(dialled + 1.5);
   });
 
-  it('is kept off a box by how far it is from the nearest of it, side or corner, and within it', () => {
-    const room = new Room(small(1, 2)),
-      at = room.widest(),
-      [x, y] = room.at(at),
-      kept = (box: { x: number; y: number; w: number; h: number }, r: number) => {
-        const one = new Room(small(1, 2));
-        one.keepOffBox(box, r);
-        return one.free[at];
-      };
-    expect(room.free[at]).toBeGreaterThan(5);
-    // to the side of it, under it, and off its corner by a three and a four
-    expect(kept({ x: x + 10, y, w: 14, h: 40 }, 1)).toBeCloseTo(2, 5);
-    expect(kept({ x, y: y - 10, w: 40, h: 12 }, 1)).toBeCloseTo(3, 5);
-    expect(kept({ x: x + 8, y: y - 9, w: 10, h: 10 }, 2)).toBeCloseTo(3, 5);
-    // and nothing is left of what is inside it
-    expect(kept({ x, y, w: 4, h: 4 }, 1.5)).toBeCloseTo(-1.5, 5);
-    expect(kept({ x: x + 60, y, w: 4, h: 4 }, 1)).toBe(room.free[at]);
-  });
-
   it('is reckoned from every wheel that fits by itself, and the level’s own', () => {
     const level = small(1, 2),
       all = everyWheel(level);

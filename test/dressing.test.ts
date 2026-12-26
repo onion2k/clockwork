@@ -2,12 +2,16 @@
 import { describe, expect, it, vi } from 'vitest';
 import { outerLink, pins } from '../src/cogs';
 import { Dressing } from '../src/dressing';
-import type { Level } from '../src/level';
+import { FINISH } from '../src/finishes';
+import type { Level, Point } from '../src/level';
 import { LEVELS } from '../src/levels';
 import type { Pool } from '../src/pool';
 import { Rig } from '../src/rig';
+import { Rigs } from '../src/rigs';
+import { fromLine } from '../src/room';
+import { seat } from '../src/seat';
 import { Toy } from '../src/toy';
-import { PLATE, TIER_Z } from '../src/view';
+import { PLATE, TIER_Z, TILT } from '../src/view';
 import { Works } from '../src/works';
 import { LONG } from './helpers';
 
@@ -51,7 +55,7 @@ describe('the machine as it is drawn', LONG, () => {
     const dressing = new Dressing(),
       tops = new Map<Pool, number>();
     const top = (pool: Pool) => tops.get(pool) ?? tops.set(pool, height(pool)).get(pool)!;
-    // a rig stands higher, where there is never a chain nor a wheel: `rigs.test.ts` has that
+    // a rig is not on the plate at all, as is said below
     LEVELS.filter((l) => !l.rig).forEach((level) => {
       const { pools } = dressing.still(level, LEVELS.indexOf(level) + 1, LEVELS.length);
       for (const over of [0, 0.5, 1]) {
@@ -72,6 +76,46 @@ describe('the machine as it is drawn', LONG, () => {
           }
       }
     });
+  });
+
+  it('has all of a rig under the plate and in an opening of it, but for the frames round them: what is on top is the player’s', () => {
+    const rigs = new Rigs(),
+      tops = new Map<Pool, number>();
+    const top = (pool: Pool) => tops.get(pool) ?? tops.set(pool, height(pool)).get(pool)!;
+    let red = 0;
+    // half of them in step, and half not
+    LEVELS.filter((l) => l.rig).forEach((level, i) => {
+      const { pools, openings } = rigs.still(level),
+        { ports } = seat(level)!;
+      expect(openings, level.id).toHaveLength(3);
+      const over = i % 2 || 0.5;
+      for (const pool of rigs.pools) pool.count = 0;
+      rigs.write(rigOf(level, over), -over * 9, over * 5);
+      let frames = 0;
+      for (const pool of [...pools, ...rigs.pools])
+        for (let k = 0; k < pool.count; k++) {
+          const m = pool.matrices.subarray(k * 16, k * 16 + 16),
+            high = m[14] + m[10] * top(pool),
+            what = `${level.id}: ${pools.indexOf(pool)}, ${rigs.pools.indexOf(pool)}`;
+          // the frames are the plate's own, and lie lower than anything of the player's
+          if (high > 0) {
+            frames++;
+            expect(pool.finish, what).toBe(FINISH.bronze);
+            expect(high, what).toBeLessThan(1.2);
+            continue;
+          }
+          // what drives it is under the rest, and only what of it is at a port is drawn at all
+          if (m[14] > -6.5) continue;
+          const at: Point = [m[12], m[13] + m[14] * Math.tan(TILT)];
+          const near = ports.map((port) => fromLine(at, port!.from, port!.to) - port!.r);
+          if (pool.finish.surface?.metal && m[12]) {
+            red++;
+            expect(Math.min(...near), what).toBeLessThan(3.4 * level.rig!.scale);
+          }
+        }
+      expect(frames, level.id).toBe(3);
+    });
+    expect(red).toBeGreaterThan(500);
   });
 
   it('is drawn with few enough triangles for a phone, on the fullest plate there is', () => {

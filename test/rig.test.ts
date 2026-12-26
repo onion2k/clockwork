@@ -16,7 +16,8 @@ import { LEVELS } from '../src/levels';
 import { SPRING_SPEED } from '../src/motion';
 import { LINK } from '../src/chain';
 import { alongRun, CAKE, CAR, meshed, PUFFS, Rig, type Cherry, type TwoTrains } from '../src/rig';
-import { onPlate, UNIT } from '../src/view';
+import { UNIT } from '../src/view';
+import { inWell } from '../src/well';
 import { checkRig } from '../src/invariants';
 import { contentOf } from './plates';
 import { DT, newGame } from './helpers';
@@ -722,7 +723,7 @@ describe('where the trains are', () => {
       { n, d } = rigWants(long),
       made = level(long, n, d),
       { trains } = new Run(made);
-    expect(trains.middles).toEqual([onPlate(made, 3, 0), onPlate(made, 2.75, 1.08)]);
+    expect(trains.middles).toEqual([inWell(made, long, [3, 0]), inWell(made, long, [2.75, 1.08])]);
     expect(trains.rails).toBeCloseTo(0.76 * UNIT, 9);
   });
 

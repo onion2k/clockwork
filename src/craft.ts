@@ -9,9 +9,10 @@ import type { Vec2, Vec3 } from 'artshape-render/geom/types';
 import { extrude } from 'artshape-render/mesh/extrude';
 import { sweep } from 'artshape-render/mesh/sweep';
 import { mergeMeshes, type Mesh } from 'artshape-render/mesh/types';
-import { roundRect, turned, wire } from './cogs';
+import { turned, wire } from './cogs';
 import { finished, type Finish } from './finishes';
 import type { Colour } from './pool';
+import { roundRect } from './window';
 
 // ---- what things are painted ----
 

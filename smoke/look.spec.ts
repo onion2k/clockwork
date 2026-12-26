@@ -119,8 +119,8 @@ test.describe('on a phone', () => {
       expect(problems).toEqual([]);
     });
 
-  // each kind there is, on the first two levels that have it, and the smallest there is: in step, with as much of its
-  // chains as its ports show
+  // each kind there is, on the first two levels that have it, and the smallest there is: in step, in the window it is
+  // seen through
   const RIGGED = LEVELS.flatMap(({ id, rig }) => (rig ? [{ id, rig }] : []));
   const least = Math.min(...RIGGED.map(({ rig }) => rig.scale));
   for (const { id } of RIGGED.filter(
@@ -143,7 +143,7 @@ test.describe('on a phone', () => {
       expect(problems).toEqual([]);
     });
 
-  test('a plate with a rig and nothing on it: the cakes going by bare, and the chains seen under it', async ({
+  test('a plate with a rig and nothing on it: the cakes going by bare, and a little of each chain in its port', async ({
     page,
   }) => {
     const problems = watch(page);

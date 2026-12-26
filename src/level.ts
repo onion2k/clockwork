@@ -121,7 +121,7 @@ export interface StagePlan extends Scaled {
   /** The middle of it, as the level's holes are; and whether it is made the other way about, with the spring's player on the right. */
   readonly at: Point;
   readonly flip: boolean;
-  /** The teeth on the two wheels of each chain, and how many beats there are to a turn of each cam. */
+  /** The teeth on the two wheels of each chain, and how many beats there are to a turn of each axle. */
   readonly spring: readonly [number, number];
   readonly last: readonly [number, number];
   readonly beats: readonly [number, number];
@@ -132,7 +132,7 @@ export type RigPlan = CakesPlan | TrainsPlan | StagePlan;
 
 export const isStage = (plan: RigPlan): plan is StagePlan => 'beats' in plan;
 
-/** Where the two cams of a stage stand, from its middle, in wheel sizes at a scale of one. */
+/** Where the axles of a stage's two rods are, under it, from its middle and in wheel sizes at a scale of one. */
 export const AXLES: Readonly<Record<StageKind, readonly [Point, Point]>> = {
   smiths: [
     [-0.85, -1.1],
@@ -164,7 +164,7 @@ export function halves(plan: RigPlan): readonly [readonly Step[], readonly Step[
   return [step(plan.spring, a), step(plan.last, b)];
 }
 
-/** How far each cam of a stage goes for a turn of what its chain comes from. */
+/** How far each axle of a stage goes for a turn of what its chain comes from. */
 export const stageTurns = ({ spring, last }: StagePlan): readonly [number, number] => [
   spring[0] / spring[1],
   last[0] / last[1],
@@ -383,7 +383,7 @@ function readStage(kind: StageKind, scale: number, raw: Record<string, unknown>,
     return [a, b];
   };
   const teeth = 'its rig is a stage with a wheel of fewer than 6 teeth, or not a whole number';
-  const beats = two(raw.beats, 1, 'its rig is a stage with no beats to a turn of a cam, or not a whole number');
+  const beats = two(raw.beats, 1, 'its rig is a stage with no beats to a turn of an axle, or not a whole number');
   if (kind === 'frog' && beats[0] !== 1) refuse('its rig has a rope that goes round other than once to a beat');
   return {
     kind,

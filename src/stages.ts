@@ -1,16 +1,15 @@
 /**
- * How a stage is drawn: a painted box with a row of lamps, and under its floor
- * the two cams, the spring's red and the last wheel's blue, each with a rod
- * standing on it that works a player over it. What the players are doing is
- * `stage.ts`, and each cam is cut to what that says its rod is lifted by, so
- * that what is seen to push is what moves.
+ * How a stage is drawn: a painted box with a row of lamps, and two rods that
+ * come up through its floor, the spring's red and the last wheel's blue, each
+ * with a player to work. What the players are doing is `stage.ts`. What lifts
+ * the rods is under the plate, and is not seen.
  *
  * It is made with the level, by `rigs.ts`, which draws the chains that come to
  * it from under the plate.
  */
 import type { Vec2 } from 'artshape-render/geom/types';
 import { mergeMeshes, type Mesh } from 'artshape-render/mesh/types';
-import { moved, roundRect, wire } from './cogs';
+import { moved } from './cogs';
 import { dome, each, lamp, mirrored, PAINT, through, tin, up, WARM } from './craft';
 import { FINISH, finished, type Finish } from './finishes';
 import { AXLES, type Level, type StagePlan } from './level';
@@ -18,18 +17,16 @@ import type { Pool, Colour } from './pool';
 import type { Make, Put, Write } from './rigs';
 import { block, cut, disc } from './sheet';
 import { lift, STAGE, type Stage } from './stage';
-import { onPlate } from './view';
+import { inWell } from './well';
 
 const TAU = Math.PI * 2;
 
-/** The floor of the stage, and what is under it: where the cams are, how small each is, and how far it lifts its rod. */
+/** The floor of the stage, how far under it a rod goes, and how far one is lifted. */
 const FLOOR = -4.3,
-  FOOT = -11 + 2.4,
-  LEAST = 2.4,
+  FOOT = FLOOR - 4,
   THROW = 3.4;
-/** How far off the plate things are: the paint behind, the cams, the players, the rods, and what is before them all. */
+/** How far off the plate things are: the paint behind, the players, the rods, and what is before them all. */
 const BEHIND = 0.4,
-  CAM = 0.8,
   PLAYER = 1.6,
   ROD = 3,
   BEFORE = 4.4;
@@ -68,20 +65,9 @@ const egg = (w: number, h: number, z: number, tall: number): Mesh =>
     tall,
   );
 
-/** The rim of a cam: as far out at each place as its rod is to be lifted when that comes round to the top. */
-function cam(kind: Stage['kind'], half: 0 | 1, beats: number, way: number): Mesh {
-  const n = 72;
-  const rim = Array.from({ length: n }, (_, i): Vec2 => {
-    const a = (i / n) * TAU,
-      r = LEAST + THROW * lift(kind, half, (way * (Math.PI / 2 - a) * beats) / TAU);
-    return [r * Math.cos(a), r * Math.sin(a)];
-  });
-  return mergeMeshes([cut(rim, CAM, 1.3), disc(1.5, CAM + 1.3, 0.5, 18), at(disc(0.4, CAM + 1.3, 0.3, 10), 1.9, 0)]);
-}
-
-/** A rod from the rim of a cam up to `top` at its lowest, there `aside` from where it began. */
+/** A rod from under the floor up to `top` at its lowest, there `aside` from where it began. */
 function rod(top: number, aside = 0, jog = top - 1): Mesh {
-  const parts = [at(disc(0.75, ROD - 0.5, 1.2, 14), 0, FOOT + 0.2)],
+  const parts: Mesh[] = [],
     bar = (x: number, from: number, to: number) => at(block(0.95, to - from, ROD, 0.7, 0.2), x, (from + to) / 2);
   if (!aside) parts.push(bar(0, FOOT, top));
   else
@@ -592,7 +578,7 @@ function each3(r: number): Mesh[] {
 }
 
 const PLAYS: Readonly<Record<Stage['kind'], (boards: Boards) => Play>> = { smiths, cuckoo, frog, seals };
-/** How far up the rod of each comes, and to which side of its cam: the first's, and the second's. */
+/** How far up the rod of each comes, and to which side of where it began: the first's, and the second's. */
 const RODS: Readonly<Record<Stage['kind'], () => readonly [Mesh, Mesh]>> = {
   smiths: () => [rod(SHOULDER.y - 0.7), rod(SHOULDER.y - 0.7)],
   cuckoo: () => [
@@ -603,9 +589,9 @@ const RODS: Readonly<Record<Stage['kind'], () => readonly [Mesh, Mesh]>> = {
   seals: () => [rod(FLOOR + 0.6), rod(FLOOR + 0.6)],
 };
 
-export function drawStage(level: Level, plan: StagePlan, half: readonly [Finish, Finish], put: Put, pool: Make): Write {
-  const { kind, flip, scale: k, beats } = plan,
-    [X, Y] = onPlate(level, ...plan.at),
+export function drawStage(level: Level, plan: StagePlan, put: Put, pool: Make): Write {
+  const { kind, flip, scale: k } = plan,
+    [X, Y] = inWell(level, plan, plan.at),
     s = flip ? -1 : 1;
   const about = (mesh: Mesh) => (flip ? mirrored(mesh) : mesh);
   const boards: Boards = {
@@ -621,18 +607,16 @@ export function drawStage(level: Level, plan: StagePlan, half: readonly [Finish,
     },
   };
   const { set, actor, show, shine } = boards,
-    w = STAGE.w - 1.6,
-    h = STAGE.h - 1.6;
-  set(SCENE[kind], block(w, h, 0.05, BEHIND, 1.8));
-  set(FINISH.dark, at(block(w - 1, 11.6, BEHIND, 0.15, 1.4), 0, -11));
-  set(PAINT.plank, at(block(w, 1.2, BEHIND, 1.5, 0.2), 0, FLOOR - 0.6));
-  set(FINISH.brass, finished(wire(roundRect(w, h, 2.2, 6), 0.75, 0.6, 6), 1, 1));
+    w = STAGE.w - 1.6;
+  // what is behind goes up past the frame, being seen aslant, and nowhere near a port to any side
+  set(
+    SCENE[kind],
+    at(block(w + 2.4, STAGE.top - STAGE.foot + 1.6, 0.05, BEHIND, 1.8), 0, (STAGE.top + STAGE.foot) / 2 + 1.4),
+  );
+  // the rods come up through a slot behind its edge
+  set(PAINT.plank, at(block(w + 1, 4, BEHIND, ROD + 0.9, 0.2), 0, FLOOR - 2));
 
   const axles = AXLES[kind],
-    want = level.dials[0].want.n,
-    // the spring goes clockwise, and a stage that is the other way about is drawn as a mirror shows it
-    ways = [-1 * s, -Math.sign(want) * s] as const,
-    cams = ways.map((way, i) => actor(cam(kind, i as 0 | 1, beats[i], way), half[i])),
     rods = RODS[kind]().map((mesh, i) => actor(mesh, i ? BLUE : RED)),
     lamps = actor(lamp(), PAINT.lamp, 9, true),
     play = PLAYS[kind](boards);
@@ -640,12 +624,9 @@ export function drawStage(level: Level, plan: StagePlan, half: readonly [Finish,
     const now = stage!,
       red = lift(kind, 0, now.a),
       blue = lift(kind, 1, now.b);
-    for (let i = 0; i < 2; i++) {
-      const [x, y] = axles[i];
-      show(cams[i], x * 10, y * 10, 0, (ways[i] * (i ? now.b : now.a) * TAU) / beats[i]);
-      show(rods[i], x * 10, THROW * (i ? blue : red));
-    }
-    for (let i = 0; i < 9; i++) shine(lamps, (i - 4) * 4.6, FLOOR - 0.6, BEHIND + 1.5, 0.55, WARM, 0.14 + 2 * light);
+    for (let i = 0; i < 2; i++) show(rods[i], axles[i][0] * 10, THROW * (i ? blue : red));
+    for (let i = 0; i < 9; i++)
+      shine(lamps, (i - 4) * 4.6, FLOOR - 0.9, BEHIND + ROD + 0.9, 0.55, WARM, 0.14 + 2 * light);
     play(now, light, red, blue);
   };
 }

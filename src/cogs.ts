@@ -17,6 +17,7 @@ import { finished } from './finishes';
 import type { Size } from './level';
 import { rounds, toothOutline } from './teeth';
 import { DIAL_R, THICK, TIER_Z, UNIT } from './view';
+import { roundRect } from './window';
 
 export { THICK, TIER_Z };
 
@@ -37,21 +38,6 @@ export const wire = (line: Vec2[], thick: number, z = 0, around = 8): Mesh =>
     line.map(([x, y]): Vec3 => [x, y, z]),
     { profile: circle(thick, around), closed: true },
   );
-
-export const roundRect = (w: number, h: number, r: number, corner = 12): Vec2[] => {
-  const middles: Vec2[] = [
-    [w / 2 - r, h / 2 - r],
-    [r - w / 2, h / 2 - r],
-    [r - w / 2, r - h / 2],
-    [w / 2 - r, r - h / 2],
-  ];
-  return middles.flatMap(([x, y], quarter) =>
-    Array.from({ length: corner + 1 }, (_, i): Vec2 => {
-      const a = ((quarter + i / corner) * Math.PI) / 2;
-      return [x + r * Math.cos(a), y + r * Math.sin(a)];
-    }),
-  );
-};
 
 /** A round hole to be cut out of something, wound the way a hole is. */
 export const cut = (x: number, y: number, r: number, segments = 40): Vec2[] =>

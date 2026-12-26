@@ -14,7 +14,7 @@ import { circle } from 'artshape-render/geom/profile';
 import type { Vec2, Vec3 } from 'artshape-render/geom/types';
 import { sweep } from 'artshape-render/mesh/sweep';
 import { mergeMeshes, type Mesh } from 'artshape-render/mesh/types';
-import { moved, roundRect, turned, wire } from './cogs';
+import { moved, turned, wire } from './cogs';
 import {
   PAINT,
   WARM,
@@ -45,6 +45,7 @@ import { CAP, liquid, lip, paneBolts, paneFrame, ROUND, tube, tubeCap, tubeGlint
 import { Pool, type Colour } from './pool';
 import type { Stand } from './stand';
 import { hammer, part, shut, slide, TUNE, type Toy } from './toy';
+import { roundRect } from './window';
 
 const TAU = Math.PI * 2;
 /** How deep the floor is, and how high over it anything may stand and be clear of a chain on the lower tier, in the largest there is. */

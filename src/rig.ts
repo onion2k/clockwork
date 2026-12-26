@@ -25,7 +25,8 @@ import {
 import { TEETH } from './phase';
 import { Stage } from './stage';
 import { lampLight } from './toy';
-import { onPlate, UNIT } from './view';
+import { UNIT } from './view';
+import { inWell } from './well';
 
 const TURN = Math.PI * 2;
 const mod = (v: number, by: number) => ((v % by) + by) % by;
@@ -311,7 +312,7 @@ export class TwoTrains {
   private right = false;
 
   constructor(plan: TrainsPlan, level: Level) {
-    const [a, b] = [plan.red, plan.blue].map((run) => onPlate(level, ...run.at(-1)!.at));
+    const [a, b] = [plan.red, plan.blue].map((run) => inWell(level, plan, run.at(-1)!.at));
     this.middles = [a, b];
     this.tilt = Math.atan2(b[1] - a[1], b[0] - a[0]);
     this.rails = (plan.red.at(-1)!.to / TEETH) * plan.scale * UNIT * TRACK;

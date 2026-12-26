@@ -20,8 +20,8 @@ export const wheels: readonly Level[] = [
       apart: 3,
       sprocket: 8,
       long: 10,
-      belt: [chain(12, 8, [-4.4, -4.1])],
-      star: [chain(8, 6, [-4.15, -1.47]), teeth(8, 8, [-3.05, -1.43])],
+      belt: [chain(12, 8, [-4.4, -4.46])],
+      star: [chain(8, 6, [-4.15, -1.83]), teeth(8, 8, [-3.05, -1.79])],
     },
     { tells: 'Drag the wheel into the hole' },
   ),
@@ -57,7 +57,7 @@ export const wheels: readonly Level[] = [
     [[1, -1, 2, 0, 2]],
     [4, -1.75],
     parts(1, 1, 2),
-    stage('cuckoo', 0.85, [4.48, 1.99], [16, 6], [16, 6], [1, 2], 'flipped'),
+    stage('cuckoo', 0.85, [4.6, 1.87], [16, 6], [16, 6], [1, 2], 'flipped'),
   ),
   level(
     'Piggyback',
@@ -69,7 +69,7 @@ export const wheels: readonly Level[] = [
     [[1, 1, 4, 1, 2]],
     [2, 0.25],
     parts(1, 2),
-    stage('frog', 1.1, [1.97, 3.52], [12, 6], [16, 6], [1, 3], 'flipped'),
+    stage('frog', 1.1, [1.97, 3.4], [12, 6], [16, 6], [1, 3], 'flipped'),
     { tells: 'A wheel can sit on top of another' },
   ),
   level(
@@ -84,7 +84,7 @@ export const wheels: readonly Level[] = [
     [[1, -1, 2, 1, 2]],
     [2, 7.25],
     parts(1, 1, 2),
-    stage('smiths', 1, [1.75, 10.65], [12, 8], [12, 6], [2, 3], 'flipped'),
+    stage('smiths', 1, [1.75, 10.59], [12, 8], [12, 6], [2, 3], 'flipped'),
     { tells: 'Each wheel turns the next the other way' },
   ),
   level(
@@ -99,7 +99,7 @@ export const wheels: readonly Level[] = [
     [[1, -2, 1, 1, 1]],
     [3, 5],
     parts(1, 1, 2, 2),
-    stage('seals', 0.85, [5.13, 7.09], [12, 8], [12, 8], [2, 1], 'flipped'),
+    stage('seals', 0.85, [5.13, 7.03], [12, 8], [12, 8], [2, 1], 'flipped'),
   ),
   level(
     'Which on which',
@@ -197,7 +197,7 @@ export const wheels: readonly Level[] = [
     [[1, 2, 1, 1, 1]],
     [2, 4],
     parts(1, 1, 2, 2),
-    stage('cuckoo', 1, [2.2, 7.4], [8, 6], [8, 6], [2, 1], 'flipped'),
+    stage('cuckoo', 1, [2.2, 7.34], [8, 6], [8, 6], [2, 1], 'flipped'),
   ),
   level(
     'Double time',

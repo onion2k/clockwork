@@ -147,7 +147,7 @@ gates hold, and the edge cases a new thing has to meet. `.claude/settings.json` 
     src/toys.ts        the twelve kinds, as they are drawn
     src/rig.ts         what a level's rig is doing: the machine that is solved, where there is no dial
     src/stage.ts       the same for those of its kinds that are two players on a stage
-    src/seat.ts        where all of it stands, and the ports its chains are seen through
+    src/seat.ts        where all of it is under the plate, and what is cut for it to be seen: well and window have how
     src/rigs.ts        the kinds, as they are drawn; stages.ts has the stages (craft and sheet have the paints and shapes)
     src/works.ts       what the machine round the puzzle is doing
     src/steam.ts       the steam and the dust in the air
