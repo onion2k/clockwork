@@ -53,7 +53,9 @@ with `npm run dev`:
 - **Above the plate:** the list of levels, the level's number and name, and a
   hint, which shows one thing to put on or take off.
 - **Round the wheels:** an arrow that goes the way a wheel should, and as fast, with a
-  longer tail for a faster one. It is bright as a level opens, and then faint.
+  longer tail for a faster one. It is bright as a level opens, and then faint. A
+  wheel joined to one that has to come right has one too, so that a train can be
+  built from either end.
 - **Under it:** a line that says what is wrong with each dial, that the train
   is locked, which tier a wheel goes to and that a tap would move it, why a
   thing would not go on, or that it is solved; _Next_ once it is; undo, and

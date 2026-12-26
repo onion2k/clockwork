@@ -9,6 +9,8 @@
  * each other's teeth, and every two on a chain in its links, turning or not.
  * The machine round the puzzle never says what is not so, a level's toy goes
  * as its dials go, and a rig's two trains are never in one another.
+ * What is asked of a wheel is what it would do in every answer that has all
+ * that is on, and nothing is asked of one that turns.
  * The undo list is within its limit. The save has the plate that is on the
  * table, and no record better than can be.
  *
@@ -17,6 +19,7 @@
  */
 import { followChain } from './chain';
 import { UNDO_LIMIT, type Game } from './game';
+import { sameFraction } from './level';
 import { follow, TEETH } from './phase';
 import { asSaved, fromSaved, type SavedPiece } from './progress';
 import {
@@ -117,6 +120,21 @@ export function checkInvariants(game: Game): string[] {
             `${name(b)} is ${off.toFixed(2)} of a tooth out of ${on ? 'the chain' : 'its teeth'} with ${name(a)}`,
           );
       }
+  }
+
+  const { wants } = game;
+  wants.speeds.forEach((want, hole) => {
+    if (want && turning !== 'locked' && turning[hole]) out.push(`hole ${hole} turns, and is asked to`);
+  });
+  for (const answer of game.answers[level.id] ?? []) {
+    if (!game.placed.every((p) => answer.some((q) => same(p, q)))) continue;
+    if (wants.never) out.push('the plate is part of an answer, and is said never to come right');
+    const does = speeds(level, answer);
+    wants.speeds.forEach((want, hole) => {
+      const goes = does === 'locked' ? null : does[hole];
+      if (want && !(goes && sameFraction(want, goes)))
+        out.push(`hole ${hole} is asked for ${want.n}/${want.d}, and an answer has it otherwise`);
+    });
   }
 
   const { offered } = game;

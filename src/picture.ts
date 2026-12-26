@@ -159,8 +159,9 @@ export class PlateScene {
   private readonly topaz = new Pool(shape.ruby(), FINISH.topaz, 1);
   private readonly hands = new Pool(shape.hand(), FINISH.ivory, MOST_DIALS);
   private readonly frames = new Pool(shape.frame(), FINISH.lit, MOST_DIALS);
-  private readonly tails = new Pool(shape.tail(), FINISH.clue, CLUE_MOST * (MOST_DIALS + 1), true);
-  private readonly points = new Pool(shape.point(), FINISH.clue, MOST_DIALS + 1, true);
+  // one to a hole at the most, the spring's among them
+  private readonly tails = new Pool(shape.tail(), FINISH.clue, CLUE_MOST * MOST_HOLES, true);
+  private readonly points = new Pool(shape.point(), FINISH.clue, MOST_HOLES, true);
   private readonly studs = new Pool(shape.stud(), FINISH.brass, MOST_CUPS);
   private readonly rings = new Pool(shape.ring(), FINISH.lit, MOST_HOLES);
   private readonly dialLights = new Pool(shape.dialLight(), FINISH.lit, MOST_DIALS);
@@ -351,12 +352,24 @@ export class PlateScene {
         this.hands.add(x, y, DIAL_Z + 1.9, d.hand);
       }
 
+    const { clues } = picture;
+    const dyeOf = (dial: number) => (level.rig ? CLUE_STONES[dial] : CLUE_GOLD);
     for (let i = 0; i < level.dials.length; i++) {
       const { hole, tier, size, want } = level.dials[i];
-      const dye = level.rig ? CLUE_STONES[i] : CLUE_GOLD;
-      this.clue(level, eye, hole, tier, size, want.n / want.d, picture.dials[i].frame, picture.clues.each[i], dye);
+      this.clue(level, eye, hole, tier, size, want.n / want.d, picture.dials[i].frame, clues.each[i], dyeOf(i));
     }
-    this.clue(level, eye, 0, 0, 1, 1, picture.spring, picture.clues.spring, CLUE_RED);
+    for (let hole = 1; hole < level.holes.length; hole++) {
+      const bright = clues.joined[hole],
+        speed = clues.asked[hole];
+      if (!bright) continue;
+      // one to an axle, round the largest wheel on it, or that would hide it
+      let on: DrawnWheel | null = null;
+      for (const w of wheels) if (w.hole === hole && (!on || w.size > on.size)) on = w;
+      if (!on) continue;
+      const dye = dyeOf(clues.by[hole]);
+      this.clue(level, eye, hole, on.tier, on.size, speed, picture.spring * speed, bright, dye);
+    }
+    this.clue(level, eye, 0, 0, 1, 1, picture.spring, clues.spring, CLUE_RED);
 
     const tray = this.plan(level);
     for (const { size, x, y, r } of tray.cells)

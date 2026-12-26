@@ -168,6 +168,28 @@ test.describe('on a phone', () => {
     expect(problems).toEqual([]);
   });
 
+  test('a train built from the blue wheel: an arrow round each wheel of it, the last one put on the brightest', async ({
+    page,
+  }) => {
+    const problems = watch(page);
+    await start(page, { paused: true });
+    await bare(page);
+    const joined = await page.evaluate(() => {
+      const g = window.game!;
+      g.open('up-and-over');
+      g.restart();
+      g.step(240);
+      g.place({ hole: 4, tier: 1, size: 2 });
+      g.step(140);
+      g.place({ hole: 3, tier: 1, size: 1 });
+      g.step(50);
+      return Object.values(g.clues().joined).map((j) => +j.bright.toFixed(2));
+    });
+    expect(joined).toEqual([1, 0.25]);
+    await expect(page.locator('#view')).toHaveScreenshot('clue-joined-phone.png', TOLERANCE);
+    expect(problems).toEqual([]);
+  });
+
   test('a plate with a rig and nothing on it: the cakes going by bare, and a little of each chain in its port', async ({
     page,
   }) => {

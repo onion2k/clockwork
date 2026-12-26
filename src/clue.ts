@@ -8,13 +8,22 @@
  * They are bright as a level opens, for as long as it takes to look at both,
  * and faint from then on, being there for whoever forgets. One whose wheel
  * has come right has nothing left to say, and goes out.
+ *
+ * A wheel that is joined to one of those has one too, for as long as nothing
+ * turns it: how it would have to go for the other to come right. So a train
+ * can be built from either end, and what is wanted in the gap between is seen
+ * on both sides of it. Without that nothing on the plate says anything until
+ * the last wheel goes on.
  */
+import type { Wants } from './train';
 
 /** How long they are bright, in seconds from the level's opening, and how long over dimming. */
 export const BRIGHT_FOR = 2.5,
   DIMS_OVER = 0.8;
 /** How bright one is from then on. */
 export const FAINT = 0.25;
+/** How long that of a wheel just joined is bright: it is one to look at, and the player is looking there. */
+export const JOINED_FOR = 1.2;
 /** How long one takes to go out, or to come back: from nothing to the whole of it, in seconds. */
 export const CHANGES_OVER = 0.5;
 
@@ -41,33 +50,59 @@ export const ENDS = 0.4;
 export const lightOf = (bright: number, along: number) => Math.max(bright, FAINT) ** EYE * (1 - (1 - ENDS) * along);
 export const thickOf = (bright: number) => Math.min(1, bright / FAINT);
 
-/** The most wheels of a level that have to come right. */
-const MOST_WANTED = 3;
+/** The most wheels of a level that have to come right, and the most holes there are. */
+const MOST_WANTED = 3,
+  MOST_HOLES = 9;
 
 export class Clues {
   /** How bright each last wheel's arrow is, from nothing to one, by its place in the level; and the spring's. */
   readonly each: number[] = Array<number>(MOST_WANTED).fill(0);
   spring = 0;
+  /**
+   * By its hole, how bright that of each wheel joined to them is; how fast it is asked to go for the spring's one,
+   * backwards where that is under nothing; and which of them asks it. One going out says to the last what it said.
+   */
+  readonly joined: number[] = Array<number>(MOST_HOLES).fill(0);
+  readonly asked: number[] = Array<number>(MOST_HOLES).fill(0);
+  readonly by: number[] = Array<number>(MOST_HOLES).fill(-1);
+  /** When each began to be asked, by the clock that the brightness of all of them goes by. */
+  private readonly from: number[] = Array<number>(MOST_HOLES).fill(0);
+  private readonly own: boolean[] = Array<boolean>(MOST_HOLES).fill(false);
   private since = 0;
 
-  /** Another level is open: whatever was said of the last one is not said of this. */
-  opened() {
+  /** Another level is open, with its last wheels in these holes: whatever was said of the last one is not said of this. */
+  opened(holes: readonly number[]) {
     this.since = this.spring = 0;
     this.each.fill(0);
+    this.joined.fill(0);
+    this.asked.fill(0);
+    this.own.fill(false);
+    for (const hole of holes) this.own[hole] = true;
   }
 
-  /** `right` is how many of the first there are, and whether each goes as it should. */
-  step(dt: number, right: readonly boolean[]) {
+  /** `right` is how many of the first there are, and whether each goes as it should; `wants` what is asked of the rest. */
+  step(dt: number, right: readonly boolean[], wants: Wants) {
     this.since += dt;
-    const most = brightness(this.since),
-      by = dt / CHANGES_OVER;
+    const by = dt / CHANGES_OVER;
     this.spring = 0;
     for (let i = 0; i < right.length; i++) {
-      const to = right[i] ? 0 : most,
-        is = this.each[i];
-      this.each[i] = is < to ? Math.min(to, is + by) : Math.max(to, is - by);
+      this.each[i] = toward(this.each[i], right[i] ? 0 : brightness(this.since), by);
       // the spring's is there to be told by, and so for as long as there is one to tell
       this.spring = Math.max(this.spring, this.each[i]);
     }
+    for (let hole = 0; hole < wants.speeds.length; hole++) {
+      const want = this.own[hole] ? null : wants.speeds[hole];
+      if (want) {
+        const speed = want.n / want.d;
+        // what was on the plate as the level opened is as bright as the rest, for as long
+        if (speed !== this.asked[hole]) this.from[hole] = Math.max(0, this.since - (BRIGHT_FOR - JOINED_FOR));
+        this.asked[hole] = speed;
+        this.by[hole] = wants.of[hole];
+      }
+      this.joined[hole] = toward(this.joined[hole], want ? brightness(this.since - this.from[hole]) : 0, by);
+      if (!this.joined[hole]) this.asked[hole] = 0;
+    }
   }
 }
+
+const toward = (is: number, to: number, by: number) => (is < to ? Math.min(to, is + by) : Math.max(to, is - by));

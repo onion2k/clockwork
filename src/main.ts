@@ -158,7 +158,7 @@ async function main() {
     renderer.setDynamic(scene.dynamic());
     toy.opened(game.level);
     rig.opened(game.level);
-    clues.opened();
+    clues.opened(game.level.dials.map((d) => d.hole));
     right.length = game.level.dials.length;
     gaze.opened(onEasel(game.level));
   }
@@ -552,7 +552,7 @@ async function main() {
     hands.step(dt);
     works.step(dt, game, game.motion.spring);
     for (let i = 0; i < right.length; i++) right[i] = game.reading(i) === 'right';
-    clues.step(dt, right);
+    clues.step(dt, right, game.wants);
     toy.step(game.motion.dials, solvedFor());
     const from = gaze.over;
     // it does not go off by itself with something in the hand, and waits for that to be let go
