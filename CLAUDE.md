@@ -173,12 +173,16 @@ it.
   always on an easel; a toy or a machine is in the other. The toys go as the rigs come: `plans/machines.md`.
 - A toy is what a level's dials set working: a bell, a train, an
   owl. It goes just as they go, slow or backwards or not at all, and its lamps are lit and it is heard
-  only when every one is right. `toy.ts` is what it is doing and `toys.ts` how it is drawn, a maker to
-  each kind. `stand.ts` says where it is let in and how the shafts run to it, and `room.ts` how much
+  only when every one is right. `toy.ts` is what it is doing. Each is a file of its own in `src/toybox`, carved in the round as
+  the machines are and held to the same five points, and `box.ts` there is what they are put in with, and what they share: the
+  shafts seen in the well, how a thing is lit more or less than it is painted, and a sky. `toys.ts` is the round
+  window, the well under it and the shafts over the plate: a toy is made by the measure of its window, which is ten from the middle
+  to the edge and as deep (`well.ts`), and `test/toybox.test.ts` holds each to its own well. `stand.ts` says where it is let in
+  and how the shafts run to it, and `room.ts` how much
   of a plate is bare whatever is put on it, which `dress.ts` goes by too: the toy has its room first.
   What has a front faces the way its dial should turn. Two dials drive two things in it, never one
   between them. A level is slid or turned on its plate for the room, which is the same puzzle only
-  where the same wheels still fit: the edge of the plate refuses some.
+  where the same wheels still fit: the edge of the plate refuses some. `plans/rough/toy-room.ts` tries every way of it.
 - A rig is what is solved, where a level has one, and there is no dial to be seen: the spring runs half of it from the
   start, and the player's last wheel, with a blue stone on it, has to run the other half in step. To the rules that wheel
   is a dial's, as any is, so `train.ts`, the solver, the hints and the save know nothing of rigs. `level.ts` has what a

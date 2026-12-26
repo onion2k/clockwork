@@ -17,7 +17,7 @@ export const deep = (plan: RigPlan): number => ('easel' in plan && plan.easel ? 
 /** How high a rig may be made, where its scale is one: the largest there is then stays under the plate's face. */
 export const ROOM = 11;
 /** How high that part of each kind is which is seen just where the plate says it is; what is deeper is seen a little lower. */
-const EYED: Readonly<Record<RigPlan['kind'], number>> = {
+const EYES: Readonly<Record<RigPlan['kind'], number>> = {
   cakes: 6,
   trains: 6,
   smiths: 7,
@@ -39,6 +39,22 @@ export function inWell(level: Level, [x, y]: Point): Point {
 }
 
 /** How much further up all of a rig is than it is seen to be: the eye looks up the plate, and it is that far under it. */
-export const aslant = (plan: RigPlan): number => (deep(plan) - EYED[plan.kind] * plan.scale) * Math.tan(TILT);
+export const aslant = (plan: RigPlan): number => (deep(plan) - EYES[plan.kind] * plan.scale) * Math.tan(TILT);
 /** How much further up the plate a thing of the rig's is seen than where it is, by how high it is in the rig's own measure. */
-export const seenUp = (plan: RigPlan, z: number): number => (z - EYED[plan.kind]) * plan.scale * Math.tan(TILT);
+export const seenUp = (plan: RigPlan, z: number): number => (z - EYES[plan.kind]) * plan.scale * Math.tan(TILT);
+
+// ---- a toy's ----
+
+/**
+ * A toy is in a round well of its own, and is made by the measure of that: its window is `WIDE` from the middle to the
+ * edge, its floor is as far down, and it is no higher than `HIGH`. What of it is `EYED` high is seen where it is told.
+ */
+export const WIDE = 10,
+  HIGH = 9,
+  EYED = 5;
+/** How much of the room a toy has on its plate goes to the frame of its window, to every side. */
+export const FRAME = 1.1;
+/** How large a toy is against its own measure, by how far out its frame reaches. */
+export const toyScale = (r: number): number => (r - FRAME) / WIDE;
+/** How much further up the plate a toy is than it is seen to be, by its own measure. */
+export const TOY_ASLANT = (WIDE - EYED) * Math.tan(TILT);

@@ -154,7 +154,8 @@ gates hold, and the edge cases a new thing has to meet. `.claude/settings.json` 
     src/toy.ts         what a level's toy is doing: the thing its dials drive
     src/stand.ts       where on the plate it stands, and how the shafts run to it
     src/room.ts        how much of a plate is bare, whatever is put on it
-    src/toys.ts        the twelve kinds, as they are drawn
+    src/toys.ts        how it is let into the plate: its window, its well and its shafts
+    src/toybox/        the twelve kinds, a file to each
     src/rig.ts         what a level's rig is doing: the machine that is solved, where there is no dial
     src/stage.ts       the same for those of its kinds that are two players on a stage
     src/drawing.ts     the same for a slate or a cloth that is drawn on under a crank, and how like the right one a wrong one is

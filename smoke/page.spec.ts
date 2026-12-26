@@ -141,7 +141,7 @@ test.describe('on a phone', () => {
     await set(page, 'which-on-which', [wheel(2, 0, 2), wheel(2, 1, 1)]);
     await expect(line(page)).toHaveText('Too slow');
     await set(page, 'half-and-whole', [wheel(4, 0, 2), wheel(5, 0, 1), wheel(5, 1, 2), wheel(7, 0, 1)]);
-    await expect(line(page)).toHaveText('Upper dial: too fast, lower dial: still');
+    await expect(line(page)).toHaveText('Upper dial: still, lower dial: too fast');
     await set(page, 'odd-and-even', [wheel(2, 0, 1), wheel(4, 0, 1), wheel(3, 0, 2)]);
     await expect(line(page)).toHaveText('Locked');
 

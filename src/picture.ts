@@ -181,7 +181,7 @@ export class PlateScene {
   ];
   /** What moves on the open one, in the order the renderer is given it: it is given it again with each level, for the toy or the rig. */
   pools: readonly Pool[] = [...this.always, ...this.dressing.pools];
-  /** The box that the window over a rig fills, for the well under it to be lit. */
+  /** The box that the window over a rig or a toy fills, for the well under it to be lit. */
   get well() {
     return this.dressing.well;
   }
@@ -235,7 +235,7 @@ export class PlateScene {
     const dials = level.rig ? [] : level.dials.map((d) => holes[d.hole]);
     const pools = [
       ...this.fittings.always,
-      this.fittings.benches[beside ? 2 : level.rig ? 1 : 0],
+      this.fittings.benches[beside ? 2 : level.rig || level.toy ? 1 : 0],
       ...(beside ? [...this.fittings.easel, metal(EASEL, number * 37 + 19, dressed.ports)] : []),
       ...dressed.pools,
       plate,

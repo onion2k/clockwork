@@ -51,7 +51,7 @@ export const linked: readonly Level[] = [
       [5, 7],
     ],
     [[1, -1, 4, 1, 2]],
-    [3.5, 4],
+    [4, 4],
     parts(1, 2),
     'pump',
     CHAIN,

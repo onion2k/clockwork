@@ -1,7 +1,7 @@
 # Clockwork: the toy levels finished
 
-State: a draft, 2026-12-26, for Chris to agree. The toys are the first part of the game and are finished before the chalk
-is gone on with: "we'll finish the toy levels, polish them, and make them the first part of the game."
+State: part 1 agreed on 2026-12-26 ("yes, carve the twelve toys first"), and the rest a draft. The toys are the first
+part of the game and are finished before the chalk is gone on with: "we'll finish the toy levels, polish them, and make them the first part of the game."
 
 ## What looking at all 69 shows
 
@@ -14,8 +14,13 @@ is gone on with: "we'll finish the toy levels, polish them, and make them the fi
 
 ## Parts
 
-- [ ] **1. The twelve toys carved,** to the five points in `plans/carved.md`, a file to each in `src/machines`, and larger where
+- [x] **1. The twelve toys carved,** to the five points in `plans/carved.md`, a file to each in `src/toybox`, and larger where
       their plates have the room. _Check:_ each beside a machine, at its size on a phone; none slower to draw than the limit.
+      Each is in a well of its own as deep as its window is from the middle to the edge, and stands in a place: the bell in a
+      belfry with two soldiers to strike it, the train in a valley, the duck in a tub under a pump. Four plates were slid or
+      turned for the room, with the same answers and the same odds. On a phone 390 wide they are from 70 pixels across (Anything
+      goes, whose plate has no more to give) to 140 (Low road), and most about 105. The limit on what a plate may draw went from
+      57,000 triangles to 69,000: The long way has the most, and takes 1.12 ms a frame here where the most there was took 0.95.
 - [ ] **2. More machines, for the forty levels after XXIX.** Eleven were sketched with the chalk flower and never used
       (`plans/rough/twelve`): a galloping horse, a tea tray, water wheels, a loom, a bell barrel, a sweet sorter, a wallpaper
       press, a sea serpent, a rowing boat, a two-bear saw and a mouse on a cheese. Six of them would bring it to twelve machines,

@@ -456,7 +456,7 @@ test.describe('the page round the plate', () => {
         [part(4, 0, 1), part(5, 0, 1)],
       );
       expect(readings).toEqual(['right', 'still']);
-      await expect(page.locator('#line')).toHaveText('Lower dial: still');
+      await expect(page.locator('#line')).toHaveText('Right dial: still');
       await expect(page).toHaveScreenshot('page-phone.png', TOLERANCE);
       expect(problems).toEqual([]);
     });

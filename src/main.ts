@@ -494,7 +494,7 @@ async function main() {
     picture.used = game.spent + (hands.held ? 1 : 0);
     picture.shake = motion.shake;
     scene.write(picture, eye);
-    lightWell(scene.well, rig.lamps, eyes.both ? null : gaze.over);
+    lightWell(scene.well, Math.max(rig.lamps, toy.lamps), eyes.both ? null : gaze.over);
     renderer.setSprites(inAir, air(inAir, works));
     for (let i = 0; i < scene.pools.length; i++) {
       const pool = scene.pools[i];

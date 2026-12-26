@@ -19,11 +19,11 @@ import { Works } from '../src/works';
 import { LONG } from './helpers';
 
 /**
- * A little over what the pipes and gauges, about 23,000, and the fullest of the machines took when those were carved in the
- * round. The plate and the wheels on it are about as many again. It was 54,000 when they were cut from flat sheets, and
- * the most of it, on Old iron, came to 0.04 ms of a frame more.
+ * A little over what the pipes and gauges, about 23,000, two panes and the fullest of the toys took when those were carved
+ * in the round. The plate and the wheels on it are about as many again. It was 57,000 when only the rigs were, and the most
+ * of it, on The long way, takes 1.12 ms a frame where Old iron, the most there was till then, takes 0.95.
  */
-const MOST_DRAWN = 57_000;
+const MOST_DRAWN = 69_000;
 /** How high one that is turned over goes from where it is. */
 const leaning = ({ mesh: { positions: p } }: Pool, m: Float32Array) => {
   let most = -Infinity;
@@ -71,6 +71,24 @@ const sheetOf = (level: Level) => (onEasel(level) ? EASEL : PLATE);
 const CAKES = Array.from({ length: 30 }, (_, i) => 0.5 + i * 0.006);
 /** A slate that is wrong, and then so many moments of its coming right. */
 const SPONGED = [0.5, 0.8, ...Array.from({ length: 14 }, (_, i) => 1 + (i + 1) / 100), 2];
+
+/** How many things a pool is asked for, from now until what this gives is called, whichever way each is put there: one of those may go by another. */
+const counted = (pool: Pool) => {
+  let asked = 0,
+    within = 0;
+  const spies = (['add', 'stretch', 'pose', 'tint', 'dab'] as const).map((way) => {
+    const put = pool[way].bind(pool) as (...at: unknown[]) => void;
+    return vi.spyOn(pool, way).mockImplementation((...at: unknown[]) => {
+      if (!within++) asked++;
+      put(...at);
+      within--;
+    });
+  });
+  return () => {
+    for (const spy of spies) spy.mockRestore();
+    return asked;
+  };
+};
 
 describe('the machine as it is drawn', LONG, () => {
   it('lies under the lowest chain wherever it is on the plate, whatever it is doing', () => {
@@ -152,7 +170,7 @@ describe('the machine as it is drawn', LONG, () => {
     expect(over).toBeGreaterThan(100);
   });
 
-  it('is seen through openings with none of the plate left over them, on every level that has a rig', () => {
+  it('is seen through openings with none of the plate left over them, on every level that has a rig or a toy', () => {
     const dressing = new Dressing();
     const inside = (line: readonly (readonly number[])[], x: number, y: number) => {
       let is = false;
@@ -162,7 +180,7 @@ describe('the machine as it is drawn', LONG, () => {
       });
       return is;
     };
-    RIGGED.forEach((level, i) => {
+    [...RIGGED, ...LEVELS.filter((l) => l.toy)].forEach((level, i) => {
       const sheet = sheetOf(level),
         from = ([x, y]: readonly number[]): Vec2 => [x - sheet.x, y - sheet.y],
         ports = dressing.still(level, i + 1, RIGGED.length).ports.map((line) => line.map(from)),
@@ -243,15 +261,13 @@ describe('the machine as it is drawn', LONG, () => {
       dressing.still(level, i + 1, LEVELS.length);
       const asked = dressing.pools.map((pool) => {
         pool.count = 0;
-        // one that is turned over is put there by `pose`, and every other by one of these
-        return [vi.spyOn(pool, pool.tints ? 'tint' : 'stretch'), vi.spyOn(pool, 'pose'), vi.spyOn(pool, 'dab')];
+        return counted(pool);
       });
       dressing.write(new Works(), toyOf(level, 1), rigOf(level, 1), 0, 0, 0);
       expect(
         dressing.pools.map((pool) => pool.count),
         level.id,
-      ).toEqual(asked.map((spies) => spies.reduce((n, spy) => n + spy.mock.calls.length, 0)));
-      for (const spy of asked.flat()) spy.mockRestore();
+      ).toEqual(asked.map((stop) => stop()));
     });
   });
 });

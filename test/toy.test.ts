@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { ARRIVE } from '../src/arrival';
 import { checkToy } from '../src/invariants';
 import { TOYS, type Level, type ToyKind } from '../src/level';
-import { BEATS, hammer, lampLight, part, RUN, shaftLight, shut, slide, Toy, TUNE, WAKE } from '../src/toy';
+import { BEATS, hammer, lampLight, part, RUN, shaftLight, shut, Toy, TUNE, WAKE } from '../src/toy';
 import { DT, newGame, small } from './helpers';
 
 const TURN = Math.PI * 2;
@@ -177,15 +177,6 @@ describe('how the parts of one go', () => {
     expect(hammer(0.95)).toBeCloseTo(0.75, 9);
     expect(hammer(0.9999)).toBeLessThan(0.01);
     expect(hammer(7.45)).toBeCloseTo(0.5, 9);
-  });
-
-  it('has a rod of one length from a crank to what slides under it', () => {
-    for (let a = 0; a < 7; a += 0.3) {
-      const down = slide(a, 1.6, 4.2);
-      expect(Math.hypot(1.6 * Math.cos(a), 1.6 * Math.sin(a) + down)).toBeCloseTo(4.2, 9);
-    }
-    expect(slide(Math.PI / 2, 1.6, 4.2)).toBeCloseTo(2.6, 9);
-    expect(slide(-Math.PI / 2, 1.6, 4.2)).toBeCloseTo(5.8, 9);
   });
 
   it('has an eye that is heavy until its lamps are lit, and then open but for a blink at each beat', () => {

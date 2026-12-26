@@ -70,10 +70,6 @@ export function hammer(beat: number): number {
   return at < LET_GO ? at / LET_GO : 1 - ((at - LET_GO) / (1 - LET_GO)) ** 2;
 }
 
-/** How far below the middle of a crank its rod's other end is, where it can only go up and down. */
-export const slide = (angle: number, crank: number, rod: number) =>
-  Math.sqrt(rod * rod - (crank * Math.cos(angle)) ** 2) - crank * Math.sin(angle);
-
 /** How long a blink is, as a share of the time from one to the next. */
 const BLINK = 0.09;
 /** How far shut an eye is, from 0 to 1: heavy where its lamps are out, and open but for a blink at each beat where they are lit. */
