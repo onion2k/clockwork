@@ -156,6 +156,10 @@ describe('the gap between the plate and the tray', () => {
     const gap = between(eye);
     const plate = across(eye, PLATE),
       tray = across(eye, TRAY);
+    // the words stand there, over the middle of the plate and not of the screen
+    expect(gap.across).toBeCloseTo((plate.left + plate.right) / 2, 9);
+    expect(gap.across).toBeGreaterThan(plate.left);
+    expect(gap.across).toBeLessThan(plate.right);
     expect(gap.height).toBeGreaterThan(0.02);
     expect(gap.middle - gap.height / 2).toBeCloseTo(plate.bottom, 3);
     expect(gap.middle + gap.height / 2).toBeCloseTo(tray.top, 3);

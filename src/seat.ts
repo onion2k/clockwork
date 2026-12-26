@@ -524,7 +524,7 @@ export function jammed(
   return [...out];
 }
 /** How far the nearest of two lines are from each other; nought where they cross. */
-function apart(a: Point, b: Point, c: Point, d: Point): number {
+export function apart(a: Point, b: Point, c: Point, d: Point): number {
   const side = (p: Point, q: Point, r: Point) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]);
   if (side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0) return 0;
   return Math.min(fromLine(a, c, d), fromLine(b, c, d), fromLine(c, a, b), fromLine(d, a, b));

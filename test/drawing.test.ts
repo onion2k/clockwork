@@ -17,6 +17,7 @@ import {
 import { LEVELS } from '../src/levels';
 import { Rig } from '../src/rig';
 import { SPRING_SPEED } from '../src/motion';
+import { fromLine } from '../src/room';
 import { EASEL } from '../src/view';
 import { inWell } from '../src/well';
 
@@ -485,8 +486,9 @@ describe('what is painted', () => {
       const left = crank.to - crank.laid;
       expect(Math.abs(left)).toBeLessThan(crank.again / 2 + 1e-9);
       expect(Math.abs(left)).toBeGreaterThan(1e-3);
-      go(0.1, 1);
-      expect((crank.to - crank.laid) / left).toBeCloseTo(Math.exp(-0.9), 1);
+      // an odd number of frames, or one that went by it to the other side in each of them would be back on this one
+      go(5 * DT, 1);
+      expect((crank.to - crank.laid) / left).toBeCloseTo(Math.exp(-0.75), 1);
       go(1, 1);
       expect(crank.laid).toBeCloseTo(crank.to, 3);
       expect(crank.laid).not.toBeCloseTo(was, 3);
@@ -554,6 +556,20 @@ describe('how like the right drawing a wrong one is', () => {
       expect(at(level, 0)).toBeLessThan(0.4);
       expect(at(level, 1.0001)).toBeGreaterThan(0.99);
     }
+  });
+  it('is of the lines themselves: as much as what is painted for the one speed lies on what is painted for the other', () => {
+    const line = (rig: object, n: number) => {
+        const level = made(rig, [n, 1]),
+          { cranks, seen } = new Drawing(level.rig as SlatePlan, level);
+        return Array.from({ length: 720 }, (_, i) => cranks[0].painted(cranks[0].plan.pens[0], (i / 720) * seen));
+      },
+      share = (of: ReturnType<typeof line>, on: ReturnType<typeof line>) =>
+        of.filter((p) => on.some((q, i) => i > 0 && fromLine(p, on[i - 1], q) < 1.15)).length / of.length;
+    for (const rig of [SLATE, OTHER_WAY])
+      for (const n of [2, -2]) {
+        const [right, wrong] = [line(rig, 1), line(rig, n)];
+        expect(at(made(rig, [1, 1]), n), `${n}`).toBeCloseTo(Math.min(share(wrong, right), share(right, wrong)), 2);
+      }
   });
   it('is by both of how much of the wrong one lies on the paint and how much of the paint is under it', () => {
     const level = made(SLATE, [1, 1]);
