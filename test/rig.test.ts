@@ -19,6 +19,7 @@ import { LINK } from '../src/chain';
 import { alongRun, CAKE, CAR, meshed, PUFFS, Rig, type Cherry, type TwoTrains } from '../src/rig';
 import { UNIT } from '../src/view';
 import { inWell } from '../src/well';
+import type { Draughtsman } from '../src/draughtsman';
 import type { Drawing } from '../src/drawing';
 import { checkRig } from '../src/invariants';
 import { contentOf } from './plates';
@@ -142,9 +143,9 @@ describe('what a rig wants', () => {
 
   it('is on every level that has one the speed that solves it', () => {
     const rigged = LEVELS.filter((l) => l.rig);
-    expect(rigged.length).toBe(59);
+    expect(rigged.length).toBe(60);
     // every kind there is
-    expect(new Set(rigged.map((l) => l.rig!.kind)).size).toBe(8);
+    expect(new Set(rigged.map((l) => l.rig!.kind)).size).toBe(9);
     // one that draws has a speed to each of its cranks, which `test/drawing.test.ts` has
     for (const { rig, dials } of rigged)
       if (!isDrawn(rig!)) expect(sameFraction(rigWants(rig!, Math.sign(dials[0].want.n)), dials[0].want)).toBe(true);
@@ -1241,6 +1242,31 @@ describe('what must always be so of a rig', () => {
     expect(said({ done: 0 }, 0.5)).toEqual([]);
     expect(said({ done: 0.2 }, 0.01)).toEqual([]);
     expect(said({ done: 0.2 }, 0.5)).toEqual(['the drawing is right, and chalk 0 is 0.5 off what is painted']);
+  });
+
+  it('is broken by a draughtsman whose cam is nowhere, or whose chalk is off a picture that is right', () => {
+    for (const solve of [false, true]) {
+      const { game, rig } = played('curiosity', solve, 11);
+      expect([game.solved, rig.draughtsman!.done]).toEqual([solve, solve ? 1 : 0]);
+      expect(checkRig(rig, game)).toEqual([]);
+    }
+    /** What is said of one with something of it put so, and with the chalk so far off. */
+    const said = (more: Partial<Draughtsman>, off = 0) => {
+      const { game, rig } = played('curiosity', false, 1);
+      Object.defineProperty(Object.assign(rig.draughtsman!, more), 'off', { value: off });
+      return checkRig(rig, game);
+    };
+    for (const more of [{ gone: NaN }, { blue: Infinity }, { gone: Infinity, blue: Infinity }])
+      expect(said(more)).toEqual(['a cam is nowhere']);
+    expect(said({}, NaN)).toEqual(['a cam is nowhere']);
+    expect(said({ done: 1.1 })).toEqual(['1.1 of the picture is made']);
+    expect(said({ done: -0.1 })).toEqual(['-0.1 of the picture is made']);
+    expect(said({ felt: 2 })).toEqual(['2 of the way over is where the felt is']);
+    expect(said({ lifted: NaN })).toEqual(['NaN of the way up is where the chalk is']);
+    expect(said({ done: 1, felt: 1, lifted: 1 })).toEqual([]);
+    expect(said({ done: 0 }, 0.5)).toEqual([]);
+    expect(said({ done: 0.2 }, 0.01)).toEqual([]);
+    expect(said({ done: 0.2 }, 0.5)).toEqual(['the picture is right, and the chalk is 0.5 off what is painted']);
   });
 
   it('is broken by a stage whose players are through each other, or nowhere', () => {

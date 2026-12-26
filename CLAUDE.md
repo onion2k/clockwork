@@ -7,7 +7,7 @@ from [artshape-sound](https://github.com/onion2k/artshape-sound). The README
 says what the game is; this file says how it is made. The house rules in
 `~/.claude/CLAUDE.md` apply too. `plans/clockwork.md` is what is being built,
 part by part, and `plans/chains.md`, `plans/dials.md`, `plans/flourishes.md` and `plans/mechanisms.md` what
-came after. `plans/machines.md`, `plans/more.md`, `plans/under.md` and `plans/carved.md` are what is being built now. `plans/differentials.md` is what was built, played and taken out.
+came after. `plans/machines.md`, `plans/more.md`, `plans/under.md`, `plans/carved.md`, `plans/chalk.md` and `plans/drawings.md` are what is being built now. `plans/differentials.md` is what was built, played and taken out.
 
 ## The factory
 
@@ -200,14 +200,23 @@ it.
   thing to draw, and are held to the five points in `plans/carved.md`: every thing has a form, what moves is seen to be
   moved by something, it is read at a glance on a phone, what is wrong is seen to be, and none of it is taken for the
   player's. A stage (`stages.ts`) has a raked floor, so that it is seen, and `floorAt` says how high it is.
-- A rig that draws (`isDrawn`) is a slate or a cloth that the spring takes along under a crank for each last wheel, so it
-  is the one rig that can have two. `drawing.ts` is what it is doing: what the right speed would draw is painted there, laid
+- A rig that draws (`isDrawn`) is one of two sorts. One that is cranked (`isCranked`) is a slate or a cloth that the spring
+  takes along under a crank for each last wheel, so it is the one rig that can have two. `drawing.ts` is what it is doing: what the right speed would draw is painted there, laid
   under the chalk again whenever the train changes, so that a right wheel keeps to it from wherever it began and a wrong one
   leaves it. The marks are a ring of so many, and never more. `machines/drawing.ts` draws it. A slate is turned by
   the teeth round its rim, by one wheel or by that and another out of sight (`Hold`), so that it goes either way: what is
   said of it by `gone` is how far, and by `at` how far clockwise. No speed there is to be had on a level's plate may make more
   than 70% of its drawing (`likeness`), or a wheel that is wrong looks right: the levels gate asks the solver which there are.
   The chalk is as fine as a hair and the paint hardly there, by the user's word: neither is made bolder to be sure it is seen.
+- The other that draws is the draughtsman: a chalk where two rods cross, the red one put across by the spring's cam and the
+  blue one up and down by the last wheel's, so that it draws a picture, a cat, in one turn of the two. `pictures.ts` is
+  the lines, as places the chalk goes through, and the pace it goes at, which is what makes a wheel that turns backwards
+  draw something else. `draughtsman.ts` cuts a cam to each half of a line (`camOf`) and is what the machine is doing: a felt
+  goes over the slate at the end of each turn until the plate is right, and the blue cam comes round to its place while it does,
+  for a line cannot be turned to meet the chalk as a slate's painting is. A cam pushes a roller on a lever (`leverOf`), whose pin may be
+  under the slate or off it. All that is seen of a cam is where it meets its roller, through a small opening (`Seat.eyes`).
+  What a picture may share with a wrong one is `resembles`, over every moment the turn might begin at, held to the same 70%.
+  `machines/draughtsman.ts` draws it, and `machines/chalk.ts` has what the two sorts share.
 - `src/rungs.ts` is what a slower machine gives up, and when: only where frames
   are shown late and the GPU is slow over them too. A phone saving its battery
   halves the frames whatever they cost, and one's word that a frame is done waits for

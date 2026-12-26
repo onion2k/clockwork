@@ -12,9 +12,10 @@ import type { Mesh } from 'artshape-render/mesh/types';
 import { dyed, faded, POURED, shaded, walled, type Dye } from './carve';
 import { wire } from './cogs';
 import { FINISH, finished, type Finish } from './finishes';
-import { halves, isDrawn, isStage, type Level, type Point, type Step } from './level';
+import { halves, isCranked, isStage, type Level, type Point, type Step } from './level';
 import type { Make, Put, Write } from './machines/boards';
 import { drawCakes } from './machines/cakes';
+import { drawDraughtsman } from './machines/draughtsman';
 import { drawDrawing } from './machines/drawing';
 import { HALF } from './machines/halves';
 import { lay, runOf, type Run } from './machines/links';
@@ -77,21 +78,26 @@ const PLATE_THICK = 6.1,
  * past the plate, so that it is in front of nothing that stands at the edge of the window, and is drawn in at the foot
  * like a dish.
  */
-const side = (at: Seat, box: boolean): Mesh =>
+const side = (at: Seat, shape: 'box' | 'dish' | 'deep'): Mesh =>
   shaded(
     faded(
       walled(outline(at), [
         [UNDER_FRAME - 0.1, -0.1],
         [UNDER_FRAME - 0.1, -PLATE_THICK],
-        ...(box
+        ...(shape === 'box'
           ? ([[UNDER_FRAME, -DEEP, DEEP * SEEN]] as const)
-          : ([
-              [1.2, -7, 7 * ALONG],
-              [1, -9, 9 * ALONG],
-              [0.1, -12, 12 * ALONG],
-              [-1.6, -13.6, 13.6 * ALONG],
-              [-3, -DEEP, DEEP * ALONG],
-            ] as const)),
+          : shape === 'deep'
+            ? ([
+                [1.2, -7, 7 * ALONG],
+                [1.2, -DEEP - 0.5, DEEP * ALONG],
+              ] as const)
+            : ([
+                [1.2, -7, 7 * ALONG],
+                [1, -9, 9 * ALONG],
+                [0.1, -12, 12 * ALONG],
+                [-1.6, -13.6, 13.6 * ALONG],
+                [-3, -DEEP, DEEP * ALONG],
+              ] as const)),
       ]),
       2,
       -DEEP,
@@ -113,6 +119,20 @@ const sleeve = (port: Port): Mesh =>
     ]),
     2,
     BACK_Z,
+    0,
+    LINING,
+    LIP,
+  );
+
+/** The side of a hole through the plate and no further. */
+const hole = (port: Port): Mesh =>
+  faded(
+    walled(slot(port), [
+      [0.3, -0.2],
+      [0.3, -PLATE_THICK, PLATE_THICK * ALONG * 0.5],
+    ]),
+    2,
+    -PLATE_THICK,
     0,
     LINING,
     LIP,
@@ -174,10 +194,20 @@ export class Rigs {
       still.push(whole(finished(wire(slot(port, 0.4), 0.55, 0.1, 6), 1, 1), FINISH.bronze));
     }
 
+    // what is seen through one of these is as deep as the rig is, and goes on under the plate all round it
+    for (const eye of at.eyes) {
+      still.push(whole(hole(eye), POURED));
+      still.push(whole(cut(slot(eye, 7, DEEP * ALONG), -DEEP, 0.05), BACK));
+      still.push(whole(finished(wire(slot(eye, 0.45), 0.6, 0.1, 6), 1, 1), FINISH.bronze));
+    }
+
     // ---- the well, and the thing in it ----
 
-    still.push(whole(side(at, isStage(plan)), POURED));
-    if (!isStage(plan)) still.push(whole(dyed(cut(outline(at, -2.9, DEEP * ALONG), -DEEP, 0.05), LINING), POURED));
+    // round a slate that has levers come up past it the floor is seen, and goes on past the foot of the side
+    const open = plan.kind === 'draughtsman';
+    still.push(whole(side(at, isStage(plan) ? 'box' : open ? 'deep' : 'dish'), POURED));
+    if (!isStage(plan))
+      still.push(whole(dyed(cut(outline(at, open ? 3 : -2.9, DEEP * ALONG), -DEEP, 0.05), LINING), POURED));
     still.push(whole(finished(wire(outline(at), 0.85, 0.2, 8), 1, 1), FINISH.bronze));
 
     this.thing =
@@ -185,11 +215,13 @@ export class Rigs {
         ? drawCakes(at.cakes!, plan, put, pool)
         : isStage(plan)
           ? drawStage(level, plan, put, pool)
-          : isDrawn(plan)
+          : isCranked(plan)
             ? drawDrawing(at.middles[0], level, plan, put, pool)
-            : drawTrains(at, plan.red.at(-1)!.to, put, pool);
+            : plan.kind === 'draughtsman'
+              ? drawDraughtsman(at.middles[0], level, plan, put, pool)
+              : drawTrains(at, plan.red.at(-1)!.to, put, pool);
     this.pools = moving;
-    return { pools: still, openings: [outline(at, UNDER_FRAME), ...ports.map((port) => slot(port))] };
+    return { pools: still, openings: [outline(at, UNDER_FRAME), ...[...ports, ...at.eyes].map((port) => slot(port))] };
   }
 
   /** Everything of it that moves: with the spring and each last wheel this far round. */

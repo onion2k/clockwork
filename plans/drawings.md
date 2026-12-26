@@ -1,7 +1,8 @@
 # Clockwork: every level a drawing
 
-State: agreed by Chris, 2026-12-26, for parts 1 and 2. Part 1 is built. Part 2 is a moving sketch, `plans/rough/draughtsman.html`,
-waiting for Chris to see it. `plans/chalk.md` is the trial it follows.
+State: agreed by Chris, 2026-12-26, for parts 1 and 2. Both are built, and go live by Chris's word of the same day. The
+draughtsman was a moving sketch first, `plans/rough/draughtsman.html` ("Build it"), and has not been played yet. `plans/chalk.md`
+is the trial that all of this follows.
 
 ## Why
 
@@ -80,8 +81,8 @@ Each is built on a branch, checked, and playable on this Mac before the next beg
       hint at what's expected could be much less obvious": both done with part 1. Four were played and solved; Garland was not.
 - [x] **1. The slate driven by its rim, and the rule for wrong drawings.** The gaps the mutation gate finds in `drawing.ts` and
       `seat.ts` are closed first. _Check:_ the five still play; Full bloom as it is now is refused by the rule.
-- [ ] **2. The draughtsman.** A moving sketch first, for Chris to see. Then the machine, and one level with it. _Check:_
-      its picture comes out right, and a wrong speed fails the rule above, on the real plate.
+- [x] **2. The draughtsman.** A moving sketch first, for Chris to see. Then the machine, and one level with it: Curiosity, a
+      cat, the 74th. _Check:_ its picture comes out right, and a wrong speed fails the rule above, on the real plate.
 - [ ] **3. Wheels.** The first chapter remade, with the new puzzles it needs. _Check:_ Chris plays it. This is where the look
       of the whole is settled, before four more chapters are made the same way.
 - [ ] **4. The other four chapters,** one at a time: The chain, Rusted on, The crossing, All together.
@@ -100,10 +101,19 @@ wrong turns, and an answer count the levels gate writes down.
 ## What is not known
 
 - Whether a drawing on nearly every level is a pleasure or becomes the same fault again. Part 3 is there to find out.
-- Whether the draughtsman fits a level's own plate. On a bare one it does: its picture is 39% of the plate across, its cams are
-  about 40 units, no push on one is steeper than 40 degrees, and it wants two ports for them and one for its chain. Its slate has
-  to be in a corner, with the two sides away from it free underneath.
-- Whether 41% of the plate is large enough on a phone in the hand.
+- Whether the draughtsman fits more than a few of the levels' own plates. It fits one that was found for it. It wants a slate
+  nearly four and a half of the smallest wheel's radius across, two openings over its rollers and a slot for each chain, all clear of every wheel there might be.
+  `plans/rough/picture-place.ts` looks for where it goes on a plate, and `chalk-search.mjs` for plates with the room.
+- Whether a slate that is 41% of the plate is large enough on a phone in the hand. It reads there in a picture; nobody has held it.
+
+## What building the draughtsman showed
+
+- **A picture drawn at an even pace is nearly itself backwards.** The blue wheel turning the wrong way made up to 73% of one.
+  The chalk goes faster in some places than in others, by the picture's own figures, and none makes more than 60% now.
+- **The levers are longer than the plate has room for beside the slate,** so a pin may be under the slate, and its lever come
+  back out from there.
+- **A cam cannot be shown whole.** What is seen is where it meets its roller, which is where the push is.
+- **It takes 8.4 seconds to draw,** as the sketch did, and 1.1 to wipe.
 
 ## Edge cases
 

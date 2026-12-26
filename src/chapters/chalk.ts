@@ -143,6 +143,29 @@ export const chalk: readonly Level[] = [
     { ...BELT, tells: 'Two wheels, and a chalk to each' },
   ),
   level(
+    'Curiosity',
+    [
+      [0, 2],
+      [6, 2],
+      [0, 4],
+      [6, 4],
+      [3, 4],
+    ],
+    [[1, 2, 1, 1, 1]],
+    [3, 6],
+    parts(1, 1, 2, 2),
+    {
+      kind: 'draughtsman',
+      scale: 0.92,
+      at: [3.175, 8.967],
+      picture: 'cat',
+      dye: 'lemon',
+      across: { from: -1, long: 66, short: 6.5, bent: 320, off: 20.5, chain: [10, 12] },
+      up: { from: -1, long: -62, short: 6, bent: 250, off: 15.5, chain: [10, 24] },
+    },
+    { ...CHAIN, tells: 'Red draws across, the blue wheel up and down' },
+  ),
+  level(
     'Garland',
     [
       [0, 2],

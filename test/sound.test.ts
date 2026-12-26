@@ -66,6 +66,7 @@ describe('the game sound', () => {
       ...STAGES,
       'slate',
       'roll',
+      'draughtsman',
       'place',
       'lift',
       'tick',

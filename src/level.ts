@@ -187,13 +187,51 @@ export interface RollPlan extends Scaled {
   readonly pinion: number;
   readonly cranks: readonly Crank[];
 }
-export type DrawnPlan = SlatePlan | RollPlan;
+export type CrankedPlan = SlatePlan | RollPlan;
+
+export const PICTURES = ['boat', 'cat', 'fish', 'key'] as const;
+export type PictureKind = (typeof PICTURES)[number];
+
+/**
+ * A lever that a cam swings, and that pushes a rod by its far end. `from` is the side of the slate that it comes from: 1 is
+ * the top, or the right, and -1 the foot, or the left. The arm that is on its rod is `long`, and its pin that far out past
+ * the slate, or where it is less than none back under it. The arm with a roller on it, that lies on the cam, is `short`, and
+ * `bent` so many degrees round from the first. The cam's axle is `off` from the roller, square to that arm, and to the other
+ * side of it where that is less than none.
+ */
+export interface Lever {
+  readonly from: 1 | -1;
+  readonly long: number;
+  readonly short: number;
+  readonly bent: number;
+  readonly off: number;
+  /** The chain that turns its cam. */
+  readonly chain: readonly [number, number];
+}
+
+/**
+ * Two rods that cross over a slate, with a stick of chalk where they do. The spring's cam pushes the one that goes from side
+ * to side, and the last wheel's the one that goes up and down, and only where the two cams go round together is what they draw
+ * the picture that they were cut for.
+ */
+export interface DraughtsmanPlan extends Scaled {
+  readonly kind: 'draughtsman';
+  /** The middle of the slate, as the level's holes are. */
+  readonly at: Point;
+  readonly picture: PictureKind;
+  readonly dye: ChalkDye;
+  readonly across: Lever;
+  readonly up: Lever;
+}
+export type DrawnPlan = CrankedPlan | DraughtsmanPlan;
 
 /** What a level is solved to bring into step: see `rig.ts`. The spring runs half of it, and its last wheel the other half. */
 export type RigPlan = CakesPlan | TrainsPlan | StagePlan | DrawnPlan;
 
 export const isStage = (plan: RigPlan): plan is StagePlan => 'beats' in plan;
-export const isDrawn = (plan: RigPlan): plan is DrawnPlan => 'cranks' in plan;
+/** What draws with a crank, and all that draws. */
+export const isCranked = (plan: RigPlan): plan is CrankedPlan => 'cranks' in plan;
+export const isDrawn = (plan: RigPlan): plan is DrawnPlan => isCranked(plan) || plan.kind === 'draughtsman';
 
 /** How far out the slate goes, and the hoop round it to the ends of its teeth, where a rig's scale is one; and how many of those there are. */
 export const SLATE = { r: 26, hoop: 28.4, teeth: 72 } as const;
@@ -210,7 +248,7 @@ const DEGREE = Math.PI / 180;
 /** How far out from a wheel's own reach a chain that is round it goes. */
 const CHAINED = 1.5;
 /** Where a crank's own axle is, and where the one at the far end of its arm is, from the middle and in the rig's measure. */
-export function armOf(plan: DrawnPlan, { toward, out }: Crank): readonly [axle: Point, post: Point] {
+export function armOf(plan: CrankedPlan, { toward, out }: Crank): readonly [axle: Point, post: Point] {
   const c = Math.cos(toward * DEGREE),
     s = Math.sin(toward * DEGREE);
   if (plan.kind === 'roll')
@@ -237,7 +275,7 @@ export function holdOf({ rim: { teeth, toward, by } }: SlatePlan): readonly [hel
  * How far what is drawn on goes for a turn of the spring, as a share of a turn, and less than nought for a slate that goes
  * the other way round; and a crank, for a turn of its last wheel.
  */
-export function bedTurns(plan: DrawnPlan): number {
+export function bedTurns(plan: CrankedPlan): number {
   const [from, to] = plan.spring;
   if (plan.kind === 'roll') return from / to;
   return ((plan.rim.by === null ? -1 : 1) * from * plan.rim.teeth) / (to * SLATE.teeth);
@@ -251,6 +289,52 @@ export function loopsOf({ spring, rim }: SlatePlan, { chain, arm }: Crank, want:
     way * want.n * chain[0] * arm[0] * spring[1] * SLATE.teeth,
     want.d * chain[1] * arm[1] * spring[0] * rim.teeth,
   );
+}
+
+/**
+ * The slate that a picture is drawn on, across and up, where a rig's scale is one; how far to the right of the chalk and
+ * under it the rods cross, or a line that goes straight would lie under one of them; how wide the frame round the slate is;
+ * and how near to the slate's edge the end of a lever ever comes, and how far past that there is to be seen.
+ */
+export const BOARD = { w: 44, h: 42, out: 2.7, frame: 1.8, near: 1.2, end: 5.6 } as const;
+/** The most that a rod is ever pushed, to either side. */
+export const PUSHED = 19;
+
+/** How far off the line of its rod the end of a lever goes as it swings, which it does towards its pin. */
+const strays = (long: number) => Math.abs(long) - Math.sqrt(long * long - PUSHED * PUSHED);
+
+/** Where a lever is, from the middle of the slate and in the rig's measure: with its rod pushed so far from the middle, up or to the right. */
+export interface Levered {
+  readonly pin: Point;
+  /** Where its axle is that its cam goes round on. */
+  readonly axle: Point;
+  /** How far round it is, as the angle its long arm lies at; and where its two ends are. */
+  readonly lies: (by: number) => number;
+  readonly end: (by: number) => Point;
+  readonly roller: (by: number) => Point;
+}
+/** The lever that goes with the spring's cam, which is 0, or the last wheel's, which is 1. */
+export function leverOf({ across, up }: DraughtsmanPlan, which: 0 | 1): Levered {
+  const { from, long, short, bent, off } = which ? up : across,
+    // one whose pin is under the slate has its end come nearer to that as it swings, and never goes under it
+    far = from * ((which ? BOARD.w : BOARD.h) / 2 + BOARD.near + long + (long < 0 ? strays(long) : 0)),
+    pin: Point = which ? [far, -BOARD.out] : [BOARD.out, far],
+    // which way it lies from its pin, and so which way it turns to push its rod up or to the right
+    points = -from * Math.sign(long),
+    rest = which ? (points > 0 ? 0 : Math.PI) : (points * Math.PI) / 2,
+    way = which ? points : -points,
+    round = bent * DEGREE,
+    lies = (by: number) => rest + way * Math.asin(by / Math.abs(long)),
+    at = (r: number, a: number): Point => [pin[0] + r * Math.cos(a), pin[1] + r * Math.sin(a)],
+    roller = (by: number) => at(short, lies(by) + round),
+    [x, y] = roller(0);
+  return {
+    pin,
+    axle: [x - off * Math.sin(rest + round), y + off * Math.cos(rest + round)],
+    lies,
+    end: (by) => at(Math.abs(long), lies(by)),
+    roller,
+  };
 }
 
 /** Where the axles of a stage's two rods are, under it, from its middle and in wheel sizes at a scale of one. */
@@ -277,7 +361,20 @@ export const AXLES: Readonly<Record<StageKind, readonly [Point, Point]>> = {
 export function halves(plan: RigPlan): readonly (readonly Step[])[] {
   if (plan.kind === 'cakes') return [plan.belt, plan.star];
   if (plan.kind === 'trains') return [plan.red, plan.blue];
-  if (isDrawn(plan)) {
+  if (plan.kind === 'draughtsman')
+    return ([0, 1] as const).map((which): Step[] => {
+      const { chain } = which ? plan.up : plan.across,
+        [x, y] = leverOf(plan, which).axle;
+      return [
+        {
+          by: 'chain',
+          from: chain[0],
+          to: chain[1],
+          at: [plan.at[0] + (x * plan.scale) / 10, plan.at[1] + (y * plan.scale) / 10],
+        },
+      ];
+    });
+  if (isCranked(plan)) {
     const by = ([from, to]: readonly [number, number], [x, y]: Point): Step[] => [
       { by: 'chain', from, to, at: [plan.at[0] + (x * plan.scale) / 10, plan.at[1] + (y * plan.scale) / 10] },
     ];
@@ -525,7 +622,7 @@ function readStage(kind: StageKind, scale: number, raw: Record<string, unknown>,
 }
 
 /** Something that is drawn on: it wants no speed of its own, for what is painted on it is what the level's own speeds draw. */
-function readDrawn(scale: number, raw: Record<string, unknown>, dials: readonly Dial[], refuse: Refuse): DrawnPlan {
+function readDrawn(scale: number, raw: Record<string, unknown>, dials: readonly Dial[], refuse: Refuse): CrankedPlan {
   const { kind, at, spring, rim, sponge, wide, tall, along, pinion, cranks: rawCranks } = raw;
   const number = (v: unknown, what: string): number => (Number.isFinite(v) ? (v as number) : refuse(what));
   const teeth = (of: unknown): readonly [number, number] => {
@@ -595,11 +692,51 @@ function readDrawn(scale: number, raw: Record<string, unknown>, dials: readonly 
   return plan;
 }
 
+/** Two cams and what they draw between them, which has to be one picture: they go round together where the last wheel is right. */
+function readDraughtsman(
+  scale: number,
+  raw: Record<string, unknown>,
+  dials: readonly Dial[],
+  refuse: Refuse,
+): DraughtsmanPlan {
+  const [x, y] = list(raw.at);
+  if (list(raw.at).length !== 2 || !Number.isFinite(x) || !Number.isFinite(y))
+    refuse('its rig is a drawing that is nowhere');
+  const lever = (of: unknown): Lever => {
+    const { from, long, short, bent, off, chain } = fields(of),
+      [a, b] = list(chain);
+    if (from !== 1 && from !== -1) refuse('its rig has a lever that comes from neither side');
+    if (typeof long !== 'number' || !(strays(long) < BOARD.end - BOARD.near - 0.6))
+      refuse('its rig has a lever too short for what it has to push');
+    if (typeof short !== 'number' || !(short > 0) || !Number.isFinite(bent) || !Number.isFinite(off) || off === 0)
+      refuse('its rig has a lever that no cam can swing');
+    if (list(chain).length !== 2 || !whole(a) || !whole(b) || a < 6 || b < 6)
+      refuse('its rig is a drawing with a wheel of fewer than 6 teeth, or not a whole number');
+    return { from, long, short, bent: bent as number, off: off as number, chain: [a, b] };
+  };
+  const plan: DraughtsmanPlan = {
+    kind: 'draughtsman',
+    scale,
+    at: [x as number, y as number],
+    picture: PICTURES.find((p) => p === raw.picture) ?? refuse('its rig has a picture that nobody has drawn'),
+    dye: CHALKS.find((d) => d === raw.dye) ?? refuse('its rig has chalk of no colour there is'),
+    across: lever(raw.across),
+    up: lever(raw.up),
+  };
+  if (dials.length !== 1) refuse(`its rig has one cam for a last wheel, and the level ${dials.length}`);
+  const [{ want }] = dials,
+    [red, blue] = [plan.across.chain, plan.up.chain],
+    { n, d } = fraction(Math.abs(want.n) * blue[0] * red[1], want.d * blue[1] * red[0]);
+  if (n !== d) refuse(`its rig has a cam that goes ${n}/${d} times round to once of the other`);
+  return plan;
+}
+
 function readRig(raw: unknown, dials: readonly Dial[], refuse: Refuse): RigPlan | null {
   if (raw === undefined || raw === null) return null;
   const { kind, scale, hands, apart, sprocket, long, belt, star, red, blue } = fields(raw);
   if (typeof scale !== 'number' || !(scale > 0)) refuse('its rig is of no size');
   if (kind === 'slate' || kind === 'roll') return readDrawn(scale, fields(raw), dials, refuse);
+  if (kind === 'draughtsman') return readDraughtsman(scale, fields(raw), dials, refuse);
   let plan: Exclude<RigPlan, DrawnPlan>;
   if (kind === 'cakes') {
     if (!whole(hands) || hands < 3 || !whole(apart) || apart < 1)

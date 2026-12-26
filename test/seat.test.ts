@@ -3,10 +3,13 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import {
   armOf,
   AXLES,
+  BOARD,
   fineR,
   halves,
   holdOf,
+  isCranked,
   isDrawn,
+  leverOf,
   pinionR,
   readLevel,
   SIZES,
@@ -14,6 +17,7 @@ import {
   STAGES,
   type Level,
   type Point,
+  type DraughtsmanPlan,
   type RigPlan,
   type RollPlan,
   type SlatePlan,
@@ -27,10 +31,11 @@ import { MODULE } from '../src/teeth';
 import { amiss, reach, seat as seatOf, SIGNAL, strands, type Port, type Seat } from '../src/seat';
 import { lanes, seen } from '../src/stand';
 import { allWheels, fits } from '../src/train';
-import { hides, holeAt, PLATE, THICK, TIER_Z, UNIT } from '../src/view';
+import { hides, holeAt, PLATE, THICK, TIER_Z, TILT, UNIT } from '../src/view';
 import { inWell } from '../src/well';
 import { beyond, outside } from '../src/window';
 import { LONG } from './helpers';
+import { jams } from './jams';
 
 const RIGGED = LEVELS.filter((level) => level.rig),
   /** What the machines that draw are, which is less than what the others are: nothing of them stands by itself. */
@@ -59,12 +64,16 @@ const along = ([ax, ay]: Point, [bx, by]: Point): Point[] => {
 };
 /** Every opening there is in a level's plate, as how far a point is outside it, by what it is. */
 const openings = (level: Level): [string, (p: Point) => number][] => {
-  const { window, ports } = seat(level)!;
+  const { window, ports, eyes } = seat(level)!;
   return [
     ['window', (p) => beyond(window, ...p)],
     ...ports.map((port, i): [string, (p: Point) => number] => [
       i ? 'port of the last wheel' : 'port of the spring',
       (p) => fromLine(p, port!.from, port!.to) - port!.r,
+    ]),
+    ...eyes.map((eye, i): [string, (p: Point) => number] => [
+      `opening over the ${i ? 'last wheel' : 'spring'}'s roller`,
+      (p) => fromLine(p, eye.from, eye.to) - eye.r,
     ]),
   ];
 };
@@ -300,10 +309,11 @@ describe('what of a rig is where', () => {
   });
 
   it('is a slate by its hoop and where that is taken hold of, or a cloth with the top of the pinion that has hold of it, and the chain to each crank’s arm', () => {
-    expect(new Set(DRAWN.map(({ rig }) => rig!.kind))).toEqual(new Set(['slate', 'roll']));
-    for (const level of DRAWN) {
+    const cranked = DRAWN.filter(({ rig }) => isCranked(rig!));
+    expect(new Set(cranked.map(({ rig }) => rig!.kind))).toEqual(new Set(['slate', 'roll']));
+    for (const level of cranked) {
       const { rig } = level;
-      if (!isDrawn(rig!)) throw new Error('nothing drawn');
+      if (!isCranked(rig!)) throw new Error('nothing drawn');
       const { rounds, boxes, middles, under, scale, window } = seat(level)!,
         [x, y] = inWell(level, rig.at),
         [round] = rounds;
@@ -341,6 +351,125 @@ describe('what of a rig is where', () => {
         expect(beyond(window, ...at(axle)), level.id).toBeLessThan(0);
       });
     }
+  });
+
+  describe('where it is a slate under two rods', () => {
+    const level = DRAWN.find(({ rig }) => rig!.kind === 'draughtsman')!,
+      plan = level.rig as DraughtsmanPlan,
+      /** The same with something of its rig another way, and what is wrong with that. */
+      wrong = (more: object) => amiss({ ...level, rig: { ...plan, ...more } });
+
+    it('shows all of the slate, and as much more on two sides of it as the ends of the levers go to', () => {
+      for (const [across, up] of [
+        [1, 1],
+        [-1, 1],
+        [1, -1],
+      ] as const) {
+        const rig: DraughtsmanPlan = {
+            ...plan,
+            across: { ...plan.across, from: across },
+            up: { ...plan.up, from: up },
+          },
+          { boxes, middles, rounds, under, scale: k } = seatOf({ ...level, rig })!,
+          [x, y] = inWell(level, plan.at),
+          [{ x: u, y: v, w, h }] = boxes;
+        expect(middles).toEqual([[x, y]]);
+        expect(rounds).toEqual([]);
+        expect(boxes).toHaveLength(1);
+        for (const [edge, side, half] of [
+          [u + w / 2 - x, up === 1, BOARD.w / 2],
+          [x - u + w / 2, up === -1, BOARD.w / 2],
+          [v + h / 2 - y, across === 1, BOARD.h / 2],
+          [y - v + h / 2, across === -1, BOARD.h / 2],
+        ] as const)
+          expect(edge).toBeCloseTo((half + (side ? BOARD.end : BOARD.frame)) * k, 9);
+        // the chain to each comes to the axle of its cam
+        under.forEach(({ to }, i) => {
+          const [a, b] = leverOf(rig, i as 0 | 1).axle;
+          near(to, [x + a * k, y + b * k]);
+        });
+      }
+    });
+    it('has an opening over each roller, along the way that it goes on its cam', () => {
+      const { eyes, middles, scale: k } = seat(level)!,
+        [[x, y]] = middles;
+      expect(eyes).toHaveLength(2);
+      eyes.forEach(({ from, to, r }, i) => {
+        const at = leverOf(plan, i as 0 | 1),
+          [u, v] = at.roller(0),
+          // it is under the slate's face, and so is seen that much lower on the plate
+          low = (6.4 - 4.3) * k * Math.tan(TILT);
+        near(from, [x + u * k, y + v * k - low]);
+        expect(r).toBeCloseTo(3.4 * k, 9);
+        const [ax, ay] = [x + at.axle[0] * k, y + at.axle[1] * k - low],
+          far = (p: Point) => Math.hypot(p[0] - ax, p[1] - ay);
+        expect(far(from) - far(to)).toBeCloseTo(3.2 * k, 9);
+        expect(Math.hypot(to[0] - from[0], to[1] - from[1])).toBeCloseTo(3.2 * k, 9);
+        // the middle of the roller never goes out of it, wherever the picture has it
+        for (const by of [-18, 18]) {
+          const [a, b] = at.roller(by);
+          expect(fromLine([x + a * k, y + b * k - low], from, to)).toBeLessThan(r);
+        }
+      });
+      for (const other of RIGGED.filter((l) => l !== level).slice(0, 5)) expect(seat(other)!.eyes).toEqual([]);
+    });
+    it('has nothing wrong with it as it is, and is told of whatever could not be made', () => {
+      const { across, up } = plan;
+      expect(amiss(level)).toEqual([]);
+      for (const [more, why] of [
+        [{ up: { ...up, off: 6 } }, "the last wheel's cam is too sharp for its roller"],
+        [{ up: { ...up, bent: 60 } }, "the last wheel's cam or its lever comes out from under the plate"],
+        [{ across: { ...across, bent: 15 } }, "the spring's cam or its lever comes out from under the plate"],
+        [{ up: { ...up, bent: 100, off: -23 } }, "the last wheel's cam is seen past the slate"],
+        [{ up: { ...up, bent: 270 } }, "the last wheel's lever runs into an axle"],
+        [{ across: { ...across, off: 6 } }, "the spring's lever runs into an axle"],
+        [{ up: { ...up, bent: 240 } }, "the opening over the last wheel's roller is 0.1 short of room"],
+        [{ up: { ...up, long: -50 } }, "the opening over the last wheel's roller runs into the slate's"],
+      ] as const)
+        expect(wrong(more), JSON.stringify(more)).toEqual([why]);
+      expect(wrong({ up: { ...up, off: -6 } }).join()).toMatch(/the last wheel's cam pushes 4\d degrees off square/);
+      expect(wrong({ across: { ...across, long: -85 } })).toContain('one cam runs into the other');
+      expect(wrong({ across: { ...across, long: -50 } })).toContain("the last wheel's roller is seen on two cams");
+    });
+    // each has a thing or two that has only just the room, or only just has not: a search found the fewest that have it all
+    it.each([
+      [0.7, [3, 8.4], [1, -50, 9, 330, 17], [-1, -56, 15, 30, -23]],
+      [0.8, [3.5, 9.2], [1, -56, 17, 310, -20], [-1, -54, 17, 30, -18]],
+      [0.8, [3.2, 8.1], [1, -59, 17, 340, 19], [-1, -54, 12, 20, 19]],
+      [0.7, [2.6, 6.1], [1, -50, 15, 290, -21], [-1, -50, 14, 80, 14]],
+      [0.7, [2.1, 8.9], [-1, -61, 8, 280, 22], [-1, -62, 6, 250, 15.5]],
+      [0.8, [3.7, 9.6], [1, 68, 5, 100, 14], [1, -72, 11, 80, -18]],
+      [0.7, [2.5, 6.2], [1, 54, 8, 310, 22], [-1, -73, 17, 340, 23]],
+      [0.92, [2, 6.3], [-1, 57, 13, 260, 12], [-1, -60, 4, 160, -11]],
+      [0.7, [1.5, 9.8], [-1, 61, 16, 250, 20], [1, -60, 16, 280, -16]],
+      [0.8, [1.5, 6.4], [1, -57, 15, 330, -22], [-1, -50, 17, 20, -11]],
+      [0.7, [3, 7.2], [-1, -54, 17, 340, -24], [-1, -62, 6, 250, 15.5]],
+      [0.7, [2.3, 8.8], [1, -61, 4, 110, 24], [-1, -50, 16, 340, 14]],
+      [0.92, [2.6, 8.8], [1, -52, 17, 70, 14], [1, -51, 15, 310, -20]],
+      [0.7, [3.7, 5.9], [1, -50, 7, 150, -14], [-1, -51, 14, 350, 24]],
+      [0.7, [3.4, 8.9], [1, -50, 16, 10, -22], [-1, -51, 17, 340, -9]],
+    ] as const)(
+      'says what is in the way of what and nothing that is not, as it is measured the long way: scale %d at %j, %j and %j',
+      (scale, at, a, b) => {
+        const lever = ([from, long, short, bent, off]: readonly number[], chain: readonly number[]) => ({
+            from,
+            long,
+            short,
+            bent,
+            off,
+            chain,
+          }),
+          rig = { ...plan, scale, at, across: lever(a, plan.across.chain), up: lever(b, plan.up.chain) },
+          other = readLevel({ ...level, rig }),
+          room = seen(other),
+          all = jams(other, room),
+          told = new Set(amiss(other, room).map((s) => s.replace(/ is [\d.]+ short of room$/, ' is short of room')));
+        // none is so near to its limit that the two ways to measure it could differ
+        for (const { said, of, by } of all) expect(Math.abs(by), `${said}, ${of}`).toBeGreaterThan(0.1);
+        const jammed = new Set(all.filter(({ by }) => by < 0).map(({ said }) => said));
+        expect([...new Set(all.map(({ said }) => said))].filter((s) => told.has(s)).sort()).toEqual([...jammed].sort());
+      },
+    );
   });
 
   it('is as much smaller as its scale says, a cloth as anything else is', () => {
@@ -464,7 +593,7 @@ describe('the ports that its chains are seen through', LONG, () => {
   it('are as near the rig as there is room for one that long: the next place nearer is too near something', () => {
     let nearer = 0;
     for (const level of RIGGED) {
-      const { ports, under, scale, window } = seat(level)!,
+      const { ports, eyes, under, scale, window } = seat(level)!,
         room = seen(level, false);
       ports.forEach((port, half) => {
         const { from, to } = port!,
@@ -479,6 +608,7 @@ describe('the ports that its chains are seen through', LONG, () => {
           room.round(...next) - 2.5,
           beyond(window, ...next) - 5,
           ...others.map((other) => fromLine(next, other!.from, other!.to) - 7.5),
+          ...eyes.map((eye) => fromLine(next, eye.from, eye.to) - eye.r - 5),
         );
         expect(least, `${level.id}, ${half}`).toBeLessThan(1e-9);
       });
@@ -620,5 +750,9 @@ describe('what is wrong with where one stands', LONG, () => {
     expect(wiped(toward - 60, null)).toEqual([]);
     expect(wiped(toward + 60, null)).toEqual([SOON]);
     expect(wiped(toward - 60 - 720, null)).toEqual([]);
+    // one chalk of two that is wiped too soon is enough
+    const snow = LEVELS.find(({ id }) => id === 'snowflake')!,
+      with2 = snow.rig as SlatePlan;
+    expect(amiss(readLevel({ ...snow, rig: { ...with2, sponge: with2.sponge - 15 } }))).toEqual([SOON]);
   });
 });

@@ -7,6 +7,7 @@
  * Nothing here has a tolerance: the solver and the luck are the same every
  * time, so both are held exactly.
  */
+import { resembles } from '../src/draughtsman';
 import { likeness } from '../src/drawing';
 import { isDrawn, sameFraction, type Fraction, type Level, type Size } from '../src/level';
 import { linesUp } from '../src/phase';
@@ -205,7 +206,7 @@ export function misdrawn(level: Level): string[] {
   return level.dials.flatMap(({ want }, i) =>
     [...made[i]].flatMap(([said, at]) => {
       if (sameFraction(at, want)) return [];
-      const like = likeness(level, i, at.n / at.d);
+      const like = level.rig?.kind === 'draughtsman' ? resembles(level, at.n / at.d) : likeness(level, i, at.n / at.d);
       return like > ALIKE
         ? [`${level.id}: a last wheel at ${said} makes ${percent(like)} of the drawing that is for ${want.n}/${want.d}`]
         : [];

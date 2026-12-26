@@ -11,16 +11,21 @@
  * behind one. The levels gate holds that, by `amiss`.
  */
 import { LINK } from './chain';
+import { CAM_TOP, camOf } from './draughtsman';
 import {
   bedTurns,
+  BOARD,
   fineR,
   halves,
   holdOf,
-  isDrawn,
+  isCranked,
   isStage,
+  leverOf,
+  PUSHED,
   reachOf,
   SLATE,
   type Level,
+  type DraughtsmanPlan,
   type Point,
   type RigPlan,
 } from './level';
@@ -30,7 +35,7 @@ import { STAGE } from './stage';
 import { seen } from './stand';
 import { MODULE } from './teeth';
 import { holeAt, PLATE, TILT, UNIT } from './view';
-import { inWell } from './well';
+import { inWell, seenUp } from './well';
 import { around, beyond, roundRect, type Box, type Round } from './window';
 
 export type { Box, Round };
@@ -83,6 +88,8 @@ export interface Seat {
   readonly window: readonly Point[];
   /** The port over each of the chains, in the same order; null where there is no room for one. */
   readonly ports: readonly (Port | null)[];
+  /** The openings over whatever else of it is under the plate: over the roller at the end of each lever, where it lies on its cam. */
+  readonly eyes: readonly Port[];
 }
 
 /** How far out from a wheel's own reach a chain that is round it goes. */
@@ -109,6 +116,15 @@ export const UNDER_Z = [-8.9, -7, -7] as const;
 const PEEP = 5;
 /** How far round the place where a slate's rim is taken hold of is seen, for some of the wheel that has hold of it to be. */
 const HELD = 3.4;
+/** How wide an opening over a roller is to either side of it, and how far along its cam's way it goes from there. */
+const EYE = 3.4,
+  EYE_LONG = 3.2;
+/** How far a cam keeps from the plate's edge, from the other cam, and from what is seen of the slate; and how thick a lever is to either side. */
+const CAM_CLEAR = 1,
+  LEVER = 1.3;
+/** The furthest from square that a cam may push, in degrees; and how far each rod is pushed where it is asked about. */
+const STEEPEST = 45,
+  PUSHES = [-PUSHED, 0, PUSHED] as const;
 /** How far a slate goes round, in degrees, from where the chalk is on it to where it is wiped, at the least. */
 const SEEN = 250;
 /** How far apart the points of a chain are that are asked about. */
@@ -189,7 +205,7 @@ export function seat(level: Level): Seat | null {
       w: STAGE.w * scale,
       h: (STAGE.top - STAGE.foot) * scale,
     });
-  } else if (isDrawn(plan)) {
+  } else if (isCranked(plan)) {
     const [x, y] = inWell(level, plan.at);
     middles.push([x, y]);
     if (plan.kind === 'slate') {
@@ -203,6 +219,17 @@ export function seat(level: Level): Seat | null {
       // the top of the pinion, where its teeth are in the cloth's
       rounds.push({ x: x + plan.along * scale, y: y - (plan.tall / 2) * scale, r: PEEP * scale });
     }
+  } else if (plan.kind === 'draughtsman') {
+    const [x, y] = inWell(level, plan.at),
+      more = (BOARD.end - BOARD.frame) / 2;
+    middles.push([x, y]);
+    // the slate in its frame, and as much more on two of its sides as shows the ends of the levers
+    boxes.push({
+      x: x + plan.up.from * more * scale,
+      y: y + plan.across.from * more * scale,
+      w: (BOARD.w + BOARD.frame + BOARD.end) * scale,
+      h: (BOARD.h + BOARD.frame + BOARD.end) * scale,
+    });
   } else {
     const ring = plan.red.at(-1)!,
       [ax, ay] = inWell(level, ring.at),
@@ -221,9 +248,34 @@ export function seat(level: Level): Seat | null {
       rounds.push({ x, y, r: SIGNAL * scale });
     }
   }
-  const window = windowOf(level, plan, rounds, boxes);
-  return { scale, cakes, rounds, boxes, signals, middles, under, window, ports: portsOf(level, scale, under, window) };
+  const window = windowOf(level, plan, rounds, boxes),
+    eyes = plan.kind === 'draughtsman' ? eyesOf(plan, middles[0]) : [];
+  return {
+    scale,
+    cakes,
+    rounds,
+    boxes,
+    signals,
+    middles,
+    under,
+    window,
+    ports: portsOf(level, scale, under, window, eyes),
+    eyes,
+  };
 }
+
+/** The opening over each lever's roller, and a little of the cam that it lies on. */
+const eyesOf = (plan: DraughtsmanPlan, [x0, y0]: Point): Port[] =>
+  ([0, 1] as const).map((which) => {
+    const { roller, axle } = leverOf(plan, which),
+      [x, y] = roller(0),
+      far = Math.hypot(axle[0] - x, axle[1] - y),
+      along = (d: number): Point => [
+        x0 + (x + ((axle[0] - x) * d) / far) * plan.scale,
+        y0 + (y + ((axle[1] - y) * d) / far) * plan.scale + seenUp(plan, CAM_TOP),
+      ];
+    return { from: along(0), to: along(EYE_LONG), r: EYE * plan.scale };
+  });
 
 /** The opening that all of it is seen through: a stage's is its frame, and the others' goes round what there is. */
 function windowOf(level: Level, plan: RigPlan, rounds: readonly Round[], boxes: readonly Box[]): Point[] {
@@ -260,14 +312,20 @@ const long = (port: Port | null) => (port ? Math.hypot(port.to[0] - port.from[0]
  * The port over each chain: along one run of it, where nothing can ever be over it, and there as near the rig as it can be.
  * The one that is cut first has the better of it, so it is tried every way about for which leaves the shortest the longest.
  */
-function portsOf(level: Level, scale: number, under: readonly Under[], window: readonly Point[]): (Port | null)[] {
+function portsOf(
+  level: Level,
+  scale: number,
+  under: readonly Under[],
+  window: readonly Point[],
+  eyes: readonly Port[],
+): (Port | null)[] {
   const room = seen(level, false);
   /** The nearest to the rig that there is room for, and the longest it can be, clear of the others. */
   const cut = (chain: Under, others: readonly (Port | null)[]): Port | null => {
     const open = (p: Point) =>
       room.round(...p) >= PORT &&
       beyond(window, ...p) >= PORT + BETWEEN &&
-      others.every((other) => !other || fromLine(p, other.from, other.to) >= 2 * PORT + BETWEEN);
+      [...eyes, ...others].every((other) => !other || fromLine(p, other.from, other.to) >= PORT + other.r + BETWEEN);
     let best: Port | null = null,
       least = Infinity;
     for (const length of LONG) {
@@ -361,6 +419,7 @@ export function amiss(level: Level, room: Room = seen(level)): string[] {
     if (cranks.some(({ toward }) => ((((toward - sponge) * way) % 360) + 360) % 360 < SEEN))
       out.push('the sponge wipes the slate too soon after the chalk');
   }
+  if (level.rig?.kind === 'draughtsman') out.push(...jammed(level.rig, at, room));
   if (at.cakes) {
     // a hand at its lowest has its cherry just where the top of a cake is
     const { star, reach, top } = at.cakes,
@@ -376,4 +435,74 @@ export function amiss(level: Level, room: Room = seen(level)): string[] {
     if (!port) out.push(`the chain from the ${['spring', 'last wheel', 'other last wheel'][i]} is seen nowhere`);
   });
   return out;
+}
+
+/** What is wrong with a draughtsman's cams and levers, and the openings over them: they have to go, and there has to be the room. */
+function jammed(plan: DraughtsmanPlan, { middles, eyes, window }: Seat, room: Room): string[] {
+  const out = new Set<string>(),
+    [[x0, y0]] = middles,
+    { scale: k, up, across } = plan,
+    names = ['spring', 'last wheel'],
+    wide = LEVER * k,
+    put = ([x, y]: Point): Point => [x0 + x * k, y0 + y * k],
+    inPlate = ([x, y]: Point) => Math.min(PLATE.w / 2 - Math.abs(x - PLATE.x), PLATE.h / 2 - Math.abs(y - PLATE.y)),
+    // where the ends of the levers are seen, past the slate, and what is under it is seen as well
+    [ends, sides] = [BOARD.h, BOARD.w].map((v) => v / 2 + BOARD.end),
+    strips = [
+      [across.from * ends, -sides, sides],
+      [up.from * sides, -ends, ends],
+    ].map(([at, a, b], i) => (i ? ([put([at, a]), put([at, b])] as const) : ([put([a, at]), put([b, at])] as const))),
+    parts = ([0, 1] as const).map((which) => {
+      const at = leverOf(plan, which),
+        cam = camOf(plan, which, 1),
+        [x, y] = put(at.axle),
+        name = names[which];
+      if (cam.steep > STEEPEST) out.add(`the ${name}'s cam pushes ${cam.steep.toFixed(0)} degrees off square`);
+      if (cam.tight < cam.wheel) out.add(`the ${name}'s cam is too sharp for its roller`);
+      return {
+        name,
+        axle: [x, y] as Point,
+        pin: put(at.pin),
+        r: (cam.most + CAM_CLEAR) * k,
+        rollers: PUSHES.map((by) => put(at.roller(by))),
+        arms: PUSHES.flatMap((by) => [at.end(by), at.roller(by)].map((p) => [put(at.pin), put(p)] as const)),
+        eye: eyes[which],
+      };
+    });
+  parts.forEach(({ name, axle, pin, r, arms, eye }, i) => {
+    const other = parts[1 - i],
+      clear = (p: Point) => arms.every(([a, b]) => fromLine(p, a, b) >= 2 * wide);
+    if (inPlate(axle) < r || inPlate(pin) < wide + CAM_CLEAR)
+      out.add(`the ${name}'s cam or its lever comes out from under the plate`);
+    if (strips.some(([a, b]) => fromLine(axle, a, b) < r + ((BOARD.end - BOARD.frame) / 2) * k))
+      out.add(`the ${name}'s cam is seen past the slate`);
+    // both cams are at one height, and each lever at its own, with a pin and an axle up through both
+    if (Math.hypot(axle[0] - other.axle[0], axle[1] - other.axle[1]) < r + other.r)
+      out.add('one cam runs into the other');
+    if (!clear(axle) || !clear(other.axle)) out.add(`the ${name}'s lever runs into an axle`);
+    // the pins themselves are further from each other than a lever's short arm goes, and never by its long one
+    if (!other.rollers.every(clear)) out.add(`the ${name}'s lever runs into the other`);
+    // in each opening there is the one roller, on the one cam
+    if (fromLine(other.axle, eye.from, eye.to) < other.r + eye.r) out.add(`the ${name}'s roller is seen on two cams`);
+    if (other.arms.some(([a, b]) => apart(a, b, eye.from, eye.to) < eye.r + wide))
+      out.add(`the ${name}'s roller is seen with two levers`);
+    const least = Math.min(
+      ...[0, 0.5, 1].map((t) =>
+        room.round(eye.from[0] + (eye.to[0] - eye.from[0]) * t, eye.from[1] + (eye.to[1] - eye.from[1]) * t),
+      ),
+    );
+    if (least < eye.r) out.add(`the opening over the ${name}'s roller is ${(eye.r - least).toFixed(1)} short of room`);
+    if (Math.min(beyond(window, ...eye.from), beyond(window, ...eye.to)) < eye.r + BETWEEN)
+      out.add(`the opening over the ${name}'s roller runs into the slate's`);
+  });
+  const [a, b] = eyes;
+  if (apart(a.from, a.to, b.from, b.to) < a.r + b.r + BETWEEN)
+    out.add('the openings over the rollers run into each other');
+  return [...out];
+}
+/** How far the nearest of two lines are from each other; nought where they cross. */
+function apart(a: Point, b: Point, c: Point, d: Point): number {
+  const side = (p: Point, q: Point, r: Point) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]);
+  if (side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0) return 0;
+  return Math.min(fromLine(a, c, d), fromLine(b, c, d), fromLine(c, a, b), fromLine(d, a, b));
 }

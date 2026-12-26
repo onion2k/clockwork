@@ -18,7 +18,6 @@ import {
   DYE,
   dyed,
   GRAIN,
-  lathed,
   MATT,
   metalled,
   POURED,
@@ -38,8 +37,7 @@ import {
   holdOf,
   pinionR,
   SLATE,
-  type ChalkDye,
-  type DrawnPlan,
+  type CrankedPlan,
   type Level,
   type Pen,
   type Point,
@@ -47,10 +45,26 @@ import {
   type SlatePlan,
 } from '../level';
 import { TEETH } from '../phase';
-import type { Colour, Pool } from '../pool';
+import type { Pool } from '../pool';
 import { cut } from '../sheet';
 import { MODULE, toothOutline } from '../teeth';
 import type { Make, Put, Write } from './boards';
+import {
+  CHALK,
+  collar,
+  DUST,
+  LACQUER,
+  lit,
+  mark,
+  OVER,
+  painted,
+  PAINTED_ON,
+  SLATY,
+  spun,
+  TINT,
+  UNDER,
+  WIDE,
+} from './chalk';
 import { HALF } from './halves';
 import { lay, runOf, type Run } from './links';
 
@@ -60,94 +74,16 @@ const TAU = Math.PI * 2;
 const FACE = 5,
   PAINTED = FACE + 0.07,
   CHALKED = FACE + 0.16;
-/** How much higher one colour lies than another that it crosses, so that the two never flicker. */
-const OVER = 0.035;
 /** How high a crank goes round, the arm it hangs from, and the chain that runs along that. */
 const CRANK = 7.4,
   ARM = 8.9,
   CHAIN = 10.6;
-/** How wide a line of chalk is, and one that is painted for it: as fine as can be made out on a phone. */
-const WIDE = 0.27,
-  UNDER = 0.36;
 /** How large the chain along an arm is against the rig's own. */
 const FINE = 0.42;
 
-/** Chalk gives a little light of its own, for it to be the brightest thing there. */
-const CHALK: Finish = { albedo: [1, 1, 1], roughness: 1, surface: { metal: 0, glow: 0.5 } };
-/** Paint gives a very little, so as to be made out in the shade of the plate. */
-const PAINTED_ON: Finish = { albedo: [1, 1, 1], roughness: 1, surface: { metal: 0, glow: 0.12 } };
-/** What each stick draws, what is painted for it to go over, and the stick. The paint is a shade over the slate and no more: it is there for who looks for it. */
-const TINT: Readonly<Record<ChalkDye, { line: Colour; paint: Dye; stick: Dye }>> = {
-  white: { line: [1, 0.94, 0.8], paint: [0.058, 0.061, 0.057], stick: [0.9, 0.86, 0.74] },
-  rose: { line: [1, 0.42, 0.5], paint: [0.062, 0.043, 0.047], stick: [0.9, 0.4, 0.46] },
-  lemon: { line: [1, 0.72, 0.14], paint: [0.05, 0.049, 0.036], stick: [0.92, 0.7, 0.16] },
-  sky: { line: [0.36, 0.74, 1], paint: [0.032, 0.054, 0.07], stick: [0.36, 0.68, 0.92] },
-};
-const LACQUER: readonly Dye[] = [DYE.red, DYE.blue, [0.82, 0.48, 0.03]];
-const BOARD: Dye = [0.022, 0.034, 0.036],
-  CLOTH: Dye = [0.018, 0.04, 0.032],
+const CLOTH: Dye = [0.018, 0.04, 0.032],
   FELT: Dye = [0.74, 0.55, 0.26],
-  DUST: Dye = [0.06, 0.074, 0.074],
   WALNUT: Dye = [0.2, 0.09, 0.04];
-
-/** A line painted along these places, which come back to where they begin, `w` wide and with no thickness: it lies on nought. */
-function painted(at: readonly Vec2[], w: number, dye: Dye): Mesh {
-  const n = at.length,
-    positions: number[] = [],
-    normals: number[] = [],
-    indices: number[] = [];
-  at.forEach(([x, y], i) => {
-    const [ax, ay] = at[i ? i - 1 : n - 2],
-      [bx, by] = at[i < n - 1 ? i + 1 : 1],
-      long = Math.hypot(bx - ax, by - ay) || 1,
-      [u, v] = [((ay - by) / long) * (w / 2), ((bx - ax) / long) * (w / 2)];
-    positions.push(x + u, y + v, 0, x - u, y - v, 0);
-    normals.push(0, 0, 1, 0, 0, 1);
-    if (i) indices.push(2 * i - 2, 2 * i - 1, 2 * i + 1, 2 * i - 2, 2 * i + 1, 2 * i);
-  });
-  return dyed(
-    {
-      positions: Float32Array.from(positions),
-      normals: Float32Array.from(normals),
-      uvs: new Float32Array(n * 4),
-      indices: Uint32Array.from(indices),
-    },
-    dye,
-    { glow: 0.12 },
-  );
-}
-/** One mark, a unit wide and a little over a unit long, to go over the end of the next. There are a thousand and more: it is two triangles. */
-function mark(): Mesh {
-  const outline: Vec2[] = [
-    [0.56, -0.5],
-    [0.56, 0.5],
-    [-0.56, 0.5],
-    [-0.56, -0.5],
-  ];
-  return {
-    positions: Float32Array.from(outline.flatMap(([x, y]) => [x, y, 0])),
-    normals: Float32Array.from(outline.flatMap(() => [0, 0, 1])),
-    uvs: new Float32Array(outline.length * 2),
-    indices: Uint32Array.from(outline.slice(2).flatMap((_, i) => [0, i + 1, i + 2])),
-  };
-}
-
-const spun = (dye: Dye, metal: boolean, around: number, ...p: number[]): Mesh => {
-  const profile = Array.from({ length: p.length / 2 }, (_, i): Vec2 => [p[2 * i], p[2 * i + 1]]),
-    mesh = lathed(profile, 2, around);
-  return metal ? metalled(mesh, dye, 0.8) : dyed(mesh, dye);
-};
-/** Something round turned on a lathe with a hole through it: from one radius to another, its upper edges taken off round. */
-const collar = (dye: Dye, inner: number, outer: number, z: number, tall: number, around = 72, metal = false): Mesh => {
-  const e = Math.min(tall / 2, (outer - inner) / 3);
-  return spun(
-    dye,
-    metal,
-    around,
-    ...[outer, z, outer, z + tall - e, outer - e * 0.35, z + tall - e * 0.35, outer - e, z + tall],
-    ...[inner + e, z + tall, inner + e * 0.35, z + tall - e * 0.35, inner, z + tall - e, inner, z + tall / 2],
-  );
-};
 
 /** The crank: a hoop with a bar across it, a boss where it is hung, and a stick of chalk in a brass holder at each pen. */
 function crank(pens: readonly Pen[], lacquer: Dye): Mesh {
@@ -203,7 +139,7 @@ const sprocket = (r: number, lacquer: Dye): Mesh =>
   ]);
 
 /** Something that is drawn by one crank or by two: what is of the cranks is the same for a slate and for a cloth. */
-function cranked(plan: DrawnPlan, [x0, y0]: Point, put: Put, pool: Make) {
+function cranked(plan: CrankedPlan, [x0, y0]: Point, put: Put, pool: Make) {
   const k = plan.scale;
   return plan.cranks.map((of, i) => {
     const [[ax, ay], [px, py]] = armOf(plan, of),
@@ -234,10 +170,6 @@ const show = ({ at: [x, y], run, hoop, wheel }: Cranked, angle: number, turned: 
   wheel.add(x, y, 0, angle, k);
   lay(run, turned);
 };
-
-/** How much brighter the drawing is for the light, and as it is finished: the brightness goes up and down once. */
-const lit = (light: number, finished: number) =>
-  1 + 0.35 * light + (finished >= 0 && finished < 1.4 ? 1.1 * Math.sin((finished / 1.4) * Math.PI) : 0);
 
 /** What one crank is to draw on a slate, each line of it in the colour that goes under its chalk. */
 const paintedFor = (crank: Swung): Mesh => {
@@ -286,7 +218,7 @@ function chalked(pool: Pool, now: Drawing, [x0, y0]: Point, k: number, angle: nu
   }
 }
 
-export function drawDrawing(at: Point, level: Level, plan: DrawnPlan, put: Put, pool: Make): Write {
+export function drawDrawing(at: Point, level: Level, plan: CrankedPlan, put: Put, pool: Make): Write {
   const { cranks } = new Drawing(plan, level);
   return plan.kind === 'slate' ? drawSlate(at, plan, cranks, put, pool) : drawRoll(at, plan, cranks, put, pool);
 }
@@ -296,7 +228,7 @@ export function drawDrawing(at: Point, level: Level, plan: DrawnPlan, put: Put, 
 /** The slate itself, with old chalk on it that never quite came off. */
 function board(): Mesh {
   const face = spun(
-    BOARD,
+    SLATY,
     false,
     72,
     SLATE.r,

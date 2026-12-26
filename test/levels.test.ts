@@ -118,6 +118,7 @@ describe('the levels', LONG, () => {
       ['Widdershins', 1, 2],
       ['Full bloom', 1, 2],
       ['Snowflake', 1, 3],
+      ['Curiosity', 1, 3],
       ['Garland', 1, 4],
     ],
   };
@@ -208,6 +209,7 @@ describe('the levels', LONG, () => {
       'have-it-your-way',
       'first-flower',
       'snowflake',
+      'curiosity',
     ]);
     // as many letters as the longest thing said of two dials, which the page is measured with
     for (const { id, tells } of LEVELS) expect(tells.length, id).toBeLessThanOrEqual(44);

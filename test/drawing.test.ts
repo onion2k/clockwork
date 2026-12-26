@@ -170,6 +170,24 @@ describe('the level with a drawing', () => {
     refused({ ...ROLL, wide: undefined }, /cloth of no size/);
     refused({ ...ROLL, pinion: undefined }, /pinion with no teeth/);
   });
+  it('is refused for one crank or one chalk of two that will not do', () => {
+    const two = [
+      [1, 1],
+      [1, 1],
+    ] as [number, number][];
+    refused({ ...SLATE, cranks: [flower, { ...flower, out: 17 }] }, /goes off the slate/, ...two);
+    const off = { swing: 12, dye: 'rose' };
+    refused({ ...SLATE, cranks: [{ ...flower, pens: [...flower.pens, off] }] }, /goes off the slate/);
+    const [crank] = ROLL.cranks;
+    refused({ ...ROLL, cranks: [crank, { ...crank, pens: [off] }] }, /goes off the cloth/, ...two);
+  });
+  it('may have as few as two loops, and be turned by a wheel of as few as twelve teeth', () => {
+    const plan = made({ ...SLATE, spring: [60, 8] }, [1, 1]).rig as SlatePlan;
+    expect(loopsOf(plan, plan.cranks[0], { n: 1, d: 1 })).toEqual({ n: 2, d: 1 });
+    // with the other of the two straight out past it, for its chain to be clear of the slate
+    const few = made({ ...SLATE, rim: { teeth: 12, toward: 180, by: 180 } }, [1, 1]).rig as SlatePlan;
+    expect(few.rim.teeth).toBe(12);
+  });
 });
 
 describe('what turns a slate', () => {

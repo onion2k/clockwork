@@ -218,6 +218,17 @@ export function checkRig(rig: Rig, { level, solved }: Game): string[] {
       else if (done > 0 && off > 0.01) out.push(`the drawing is right, and chalk ${i} is ${off} off what is painted`);
     });
   }
+  if (rig.draughtsman) {
+    const { gone, blue, felt, lifted, done, off } = rig.draughtsman;
+    if (!Number.isFinite(gone + blue + off)) out.push('a cam is nowhere');
+    for (const [what, v] of [
+      ['of the picture is made', done],
+      ['of the way over is where the felt is', felt],
+      ['of the way up is where the chalk is', lifted],
+    ] as const)
+      if (!(v >= 0 && v <= 1)) out.push(`${v} ${what}`);
+    if (done > 0 && off > 0.01) out.push(`the picture is right, and the chalk is ${off} off what is painted`);
+  }
   if (rig.stage) {
     const { a, b, pose, jolt } = rig.stage;
     const { red, blue, down, ball } = pose;

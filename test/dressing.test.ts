@@ -103,10 +103,10 @@ describe('the machine as it is drawn', LONG, () => {
     // half of them in step, and half not
     LEVELS.filter((l) => l.rig).forEach((level, i) => {
       const { pools, openings } = rigs.still(level),
-        { ports, scale } = seat(level)!,
+        { ports, eyes, scale } = seat(level)!,
         // the chains are made first of all that moves: three pools to each
         links = new Set(rigs.pools.slice(0, 3 * ports.length));
-      expect(openings, level.id).toHaveLength(1 + ports.length);
+      expect(openings, level.id).toHaveLength(1 + ports.length + eyes.length);
       const over = i % 2 || 0.5;
       for (const pool of rigs.pools) pool.count = 0;
       rigs.write(rigOf(level, over), -over * 9, over * 5, over * 4);

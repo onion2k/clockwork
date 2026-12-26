@@ -250,6 +250,17 @@ const RIGS = {
     release: 0.8,
     volume: 0.09,
   },
+  // the chalk lifted off a picture that is done
+  draughtsman: {
+    ...DEFAULT_PATCH,
+    wave: 'sine',
+    frequency: 988,
+    slide: 0,
+    attack: 0.005,
+    sustain: 0.05,
+    release: 1,
+    volume: 0.09,
+  },
 } as const satisfies Readonly<Record<RigPlan['kind'], Patch>>;
 
 export const PATCHES = {

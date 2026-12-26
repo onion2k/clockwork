@@ -19,7 +19,7 @@ import {
   loopsOf,
   pinionR,
   type Crank,
-  type DrawnPlan,
+  type CrankedPlan,
   type Level,
   type Pen,
   type Point,
@@ -205,7 +205,7 @@ export class Swung {
 
 /** What is drawn on. */
 export interface Bed {
-  readonly plan: DrawnPlan;
+  readonly plan: CrankedPlan;
   readonly round: boolean;
   /** How far it goes from where a line is begun to where it is whole: a turn, or as far as the cloth is seen past the crank. */
   readonly seen: number;
@@ -236,7 +236,7 @@ export class Drawing implements Bed {
   private readonly sponge: number;
 
   constructor(
-    readonly plan: DrawnPlan,
+    readonly plan: CrankedPlan,
     level: Level,
   ) {
     this.round = plan.kind === 'slate';
@@ -327,7 +327,7 @@ const ASKED = 720;
  * everything. It is of what is seen at once, the slate's one turn. The levels gate asks it.
  */
 export function likeness(level: Level, i: number, speed: number): number {
-  const plan = level.rig as DrawnPlan,
+  const plan = level.rig as CrankedPlan,
     drawing = new Drawing(plan, level),
     crank = drawing.cranks[i],
     way = Math.sign(bedTurns(plan)),

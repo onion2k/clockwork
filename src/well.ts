@@ -25,6 +25,7 @@ const EYED: Readonly<Record<RigPlan['kind'], number>> = {
   // the face of what is drawn on
   slate: 5,
   roll: 5,
+  draughtsman: 6.4,
 };
 /** How far up the plate a rig is from where its plan has it: what is deep is seen low, and the foot of the window would hide it. */
 const RAISED = 1.08;
@@ -37,3 +38,5 @@ export function inWell(level: Level, [x, y]: Point): Point {
 
 /** How much further up all of a rig is than it is seen to be: the eye looks up the plate, and it is that far under it. */
 export const aslant = (plan: RigPlan): number => (DEEP - EYED[plan.kind] * plan.scale) * Math.tan(TILT);
+/** How much further up the plate a thing of the rig's is seen than where it is, by how high it is in the rig's own measure. */
+export const seenUp = (plan: RigPlan, z: number): number => (z - EYED[plan.kind]) * plan.scale * Math.tan(TILT);

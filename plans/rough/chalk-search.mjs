@@ -17,6 +17,9 @@ function open(p) {
   for (const [x, y] of holes) round.push([x, y, 0.45]);
   for (const a of [-1, 1]) for (const b of [-1, 1]) round.push([mx + a * 3.7, my + b * 4.9, 0.35], [mx + a * 2.86, my + b * 4.9, 0.4], [mx + a * 3.7, my + b * 4.06, 0.4]);
   for (const { r, t } of links) for (const [ax, ay, bx, by] of r) for (let i = 0; i <= 12; i++) round.push([ax + ((bx - ax) * i) / 12, ay + ((by - ay) * i) / 12 + (t ? 0.45 : 0.21), 0.25]);
+  // a box of this shape, `room` wide at the least
+  if (o.box) { const [W, H] = o.box.map((v) => v / 2); let best = [0, 0, 0]; const try1 = (x, y) => { let k = Math.min((4.05 - Math.abs(x - mx)) / W, (5.25 - Math.abs(y - my)) / H, 1.1); for (const [a, b, q] of round) { if (k <= best[2]) return; const u = (Math.abs(a - x) - q) / W, v = (Math.abs(b - y) - q) / H; k = Math.min(k, Math.max(u, v)); } if (k > best[2]) best = [x, y, k]; };
+    for (let x = mx - 2; x <= mx + 2.01; x += 0.25) for (let y = my - 3.4; y <= my + 3.41; y += 0.25) try1(x, y); for (const s of [0.12, 0.05]) { const [x, y] = best; for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) try1(x + i * s, y + j * s); } return [best[0], best[1], best[2] * W * 2]; }
   if (o.strip) { let best = [0, 0, 0]; for (let y = my - 5; y <= my + 5.25 - o.strip; y += 0.1) { const tall = round.reduce((m, [, b, r]) => (b + r <= y ? m : Math.min(m, b - r - y)), my + 4.6 - y); if (tall > best[2]) best = [mx, y + tall / 2, tall]; } return best; }
   let best = [0, 0, 0];
   const at = (x, y) => { let r = Math.min(4.05 - Math.abs(x - mx), 5.25 - Math.abs(y - my), Math.hypot(Math.max(0, Math.abs(x - mx) - 1), Math.max(0, y - (my - 4.75))) - 0.15); for (const [a, b, q] of round) { if (r <= best[2]) return; r = Math.min(r, Math.hypot(a - x, b - y) - q); } if (r > best[2]) best = [x, y, r]; };
