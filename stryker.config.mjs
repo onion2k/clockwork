@@ -1,5 +1,5 @@
 // The logic is mutated and not the page: main.ts, page.ts and little.ts are the page, matrix.ts,
-// picture.ts, cogs.ts, toys.ts, rigs.ts, stages.ts and what is in machines, sheet.ts, carve.ts, craft.ts, finishes.ts and lighting.ts its picture, sw.ts
+// picture.ts, cogs.ts, toys.ts, rigs.ts, stages.ts and what is in machines and toybox, sheet.ts, carve.ts, craft.ts, finishes.ts and lighting.ts its picture, sw.ts
 // the browser's own events and debug.ts the test API, and of them only the marks on a wheel's metal are held by a unit
 // test. The chapters are the levels themselves, which the levels gate holds to their answers, exactly. The rest is
 // stepped headless, frame-cost.ts among them: it is the perf gate's measuring
@@ -22,6 +22,7 @@ export default {
     '!src/rigs.ts',
     '!src/stages.ts',
     '!src/machines/*.ts',
+    '!src/toybox/*.ts',
     '!src/carve.ts',
     '!src/sheet.ts',
     '!src/chapters/!(making).ts',

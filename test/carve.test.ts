@@ -12,6 +12,7 @@ import {
   limb,
   mixed,
   oval,
+  raked,
   rise,
   shaded,
   sheet,
@@ -91,6 +92,25 @@ describe('what the machines are carved from', () => {
     });
   });
 
+  it('is leant to the front with what it faces: a side of it still looks out, and square off it', () => {
+    const plain = points(blocked(4, 4, 0, 3)),
+      leant = points(raked(blocked(4, 4, 0, 3), 0.5));
+    plain.forEach(({ p: [x, y, z], n }, i) => {
+      expect(leant[i].p[0]).toBeCloseTo(x, 5);
+      expect(leant[i].p[1]).toBeCloseTo(y - 0.5 * z, 5);
+      expect(leant[i].p[2]).toBeCloseTo(z, 5);
+      expect(Math.hypot(...leant[i].n)).toBeCloseTo(1, 4);
+      // two ways along what it faces were square to that, and leant as it is they still are
+      const [u, v, w] = n;
+      for (const [a, b, c] of [
+        [v, -u, 0],
+        [0, w, -v],
+        [w, 0, -u],
+      ])
+        // prettier-ignore
+        expect(dot([a, b - 0.5 * c, c], leant[i].n)).toBeCloseTo(0, 4);
+    });
+  });
   it('is painted a place at a time: a colour, one that goes over to another, and a shade', () => {
     const at = (mesh: Mesh, v: number) => Array.from(mesh.surface!.subarray(v * 8, v * 8 + 8));
     const mesh = dyed(ball(1), [0.5, 0.25, 0.1], { rough: 0.5, metal: 1, glow: 0.25 });

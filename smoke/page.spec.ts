@@ -6,7 +6,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-import { CHAPTERS, LEVELS } from '../src/levels';
+import { CHAPTERS, LEVELS, PARTS } from '../src/levels';
 import type { Part } from '../src/train';
 import { fingers, offer, ready, start, watch, type At } from './game';
 
@@ -24,7 +24,16 @@ const list = (page: Page) => page.locator('#levels');
 const row = (page: Page, name: string) => list(page).locator('li button', { hasText: name });
 /** A chapter's heading in the list, and those of them that are open. */
 const chapter = (page: Page, name: string) => list(page).locator('summary', { hasText: name });
-const opened = (page: Page) => list(page).locator('details[open] summary .name');
+const opened = (page: Page) => list(page).locator('details[open] summary .name:visible');
+/** One of the two parts of the game, at the head of the list, and the part that is shown. */
+const part = (page: Page, name: string) => list(page).locator('#parts button', { hasText: name });
+const shown = (page: Page) => list(page).locator('#parts button[aria-pressed="true"] .name');
+/** That part shown and that chapter of it open, whatever was. */
+const turnTo = async (page: Page, of: string, name: string) => {
+  await part(page, of).click();
+  if (!(await opened(page).allTextContents()).includes(name)) await chapter(page, name).click();
+  await expect(opened(page)).toHaveText([name]);
+};
 const sound = async (page: Page) => expect(await page.evaluate(() => window.game!.invariants())).toEqual([]);
 
 /** A level opened with these wheels on and no others. */
@@ -42,7 +51,7 @@ const set = (page: Page, id: string, plate: Part[]) =>
 const answers = JSON.parse(readFileSync('src/answers.json', 'utf8')) as Record<string, object[][]>;
 /** The fewest wheels a level has been solved with, which is what a save has of it. */
 const best = (id: string) => Math.min(...answers[id].map((a) => a.filter((p) => 'size' in p).length));
-const part = (hole: number, tier: 0 | 1, size: 1 | 2 | 3 | 4): Part => ({ hole, tier, size });
+const wheel = (hole: number, tier: 0 | 1, size: 1 | 2 | 3 | 4): Part => ({ hole, tier, size });
 
 test.describe('on a phone', () => {
   test.use(PHONE);
@@ -125,15 +134,15 @@ test.describe('on a phone', () => {
     // where there is a rig, it is said of its blue wheel
     await set(page, 'last-of-all', []);
     await expect(line(page)).toHaveText('Blue wheel: still');
-    await set(page, 'round-about', [part(2, 0, 1)]);
+    await set(page, 'round-about', [wheel(2, 0, 1)]);
     await expect(line(page)).toHaveText('Blue wheel: backwards');
-    await set(page, 'odd-and-even', [part(3, 0, 2)]);
+    await set(page, 'odd-and-even', [wheel(3, 0, 2)]);
     await expect(line(page)).toHaveText('Blue wheel: backwards');
-    await set(page, 'which-on-which', [part(2, 0, 2), part(2, 1, 1)]);
+    await set(page, 'which-on-which', [wheel(2, 0, 2), wheel(2, 1, 1)]);
     await expect(line(page)).toHaveText('Too slow');
-    await set(page, 'half-and-whole', [part(4, 0, 2), part(5, 0, 1), part(5, 1, 2), part(7, 0, 1)]);
-    await expect(line(page)).toHaveText('Upper dial: too fast, lower dial: still');
-    await set(page, 'odd-and-even', [part(2, 0, 1), part(4, 0, 1), part(3, 0, 2)]);
+    await set(page, 'half-and-whole', [wheel(4, 0, 2), wheel(5, 0, 1), wheel(5, 1, 2), wheel(7, 0, 1)]);
+    await expect(line(page)).toHaveText('Upper dial: still, lower dial: too fast');
+    await set(page, 'odd-and-even', [wheel(2, 0, 1), wheel(4, 0, 1), wheel(3, 0, 2)]);
     await expect(line(page)).toHaveText('Locked');
 
     await set(page, 'the-gap', []);
@@ -186,6 +195,42 @@ test.describe('on a phone', () => {
     expect(problems).toEqual([]);
   });
 
+  test('the list is in two parts, the toys and the chalk: the one being played is shown, each numbered from one', async ({
+    page,
+  }) => {
+    const problems = watch(page);
+    const [toys, chalk] = PARTS.map(({ chapters }) => chapters.flatMap(({ levels }) => levels));
+    const first = toys.slice(0, PARTS[0].chapters[0].levels.length);
+    await start(page, { save: { at: 'the-gap', solved: Object.fromEntries(first.map(({ id }) => [id, best(id)])) } });
+    await button(page, 'Levels').tap();
+    await expect(shown(page)).toHaveText('Toys');
+    await expect(list(page).locator('#parts .of')).toHaveText([
+      `${first.length} of ${toys.length}`,
+      `0 of ${chalk.length}`,
+    ]);
+    await expect(opened(page)).toHaveText(['Wheels']);
+    // the other is gone over to and come back from, and neither forgets which chapter was open
+    await part(page, 'Chalk').tap();
+    await expect(shown(page)).toHaveText('Chalk');
+    await expect(opened(page)).toHaveText(['First drawings']);
+    await expect(row(page, 'The gap')).toBeHidden();
+    await expect(row(page, 'First flower')).toHaveText('IFirst flower');
+    await part(page, 'Toys').tap();
+    await expect(opened(page)).toHaveText(['Wheels']);
+    await expect(row(page, 'The gap')).toBeVisible();
+    await part(page, 'Chalk').tap();
+    await row(page, 'Widdershins').tap();
+    await expect(list(page)).toBeHidden();
+    await expect(page.locator('h1')).toHaveText('IIWiddershins');
+    // from there it is the chalk that is shown, and the toys are open where there is something left to do
+    await button(page, 'Levels').tap();
+    await expect(shown(page)).toHaveText('Chalk');
+    await expect(row(page, 'Widdershins')).toBeFocused();
+    await part(page, 'Toys').tap();
+    await expect(opened(page)).toHaveText(['The chain']);
+    expect(problems).toEqual([]);
+  });
+
   test('the list has a chapter open at a time, the one that is being played first, and any level in any of them', async ({
     page,
   }) => {
@@ -196,12 +241,13 @@ test.describe('on a phone', () => {
     await expect(chapter(page, 'The chain').locator('.of')).toHaveText(`2 of ${CHAPTERS[1].levels.length}`);
     await expect(chapter(page, 'Wheels').locator('.of')).toHaveText(`1 of ${CHAPTERS[0].levels.length}`);
     await expect(row(page, 'The gap')).toBeHidden();
-    for (const { name, levels } of CHAPTERS) {
-      if (!(await opened(page).allTextContents()).includes(name)) await chapter(page, name).tap();
-      await expect(opened(page)).toHaveText([name]);
-      await expect(list(page).locator('li button:visible')).toHaveCount(levels.length);
-      await expect(list(page).locator('li button:visible').first()).toContainText(levels[0].name);
-    }
+    for (const { name: of, chapters } of PARTS)
+      for (const { name, levels } of chapters) {
+        await turnTo(page, of, name);
+        await expect(list(page).locator('li button:visible')).toHaveCount(levels.length);
+        await expect(list(page).locator('li button:visible').first()).toContainText(levels[0].name);
+      }
+    await part(page, 'Toys').tap();
     // by the keyboard as well, and a second press shuts it
     await chapter(page, 'Wheels').focus();
     await page.keyboard.press('Enter');
@@ -230,13 +276,13 @@ test.describe('on a phone', () => {
     await start(page, { paused: true });
     await expect(button(page, 'Undo')).toBeDisabled();
     await expect(button(page, 'Clear the plate')).toBeDisabled();
-    await set(page, 'piggyback', [part(2, 0, 2)]);
+    await set(page, 'piggyback', [wheel(2, 0, 2)]);
     await expect(button(page, 'Clear the plate')).toBeEnabled();
     await button(page, 'Clear the plate').tap();
     expect((await state(page)).placed).toEqual([]);
     await expect(button(page, 'Clear the plate')).toBeDisabled();
     await button(page, 'Undo').tap();
-    expect((await state(page)).placed).toEqual([part(2, 0, 2)]);
+    expect((await state(page)).placed).toEqual([wheel(2, 0, 2)]);
     await sound(page);
     expect(problems).toEqual([]);
   });
@@ -244,12 +290,12 @@ test.describe('on a phone', () => {
   test('a button pressed in the middle of a drag loses no wheel', async ({ page }) => {
     const problems = watch(page);
     await start(page, { paused: true });
-    await set(page, 'piggyback', [part(2, 0, 2)]);
+    await set(page, 'piggyback', [wheel(2, 0, 2)]);
     const touch = await fingers(page);
     const from = (await page.evaluate(() => window.game!.where(2)))!;
     const before = await state(page);
     for (const name of ['Undo', 'Clear the plate', 'Hint', 'Levels']) {
-      await set(page, 'piggyback', [part(2, 0, 2)]);
+      await set(page, 'piggyback', [wheel(2, 0, 2)]);
       await touch.send('touchStart', from);
       await touch.send('touchMove', { x: from.x + 40, y: from.y + 40 });
       expect((await page.evaluate(() => window.game!.hand())).held, name).not.toBe(null);
@@ -376,8 +422,8 @@ for (const viewport of SCREENS)
       await button(page, 'Levels').click();
       await expect(button(page, 'Install')).toBeVisible();
       // each chapter in its turn, whatever its levels are called
-      for (const { name } of CHAPTERS) {
-        if (!(await opened(page).allTextContents()).includes(name)) await chapter(page, name).click();
+      for (const [of, name] of PARTS.flatMap((p) => p.chapters.map((c) => [p.name, c.name]))) {
+        await turnTo(page, of, name);
         const wrong = await list(page)
           .locator('button:visible, summary:visible')
           .evaluateAll((all) =>
@@ -435,7 +481,7 @@ test('the list opens with the level being played on the screen, however far down
 test('the keys undo, ask for a hint, mute and put back, and only m works with the list open', async ({ page }) => {
   const problems = watch(page);
   await start(page, { paused: true });
-  await set(page, 'piggyback', [part(2, 0, 2)]);
+  await set(page, 'piggyback', [wheel(2, 0, 2)]);
   await page.keyboard.press('h');
   expect((await state(page)).shown).not.toBe(null);
   await page.keyboard.press('Control+z');
@@ -453,7 +499,7 @@ test('the keys undo, ask for a hint, mute and put back, and only m works with th
   expect((await page.evaluate(() => window.game!.hand())).held).not.toBe(null);
   await page.keyboard.press('Escape');
   expect((await page.evaluate(() => window.game!.hand())).held).toBe(null);
-  expect((await state(page)).placed).toEqual([part(2, 0, 2)]);
+  expect((await state(page)).placed).toEqual([wheel(2, 0, 2)]);
   await page.mouse.up();
   await sound(page);
 
@@ -463,7 +509,7 @@ test('the keys undo, ask for a hint, mute and put back, and only m works with th
   await expect(list(page)).toBeVisible();
   await page.keyboard.press('h');
   await page.keyboard.press('Control+z');
-  expect((await state(page)).placed).toEqual([part(2, 0, 2)]);
+  expect((await state(page)).placed).toEqual([wheel(2, 0, 2)]);
   expect((await state(page)).shown).toBe(null);
   await page.keyboard.press('m');
   expect(await page.evaluate(() => window.game!.sound().muted)).toBe(true);

@@ -1,12 +1,26 @@
 /** The well a rig is in: that all of it is under the plate's face, and is seen in the middle of what is cut over it. */
 import { describe, expect, it } from 'vitest';
 import { isDrawn, onEasel } from '../src/level';
+import { IN_PLATE } from './drawn';
 import { LEVELS } from '../src/levels';
 import { eyesFor, onPlate, pointAt, seenAt } from '../src/view';
-import { aslant, DEEP, deep, EASEL_DEEP, inWell, ROOM } from '../src/well';
-import { MACHINES } from './machines';
+import { stand } from '../src/stand';
+import {
+  aslant,
+  DEEP,
+  deep,
+  EASEL_DEEP,
+  EYED as TOY_EYED,
+  FRAME,
+  HIGH,
+  inWell,
+  ROOM,
+  TOY_ASLANT,
+  toyScale,
+  WIDE,
+} from '../src/well';
 
-const RIGGED = [...MACHINES, ...LEVELS.filter((level) => level.rig)];
+const RIGGED = [...LEVELS.filter((level) => level.rig), ...IN_PLATE];
 /** How high each kind has what is seen just where the plate says it is, by its own measure. */
 const EYED = {
   cakes: 6,
@@ -21,6 +35,12 @@ const EYED = {
 } as const;
 
 describe('the well a rig is in', () => {
+  it('is deeper only under what is on an easel, and not under what says that it is on none', () => {
+    const [drawn] = IN_PLATE.map(({ rig }) => rig!).filter((rig) => isDrawn(rig));
+    expect(deep({ ...drawn, easel: false })).toBe(DEEP);
+    expect(deep({ ...drawn, easel: true })).toBe(EASEL_DEEP);
+  });
+
   it('has the room for the largest there is, made as high as one may be, just under the plate’s face', () => {
     const largest = (easel: boolean) =>
       Math.max(...RIGGED.filter((l) => onEasel(l) === easel).map(({ rig }) => rig!.scale));
@@ -53,5 +73,32 @@ describe('the well a rig is in', () => {
       [a, b] = onPlate(RIGGED[0], 2, 3);
     expect(x).toBe(a);
     expect(y - b).toBeCloseTo(1.08, 9);
+  });
+});
+
+describe('the well a toy is in', () => {
+  const TOYED = LEVELS.filter((level) => level.toy);
+
+  it('is as large as its room on the plate but for the frame, and a toy as high as one may be is under the plate’s face', () => {
+    expect(toyScale(WIDE + FRAME)).toBeCloseTo(1, 9);
+    expect(toyScale(2 * WIDE + FRAME)).toBeCloseTo(2, 9);
+    for (const level of TOYED) {
+      const { r } = stand(level)!,
+        k = toyScale(r);
+      expect(k * WIDE, level.id).toBeCloseTo(r - FRAME, 9);
+      // its floor is as far down as its window is from the middle to the edge
+      expect((HIGH - WIDE) * k, level.id).toBeLessThan(-0.6);
+    }
+  });
+
+  it('has the middle of a toy seen in the middle of its window, though it is that far under it', () => {
+    const eye = eyesFor(390, 844, false).plate;
+    for (const level of TOYED) {
+      const { x, y, r } = stand(level)!,
+        k = toyScale(r),
+        [u, v] = pointAt(eye, ...seenAt(eye, x, y + TOY_ASLANT * k, (TOY_EYED - WIDE) * k));
+      expect(Math.abs(u - x), level.id).toBeLessThan(1.2);
+      expect(Math.abs(v - y), level.id).toBeLessThan(1.2);
+    }
   });
 });

@@ -193,6 +193,20 @@ export function sized(mesh: Mesh, sx: number, sy = sx, sz = sx): Mesh {
   return mesh;
 }
 
+/** Leant to the front, by so much down for each unit forward, and what it faces with it: what is level is looked down on so. */
+export function raked(mesh: Mesh, slope: number): Mesh {
+  const { positions: p, normals: n } = mesh;
+  for (let i = 0; i < p.length; i += 3) {
+    p[i + 1] -= slope * p[i + 2];
+    const z = n[i + 2] + slope * n[i + 1],
+      long = Math.hypot(n[i], n[i + 1], z) || 1;
+    n[i] /= long;
+    n[i + 1] /= long;
+    n[i + 2] = z / long;
+  }
+  return mesh;
+}
+
 // ---- the shapes ----
 
 /** A ball about nought, or an egg where it is not as large each way. */

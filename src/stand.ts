@@ -19,7 +19,7 @@ export interface Stand {
 }
 
 /** The most room a toy takes, and the least a level has to have for it to be worth looking at. */
-export const MOST_ROOM = 17,
+export const MOST_ROOM = 18,
   LEAST_ROOM = 9;
 /** How far a shaft keeps from a hole that is not its own, and from what the plate is dressed with. */
 const CLEAR = 5.6;

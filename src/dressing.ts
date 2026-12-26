@@ -134,11 +134,8 @@ export class Dressing {
     this.easel = onEasel(level);
     const { parts } = this,
       rig = this.rigs.still(level),
-      pools: Pool[] = [
-        ...(this.round[Number(this.easel)] ??= surround(this.easel)),
-        ...this.toys.still(level, at),
-        ...rig.pools,
-      ];
+      toy = this.toys.still(level, at),
+      pools: Pool[] = [...(this.round[Number(this.easel)] ??= surround(this.easel)), ...toy.pools, ...rig.pools];
     this.pools = [...this.always, ...this.toys.pools, ...this.rigs.pools];
     const only = (kind: Fitting['kind']) => this.fittings.filter((f) => f.kind === kind);
     const put = (mesh: Mesh, finish: Finish, on: readonly Fitting[], z = 0) => {
@@ -201,18 +198,16 @@ export class Dressing {
     plaque.add(PLAQUE.x, PLAQUE.y, 0);
     figures.add(PLAQUE.x, PLAQUE.y, 0);
     pools.push(plaque, figures);
-    // the toy is let into a round of the plate as the glass is
-    const rounds = at ? [...panes, at] : panes;
     return {
       pools,
-      panes: rounds.map(({ x, y, r }): Vec3 => [x, y, r * shape.PANE]),
-      ports: rig.openings.map((o) => [...o]),
+      panes: panes.map(({ x, y, r }): Vec3 => [x, y, r * shape.PANE]),
+      ports: [...toy.openings, ...rig.openings].map((o) => [...o]),
     };
   }
 
-  /** The box that a rig's window fills, for the well under it to be lit. */
+  /** The box that the window over a rig or a toy fills, for the well under it to be lit. */
   get well() {
-    return this.rigs.well;
+    return this.rigs.well ?? this.toys.well;
   }
   /** Everything of it that moves, where it is this frame: a rig by how far round the spring is, and each of the level's last wheels. */
   write(works: Works, toy: Toy, rig: Rig, spring: number, last: number, other: number) {

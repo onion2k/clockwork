@@ -23,17 +23,18 @@ track and never has to stop for it, a smith to strike between another's blows, a
 cuckoo to come out as its doors open, a frog to jump a rope, and a seal to send
 back a ball.
 
-In the last chapter the machine draws in chalk, and what is wanted is on the slate
+On the rest the dial drives something let into the plate: a bell, a train on its
+track, an owl. It goes as the dial goes, so it runs slow, or backwards, or stands
+still, until the level is solved, and then its lamps are lit.
+
+In the second part of the game the machine draws in chalk, and what is wanted is on the slate
 already, hardly to be seen. The spring turns a slate, or takes a cloth along, under
 a crank that your last wheel turns; or it takes a chalk from side to side while your
 wheel takes it up and down. The right speed draws a flower, a garland or a cat, and
 any other draws something that is not.
 
-On the rest the dial drives something let into the plate: a bell, a train on its
-track, an owl. It goes as the dial goes, so it runs slow, or backwards, or stands
-still, until the level is solved, and then its lamps are lit.
-
-There are seventy-five levels in six chapters, all open from the start. Play them at
+There are seventy-five levels in two parts, sixty-nine with a toy or a machine and
+six in chalk, each part in chapters and all of it open from the start. Play them at
 https://onion2k.github.io/clockwork/, on a phone or a desktop with WebGPU, or
 with `npm run dev`:
 
@@ -53,7 +54,7 @@ with `npm run dev`:
   is locked, which tier a wheel goes to and that a tap would move it, why a
   thing would not go on, or that it is solved; _Next_ once it is; undo, and
   clear the plate.
-- **In the list:** the chapters, one of them open at a time, and how many of the
+- **In the list:** the two parts, _Toys_ and _Chalk_, one shown at a time and each numbered from I; its chapters, one of them open at a time, and how many of the
   levels in each are solved; in the one that is open, a gold mark for a level solved, a ruby for one solved with
   fewer wheels than its par, the sound, on or off, and _Install_ where the
   browser offers it.
@@ -140,7 +141,7 @@ gates hold, and the edge cases a new thing has to meet. `.claude/settings.json` 
     src/game.ts        the game without the picture
     src/train.ts       the rules of a train of wheels and chains
     src/level.ts       what a level is
-    src/levels.ts      all of them, by chapter; src/chapters/ has each, and the words they are written in
+    src/levels.ts      all of them, by part and chapter; src/chapters/ has each, and the words they are written in
     src/solve.ts       every answer to a level, written to answers.json
     src/hint.ts        the way from any plate to an answer
     src/motion.ts      how far round everything is
@@ -153,7 +154,8 @@ gates hold, and the edge cases a new thing has to meet. `.claude/settings.json` 
     src/toy.ts         what a level's toy is doing: the thing its dials drive
     src/stand.ts       where on the plate it stands, and how the shafts run to it
     src/room.ts        how much of a plate is bare, whatever is put on it
-    src/toys.ts        the twelve kinds, as they are drawn
+    src/toys.ts        how it is let into the plate: its window, its well and its shafts
+    src/toybox/        the twelve kinds, a file to each
     src/rig.ts         what a level's rig is doing: the machine that is solved, where there is no dial
     src/stage.ts       the same for those of its kinds that are two players on a stage
     src/drawing.ts     the same for a slate or a cloth that is drawn on under a crank, and how like the right one a wrong one is

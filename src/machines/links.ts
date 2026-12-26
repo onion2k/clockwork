@@ -20,11 +20,11 @@ import type { Make } from './boards';
 /** How far out a link goes round its joint, and how narrow it is between the two. */
 const CHEEK = 1.2,
   WAIST = 0.7;
-/** A link's upper plate, along x, on `z`: like an eight, with its edge taken off round for the light to run along. */
-function cheek(z: number, tall: number): Mesh {
+/** A link's upper plate, along x, on `z`: like an eight, each end of it in so many straight pieces, with its edge taken off round for the light to run along. */
+function cheek(z: number, tall: number, pieces = 6): Mesh {
   const half = LINK / 2,
-    end = Array.from({ length: 7 }, (_, i): Vec2 => {
-      const a = -2.1 + (4.2 * i) / 6;
+    end = Array.from({ length: pieces + 1 }, (_, i): Vec2 => {
+      const a = -2.1 + (4.2 * i) / pieces;
       return [half + CHEEK * Math.cos(a), CHEEK * Math.sin(a)];
     });
   return carved([...end, [0, WAIST], ...end.map(([x, y]): Vec2 => [-x, -y]), [0, -WAIST]], z, tall, {
@@ -34,8 +34,10 @@ function cheek(z: number, tall: number): Mesh {
   });
 }
 /** The narrower by turns, which goes between the plates of the next: and its roller is seen at each joint. */
-const innerLink = (): Mesh => cheek(0.2, 1.1);
-const outerLink = (): Mesh => cheek(1.4, 0.9);
+const innerLink = (pieces?: number): Mesh => cheek(0.2, 1.1, pieces);
+const outerLink = (pieces?: number): Mesh => cheek(1.4, 0.9, pieces);
+/** In how many pieces the end of a link is that goes over to an easel: they are small there, and there may be three chains of them. */
+const FEWER = 4;
 /** The pins at an outer link's joints, riveted over a washer. */
 const pins = (): Mesh =>
   mergeMeshes(
@@ -98,6 +100,8 @@ export interface Run {
   readonly port?: Port | null;
   /** From where to where across it is drawn, for one that goes over from the plate to an easel, and is under both at its ends. */
   readonly gap?: readonly [number, number];
+  /** How far from its first wheel's axle it begins to be seen, for one that comes out from under the edge of an opening. */
+  readonly from?: number;
   readonly inner: Pool;
   readonly outer: Pool;
   readonly pins: Pool;
@@ -112,7 +116,15 @@ export function runOf(
   finish: Finish,
   [a, n]: readonly [Point, number],
   [b, m]: readonly [Point, number],
-  { z, flat, scale, port, gap, fine }: Pick<Run, 'z' | 'flat' | 'scale' | 'port' | 'gap'> & { readonly fine?: boolean },
+  {
+    z,
+    flat,
+    scale,
+    port,
+    gap,
+    from,
+    fine,
+  }: Pick<Run, 'z' | 'flat' | 'scale' | 'port' | 'gap' | 'from'> & { readonly fine?: boolean },
 ): Run {
   const loop = { a: small(a, scale), sizeA: n / TEETH, b: small(b, scale), sizeB: m / TEETH, angle: 0 },
     half = linksIn(loop.a, loop.sizeA, loop.b, loop.sizeB) / 2;
@@ -123,17 +135,23 @@ export function runOf(
     scale,
     port,
     gap,
-    inner: make(fine ? smallLink(0.2, 1.1) : innerLink(), finish, half),
-    outer: make(fine ? smallLink(1.4, 0.9) : outerLink(), finish, half),
-    pins: make(fine ? smallPins() : pins(), FINISH.axle, half),
+    from,
+    inner: make(fine ? smallLink(0.2, 1.1) : innerLink(gap && FEWER), finish, half),
+    outer: make(fine ? smallLink(1.4, 0.9) : outerLink(gap && FEWER), finish, half),
+    pins: make(fine || gap ? smallPins() : pins(), FINISH.axle, half),
   };
 }
 
 // the chain being laid, for the one function that lays every link
 let laying: Run | null = null;
 const link = (x: number, y: number, along: number, inner: boolean) => {
-  const { z, flat, port, gap, scale: k, inner: narrow, outer, pins } = laying!;
+  const { z, flat, port, gap, from, scale: k, inner: narrow, outer, pins, loop } = laying!;
   if (gap && (x * k < gap[0] || x * k > gap[1])) return;
+  if (from !== undefined) {
+    const dx = loop.b[0] - loop.a[0],
+      dy = loop.b[1] - loop.a[1];
+    if (((x - loop.a[0]) * dx + (y - loop.a[1]) * dy) * k < from * Math.hypot(dx, dy)) return;
+  }
   let at = 0,
     long = k;
   if (port !== undefined) {

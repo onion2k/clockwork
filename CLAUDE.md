@@ -7,7 +7,7 @@ from [artshape-sound](https://github.com/onion2k/artshape-sound). The README
 says what the game is; this file says how it is made. The house rules in
 `~/.claude/CLAUDE.md` apply too. `plans/clockwork.md` is what is being built,
 part by part, and `plans/chains.md`, `plans/dials.md`, `plans/flourishes.md` and `plans/mechanisms.md` what
-came after. `plans/machines.md`, `plans/more.md`, `plans/under.md`, `plans/carved.md`, `plans/chalk.md` and `plans/drawings.md` are what is being built now. `plans/differentials.md` is what was built, played and taken out.
+came after. `plans/machines.md`, `plans/more.md`, `plans/under.md`, `plans/carved.md`, `plans/chalk.md`, `plans/drawings.md` and `plans/toys.md` are what is being built now. `plans/differentials.md` is what was built, played and taken out.
 
 ## The factory
 
@@ -131,7 +131,8 @@ it.
   and never counted. The player's may go over one on its shaft, and never under it. A level's one loop is a chain, or a
   belt that crosses itself (`Level.crossed`), and never both, so that there is one thing to call it in the tray, the hand
   and the save. A belt is a `Chain` to everything: only what may lie between its wheels, and which way it turns them, differ.
-- `src/levels.ts` is the levels by the chapters the list shows, each a file of data in `src/chapters`, written in the
+- `src/levels.ts` is the levels by the two parts the list shows (`PARTS`), the toys and the chalk, each numbered from one by
+  itself (`placeOf`), and by their chapters, each a file of data in `src/chapters`, written in the
   words of `making.ts`. A chapter brings in one thing, is easy where it begins and is not where it ends, which
   `test/levels.test.ts` holds. `src/solve.ts` finds every answer
   to a level, and `src/hint.ts` the way from any plate to one. The levels
@@ -168,15 +169,20 @@ it.
   and what is not lies lower than the lowest wheel. No gem is red and no gauge is blue.
   A clear coat on a thing this small is never as fine as the ruby's: the lamp in it is
   one pixel, and the bloom smears that. `plans/rough/sparks.mjs` looks for them.
-- A level has a rig (`Level.rig`) or a toy (`Level.toy`), and never both. The toys go as the rigs come: `plans/machines.md`.
+- A level has a rig (`Level.rig`) or a toy (`Level.toy`), and never both. What draws is in the chalk part and nowhere else, and
+  always on an easel; a toy or a machine is in the other. The toys go as the rigs come: `plans/machines.md`.
 - A toy is what a level's dials set working: a bell, a train, an
   owl. It goes just as they go, slow or backwards or not at all, and its lamps are lit and it is heard
-  only when every one is right. `toy.ts` is what it is doing and `toys.ts` how it is drawn, a maker to
-  each kind. `stand.ts` says where it is let in and how the shafts run to it, and `room.ts` how much
+  only when every one is right. `toy.ts` is what it is doing. Each is a file of its own in `src/toybox`, carved in the round as
+  the machines are and held to the same five points, and `box.ts` there is what they are put in with, and what they share: the
+  shafts seen in the well, how a thing is lit more or less than it is painted, and a sky. `toys.ts` is the round
+  window, the well under it and the shafts over the plate: a toy is made by the measure of its window, which is ten from the middle
+  to the edge and as deep (`well.ts`), and `test/toybox.test.ts` holds each to its own well. `stand.ts` says where it is let in
+  and how the shafts run to it, and `room.ts` how much
   of a plate is bare whatever is put on it, which `dress.ts` goes by too: the toy has its room first.
   What has a front faces the way its dial should turn. Two dials drive two things in it, never one
   between them. A level is slid or turned on its plate for the room, which is the same puzzle only
-  where the same wheels still fit: the edge of the plate refuses some.
+  where the same wheels still fit: the edge of the plate refuses some. `plans/rough/toy-room.ts` tries every way of it.
 - A rig is what is solved, where a level has one, and there is no dial to be seen: the spring runs half of it from the
   start, and the player's last wheel, with a blue stone on it, has to run the other half in step. To the rules that wheel
   is a dial's, as any is, so `train.ts`, the solver, the hints and the save know nothing of rigs. `level.ts` has what a

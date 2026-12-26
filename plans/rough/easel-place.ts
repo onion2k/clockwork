@@ -1,5 +1,6 @@
 // How a drawing goes on the easel for a level there is: npx tsx plans/rough/easel-place.ts <level id> <secs> <drawing> [<drawing>]
 // a drawing is `loops,out/pens`, with a pen as its colour's letter, its swing and an `a` for the far side of the crank: 4,15/w9/w5 or -3,15/w9/r9a
+// or `roll,pitch/pens` for a cloth, whose loops are so far apart: roll,33/l18/s18a
 // or a picture's name and a colour: snail/rose. Two drawings are for a level with two last wheels, one to each.
 import { likeness } from '../../src/drawing';
 import { resembles } from '../../src/draughtsman';
@@ -121,6 +122,26 @@ if (/^[a-z]+\//.test(drawings[0])) {
     if (!now.bad) seen(now.rig, scale);
   }
   console.log(looked, 'looked at');
+} else if (drawings[0].startsWith('roll')) {
+  const [head, ...rest] = drawings[0].split('/'),
+    pitch = Number(head.split(',')[1]),
+    pens = rest.map((p) => ({ swing: parseFloat(p.slice(1)), dye: DYE[p[0]], across: p.endsWith('a') })),
+    tall = 2 * Math.max(...pens.map(({ swing }) => swing)) + 8;
+  while (Date.now() < until) {
+    const scale = pick([1.02, 1.05, 1.08]),
+      spring = pick([[20, 12], [18, 12], [24, 16], [16, 10], [20, 14], [16, 12], [18, 10]]),
+      pinion = pick([10, 12, 14]),
+      // how much of the cloth goes by in a turn of the spring, which is about how much of it is seen
+      goes = (spring[0] / spring[1]) * Math.PI * 2 * (pinion / 16) * 10,
+      crank = { chain: [pick([12, 16, 18, 20, 24, 30, 36]), pick([6, 8, 10, 12])], arm: [pick([8, 9, 10, 12, 15, 18]), pick([6, 8, 9, 10])] },
+      loops = (Math.abs(wants[0]) * crank.chain[0] * crank.arm[0]) / (crank.chain[1] * crank.arm[1]);
+    if (Math.abs(goes / loops / pitch - 1) > 0.02) continue;
+    const toward = pick([90, -90]),
+      out = pick([-1, 1]) * pick(range(16, 20, 0.5)),
+      along = pick(range(-24, 24, 1));
+    const rig = { kind: 'roll', scale, easel: true, spring, wide: 76, tall, along, pinion, cranks: [{ ...crank, toward, out, pens }] };
+    seen(rig, scale * 4 - Math.abs(goes - 60) / 30 - (toward > 0 ? 0 : 0.5) - (Math.abs(out - along) < 14 ? 0.5 : 0) - (out > 0 ? 3 : 0));
+  }
 } else {
   const specs = drawings.map((one) => {
     const [head, ...pens] = one.split('/'),

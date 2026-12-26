@@ -34,6 +34,12 @@ export interface Chapter {
   readonly levels: number;
 }
 
+/** A part of the game: its name, and its chapters. Its levels are numbered by themselves. */
+export interface Part {
+  readonly name: string;
+  readonly chapters: readonly Chapter[];
+}
+
 /** What was pressed, for whoever does it. */
 export interface Presses {
   levels(): void;
@@ -69,6 +75,7 @@ export class Page {
   private readonly sound = one<HTMLButtonElement>('#sound');
   private readonly install = one<HTMLButtonElement>('#install');
   private readonly dialog = one<HTMLDialogElement>('#levels');
+  private readonly parts = one<HTMLElement>('#parts');
   private readonly chapters = one<HTMLElement>('#chapters');
   /** What was last written, so that nothing is written twice. */
   private readonly was: Partial<PageState> = {};
@@ -115,8 +122,11 @@ export class Page {
     return this.dialog.open;
   }
 
-  /** The list of levels opened, at the chapter that has the one being played, which is marked and focused. */
-  list(marks: readonly Mark[], chapters: readonly Chapter[], current: string) {
+  /**
+   * The list of levels opened, at the part and the chapter that have the one being played, which is marked and focused.
+   * The other part has open the first of its chapters that there is something left to do in.
+   */
+  list(marks: readonly Mark[], parts: readonly Part[], current: string) {
     const span = (className: string, content = '') => {
       const made = document.createElement('span');
       made.className = className;
@@ -151,24 +161,49 @@ export class Page {
       row.append(button);
       return row;
     };
-    this.chapters.replaceChildren(
-      ...chapters.map(({ name, levels }) => {
-        const its = marks.slice(first, first + levels),
-          done = its.filter(({ solved }) => solved).length;
+    /** So many of so many, which is gold when it is all of them. */
+    const count = (its: readonly Mark[]) => {
+      const done = its.filter(({ solved }) => solved).length;
+      return span(done === its.length ? 'of all' : 'of', `${done} of ${its.length}`);
+    };
+    const made = parts.map(({ name, chapters }, which) => {
+      const before = first,
+        section = document.createElement('section'),
+        turn = document.createElement('button');
+      const headed = chapters.map(({ name, levels }) => {
+        const its = marks.slice(first, first + levels);
         const chapter = document.createElement('details'),
           heading = document.createElement('summary'),
           tiles = document.createElement('ol');
         // of those with one name the browser lets only one be open
-        chapter.name = 'chapter';
-        chapter.open = its.some(({ id }) => id === current);
-        heading.append(span('name', name), span(done === levels ? 'of all' : 'of', `${done} of ${levels}`));
+        chapter.name = `chapter-${which}`;
+        heading.append(span('name', name), count(its));
         heading.insertAdjacentHTML('beforeend', '<svg viewBox="0 0 24 24"><path d="M6 9.5l6 6 6-6" /></svg>');
-        tiles.append(...its.map((level, i) => tile(level, first + i + 1)));
+        tiles.append(...its.map((level, i) => tile(level, first - before + i + 1)));
         chapter.append(heading, tiles);
         first += levels;
-        return chapter;
-      }),
-    );
+        return { chapter, its };
+      });
+      const all = marks.slice(before, first),
+        playing = headed.find(({ its }) => its.some(({ id }) => id === current)),
+        left = headed.find(({ its }) => its.some(({ solved }) => !solved));
+      (playing ?? left ?? headed[0]).chapter.open = true;
+      section.append(...headed.map(({ chapter }) => chapter));
+      turn.append(span('name', name), count(all));
+      return { section, turn, here: playing !== undefined };
+    });
+    const show = (which: HTMLElement) => {
+      for (const { section, turn } of made) {
+        section.hidden = section !== which;
+        turn.setAttribute('aria-pressed', String(section === which));
+      }
+    };
+    for (const { section, turn, here } of made) {
+      turn.addEventListener('click', () => show(section));
+      if (here) show(section);
+    }
+    this.parts.replaceChildren(...made.map(({ turn }) => turn));
+    this.chapters.replaceChildren(...made.map(({ section }) => section));
     this.dialog.showModal();
     (here as HTMLButtonElement | null)?.focus();
   }

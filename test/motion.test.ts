@@ -2,7 +2,6 @@
 import { describe, expect, it } from 'vitest';
 import { followChain } from '../src/chain';
 import { LEVELS } from '../src/levels';
-import { machine } from './machines';
 import { Motion, SPRING_SPEED } from '../src/motion';
 import { follow, TEETH } from '../src/phase';
 import { seeded } from '../src/random';
@@ -49,7 +48,7 @@ describe('how fast a dial’s own wheel turns', () => {
       m.set(all[0]);
       one.dials.forEach(({ want }, i) => expect(m.turning(i), one.id).toBeCloseTo(want.n / want.d, 9));
     }
-    const locks = machine('odd-and-even'),
+    const locks = LEVELS.find((l) => l.id === 'odd-and-even')!,
       jammed = new Motion(locks);
     jammed.set([on(2, 0, 1), on(4, 0, 1), on(3, 0, 2)]);
     expect(speeds(locks, [on(2, 0, 1), on(4, 0, 1), on(3, 0, 2)])).toBe('locked');

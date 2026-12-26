@@ -113,7 +113,7 @@ describe('the levels', LONG, () => {
       ['Round the houses', 1, 4],
       ['The last word', 1, 3],
     ],
-    Chalk: [
+    'First drawings': [
       ['First flower', 1, 2],
       ['Widdershins', 1, 2],
       ['Full bloom', 1, 2],
@@ -161,12 +161,27 @@ describe('the levels', LONG, () => {
       ).toEqual([]);
     }
     for (const l of [...rusted, ...together]) expect(l.rusted.length, l.id).toBeGreaterThan(0);
-    // every one of the last is drawn on its own plate, and no other is: theirs are on an easel; and what loop it has is needed
+    // every one of the last draws, on an easel, and no other does either; and what loop it has is needed
     for (const l of all.flatMap(({ levels }) => levels))
-      expect(l.rig !== null && isDrawn(l.rig) && !onEasel(l), l.id).toBe(chalk.includes(l));
+      expect([l.rig !== null && isDrawn(l.rig), onEasel(l)], l.id).toEqual([chalk.includes(l), chalk.includes(l)]);
     for (const l of chalk.slice(1)) expect(answers({ ...l, chains: 0 }), l.id).toEqual([]);
     // and both kinds of loop are in what brings them together
     expect(new Set(together.map((l) => l.crossed))).toEqual(new Set([true, false]));
+  });
+
+  it('are in two parts, the toys and what is drawn in chalk, each numbered from one by itself', async () => {
+    const { PARTS, CHAPTERS, placeOf } = await import('../src/levels');
+    expect(PARTS.map(({ name, chapters }) => [name, chapters.map((c) => c.name)])).toEqual([
+      ['Toys', ['Wheels', 'The chain', 'Rusted on', 'The crossing', 'All together']],
+      ['Chalk', ['First drawings']],
+    ]);
+    expect(PARTS.flatMap(({ chapters }) => chapters)).toEqual(CHAPTERS);
+    const [toys, chalk] = PARTS.map(({ chapters }) => chapters.flatMap(({ levels }) => levels));
+    // each sets something working that is not a drawing, or else is one
+    for (const l of toys) expect(l.toy !== null || (l.rig !== null && !isDrawn(l.rig)), l.id).toBe(true);
+    for (const l of chalk) expect(l.rig !== null && isDrawn(l.rig), l.id).toBe(true);
+    for (const its of [toys, chalk])
+      expect(its.map(placeOf)).toEqual(its.map((_, i) => ({ number: i + 1, of: its.length })));
   });
 
   it("have the table's answers, by wheels, which is what a record counts", async () => {
@@ -514,10 +529,12 @@ describe('what the levels set working', LONG, () => {
       { rig } = bloom;
     if (rig?.kind !== 'slate') throw new Error('no slate');
     expect(misdrawn(bloom)).toEqual([]);
-    // a dozen loops for its seven, as thick as it was first made
+    // twice the loops, and with the one pen of its two
     const [crank] = rig.cranks,
-      pens = [{ ...crank.pens[0], swing: 9.9 }],
-      thick = { ...bloom, rig: { ...rig, cranks: [{ ...crank, arm: [36, 8] as const, out: 13.5, pens }] } },
+      thick = {
+        ...bloom,
+        rig: { ...rig, cranks: [{ ...crank, arm: [28, 6] as const, pens: crank.pens.slice(0, 1) }] },
+      },
       wrong = misdrawn(readLevel(thick));
     expect(wrong.length).toBeGreaterThan(1);
     for (const line of wrong)
