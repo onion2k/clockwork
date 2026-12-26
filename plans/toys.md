@@ -34,6 +34,10 @@ part of the game and are finished before the chalk is gone on with: "we'll finis
       They are carved, and what each has come to is in `plans/carved.md`. The game's download went from 261 KB to 298 for the six
       of them, of the 400 it may be.
 - [ ] **3. The small ones larger,** where the puzzle can be slid or turned for it and still be the same puzzle.
+- [x] **Arrows, asked for while part 3 was being built.** "There's quite a lot of guesswork involved in solving the puzzles
+      because there are few clues, like the direction the blue cog is expected to turn, the speed it should move at." A level
+      with a rig had said nothing of either until something turned its wheel. Now an arrow goes round each wheel that has to come
+      right, as it should go, and one round the spring's: bright for two and a half seconds, then a quarter as bright.
 - [ ] **4. Played through from I to LXIX** by Chris, on a phone, and what that finds put right.
 
 **Out of scope:** new puzzles, new parts to put on a plate, the endgame, and anything of the chalk.

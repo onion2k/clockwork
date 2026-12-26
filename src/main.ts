@@ -13,6 +13,7 @@ import { createApi } from './debug';
 import { Hands } from './drag';
 import { reliefs } from './finishes';
 import { frameCost } from './frame-cost';
+import { Clues } from './clue';
 import { Gaze } from './gaze';
 import { Little } from './little';
 import { Game, type GameEvents } from './game';
@@ -146,7 +147,9 @@ async function main() {
   const works = new Works(),
     toy = new Toy(),
     rig = new Rig(),
-    gaze = new Gaze();
+    gaze = new Gaze(),
+    clues = new Clues(),
+    right: boolean[] = [];
   /** The open level laid out: what of it stands still, and what moves, which is another toy's with every level, or a rig's. */
   function laid() {
     // a plate is dressed the more the further on in its own part it is
@@ -155,6 +158,8 @@ async function main() {
     renderer.setDynamic(scene.dynamic());
     toy.opened(game.level);
     rig.opened(game.level);
+    clues.opened();
+    right.length = game.level.dials.length;
     gaze.opened(onEasel(game.level));
   }
   laid();
@@ -449,6 +454,7 @@ async function main() {
     arrivals: [],
     used: 0,
     shake: 0,
+    clues,
     works,
     toy,
     rig,
@@ -545,6 +551,8 @@ async function main() {
     game.step(dt);
     hands.step(dt);
     works.step(dt, game, game.motion.spring);
+    for (let i = 0; i < right.length; i++) right[i] = game.reading(i) === 'right';
+    clues.step(dt, right);
     toy.step(game.motion.dials, solvedFor());
     const from = gaze.over;
     // it does not go off by itself with something in the hand, and waits for that to be let go
@@ -669,6 +677,7 @@ async function main() {
         to = onScreen(at.x + at.w / 2, at.y - at.h / 2);
       return { left: from.x, top: from.y, right: to.x, bottom: to.y };
     },
+    clues: () => clues,
     gaze: () => ({ over: gaze.over, away: gaze.away, both: eyes.both, there: gaze.there }),
     rung: () => ladder.rung,
     slow(ms) {

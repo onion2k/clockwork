@@ -130,10 +130,11 @@ test.describe('on a phone', () => {
     const problems = watch(page);
     await start(page, { paused: true });
     await set(page, 'double-time', []);
-    await expect(line(page)).toHaveText('Still');
+    // of one that stands still, how it should go
+    await expect(line(page)).toHaveText('Dial: the same way, twice as fast');
     // where there is a rig, it is said of its blue wheel
     await set(page, 'last-of-all', []);
-    await expect(line(page)).toHaveText('Blue wheel: still');
+    await expect(line(page)).toHaveText('Blue wheel: the other way, twice as fast');
     await set(page, 'round-about', [wheel(2, 0, 1)]);
     await expect(line(page)).toHaveText('Blue wheel: backwards');
     await set(page, 'odd-and-even', [wheel(3, 0, 2)]);

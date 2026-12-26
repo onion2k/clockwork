@@ -147,6 +147,12 @@ it.
   and `chain.ts` how a chain lies round two wheels, where each link is, and
   where its teeth put the second of them. `arrival.ts` is when the light that
   runs through a train that has come right is on each wheel and dial of it.
+- `src/clue.ts` is what says how a wheel should go before there is anything to turn it: an arrow round each wheel that has
+  to come right, going as `DialMotion.frame` does, and a red one round the spring's to tell it by, with a tail as long as
+  the wheel is fast. They are bright as a level opens, then a quarter as bright, which is as the user asked, and out once
+  the wheel is right. Bright, they are over everything; faint, they lie on the plate with the wheels over them, which is
+  all the renderer needs to make them look seen through. `words.ts` says the same of the only wheel, in words and never
+  in figures, for as long as it stands still: a new speed asked for on a level needs its words in `PACES`.
 - The plate is drawn by `src/picture.ts`, handed a `Picture` of the game each
   frame. `cogs.ts` has the shapes, `finishes.ts` what they are made of,
   `lighting.ts` the lamps, and `teeth.ts` the outline of a wheel and where its
@@ -358,6 +364,9 @@ For anything new on the plate, check what it does:
 - **hints:** asked for from an empty plate, a wrong one, a locked one and a
   solved one; a wheel put in by hand where an `add` shows lands on its tier;
   the answers written again when a rule or a level changes
+- **the arrows:** a level opened solved, which has none; two wheels with one of them right; a wheel right and then not, whose
+  arrow comes back faint; a lock, where the spring's stands with it; a wheel put where a faint one lies; another level opened
+  while they are bright
 - **the page:** what the line says of it, and in which order; pressed in the
   middle of a drag; pressed from the keyboard, and not while the list is open;
   nothing under 44 px, off the screen or over the plate or the tray at
@@ -407,7 +416,7 @@ middle of a chain's lane as well. `unchain` and `moveChain` are the chain's own
 (the first gesture) work the sound. `measureFrame` and `bootMs` are the perf
 gate's; `slow(ms)` tells the ladder of a late, slow frame, and `rung` says where it
 stands. `machine` is what the machine round the puzzle says, `toy` and `rig` what the level's toy or rig is doing and
-`toyBox` the box it fills on the screen, `gaze` how far over to an easel the eye is, and `app` where the worker has got to and
+`toyBox` the box it fills on the screen, `gaze` how far over to an easel the eye is, `clues` how bright the arrows are, and `app` where the worker has got to and
 whether there is an offer to install. `hand`, `inTray`
 and `extent` (the boxes the plate and tray fill on the screen) are for tests
 that press and measure the real page, and `state().shown` is the step a hint is showing. Unit

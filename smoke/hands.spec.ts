@@ -402,7 +402,7 @@ test.describe('by mouse', () => {
     await step(page, 1);
     await expect(line).toHaveText('Tap it to move it up');
     await step(page, 150);
-    await expect(line).toHaveText('Blue wheel: still');
+    await expect(line).toHaveText('Blue wheel: the other way, half as fast');
     // the tap does what it says, and then there is room below for the other
     await page.mouse.click(low.x, low.y);
     expect((await state(page)).placed).toEqual([{ hole: 3, tier: 1, size: 1 }]);
@@ -410,7 +410,7 @@ test.describe('by mouse', () => {
     await expect(line).toHaveText('Goes underneath');
     await page.mouse.up();
     await step(page, 1);
-    await expect(line, 'there is nowhere else for it').toHaveText('Blue wheel: still');
+    await expect(line, 'there is nowhere else for it').toHaveText('Blue wheel: the other way, half as fast');
     await carry(2, high);
     await expect(line).toHaveText('Goes on top');
     expect(await lit(), 'the blue wheel and the one on top').toEqual([

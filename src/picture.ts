@@ -8,12 +8,13 @@
 import type { GameGroup } from 'artshape-render/game/renderer';
 import type { Mesh } from 'artshape-render/mesh/types';
 import { passing, settling } from './arrival';
+import { FAINT, lightOf, tailOf, thickOf, type Clues } from './clue';
 import { layLinks, MOST_LINKS, type Loop } from './chain';
 import * as shape from './cogs';
 import { FINISH, turned, type Finish } from './finishes';
 import { onEasel, SIZES, type Level, type Point, type Size } from './level';
 import { Dressing } from './dressing';
-import { Pool } from './pool';
+import { Pool, type Colour } from './pool';
 import type { Part, Tier } from './train';
 import type { Rig } from './rig';
 import type { Toy } from './toy';
@@ -85,6 +86,8 @@ export interface Picture {
   readonly arrivals: readonly number[];
   /** How far a locked train is off where it stopped, as an angle of the spring's. */
   readonly shake: number;
+  /** How bright the arrow round each last wheel is, and the spring's. */
+  readonly clues: Clues;
   /** What the machine round the puzzle is doing, and the toy that the dials drive, or the rig. */
   readonly works: Works;
   readonly toy: Toy;
@@ -115,6 +118,23 @@ const SLACK_BELT: Loop = { a: [-6.9, 0], sizeA: 0.6, b: [6.9, 0], sizeB: 0.6, an
 /** How far a run of a belt is lifted over the other where they cross, and that one pressed down. */
 const CROSSING = 1.3;
 
+/** How far outside the teeth the arrow round a wheel goes, and how wide its tail is by its point, and at the end for that. */
+const CLUE_OUT = 3.4,
+  CLUE_WIDE = 1.9,
+  CLUE_ENDS = 0.15;
+/** The tail is so many bits to a radian, each a little longer than its share, and no arrow is of more than this. */
+const CLUE_BITS = 11,
+  CLUE_MOST = Math.ceil(tailOf(9) * CLUE_BITS);
+/** Faint, they lie on the plate with the wheels over them; bright, they are over everything. */
+const CLUE_LOW = 0.5;
+/** Red is the spring's, as its stone is; then the colour of each last wheel's stone, or the gold of a dial's frame. */
+const CLUE_RED = [1, 0.1, 0.06] as const,
+  CLUE_STONES = [
+    [0.12, 0.5, 1.5],
+    [1.1, 0.62, 0.04],
+  ] as const,
+  CLUE_GOLD = [1.1, 0.62, 0.12] as const;
+
 export class PlateScene {
   private readonly wheels = SIZES.map(shape.wheel);
   /** One pool to a size and a metal: brass is the lower tier's and the tray's, steel the upper's. */
@@ -139,6 +159,8 @@ export class PlateScene {
   private readonly topaz = new Pool(shape.ruby(), FINISH.topaz, 1);
   private readonly hands = new Pool(shape.hand(), FINISH.ivory, MOST_DIALS);
   private readonly frames = new Pool(shape.frame(), FINISH.lit, MOST_DIALS);
+  private readonly tails = new Pool(shape.tail(), FINISH.clue, CLUE_MOST * (MOST_DIALS + 1), true);
+  private readonly points = new Pool(shape.point(), FINISH.clue, MOST_DIALS + 1, true);
   private readonly studs = new Pool(shape.stud(), FINISH.brass, MOST_CUPS);
   private readonly rings = new Pool(shape.ring(), FINISH.lit, MOST_HOLES);
   private readonly dialLights = new Pool(shape.dialLight(), FINISH.lit, MOST_DIALS);
@@ -168,6 +190,8 @@ export class PlateScene {
     this.topaz,
     this.hands,
     this.frames,
+    this.tails,
+    this.points,
     this.studs,
     this.rings,
     this.dialRings,
@@ -327,6 +351,13 @@ export class PlateScene {
         this.hands.add(x, y, DIAL_Z + 1.9, d.hand);
       }
 
+    for (let i = 0; i < level.dials.length; i++) {
+      const { hole, tier, size, want } = level.dials[i];
+      const dye = level.rig ? CLUE_STONES[i] : CLUE_GOLD;
+      this.clue(level, eye, hole, tier, size, want.n / want.d, picture.dials[i].frame, picture.clues.each[i], dye);
+    }
+    this.clue(level, eye, 0, 0, 1, 1, picture.spring, picture.clues.spring, CLUE_RED);
+
     const tray = this.plan(level);
     for (const { size, x, y, r } of tray.cells)
       if (picture.left[size - 1] > 0) {
@@ -387,6 +418,56 @@ export class PlateScene {
       this.lines[hint.size - 1].add(p.x, p.y, TOP_Z, 0, p.k);
     }
     if (held) (held.tier ? this.steel : this.brass)[held.size - 1].add(held.x, held.y, HELD_Z);
+  }
+
+  /** The arrow round a wheel that should go at `speed` for the spring's one: `at` is how far round it has gone. */
+  private clue(
+    level: Level,
+    eye: Eye,
+    hole: number,
+    tier: Tier,
+    size: Size,
+    speed: number,
+    at: number,
+    bright: number,
+    dye: Colour,
+  ) {
+    if (bright <= 0) return;
+    const [x, y] = holeAt(level, hole),
+      up = Math.max(0, (bright - FAINT) / (1 - FAINT)),
+      z = CLUE_LOW + (TOP_Z - CLUE_LOW) * up,
+      p = inFront(eye, x, y, TIER_Z[tier], z),
+      r = (size * UNIT + CLUE_OUT) * p.k,
+      // the spring goes clockwise, and so does what should go the same way as it
+      way = speed < 0 ? 1 : -1,
+      long = tailOf(speed),
+      bits = Math.ceil(long * CLUE_BITS),
+      each = long / bits,
+      thick = thickOf(bright) * p.k;
+    for (let i = 0; i < bits; i++) {
+      const u = (i + 0.5) / bits,
+        a = at - way * (i + 0.5) * each,
+        wide = CLUE_WIDE * (1 - (1 - CLUE_ENDS) * u) * thick;
+      this.tails.dab(
+        p.x + r * Math.cos(a),
+        p.y + r * Math.sin(a),
+        z,
+        a + Math.PI / 2,
+        each * r * 1.15,
+        wide,
+        dye,
+        lightOf(bright, u),
+      );
+    }
+    this.points.tint(
+      p.x + r * Math.cos(at),
+      p.y + r * Math.sin(at),
+      z + 0.05,
+      at + (way * Math.PI) / 2,
+      thick,
+      dye,
+      lightOf(bright, 0),
+    );
   }
 
   /** The light through a train that has come right: on each wheel as it goes by, and round a dial once it is there. */
