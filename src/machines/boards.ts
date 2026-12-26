@@ -7,8 +7,7 @@
  * rig's scale is one: z is nought at the back of the well and `ROOM` just
  * under the plate's face, and nothing of a machine is under the one or over the other.
  */
-import { mergeMeshes, type Mesh } from 'artshape-render/mesh/types';
-import { blocked, shifted } from '../carve';
+import type { Mesh } from 'artshape-render/mesh/types';
 import type { Finish } from '../finishes';
 import type { Colour, Pool } from '../pool';
 import type { Rig } from '../rig';
@@ -32,10 +31,8 @@ export type Make = (mesh: Mesh, finish: Finish, most: number, tinted?: boolean) 
 export const FLOOR = -4.3,
   FOOT = FLOOR - 4,
   THROW = 3.4;
-/** How far off the back of the well things are: the paint, the backs of the players, the rods, and what is before them all. */
-export const BEHIND = 0.4,
-  PLAYER = 5,
-  ROD = 8.2,
+/** How far off the back of the well the rods come up, and what is before them all is. */
+export const ROD = 8.2,
   BEFORE = 9.6;
 /**
  * A stage is raked, as they were: its floor goes up to the back, so that it is seen, and not only the edge of it. This is
@@ -67,18 +64,3 @@ export interface Boards {
 }
 /** Draws the players: with the light of the stage, and how far each rod is lifted. */
 export type Play = (stage: Stage, light: number, red: number, blue: number) => void;
-
-/** A rod from under the floor up to `top` at its lowest, there `aside` from where it began. */
-export function rod(top: number, aside = 0, jog = top - 1): Mesh {
-  const parts: Mesh[] = [],
-    bar = (x: number, from: number, to: number) =>
-      shifted(blocked(0.95, to - from, ROD, 0.95, 0.35), x, (from + to) / 2);
-  if (!aside) parts.push(bar(0, FOOT, top));
-  else
-    parts.push(
-      bar(0, FOOT, jog),
-      shifted(blocked(Math.abs(aside) + 0.95, 0.95, ROD, 0.95, 0.35), aside / 2, jog),
-      bar(aside, Math.min(jog, top), Math.max(jog, top)),
-    );
-  return mergeMeshes(parts);
-}

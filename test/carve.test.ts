@@ -5,12 +5,16 @@ import {
   ball,
   blocked,
   carved,
+  darker,
   dyed,
   faded,
   lathed,
   limb,
+  mixed,
   oval,
+  rise,
   shaded,
+  sheet,
   shifted,
   sized,
   tipped,
@@ -110,5 +114,36 @@ describe('what the machines are carved from', () => {
     ))
       // prettier-ignore
       expect(p[0] * n[0] + p[1] * n[1]).toBeLessThan(0);
+  });
+
+  it('is a sheet that faces us, and is bent and painted by how far across it and up it is', () => {
+    const flat = points(sheet(2, 1, (u, v) => [u * 4, v * 3, 0]));
+    expect(flat.map(({ p }) => p)).toEqual([[0, 0, 0], [2, 0, 0], [4, 0, 0], [0, 3, 0], [2, 3, 0], [4, 3, 0]]); // prettier-ignore
+    for (const { n } of flat) expect(n[2]).toBeCloseTo(1);
+
+    const mesh = sheet(1, 1, (u, v) => [u, v, 0], (u) => [u, 0.5, 0], { metal: 1, rough: 0.4, glow: 0.2 }); // prettier-ignore
+    expect(Array.from(mesh.surface!.slice(8, 16)).map((v) => +v.toFixed(3))).toEqual([2, 1, 0, 1, 0, 1, 0.4, 0.2]);
+  });
+  it('is a sheet that meets itself with no seam, where it goes all the way round', () => {
+    const tube = points(
+      sheet(12, 2, (u, v) => [Math.sin(u * 2 * Math.PI) * (2 + v), v * 5, Math.cos(u * 2 * Math.PI) * (2 + v)]),
+    );
+    for (const row of [0, 13, 26]) {
+      const [a, b] = [tube[row], tube[row + 12]];
+      for (let k = 0; k < 3; k++) {
+        expect(a.p[k]).toBeCloseTo(b.p[k], 5);
+        expect(a.n[k]).toBeCloseTo(b.n[k], 5);
+      }
+      expect(a.n[2]).toBeGreaterThan(0.9);
+    }
+  });
+  it('is of one colour with some of another in it, or more or less bright', () => {
+    expect(mixed([0, 0.2, 1], [1, 0.4, 0], 0.25).map((v) => +v.toFixed(3))).toEqual([0.25, 0.25, 0.75]);
+    expect(mixed([0, 0, 0], [1, 1, 1], 7)).toEqual([1, 1, 1]);
+    expect(darker([0.4, 0.2, 0.1], 0.5)).toEqual([0.2, 0.1, 0.05]);
+  });
+  it('goes from one thing to another gently, and no further', () => {
+    expect([1, 2, 3, 4, 5].map((v) => rise(2, 4, v))).toEqual([0, 0, 0.5, 1, 1]);
+    expect(rise(0, 1, 0.1)).toBeLessThan(0.1);
   });
 });

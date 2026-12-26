@@ -478,8 +478,12 @@ function furniture() {
     FINISH.gold,
     corners.map(([x, y], k) => [x, y, 0, (k * Math.PI) / 2] as const),
   );
-  // the second is for a level whose machine goes down past the top of it: the room for that is nowhere to be seen
-  const under = roundRect(PLATE.w - 8, PLATE.h - 8, 6).map(([x, y]): [number, number] => [x + PLATE.x, y + PLATE.y]),
+  // the second is for a level whose machine goes down past the top of it: the room for that is nowhere to be seen, and it
+  // goes as far up as the plate does, since a well goes up under that as it goes down
+  const under = roundRect(PLATE.w - 8, PLATE.h - 3, 6).map(([x, y]): [number, number] => [
+      x + PLATE.x,
+      y + PLATE.y + 2.5,
+    ]),
     benches = [shape.bench(), shape.bench(under)].map((mesh) => {
       const pool = new Pool(mesh, FINISH.bench, 1);
       pool.add(0, 0, -11);

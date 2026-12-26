@@ -64,9 +64,12 @@ export function slot({ from, to, r }: Port, out = 0, up = 0): Vec2[] {
 const ALONG = Math.tan(TILT),
   SEEN = 0.5 * ALONG;
 
-/** How thick the plate is, whose cut edge is lined; and how far under its frame the opening in it goes. */
+/**
+ * How thick the plate is, whose cut edge is lined; and how far under its frame the opening in it goes. It goes no further,
+ * or the slope round its edge runs into a slot's, and the plate cannot be cut.
+ */
 const PLATE_THICK = 6.1,
-  UNDER_FRAME = 0.6;
+  UNDER_FRAME = 0.25;
 /**
  * The side of a well. A stage's is a box, whose ceiling is seen. The others' goes down the way it is looked at once it is
  * past the plate, so that it is in front of nothing that stands at the edge of the window, and is drawn in at the foot

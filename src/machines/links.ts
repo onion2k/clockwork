@@ -22,14 +22,14 @@ const CHEEK = 1.2,
 /** A link's upper plate, along x, on `z`: like an eight, with its edge taken off round for the light to run along. */
 function cheek(z: number, tall: number): Mesh {
   const half = LINK / 2,
-    end = Array.from({ length: 9 }, (_, i): Vec2 => {
-      const a = -2.1 + (4.2 * i) / 8;
+    end = Array.from({ length: 7 }, (_, i): Vec2 => {
+      const a = -2.1 + (4.2 * i) / 6;
       return [half + CHEEK * Math.cos(a), CHEEK * Math.sin(a)];
     });
   return carved([...end, [0, WAIST], ...end.map(([x, y]): Vec2 => [-x, -y]), [0, -WAIST]], z, tall, {
     edge: 0.32,
     swell: 0.1,
-    steps: 2,
+    steps: 1,
   });
 }
 /** The narrower by turns, which goes between the plates of the next: and its roller is seen at each joint. */
@@ -45,12 +45,11 @@ const pins = (): Mesh =>
             [0.86, 2.2],
             [0.86, 2.5],
             [0.6, 2.56],
-            [0.52, 2.86],
-            [0.3, 3.02],
+            [0.5, 2.9],
             [0, 3.06],
           ],
           2,
-          16,
+          10,
         ),
         (side * LINK) / 2,
         0,

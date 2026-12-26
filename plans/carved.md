@@ -43,3 +43,23 @@ scenery behind. Old, cared for, and solid.
 5. **It is not taken for the player's.** No bright brass cogs with teeth like
    theirs, no loose round holes, no red or blue gem. The spring's half is red and
    the last wheel's is blue, on whatever each of them moves.
+
+## What each has come to
+
+- **Cakes.** A band of slats round two red drums. Bare sponges come out of a brick oven, are iced as they go under a pan
+  that lets its icing down for each and stops between them, and go into a shop. The great blue wheel has cups hung on it,
+  as the cars of a big wheel are, each filled at the hopper and opened by a shoe at its lowest. A hand that has not yet been
+  by the hopper has no cherry, from the first frame.
+- **Trains.** Two rings of raised line with diamonds where they cross. A toothed hoop turns under each, seen going by in the
+  slot between the rails, and a shoe on the engine holds on to it. Where the blue train is held the shoe is up, and the hoop
+  goes on under it.
+- **Smiths.** Each rod lifts a roller strapped to the smith's arm, and he leans back as it goes. The hammer falls by itself.
+- **Cuckoo.** A clock house with its front off. The red rod lifts a lever on the door's hinge. The blue one lifts a slotted
+  plate, by springs, that puts the bird out on lazy tongs; against a shut door the springs stretch.
+- **Frog.** The red rod works a Scotch yoke, and two pegged wheels turn that through a right angle on to the shaft the rope
+  swings from. The blue one is the stalk of the toadstool that throws the frog.
+- **Seals.** Each rod is the piston under a tub. They follow the ball with their necks, and one that is missed goes by.
+
+Found as they were put together: the slope round the edge of a window's opening ran into that of a slot beside it on three
+levels, and the plate was cut wrong, with a piece of it left over the window. The openings are nearer each other than two
+slopes no longer, and a test holds every level to it.

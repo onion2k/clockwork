@@ -144,6 +144,18 @@ export function shaded(mesh: Mesh, axis: 0 | 1 | 2, shut: number, open: number, 
   return mesh;
 }
 
+/** One colour with so much of another in it; and one so many times as bright. */
+export const mixed = (a: Dye, b: Dye, t: number): Dye => {
+  const k = Math.min(1, Math.max(0, t));
+  return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
+};
+export const darker = ([r, g, b]: Dye, k: number): Dye => [r * k, g * k, b * k];
+/** How far `v` has come from `a` to `b`, from nought to one, setting off and drawing up gently. */
+export const rise = (a: number, b: number, v: number): number => {
+  const t = Math.min(1, Math.max(0, (v - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
+
 // ---- where a thing is, and which way it faces ----
 
 export function shifted(mesh: Mesh, x: number, y: number, z = 0): Mesh {
@@ -423,4 +435,51 @@ export function walled(
     1,
     1,
   );
+}
+
+/** How far to each side of a place on a sheet it is felt, for which way it faces there. */
+const HAIR = 1e-3;
+/**
+ * A sheet of anything, bent as it is told: where it is, so far across it and so far up, each from nought to one. It faces
+ * the way that a flat one does with across to the right and up at the top. One that goes all the way round, across, has no seam.
+ * It may be painted by the same measure.
+ */
+export function sheet(
+  across: number,
+  up: number,
+  at: (u: number, v: number) => Vec3,
+  dye?: (u: number, v: number) => Dye,
+  gloss: Gloss = {},
+): Mesh {
+  const n = (across + 1) * (up + 1),
+    positions = new Float32Array(n * 3),
+    normals = new Float32Array(n * 3),
+    indices: number[] = [],
+    dyes: Dye[] = [];
+  for (let j = 0; j <= up; j++)
+    for (let i = 0; i <= across; i++) {
+      const k = j * (across + 1) + i,
+        [u, v] = [i / across, j / up],
+        [ax, ay, az] = at(u - HAIR, v),
+        [bx, by, bz] = at(u + HAIR, v),
+        [cx, cy, cz] = at(u, Math.max(0, v - HAIR)),
+        [dx, dy, dz] = at(u, Math.min(1, v + HAIR)),
+        x = (by - ay) * (dz - cz) - (bz - az) * (dy - cy),
+        y = (bz - az) * (dx - cx) - (bx - ax) * (dz - cz),
+        z = (bx - ax) * (dy - cy) - (by - ay) * (dx - cx),
+        long = Math.hypot(x, y, z) || 1;
+      positions.set(at(u, v), k * 3);
+      normals.set([x / long, y / long, z / long], k * 3);
+      if (dye) dyes.push(dye(u, v));
+      if (i === across || j === up) continue;
+      const over = k + across + 1;
+      indices.push(k, k + 1, over + 1, k, over + 1, over);
+    }
+  const mesh: Mesh = { positions, normals, uvs: new Float32Array(n * 2), indices: Uint32Array.from(indices) };
+  if (!dye) return finished(mesh, 1, 1);
+  const s = dyed(mesh, GROUND, gloss).surface!;
+  dyes.forEach((d, v) => {
+    for (let i = 0; i < 3; i++) s[v * SURFACE_VERTEX + i] = d[i] / GROUND[i];
+  });
+  return mesh;
 }

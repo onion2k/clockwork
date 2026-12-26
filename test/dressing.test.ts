@@ -1,6 +1,7 @@
 /** The machine as it is drawn: that nothing of it stands in the way of what is played with. */
+import type { Vec2 } from 'artshape-render/geom/types';
 import { describe, expect, it, vi } from 'vitest';
-import { outerLink, pins } from '../src/cogs';
+import { outerLink, pins, plate } from '../src/cogs';
 import { Dressing } from '../src/dressing';
 import { FINISH } from '../src/finishes';
 import type { Level, Point } from '../src/level';
@@ -11,13 +12,17 @@ import { Rigs } from '../src/rigs';
 import { fromLine } from '../src/room';
 import { seat } from '../src/seat';
 import { Toy } from '../src/toy';
-import { PLATE, TIER_Z, TILT } from '../src/view';
+import { holeAt, PLATE, TIER_Z, TILT } from '../src/view';
 import { DEEP } from '../src/well';
 import { Works } from '../src/works';
 import { LONG } from './helpers';
 
-/** A little over what the machine and its toy or its rig took when those were made; the plate and the wheels on it are about as many again. */
-const MOST_DRAWN = 54_000;
+/**
+ * A little over what the pipes and gauges, about 23,000, and the fullest of the machines took when those were carved in the
+ * round. The plate and the wheels on it are about as many again. It was 54,000 when they were cut from flat sheets, and
+ * the most of it, on Old iron, came to 0.04 ms of a frame more.
+ */
+const MOST_DRAWN = 57_000;
 /** How high one that is turned over goes from where it is. */
 const leaning = ({ mesh: { positions: p } }: Pool, m: Float32Array) => {
   let most = -Infinity;
@@ -128,6 +133,45 @@ describe('the machine as it is drawn', LONG, () => {
     expect(red).toBeGreaterThan(500);
   });
 
+  it('is seen through openings with none of the plate left over them, on every level that has a rig', () => {
+    const dressing = new Dressing();
+    const inside = (line: readonly (readonly number[])[], x: number, y: number) => {
+      let is = false;
+      line.forEach(([ax, ay], i) => {
+        const [bx, by] = line[(i || line.length) - 1];
+        if (ay > y !== by > y && x < ((bx - ax) * (y - ay)) / (by - ay) + ax) is = !is;
+      });
+      return is;
+    };
+    LEVELS.forEach((level, i) => {
+      if (!level.rig) return;
+      const from = ([x, y]: readonly number[]): Vec2 => [x - PLATE.x, y - PLATE.y],
+        ports = dressing.still(level, i + 1, LEVELS.length).ports.map((line) => line.map(from)),
+        holes = level.holes.map((_, hole) => from(holeAt(level, hole))),
+        { positions: p, indices } = plate(PLATE.w, PLATE.h, holes, [], ports);
+      const asked = ports.flatMap((line) => {
+        const [xs, ys] = [0, 1].map((k) => line.map((at) => at[k])),
+          [left, low] = [Math.min(...xs), Math.min(...ys)],
+          [wide, tall] = [Math.max(...xs) - left, Math.max(...ys) - low];
+        return Array.from({ length: 81 }, (_, k): Vec2 => [
+          left + (wide * (1 + (k % 9))) / 10,
+          low + (tall * (1 + Math.floor(k / 9))) / 10,
+        ]).filter(([x, y]) => inside(line, x, y));
+      });
+      const side = (a: number, b: number, x: number, y: number) =>
+        (p[b] - p[a]) * (y - p[a + 1]) - (p[b + 1] - p[a + 1]) * (x - p[a]);
+      let over = 0;
+      for (let t = 0; t < indices.length; t += 3) {
+        const [a, b, c] = [0, 1, 2].map((k) => indices[t + k] * 3);
+        for (const [x, y] of asked) {
+          const [u, v, w] = [side(a, b, x, y), side(b, c, x, y), side(c, a, x, y)];
+          if ((u > 1e-4 && v > 1e-4 && w > 1e-4) || (u < -1e-4 && v < -1e-4 && w < -1e-4)) over++;
+        }
+      }
+      expect(over, level.id).toBe(0);
+    });
+  });
+
   it('is drawn with few enough triangles for a phone, on the fullest plate there is', () => {
     const dressing = new Dressing();
     const drawn = LEVELS.map((level, i) => {
@@ -147,14 +191,15 @@ describe('the machine as it is drawn', LONG, () => {
       dressing.still(level, i + 1, LEVELS.length);
       const asked = dressing.pools.map((pool) => {
         pool.count = 0;
-        return vi.spyOn(pool, pool.tints ? 'tint' : 'stretch');
+        // one that is turned over is put there by `pose`, and every other by one of these
+        return [vi.spyOn(pool, pool.tints ? 'tint' : 'stretch'), vi.spyOn(pool, 'pose')];
       });
       dressing.write(new Works(), toyOf(level, 1), rigOf(level, 1), 0, 0);
       expect(
         dressing.pools.map((pool) => pool.count),
         level.id,
-      ).toEqual(asked.map((spy) => spy.mock.calls.length));
-      for (const spy of asked) spy.mockRestore();
+      ).toEqual(asked.map((spies) => spies.reduce((n, spy) => n + spy.mock.calls.length, 0)));
+      for (const spy of asked.flat()) spy.mockRestore();
     });
   });
 });
