@@ -365,7 +365,7 @@ test.describe('on a phone', () => {
   });
 
   for (const [loop, id, on, picture] of [
-    ['chain', 'night-shift', { tier: 1, from: 1, to: 2 }, 'held-chain-phone.png'],
+    ['chain', 'night-shift', { tier: 1, from: 1, to: 3 }, 'held-chain-phone.png'],
     ['belt', 'crossed-over', { tier: 0, from: 0, to: 1 }, 'held-belt-phone.png'],
   ] as const)
     test(`a ${loop} in the hand, round the two wheels it would go on`, async ({ page }) => {
@@ -402,7 +402,7 @@ test.describe('on a phone', () => {
       g.open('fair-wind');
       g.restart();
       g.place({ hole: 4, tier: 0, size: 2 });
-      g.place({ hole: 6, tier: 0, size: 2 });
+      g.place({ hole: 6, tier: 0, size: 1 });
       g.step(90);
       return { from: g.inTray(1)!, to: g.where(3)! };
     });
@@ -497,7 +497,7 @@ test.describe('the page round the plate', () => {
         [part(4, 0, 1), part(5, 0, 1)],
       );
       expect(readings).toEqual(['right', 'still']);
-      await expect(page.locator('#line')).toHaveText('Right dial: still');
+      await expect(page.locator('#line')).toHaveText('Lower dial: still');
       await expect(page).toHaveScreenshot('page-phone.png', TOLERANCE);
       expect(problems).toEqual([]);
     });

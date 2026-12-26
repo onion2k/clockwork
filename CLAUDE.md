@@ -188,7 +188,8 @@ it.
   of a plate is bare whatever is put on it, which `dress.ts` goes by too: the toy has its room first.
   What has a front faces the way its dial should turn. Two dials drive two things in it, never one
   between them. A level is slid or turned on its plate for the room, which is the same puzzle only
-  where the same wheels still fit: the edge of the plate refuses some. `plans/rough/toy-room.ts` tries every way of it.
+  where the same wheels still fit: the edge of the plate refuses some. `plans/rough/toy-room.ts` tries every way of it,
+  and `plans/rough/larger-search.ts` looks for another plate of the same tray and speeds, where none of them does.
 - A rig is what is solved, where a level has one, and there is no dial to be seen: the spring runs half of it from the
   start, and the player's last wheel, with a blue stone on it, has to run the other half in step. To the rules that wheel
   is a dial's, as any is, so `train.ts`, the solver, the hints and the save know nothing of rigs. `level.ts` has what a
