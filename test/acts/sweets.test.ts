@@ -236,6 +236,13 @@ describe('a sweet', () => {
     act.step(cue({ a: letAt(3) + 1e-6 }));
     act.step(cue({ a: letAt(3) + 1e-6, dt: SLIDES }));
     expect(act.falling[3].nth).toBe(2);
+    // nor is one that goes in the first part of it, which is part 0 and not none
+    act.step(cue({ a: letAt(4) + 1e-6, b: 1 / 6 }));
+    act.step(cue({ a: letAt(4) + 1e-6, b: 1 / 6, dt: SLIDES }));
+    expect(act.falling[4].part).toBe(0);
+    act.step(cue({ a: letAt(5) + 1e-6 }));
+    act.step(cue({ a: letAt(5) + 1e-6, dt: SLIDES }));
+    expect(act.falling[5]).toMatchObject({ part: -1, nth: 3 });
   });
 
   it('makes room on the floor for the next, where all of them come down on a wall, and rolls off as any does', () => {
@@ -259,7 +266,11 @@ describe('a sweet', () => {
         if (s.live) {
           // it lay there, if it was made to go, and did not go in the middle of its fall
           const was = ages.get(s.id) ?? 0;
-          if (s.age - was > 2 * FRAME) expect(was).toBeGreaterThanOrEqual(down - FRAME);
+          if (s.age - was > 2 * FRAME) {
+            expect(was).toBeGreaterThanOrEqual(down - FRAME);
+            // and is seen to roll off from where it lay
+            expect(s.age).toBeCloseTo(down + LIES, 6);
+          }
           ages.set(s.id, s.age);
         } else if (s.id % MOST === slot && ages.has(s.id))
           expect(ages.get(s.id)).toBeGreaterThan(down + LIES + ROLLS - 2 * FRAME);

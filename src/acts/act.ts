@@ -38,9 +38,7 @@ export abstract class Act {
   abstract step(cue: Cue): void;
 
   /** What is wrong with it that never should be, whatever the two do. */
-  amiss(): string[] {
-    return [];
-  }
+  abstract amiss(): string[];
 
   protected knock() {
     if (this.stuck) return;

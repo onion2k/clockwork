@@ -28,7 +28,7 @@ export class Frog extends Act {
         if (!calm) this.fell = 0;
       } else this.rang = heard;
     }
-    this.down = this.fell < LIES ? 1 : 1 - rise(LIES, LIES + RISES, this.fell);
+    this.down = 1 - rise(LIES, LIES + RISES, this.fell);
     this.blue = this.down > 0 ? 0 : high;
   }
 

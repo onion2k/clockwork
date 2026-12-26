@@ -60,6 +60,27 @@ scenery behind. Old, cared for, and solid.
   swings from. The blue one is the stalk of the toadstool that throws the frog.
 - **Seals.** Each rod is the piston under a tub. They follow the ball with their necks, and one that is missed goes by.
 
+Six more came after them (`plans/toys.md`), carved to the same five points. The shafts of all but the bears turn in place of
+going up and down, a twist of ribbon round each to say so, and go round once to a beat.
+
+- **Bears.** Each stands on a plank pinned to a stump, and a rod with a roller on its head lifts the end of it, so that he is
+  tipped in to the log and gives, and is let back and pulls. The saw lies in its cut only while they keep time: out of it, it
+  springs up on to the log and nothing is cut. In time, a slice drops off and rolls away, and the log is moved on.
+- **Serpent.** Two crankshafts under a cut-away sea, a red and a blue, and seven rods up from them by turns, each a seventh
+  of a turn after the next. Together they send one wave down its back. A back that is broken hangs in pieces until all is
+  well, since its humps pass each other by at some moment of every beat, and that moment looked right.
+- **Boat.** A pin on each wheel has the foot of a rod that goes up through a ball it swivels in, and an oar goes through the
+  ring on its head. Each oar takes its own side of the sea along. Out of step the boat swings round, and is knocked back off a
+  rock by a third of the way and no more: sent back to the middle, it lay straight on a wrong plate as often as not.
+- **Mouse.** It is the wheel between two others, a cheese that takes it back and a hoop that takes it on, so that where it is
+  on the cheese is what the one has over the other, and its feet never slide. At either side it goes heels over head.
+- **Sweets.** A drum with five cups and a blank lets a run of each colour down on to a spout that goes round over a tub in
+  three parts. In step each part fills with its own; otherwise they are mixed, and the ones that come down on a wall of it lie
+  about on the floor for a while.
+- **Horse.** Two reels of sixteen cards, its hindquarters on one and its head and jockey on the other, let down one after
+  another by a brass finger as they are in a peep show. Now and then the halves of a wrong one nearly meet: the lamps are out,
+  and the next card parts them.
+
 Found as they were put together: the slope round the edge of a window's opening ran into that of a slot beside it on three
 levels, and the plate was cut wrong, with a piece of it left over the window. The openings are nearer each other than two
 slopes no longer, and a test holds every level to it.

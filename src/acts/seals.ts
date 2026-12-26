@@ -24,7 +24,7 @@ export class Seals extends Act {
       this.back = false;
       this.missed = -1;
       this.rang = heard;
-    } else if (half && this.missed < 0) {
+    } else if (half) {
       if (off(b) < MEETS) {
         this.back = true;
         this.rang = heard;
