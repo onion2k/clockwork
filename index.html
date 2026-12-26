@@ -273,6 +273,39 @@
     font-size: 19px;
     font-weight: 400;
   }
+  /* the two parts of the game side by side, the one that is shown lit */
+  #parts {
+    display: grid;
+    grid-auto-columns: 1fr;
+    grid-auto-flow: column;
+    gap: 8px;
+    margin: 0 0 14px;
+  }
+  #parts button {
+    display: flex;
+    justify-content: center;
+    align-items: baseline;
+    gap: 9px;
+    min-height: 48px;
+    padding: 0 6px;
+    border: 1px solid #c9a05a2e;
+    border-radius: 8px;
+    background: none;
+    color: var(--dim);
+    font-size: 18px;
+    line-height: 46px;
+  }
+  #parts .of {
+    font-size: 14px;
+  }
+  #parts .all {
+    color: var(--gold);
+  }
+  #parts [aria-pressed='true'] {
+    border-color: var(--gold);
+    background: #2a2015;
+    color: var(--ink);
+  }
   /* a chapter to a heading, and one of them open at a time: the levels in it are tiles */
   details {
     border-top: 1px solid var(--line);
@@ -517,6 +550,7 @@
         </button>
       </div>
     </div>
+    <div id="parts" role="group" aria-label="Toys or chalk"></div>
     <div id="chapters"></div>
     <p class="key">
       <span><i class="mark on"></i>Solved</span><span><i class="mark par on"></i>Under par</span>

@@ -1,12 +1,12 @@
 /** The well a rig is in: that all of it is under the plate's face, and is seen in the middle of what is cut over it. */
 import { describe, expect, it } from 'vitest';
 import { isDrawn, onEasel } from '../src/level';
+import { IN_PLATE } from './drawn';
 import { LEVELS } from '../src/levels';
 import { eyesFor, onPlate, pointAt, seenAt } from '../src/view';
 import { aslant, DEEP, deep, EASEL_DEEP, inWell, ROOM } from '../src/well';
-import { MACHINES } from './machines';
 
-const RIGGED = [...MACHINES, ...LEVELS.filter((level) => level.rig)];
+const RIGGED = [...LEVELS.filter((level) => level.rig), ...IN_PLATE];
 /** How high each kind has what is seen just where the plate says it is, by its own measure. */
 const EYED = {
   cakes: 6,

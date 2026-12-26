@@ -131,7 +131,8 @@ it.
   and never counted. The player's may go over one on its shaft, and never under it. A level's one loop is a chain, or a
   belt that crosses itself (`Level.crossed`), and never both, so that there is one thing to call it in the tray, the hand
   and the save. A belt is a `Chain` to everything: only what may lie between its wheels, and which way it turns them, differ.
-- `src/levels.ts` is the levels by the chapters the list shows, each a file of data in `src/chapters`, written in the
+- `src/levels.ts` is the levels by the two parts the list shows (`PARTS`), the toys and the chalk, each numbered from one by
+  itself (`placeOf`), and by their chapters, each a file of data in `src/chapters`, written in the
   words of `making.ts`. A chapter brings in one thing, is easy where it begins and is not where it ends, which
   `test/levels.test.ts` holds. `src/solve.ts` finds every answer
   to a level, and `src/hint.ts` the way from any plate to one. The levels
@@ -168,7 +169,8 @@ it.
   and what is not lies lower than the lowest wheel. No gem is red and no gauge is blue.
   A clear coat on a thing this small is never as fine as the ruby's: the lamp in it is
   one pixel, and the bloom smears that. `plans/rough/sparks.mjs` looks for them.
-- A level has a rig (`Level.rig`) or a toy (`Level.toy`), and never both. The toys go as the rigs come: `plans/machines.md`.
+- A level has a rig (`Level.rig`) or a toy (`Level.toy`), and never both. What draws is in the chalk part and nowhere else, and
+  always on an easel; a toy or a machine is in the other. The toys go as the rigs come: `plans/machines.md`.
 - A toy is what a level's dials set working: a bell, a train, an
   owl. It goes just as they go, slow or backwards or not at all, and its lamps are lit and it is heard
   only when every one is right. `toy.ts` is what it is doing and `toys.ts` how it is drawn, a maker to

@@ -16,7 +16,6 @@
  * `test-results/`. Look at all three before deciding which is right.
  */
 import { expect, test, type Page } from '@playwright/test';
-import { isDrawn } from '../src/level';
 import { LEVELS } from '../src/levels';
 import type { Piece } from '../src/train';
 import { start, watch } from './game';
@@ -122,13 +121,10 @@ test.describe('on a phone', () => {
 
   // each kind there is, on the first two levels that have it, and the smallest there is: in step, in the window it is
   // seen through
-  // what draws on an easel is another kind of thing to look at from what draws in the plate
-  const RIGGED = LEVELS.flatMap(({ id, rig }) =>
-    rig ? [{ id, rig, kind: `${rig.kind} ${isDrawn(rig) && rig.easel}` }] : [],
-  );
+  const RIGGED = LEVELS.flatMap(({ id, rig }) => (rig ? [{ id, rig }] : []));
   const least = Math.min(...RIGGED.map(({ rig }) => rig.scale));
   for (const { id, rig } of RIGGED.filter(
-    ({ rig, kind }, i) => rig.scale === least || RIGGED.slice(0, i).filter((o) => o.kind === kind).length < 2,
+    ({ rig }, i) => rig.scale === least || RIGGED.slice(0, i).filter((o) => o.rig.kind === rig.kind).length < 2,
   ))
     test(`the rig of ${id}`, async ({ page }) => {
       const problems = watch(page);
@@ -162,7 +158,7 @@ test.describe('on a phone', () => {
     await bare(page);
     const { cakes } = await page.evaluate(() => {
       const g = window.game!;
-      g.open('linked');
+      g.open('the-gap');
       g.restart();
       g.step(400);
       return g.rig();
@@ -217,7 +213,9 @@ test.describe('on a phone', () => {
           g.open(level);
           g.restart();
           const refused = put.map((p) => g.place(p));
-          g.step(500);
+          g.step(1);
+          document.querySelector<HTMLButtonElement>('#easel')!.click();
+          g.step(499);
           const { drawing, draughtsman } = g.rig();
           return { box: g.toyBox()!, done: (drawing ?? draughtsman)!.done, lifted: drawing?.lifted ?? 0, refused };
         },
@@ -232,9 +230,9 @@ test.describe('on a phone', () => {
 
   // what is put on, where it is to be wrong: the bird before the doors, the frog under the rope, a hammer and a seal late
   for (const [kind, still, wrong, on] of [
-    ['cuckoo', 'red-dust', 'red-dust', [{ hole: 3, tier: 0, size: 2 }]],
-    ['frog', 'second-helping', 'second-helping', [{ tier: 0, from: 0, to: 1 }]],
-    ['smiths', 'long-reach', 'long-reach', [{ hole: 4, tier: 0, size: 1 }]],
+    ['cuckoo', 'odd-and-even', 'odd-and-even', [{ hole: 3, tier: 0, size: 2 }]],
+    ['frog', 'piggyback', 'second-helping', [{ tier: 0, from: 0, to: 1 }]],
+    ['smiths', 'up-and-over', 'long-reach', [{ hole: 4, tier: 0, size: 1 }]],
     [
       'seals',
       'low-and-high',
@@ -293,11 +291,9 @@ test.describe('on a phone', () => {
     await bare(page);
     const { trains } = await page.evaluate(() => {
       const g = window.game!;
-      g.open('any-old-how');
+      g.open('round-about');
       g.restart();
-      g.place({ hole: 4, tier: 0, size: 1 });
-      g.place({ hole: 3, tier: 1, size: 2 });
-      g.place({ hole: 2, tier: 1, size: 1 });
+      g.place({ hole: 2, tier: 0, size: 1 });
       for (let i = 0; i < 6000 && g.rig().trains!.stopped < 0; i++) g.step(1);
       g.step(20);
       return g.rig();
@@ -391,11 +387,11 @@ test('a train that has locked, and the machine with its needle in the red', asyn
   await bare(page);
   const { locked } = await page.evaluate(() => {
     const g = window.game!;
-    g.open('left-over');
+    g.open('odd-and-even');
     g.restart();
     g.step(60);
     for (const [hole, size] of [
-      [5, 1],
+      [2, 1],
       [4, 1],
       [3, 2],
     ] as const)
@@ -472,7 +468,7 @@ test.describe('the page round the plate', () => {
       await start(page, { paused: true });
       await page.evaluate(() => {
         const g = window.game!;
-        g.open('up-and-over');
+        g.open('full-bloom');
         g.restart();
         g.step(2);
         for (const p of g.answers()[0]) g.place(p);
@@ -502,7 +498,7 @@ test.describe('the page round the plate', () => {
     await start(page, { paused: true });
     await page.evaluate(() => {
       const g = window.game!;
-      g.open('odd-and-even');
+      g.open('curiosity');
       g.restart();
       for (const p of g.answers()[0]) g.place(p);
       g.step(640);

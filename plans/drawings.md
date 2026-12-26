@@ -1,15 +1,25 @@
-# Clockwork: every level a drawing
+# Clockwork: the toys, and then the chalk
 
-State: agreed by Chris, 2026-12-26, for parts 1 and 2. Both are built and live. The draughtsman was a moving sketch first,
-`plans/rough/draughtsman.html` ("Build it"), and has not been played yet. `plans/chalk.md` is the trial that all of this
-follows. **The easel, below, is Chris's idea of the same day and changes what follows it:** a trial of it is part 3, and the
-rest waits until that has been played.
+State: agreed by Chris, 2026-12-26. "Make them separate. Then we'll finish the toy levels, polish them, and make them the first
+part of the game. After that the chalk levels separately." So this began as a plan for a drawing on every level, and is not
+that any more: what is below under _The easel_ and _Three machines that draw_ holds for the chalk levels, and the toys and
+the machines have their own levels back.
+
+## Two parts
+
+- **Toys** comes first: the 69 levels whose puzzle sets a toy or a machine going, in their five chapters. It is finished and
+  polished before anything more is done to the chalk.
+- **Chalk** is the second, and a thing of its own: every level of it draws, on an easel, and has a puzzle of its own. It has six
+  now. Fifteen more drawings are made and wait for puzzles, on the branch `build/chapters`.
+- **Each is numbered from I** and the list shows one or the other. Both are open from the start, and Next goes from the last
+  of the toys to the first of the chalk.
+- **No toy goes.** They were to be taken out last of all. Chris, after playing the early levels with the drawings among them:
+  "I do think they add something."
 
 ## Why
 
-Six machines over fifty-four levels come round too often, and fifteen older levels have a toy that has little to do with
-the puzzle. A drawing is the player's own speed made visible, and there can be a different one for every level.
-Chris asked for the five trial levels, and then for the rest to be planned around drawings.
+A drawing is the player's own speed made visible, and there can be a different one for every level. Chris asked for the five
+trial levels, and then for the rest to be planned around drawings; and then, having played six of those, for the two apart.
 
 **Out of scope:** the endgame, a daily puzzle, the stepper, a drawing the player makes freely, speeds in figures.
 
@@ -28,16 +38,6 @@ button." So the picture has a place of its own, to the right of the plate, as la
   be finished. Whatever is done to the plate brings the plate back: undo, clear and a hint.
 - **A wide screen shows the two side by side,** and has no such button.
 
-## What there will be
-
-Every level there is now, with its puzzle just as it is, and:
-
-- **a drawing in place of the toy or the machine** on all but the few whose machines are kept, spread out;
-- **the six of the Chalk chapter** moved to the easel, and into the chapters whose parts they use, and that chapter gone;
-- **the toys gone,** and their code with them.
-
-How many machines are kept, and which, is for after the trial: they have their windows in the plate, and may want an easel as well.
-
 ## Three machines that draw
 
 1. **The slate,** as in the trial: most of the levels.
@@ -52,7 +52,6 @@ Two arms holding one chalk were tried and dropped: right and wrong are both a sc
 
 - No two levels have the same drawing.
 - Never more than three levels running on the same drawing machine.
-- One of the twelve kept machines about every six levels.
 - Two chalks, and two last wheels, come in later chapters.
 
 ## A wrong wheel has to look wrong
@@ -91,12 +90,13 @@ Each is built on a branch, checked, and playable on this Mac before the next beg
       `seat.ts` are closed first. _Check:_ the five still play; Full bloom as it is now is refused by the rule.
 - [x] **2. The draughtsman.** A moving sketch first, for Chris to see. Then the machine, and one level with it: Curiosity, a
       cat, the 74th. _Check:_ its picture comes out right, and a wrong speed fails the rule above, on the real plate.
-- [ ] **3. The easel, on a few levels.** Six of the first chapter: one wheel, a stack, an up-and-over, and two dials. _Check:_ Chris
-      plays it, on a phone and on a wide screen. This is where the look of the whole is settled. _Built,_ on The gap, Round about,
-      Odd and even (a snail, by the draughtsman), Piggyback, Up and over and Opposite ways; not played yet.
-- [ ] **4. The chapters,** one at a time, Wheels first, with the Chalk levels put among them.
-- [ ] **5. The list,** with the finished drawings in it.
-- [ ] **6. The toys taken out,** `CLAUDE.md` and the README put right, and every gate run.
+- [x] **3. The easel, on a few levels.** Six of the first chapter. "I think the levels work really well."
+- [x] **4. The two apart.** Wheels has its toys and its machines back, each just as it was, to the pixel; the six chalk levels
+      have easels; the list has the two parts. _Check:_ every picture of a toy or a machine is the one from before the trial.
+- [ ] **5. The toy levels finished and polished.** Its own plan, `plans/toys.md`, from what looking at all 69 shows.
+- [ ] **6. The chalk levels.** What lets a drawing into a plate goes first, since no level has one there now and only the tests
+      do. Then puzzles of their own for the fifteen drawings that wait, easy where they begin, since a player may
+      begin there. The list with the finished drawings in it.
 
 ## What it costs
 
@@ -106,7 +106,6 @@ Each is built on a branch, checked, and playable on this Mac before the next beg
 
 ## What is not known
 
-- Whether a drawing on nearly every level is a pleasure or becomes the same fault again. Part 3 is there to find out.
 - Whether a player on a phone looks at the small slate while the plate is in front of them, or only solves for the stones.
 
 ## What building the draughtsman showed
@@ -117,6 +116,15 @@ Each is built on a branch, checked, and playable on this Mac before the next beg
   back out from there.
 - **A cam cannot be shown whole.** What is seen is where it meets its roller, which is where the push is.
 - **It takes 8.4 seconds to draw,** as the sketch did, and 1.1 to wipe.
+
+## What building Wheels showed
+
+- **A cloth is a strip, even on a board.** Drawn as tall as the board lets it be, its crank is so large that it hides half of
+  what it has drawn. A crank a third of the cloth's length across, near the end that the cloth comes from, leaves the most to see.
+- **A fish is only a fish where its line crosses itself** at the tail. The outline with fins there was before looked like nothing.
+- **Two cranks came to more triangles than there may be,** by the links that go round under the board and are never seen. Those
+  are not drawn now.
+- **What a level tells has to be read again when its machine goes.** Round about still spoke of trains.
 
 ## Edge cases
 

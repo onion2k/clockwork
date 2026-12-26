@@ -14,7 +14,7 @@ const gaze = (page: Page) => page.evaluate(() => window.game!.gaze());
 const step = (page: Page, frames: number) => page.evaluate((n) => window.game!.step(n), frames);
 const state = (page: Page) => page.evaluate(() => window.game!.state());
 /** A level with an easel, its plate clear, and run for a moment. */
-const open = (page: Page, id = 'the-gap') =>
+const open = (page: Page, id = 'first-flower') =>
   page.evaluate((level) => {
     const g = window.game!;
     g.open(level);
@@ -47,7 +47,7 @@ test.describe('on a phone', () => {
     await start(page, { paused: true });
     await open(page);
     const touch = await fingers(page);
-    const plate = await page.evaluate(() => ({ from: window.game!.inTray(2)!, to: window.game!.where(2)! }));
+    const plate = await page.evaluate(() => ({ from: window.game!.inTray(1)!, to: window.game!.where(3)! }));
     await button(page, GO).tap();
     await step(page, 60);
     expect(await gaze(page)).toEqual({ over: 1, away: true, both: false, there: false });
@@ -97,7 +97,7 @@ test.describe('on a phone', () => {
     const problems = watch(page);
     await start(page, { paused: true });
     // one with wheels to spare
-    await open(page, 'opposite-ways');
+    await open(page, 'full-bloom');
     await solve(page);
     const touch = await fingers(page),
       from = await page.evaluate(() => window.game!.inTray(1)!);
@@ -110,7 +110,7 @@ test.describe('on a phone', () => {
     await step(page, 60);
     expect((await gaze(page)).over).toBe(1);
     // and one that is held as the button is pressed goes back where it came from
-    await open(page, 'opposite-ways');
+    await open(page, 'full-bloom');
     await step(page, 200);
     const left = (await state(page)).left;
     await touch.send('touchStart', from);
@@ -128,7 +128,7 @@ test.describe('on a phone', () => {
   test('has its drawing on its button as it is made, and no button where a level has none', async ({ page }) => {
     const problems = watch(page);
     await start(page, { paused: true });
-    await open(page, 'round-about');
+    await open(page, 'widdershins');
     await expect.poll(() => chalked(page)).toBeGreaterThan(0.005);
     const bare = await chalked(page);
     await solve(page);

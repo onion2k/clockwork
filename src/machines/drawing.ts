@@ -80,6 +80,8 @@ const CRANK = 7.4,
   CHAIN = 10.6;
 /** How large the chain along an arm is against the rig's own. */
 const FINE = 0.42;
+/** How far from the axle that chain comes from it is under the plate, and is not drawn: the opening's edge is further on yet. */
+const HIDDEN = 2;
 
 const CLOTH: Dye = [0.018, 0.04, 0.032],
   FELT: Dye = [0.74, 0.55, 0.26],
@@ -153,6 +155,7 @@ function cranked(plan: CrankedPlan, [x0, y0]: Point, put: Put, pool: Make) {
       flat: 0.5,
       scale: small,
       port: undefined,
+      from: HIDDEN * k,
       fine: true,
     });
     return {

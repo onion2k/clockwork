@@ -36,11 +36,11 @@ import { hides, holeAt, PLATE, THICK, TIER_Z, TILT, UNIT } from '../src/view';
 import { inWell } from '../src/well';
 import { beyond, outside } from '../src/window';
 import { LONG } from './helpers';
+import { IN_PLATE } from './drawn';
 import { jams } from './jams';
-import { machine, MACHINES } from './machines';
 
 /** Those that are let into the plate. What is on an easel beside it has tests of its own (`easel.test.ts`). */
-const RIGGED = [...MACHINES, ...LEVELS.filter((level) => level.rig && !onEasel(level))],
+const RIGGED = [...LEVELS.filter((level) => level.rig && !onEasel(level)), ...IN_PLATE],
   /** What the machines that draw are, which is less than what the others are: nothing of them stands by itself. */
   DRAWN = RIGGED.filter(({ rig }) => isDrawn(rig!)),
   BUILT = RIGGED.filter(({ rig }) => !isDrawn(rig!));
@@ -57,8 +57,8 @@ const seat = (level: Level): Seat | null => {
   return seats.get(level)!;
 };
 const HIGH = LEVELS.find((level) => level.id === 'high-wire')!;
-const GAP = machine('the-gap');
-const SMITHS = machine('up-and-over');
+const GAP = LEVELS.find((level) => level.id === 'the-gap')!;
+const SMITHS = LEVELS.find((level) => level.id === 'up-and-over')!;
 
 /** Points along a line, a unit apart. */
 const along = ([ax, ay]: Point, [bx, by]: Point): Point[] => {
@@ -476,7 +476,7 @@ describe('what of a rig is where', () => {
   });
 
   it('is as much smaller as its scale says, a cloth as anything else is', () => {
-    const garland = LEVELS.find(({ id }) => id === 'garland')!,
+    const garland = IN_PLATE.find(({ id }) => id === 'garland')!,
       rig = garland.rig as RollPlan,
       k = 0.8,
       { rounds, boxes, scale } = seat({ ...garland, rig: { ...rig, scale: k } })!,
@@ -724,7 +724,7 @@ describe('what is wrong with where one stands', LONG, () => {
     expect(amiss(hands(-1.3, 0)).join()).toMatch(/the hands are not over the belt/);
   });
   it('says where a wheel that turns a slate comes out from under the plate, though it is the one that is not seen', () => {
-    const flower = LEVELS.find(({ id }) => id === 'first-flower')!,
+    const flower = IN_PLATE.find(({ id }) => id === 'first-flower')!,
       turned = (toward: number, by: number | null) =>
         amiss(readLevel({ ...flower, rig: { ...flower.rig!, rim: { teeth: 24, toward, by } } })),
       OUT = 'a wheel that turns the slate comes out from under the plate';
@@ -741,7 +741,7 @@ describe('what is wrong with where one stands', LONG, () => {
     expect(turned(312, 0)).toEqual([OUT]);
   });
   it('says where a sponge is on the side of the chalk that wipes it as soon as it is drawn, whichever way the slate goes', () => {
-    const flower = LEVELS.find(({ id }) => id === 'first-flower')!,
+    const flower = IN_PLATE.find(({ id }) => id === 'first-flower')!,
       plan = flower.rig as SlatePlan,
       wiped = (sponge: number, by: number | null) =>
         amiss(readLevel({ ...flower, rig: { ...plan, sponge, rim: { teeth: 24, toward: 312, by } } })),
@@ -754,7 +754,7 @@ describe('what is wrong with where one stands', LONG, () => {
     expect(wiped(toward + 60, null)).toEqual([SOON]);
     expect(wiped(toward - 60 - 720, null)).toEqual([]);
     // one chalk of two that is wiped too soon is enough
-    const snow = LEVELS.find(({ id }) => id === 'snowflake')!,
+    const snow = IN_PLATE.find(({ id }) => id === 'snowflake')!,
       with2 = snow.rig as SlatePlan;
     expect(amiss(readLevel({ ...snow, rig: { ...with2, sponge: with2.sponge - 15 } }))).toEqual([SOON]);
   });

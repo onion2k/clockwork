@@ -17,8 +17,8 @@ import { Gaze } from './gaze';
 import { Little } from './little';
 import { Game, type GameEvents } from './game';
 import { InstallOffer, registerWorker, type WorkerState } from './install';
-import { CHAPTERS } from './levels';
-import { isDrawn, onEasel, type Size } from './level';
+import { PARTS, placeOf } from './levels';
+import { onEasel, type Size } from './level';
 import { light } from './lighting';
 import { Page, type PageState } from './page';
 import { PlateScene, type DrawnChain, type Picture } from './picture';
@@ -147,11 +147,11 @@ async function main() {
     toy = new Toy(),
     rig = new Rig(),
     gaze = new Gaze();
-  // a plate is dressed the more the further on it is, as far as the last that is
-  const dressed = 1 + game.levels.reduce((last, { rig }, i) => (rig && isDrawn(rig) ? last : i), 0);
   /** The open level laid out: what of it stands still, and what moves, which is another toy's with every level, or a rig's. */
   function laid() {
-    renderer.setStatic(scene.still(game.level, game.levels.indexOf(game.level) + 1, dressed));
+    // a plate is dressed the more the further on in its own part it is
+    const { number, of } = placeOf(game.level);
+    renderer.setStatic(scene.still(game.level, number, of));
     renderer.setDynamic(scene.dynamic());
     toy.opened(game.level);
     rig.opened(game.level);
@@ -199,7 +199,10 @@ async function main() {
     game.hush();
     page.list(
       game.marks(),
-      CHAPTERS.map(({ name, levels }) => ({ name, levels: levels.length })),
+      PARTS.map(({ name, chapters }) => ({
+        name,
+        chapters: chapters.map((c) => ({ name: c.name, levels: c.levels.length })),
+      })),
       game.level.id,
     );
   };
@@ -249,7 +252,7 @@ async function main() {
     over: false,
   };
   const present = () => {
-    round.number = game.levels.indexOf(game.level) + 1;
+    round.number = placeOf(game.level).number;
     round.name = game.level.name;
     round.line = words(game, hands.going);
     round.canUndo = game.undoDepth > 0;

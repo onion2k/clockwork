@@ -5,6 +5,7 @@ import { outerLink, pins, plate } from '../src/cogs';
 import { Dressing } from '../src/dressing';
 import { FINISH } from '../src/finishes';
 import { onEasel, type Level, type Point } from '../src/level';
+import { IN_PLATE } from './drawn';
 import { LEVELS } from '../src/levels';
 import type { Pool } from '../src/pool';
 import { Rig } from '../src/rig';
@@ -16,7 +17,6 @@ import { EASEL, eyesFor, holeAt, PLATE, pointAt, seenAt, TIER_Z, TILT } from '..
 import { deep } from '../src/well';
 import { Works } from '../src/works';
 import { LONG } from './helpers';
-import { MACHINES } from './machines';
 
 /**
  * A little over what the pipes and gauges, about 23,000, and the fullest of the machines took when those were carved in the
@@ -63,8 +63,8 @@ const rigOf = (level: Level, over: number) => {
   return rig;
 };
 
-/** Every level that has one, and the machines that no level has any more; and what each is let into. */
-const RIGGED = [...MACHINES, ...LEVELS.filter((l) => l.rig)];
+/** Every level that has one, and the drawings that were let into a plate; and what each is let into. */
+const RIGGED = [...LEVELS.filter((l) => l.rig), ...IN_PLATE];
 const sheetOf = (level: Level) => (onEasel(level) ? EASEL : PLATE);
 
 /** So many moments of a cake's coming on and going off again. */

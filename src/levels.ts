@@ -1,6 +1,6 @@
 /**
- * The levels, in the order they are played: a chapter to each thing that is brought in, and each chapter easy again
- * where it begins. They were found by search, and plans/dials.md and plans/more.md say what was looked for. Every one
+ * The levels, in the order they are played: the toys and then the chalk, a chapter to each thing that is brought in,
+ * and each chapter easy again where it begins. They were found by search, and plans/dials.md and plans/more.md say what was looked for. Every one
  * goes through the reader, so that a level that will not do stops the game, and the tests, by name.
  *
  * Each sets something going: a rig, half of which the spring drives and half the last wheel, by plans/machines.md and
@@ -18,14 +18,44 @@ import { rusted } from './chapters/rusted';
 import { together } from './chapters/together';
 import { wheels } from './chapters/wheels';
 
-/** The levels, by what each lot of them brings in. No chapter is shut: a player who is stuck on one can go on to the next. */
-export const CHAPTERS: readonly { readonly name: string; readonly levels: readonly Level[] }[] = [
-  { name: 'Wheels', levels: wheels },
-  { name: 'The chain', levels: linked },
-  { name: 'Rusted on', levels: rusted },
-  { name: 'The crossing', levels: crossing },
-  { name: 'All together', levels: together },
-  { name: 'Chalk', levels: chalk },
+/** A lot of the levels that bring in one thing. */
+export interface Chapter {
+  readonly name: string;
+  readonly levels: readonly Level[];
+}
+
+/**
+ * The two parts of the game: the levels that set a toy or a machine going, and those that draw in chalk, which are a
+ * thing apart. Neither is shut, and no chapter of them is: a player who is stuck on one can go on to the next.
+ */
+export const PARTS: readonly { readonly name: string; readonly chapters: readonly Chapter[] }[] = [
+  {
+    name: 'Toys',
+    chapters: [
+      { name: 'Wheels', levels: wheels },
+      { name: 'The chain', levels: linked },
+      { name: 'Rusted on', levels: rusted },
+      { name: 'The crossing', levels: crossing },
+      { name: 'All together', levels: together },
+    ],
+  },
+  { name: 'Chalk', chapters: [{ name: 'First drawings', levels: chalk }] },
 ];
 
+export const CHAPTERS: readonly Chapter[] = PARTS.flatMap(({ chapters }) => chapters);
 export const LEVELS: readonly Level[] = CHAPTERS.flatMap(({ levels }) => levels);
+
+/** Which a level is of its own part, from one, and of how many. */
+export interface Place {
+  readonly number: number;
+  readonly of: number;
+}
+// worked out once, since it is asked for every frame
+const PLACES: ReadonlyMap<string, Place> = new Map(
+  PARTS.flatMap(({ chapters }) =>
+    chapters
+      .flatMap(({ levels }) => levels)
+      .map(({ id }, i, { length }): [string, Place] => [id, { number: i + 1, of: length }]),
+  ),
+);
+export const placeOf = ({ id }: Level): Place => PLACES.get(id)!;
