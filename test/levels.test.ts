@@ -213,6 +213,9 @@ describe('the levels', LONG, () => {
     ]);
     // as many letters as the longest thing said of two dials, which the page is measured with
     for (const { id, tells } of LEVELS) expect(tells.length, id).toBeLessThanOrEqual(44);
+    // a level that came to draw went on telling of the trains it had before
+    for (const { id, tells, rig } of LEVELS)
+      if (rig && isDrawn(rig)) expect(tells, id).not.toMatch(/train|cake|hand|frame/i);
   });
 
   it('are not to be had by luck once there is more to them than what they teach', async () => {

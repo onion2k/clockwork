@@ -58,7 +58,7 @@ export const wheels: readonly Level[] = [
         { chain: [36, 8], arm: [18, 9], toward: 60, out: 14, pens: [{ swing: 10, dye: 'rose', across: false }] },
       ],
     },
-    { tells: 'Neither train should have to stop' },
+    { tells: 'Make the chalk follow the painted rings' },
   ),
   level(
     'Odd and even',
