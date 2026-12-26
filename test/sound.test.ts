@@ -11,7 +11,7 @@ import { checkPatch } from 'artshape-sound/patch';
 import { bank } from 'artshape-sound/patches';
 import { render } from 'artshape-sound/synth';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { TOYS } from '../src/level';
+import { STAGES, TOYS } from '../src/level';
 import { seeded } from '../src/random';
 
 const asked = vi.hoisted(() => ({ calls: [] as unknown[][] }));
@@ -63,6 +63,7 @@ describe('the game sound', () => {
       ...TOYS,
       'cakes',
       'trains',
+      ...STAGES,
       'place',
       'lift',
       'tick',
@@ -116,9 +117,8 @@ describe('the game sound', () => {
 
   it('plays a rig as it does what it is for', () => {
     const sound = made();
-    sound.rig('cakes');
-    sound.rig('trains');
-    expect(played()).toEqual([['cakes'], ['trains']]);
+    for (const kind of ['cakes', 'trains', ...STAGES] as const) sound.rig(kind);
+    expect(played()).toEqual([['cakes'], ['trains'], ...STAGES.map((kind) => [kind])]);
   });
 
   it('resumes the context, mutes and unmutes, and keeps the volume across it', () => {
@@ -227,7 +227,7 @@ describe('how loud the sounds are', () => {
 
   it('are quietest of the toys and the rigs, which are heard for as long as a plate is looked at', () => {
     const read = readings();
-    for (const kind of [...TOYS, 'cakes', 'trains']) {
+    for (const kind of [...TOYS, 'cakes', 'trains', ...STAGES]) {
       expect(read[kind].peak, kind).toBeLessThan(read.place.peak / 2);
       expect(read[kind].seconds, kind).toBeLessThan(1.6);
     }

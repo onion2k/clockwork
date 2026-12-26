@@ -1,15 +1,15 @@
 /** The teeth as they are drawn, turned together, to see that none passes through another. */
 import type { Vec2 } from 'artshape-render/geom/types';
 import { describe, expect, it } from 'vitest';
-import { answers } from '../src/solve';
+import file from '../src/answers.json';
+import type { Answers } from '../src/game';
 import { LEVELS } from '../src/levels';
 import { SIZES, type Level, type Size } from '../src/level';
 import { follow, TEETH } from '../src/phase';
 import { MODULE, rounds, toothOutline } from '../src/teeth';
-import { meshes, wheelsOf, type Part } from '../src/train';
+import { fixed, meshes, wheelsOf, type Part } from '../src/train';
 import { holeAt, UNIT } from '../src/view';
 
-const SPRING: Part = { hole: 0, tier: 0, size: 1 };
 const lines = ([1, 2, 3, 4] as const).map(toothOutline);
 
 function inside([x, y]: Vec2, line: readonly Vec2[]): boolean {
@@ -62,19 +62,25 @@ function overlap(level: Level, driver: Part, driven: Part, out = 0): number {
   return deepest;
 }
 
-/** Every pair that meshes in any answer to any level, once for each way two sizes can meet along a line. */
-const pairs = new Map<string, { level: Level; a: Part; b: Part }>();
-for (const level of LEVELS)
-  for (const answer of answers(level, 6).map(wheelsOf)) {
-    const wheels = [SPRING, ...answer];
-    for (const a of wheels)
-      for (const b of wheels)
-        if (a !== b && meshes(level, a, b)) {
-          const [ax, ay] = level.holes[a.hole],
-            [bx, by] = level.holes[b.hole];
-          pairs.set([a.size, b.size, bx - ax, by - ay].join(), { level, a, b });
-        }
-  }
+/**
+ * Every pair that meshes in any answer to any level, once for each way two sizes can meet along a line. It is asked for
+ * inside a test and not worked out as this file loads: the mutation gate runs every test there is for what it sees then.
+ */
+function meshing(): Map<string, { level: Level; a: Part; b: Part }> {
+  const pairs = new Map<string, { level: Level; a: Part; b: Part }>();
+  for (const level of LEVELS)
+    for (const answer of (file as unknown as Answers)[level.id]!.map(wheelsOf)) {
+      const wheels = [...fixed(level), ...answer];
+      for (const a of wheels)
+        for (const b of wheels)
+          if (a !== b && meshes(level, a, b)) {
+            const [ax, ay] = level.holes[a.hole],
+              [bx, by] = level.holes[b.hole];
+            pairs.set([a.size, b.size, bx - ax, by - ay].join(), { level, a, b });
+          }
+    }
+  return pairs;
+}
 
 describe('the teeth', () => {
   it('number sixteen to a size, standing a module out of a pitch circle as far out as the wheel reaches', () => {
@@ -87,12 +93,14 @@ describe('the teeth', () => {
   });
 
   it('pass clear of each other all the way round, for every two wheels that mesh in an answer', () => {
+    const pairs = meshing();
     expect(pairs.size, 'pairs to look at').toBeGreaterThan(12);
     for (const [name, { level, a, b }] of pairs) expect(overlap(level, a, b), name).toBeLessThan(0.02 * MODULE);
   });
 
   it('run into each other when a wheel is set half a tooth out', () => {
-    for (const [name, { level, a, b }] of pairs) expect(overlap(level, a, b, 0.5), name).toBeGreaterThan(0.5 * MODULE);
+    for (const [name, { level, a, b }] of meshing())
+      expect(overlap(level, a, b, 0.5), name).toBeGreaterThan(0.5 * MODULE);
   });
 });
 

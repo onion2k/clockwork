@@ -16,6 +16,7 @@ import { LEAST_ROOM, stand } from '../src/stand';
 import {
   chainsOf,
   fits,
+  fixed,
   isChain,
   solved,
   speeds,
@@ -156,13 +157,13 @@ export function faults(levels: readonly Level[], figures: readonly Figures[], go
     else if (level.tray.kind === 'budget' && level.tray.par < best + 1)
       fail(`par ${level.tray.par} is not at least one over the best, ${best}`);
     const own = stands(level);
-    if (own) fail(`a dial's wheel cannot stand where it is: ${own}`);
-    // the spring's own hole is always turning
+    if (own) fail(`one of its own wheels cannot stand where it is: ${own}`);
+    // a wheel that is rusted on may turn from the start, and be what there is to begin from
     const bare = speeds(level, []);
-    if (bare === 'locked' || bare.some((speed, hole) => speed && hole)) fail('a dial turns with nothing put on');
+    if (bare === 'locked' || level.dials.some(({ hole }) => bare[hole])) fail('a dial turns with nothing put on');
     const takes = new Set(everyPart(level, [0, 1], goes).map((p) => p.hole));
     level.holes.forEach((_, hole) => {
-      if (hole && !takes.has(hole) && !level.dials.some((d) => d.hole === hole))
+      if (hole && !takes.has(hole) && !fixed(level).some((w) => w.hole === hole))
         fail(`nothing the tray has can ever go at ${level.holes[hole].join(',')}`);
     });
     const loop = loopAgainst(level, goes);

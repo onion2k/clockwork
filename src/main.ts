@@ -15,6 +15,7 @@ import { reliefs } from './finishes';
 import { frameCost } from './frame-cost';
 import { Game, type GameEvents } from './game';
 import { InstallOffer, registerWorker, type WorkerState } from './install';
+import { CHAPTERS } from './levels';
 import type { Size } from './level';
 import { light } from './lighting';
 import { Page, type PageState } from './page';
@@ -174,7 +175,11 @@ async function main() {
     // nothing is dragged under the list
     cancel();
     game.hush();
-    page.list(game.marks(), game.level.id);
+    page.list(
+      game.marks(),
+      CHAPTERS.map(({ name, levels }) => ({ name, levels: levels.length })),
+      game.level.id,
+    );
   };
   const page = new Page({
     levels: openList,
@@ -312,21 +317,26 @@ async function main() {
   // ---- the picture of the game ----
 
   // one picture, written into each frame: nothing in it is made again while a level is open
-  const wheels = Array.from({ length: 18 }, (): { hole: number; tier: Tier; size: Size; angle: number } => ({
-    hole: 0,
-    tier: 0,
-    size: 1,
-    angle: 0,
-  }));
+  const wheels = Array.from(
+    { length: 18 },
+    (): { hole: number; tier: Tier; size: Size; angle: number; rusted: boolean } => ({
+      hole: 0,
+      tier: 0,
+      size: 1,
+      angle: 0,
+      rusted: false,
+    }),
+  );
   /** The plate the light through a solved train was last worked out for. */
   let lit: readonly Piece[] | null = null;
   const drawn: typeof wheels = [];
-  const drawWheel = ({ hole, tier, size }: Part) => {
+  const drawWheel = ({ hole, tier, size }: Part, rusted = false) => {
     const wheel = wheels[drawn.length];
     wheel.hole = hole;
     wheel.tier = tier;
     wheel.size = size;
     wheel.angle = game.motion.angle(hole, tier);
+    wheel.rusted = rusted;
     drawn.push(wheel);
   };
   const left = [0, 0, 0, 0];
@@ -349,7 +359,8 @@ async function main() {
     into.to = to;
     // the spring's is a 1
     into.sizeFrom = into.sizeTo = 1;
-    for (const d of game.level.dials) measure(into, d);
+    for (const w of game.level.dials) measure(into, w);
+    for (const w of game.level.rusted) measure(into, w);
     for (const p of game.placed) if (!isChain(p)) measure(into, p);
     into.angle = from === 0 ? game.motion.spring : game.motion.angle(from, tier);
     return into;
@@ -385,7 +396,8 @@ async function main() {
     const { motion, placed } = game;
     drawn.length = 0;
     picture.chain = null;
-    for (const d of game.level.dials) drawWheel(d);
+    for (const w of game.level.dials) drawWheel(w);
+    for (const w of game.level.rusted) drawWheel(w, true);
     for (const p of placed)
       if (isChain(p)) picture.chain = drawChain(onPlate, p);
       else drawWheel(p);

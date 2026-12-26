@@ -1,6 +1,7 @@
 # Clockwork: a belt that crosses, and then a stepper
 
-State: written, and waiting for Chris to agree it. Nothing is built.
+State: the belt is built, by `more.md`, which has the levels and one change: a level has a chain or a belt and
+never both. The stepper is not built.
 
 Chris asked on 2026-12-25 for "a few different mechanisms in the machines", once
 the differentials were out (`differentials.md`). Three were drawn moving, with no

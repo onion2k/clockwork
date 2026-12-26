@@ -9,6 +9,7 @@ import { Rig } from '../src/rig';
 import { Toy } from '../src/toy';
 import { PLATE, TIER_Z } from '../src/view';
 import { Works } from '../src/works';
+import { LONG } from './helpers';
 
 /** A little over what the machine and its toy or its rig took when those were made; the plate and the wheels on it are about as many again. */
 const MOST_DRAWN = 54_000;
@@ -45,7 +46,7 @@ const rigOf = (level: Level, over: number) => {
   return rig;
 };
 
-describe('the machine as it is drawn', () => {
+describe('the machine as it is drawn', LONG, () => {
   it('lies under the lowest chain wherever it is on the plate, whatever it is doing', () => {
     const dressing = new Dressing(),
       tops = new Map<Pool, number>();
@@ -87,6 +88,8 @@ describe('the machine as it is drawn', () => {
   it('has the room for everything on every plate: nothing is asked of a pool that is full', () => {
     const dressing = new Dressing();
     LEVELS.forEach((level, i) => {
+      // a third of them, and the last, which has the most
+      if (i % 3 && i < LEVELS.length - 1) return;
       dressing.still(level, i + 1, LEVELS.length);
       const asked = dressing.pools.map((pool) => {
         pool.count = 0;

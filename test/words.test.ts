@@ -217,6 +217,17 @@ describe('two dials', () => {
 
 describe('the level’s number', () => {
   it('is in Roman figures', () => {
+    expect([39, 40, 44, 49, 50, 60, 89, 90, 99].map(roman)).toEqual([
+      'XXXIX',
+      'XL',
+      'XLIV',
+      'XLIX',
+      'L',
+      'LX',
+      'LXXXIX',
+      'XC',
+      'XCIX',
+    ]);
     expect([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 14].map(roman)).toEqual([
       'I',
       'II',
@@ -230,6 +241,37 @@ describe('the level’s number', () => {
       'X',
       'XIV',
     ]);
+  });
+});
+
+describe('what is said of a belt', () => {
+  const belted: Level = { ...level('a-long-reach'), crossed: true };
+
+  it('is that it is one, and of a chain that it is a chain', () => {
+    const both = (given: Given) => [say({ level: belted, ...given }), say({ level: level('a-long-reach'), ...given })];
+    expect(both({ said: 'no wheels' })).toEqual(['A belt goes round two wheels', 'A chain goes round two wheels']);
+    expect(both({ said: 'in the teeth' })).toEqual([
+      'A belted wheel can touch no other',
+      'A chained wheel can touch no other',
+    ]);
+    expect(both({ said: 'in the way' })).toEqual(['The belt needs a clear way', 'The chain needs a clear way']);
+    expect(both({ shown: { do: 'add', part: chain(0, 1) } })).toEqual([
+      'The belt goes round these',
+      'The chain goes round these',
+    ]);
+    expect(both({ shown: { do: 'lift', part: chain(0, 1) } })).toEqual(['Take the belt off', 'Take the chain off']);
+  });
+
+  it('is what is said on any level of anything else', () => {
+    expect(say({ level: belted, said: 'taken' })).toBe('There is a wheel there already');
+    expect(say({ level: belted, shown: { do: 'add', part: on(1, 0, 1) } })).toBe('This one goes here');
+  });
+});
+
+describe('what is said of a wheel that is rusted on', () => {
+  it('is that it is, and that nothing goes under it', () => {
+    expect(say({ said: 'rusted on' })).toBe('That one is rusted on');
+    expect(say({ said: 'rusted' })).toBe('Nothing goes under a rusted wheel');
   });
 });
 

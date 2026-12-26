@@ -38,11 +38,19 @@ const REFUSED: Partial<Record<Refused, string>> = {
   'the spring': 'Nothing goes on the spring',
   'the dial': 'Nothing goes on a dial',
   stays: 'That wheel stays where it is',
+  rusted: 'Nothing goes under a rusted wheel',
+  'rusted on': 'That one is rusted on',
   'none left': 'There are none of those left',
   // each is said of a chain that would not go on, and of a wheel that would not for a chain that is
   'no wheels': 'A chain goes round two wheels',
   'in the teeth': 'A chained wheel can touch no other',
   'in the way': 'The chain needs a clear way',
+};
+/** What is said in place of those where the level's chain is a belt. */
+const BELTED: typeof REFUSED = {
+  'no wheels': 'A belt goes round two wheels',
+  'in the teeth': 'A belted wheel can touch no other',
+  'in the way': 'The belt needs a clear way',
 };
 /** A budget gives any size, so what has run out is room for wheels and not wheels of a size. */
 const FULL = 'The plate takes no more wheels';
@@ -50,9 +58,10 @@ const FULL = 'The plate takes no more wheels';
 /** A level with a rig has no dial that is seen: what turns one is its last wheel, which has a blue stone on it. */
 const LAST = 'Nothing goes on the blue wheel';
 
-/** What a hint says of a wheel, and of a chain. */
+/** What a hint says of a wheel, of a chain, and of a belt. */
 const WHEEL = { add: 'This one goes here', lift: 'Take this one off' },
-  CHAIN = { add: 'The chain goes round these', lift: 'Take the chain off' };
+  CHAIN = { add: 'The chain goes round these', lift: 'Take the chain off' },
+  BELT = { add: 'The belt goes round these', lift: 'Take the belt off' };
 
 /** What is said of the lower tier and of the upper: of a wheel on its way there, and of one that a tap takes there. */
 const GOES = ['Goes underneath', 'Goes on top'] as const,
@@ -110,11 +119,11 @@ export function words(game: Telling, going: Tier | null): string {
   if (said) {
     const full = said === 'none left' && level.tray.kind === 'budget',
       last = said === 'the dial' && level.rig;
-    const line = full ? FULL : last ? LAST : REFUSED[said];
+    const line = full ? FULL : last ? LAST : ((level.crossed ? BELTED[said] : null) ?? REFUSED[said]);
     if (line) return line;
   }
   if (going !== null && game.tiered) return GOES[going];
-  if (shown) return (isChain(shown.part) ? CHAIN : WHEEL)[shown.do];
+  if (shown) return (!isChain(shown.part) ? WHEEL : level.crossed ? BELT : CHAIN)[shown.do];
   if (game.solved) return level.tray.kind === 'budget' && game.spent < level.tray.par ? 'Solved, under par' : 'Solved';
   if (game.locked) return 'Locked';
   if (game.offered) return TAPPED[game.offered.tier];
@@ -123,6 +132,9 @@ export function words(game: Telling, going: Tier | null): string {
 }
 
 const ROMAN = [
+  [90, 'XC'],
+  [50, 'L'],
+  [40, 'XL'],
   [10, 'X'],
   [9, 'IX'],
   [5, 'V'],
@@ -130,7 +142,7 @@ const ROMAN = [
   [1, 'I'],
 ] as const;
 
-/** A level's number as it is written over the plate, from 1 up to 39. */
+/** A level's number as it is written over the plate, from 1 up to 99. */
 export function roman(n: number): string {
   let out = '';
   for (const [worth, figure] of ROMAN) for (; n >= worth; n -= worth) out += figure;

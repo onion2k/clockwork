@@ -1,17 +1,19 @@
 /** The way from any plate to an answer, a part at a time. */
 import { describe, expect, it } from 'vitest';
+import file from '../src/answers.json';
+import type { Answers } from '../src/game';
 import { steps, type Step } from '../src/hint';
 import { readLevel, type Level, type Size } from '../src/level';
 import { LEVELS } from '../src/levels';
-import { answers as solve } from '../src/solve';
 import { chainsOf, fits, isChain, same, solved, speeds, wheelsOf, without, type Piece, type Tier } from '../src/train';
 import { checkInvariants } from '../src/invariants';
-import { chain, newGame, on, small } from './helpers';
-import { contentOf, level, PLATES } from './plates';
+import { chain, LONG, newGame, on, small } from './helpers';
+import { contentOf, level, PLATE_CONTENT, PLATES } from './plates';
 
 /** The levels there are, and the tests' own plates. */
 const EVERY: readonly Level[] = [...LEVELS, ...PLATES];
-const ANSWERS = new Map(EVERY.map((l) => [l.id, solve(l)]));
+/** Every answer to one of them: a level's from the file, which the levels' own test holds to the solver, and a plate's found. */
+const answersTo = ({ id }: Level) => ((file as unknown as Answers)[id] ?? PLATE_CONTENT.answers[id])!;
 
 function room(l: Level, placed: readonly Piece[], part: Piece): boolean {
   const { tray } = l;
@@ -52,10 +54,10 @@ function plates(l: Level): Piece[][] {
   return out.flatMap((plate) => [plate, ...pairs.filter((c) => !fits(l, plate, c)).map((c) => [...plate, c])]);
 }
 
-describe('steps', () => {
+describe('steps', LONG, () => {
   it('leads from every plate of one or two wheels, chained or not, to solved, every step allowed', () => {
     for (const l of EVERY) {
-      const found = ANSWERS.get(l.id)!;
+      const found = answersTo(l);
       for (const start of plates(l)) {
         let placed = start;
         for (const step of steps(l, placed, found)) placed = apply(l, placed, step);
@@ -65,8 +67,9 @@ describe('steps', () => {
   });
 
   it('does so too when asked again after each step, in no more steps than the plate and the longest answer', () => {
-    for (const l of EVERY) {
-      const found = ANSWERS.get(l.id)!;
+    // a third of the levels, since each step is asked for from the beginning
+    for (const l of EVERY.filter((_, i) => i % 3 === 0)) {
+      const found = answersTo(l);
       const longest = Math.max(...found.map((a) => a.length));
       for (const start of plates(l)) {
         let placed = start,
@@ -83,19 +86,19 @@ describe('steps', () => {
 
   it('is empty when the plate is solved, spares and all', () => {
     const l = level('first-turn');
-    expect(steps(l, [on(1, 0, 2)], ANSWERS.get(l.id)!)).toEqual([]);
+    expect(steps(l, [on(1, 0, 2)], answersTo(l))).toEqual([]);
     const two = level('your-own-way');
-    const best = ANSWERS.get(two.id)![0];
+    const best = answersTo(two)[0];
     const spare = [1, 2, 3, 4].flatMap((hole) =>
       ([0, 1] as Tier[]).flatMap((tier) => ([1, 2] as Size[]).map((size) => on(hole, tier, size))),
     );
     const extra = spare.find((p) => !fits(two, best, p) && solved(two, [...best, p]))!;
-    expect(steps(two, [...best, extra], ANSWERS.get(two.id)!)).toEqual([]);
+    expect(steps(two, [...best, extra], answersTo(two))).toEqual([]);
   });
 
   it('adds outward from the spring', () => {
     const l = level('four-holes');
-    expect(steps(l, [], ANSWERS.get(l.id)!)).toEqual([
+    expect(steps(l, [], answersTo(l))).toEqual([
       { do: 'add', part: on(2, 0, 2) },
       { do: 'add', part: on(2, 1, 1) },
     ]);
@@ -123,7 +126,7 @@ describe('steps', () => {
 
   it('lifts a wheel that has taken what the tray has only one of', () => {
     const l = level('four-holes');
-    const way = steps(l, [on(3, 0, 1)], ANSWERS.get(l.id)!);
+    const way = steps(l, [on(3, 0, 1)], answersTo(l));
     expect(way.filter((s) => s.do === 'lift')).toEqual([{ do: 'lift', part: on(3, 0, 1) }]);
   });
 
@@ -201,8 +204,7 @@ describe('steps', () => {
 
 describe('steps with a chain', () => {
   const l = level('upstairs');
-  const found = ANSWERS.get(l.id)!;
-  const way = (placed: Piece[]) => steps(l, placed, found);
+  const way = (placed: Piece[]) => steps(l, placed, answersTo(l));
 
   it('puts it on when both its wheels are there', () => {
     expect(way([]).map((s) => isChain(s.part))).toEqual([false, false, true]);

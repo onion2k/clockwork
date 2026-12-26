@@ -16,6 +16,8 @@ const raw = (change: Record<string, unknown> = {}) => ({
   middle: [2, 2],
   tray: { kind: 'parts', sizes: [1, 2, 3] },
   chains: 0,
+  crossed: false,
+  rusted: [],
   tells: '',
   toy: null,
   rig: null,

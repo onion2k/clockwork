@@ -47,6 +47,14 @@ function rig(id = 'free') {
   return { ...made, hands };
 }
 
+/** The hands on a level that is a test's own. */
+function rusty(level: Level) {
+  const made = newGame(null, { levels: [level], answers: {} });
+  const hands = new Hands(made.game);
+  hands.look(eye, W, H);
+  return { ...made, hands };
+}
+
 /** Where on the screen a point of the world is. */
 const px = (x: number, y: number, z = 0): At => {
   const [u, v] = seenAt(eye, x, y, z);
@@ -1635,5 +1643,91 @@ describe('a chain in the hand', () => {
         }
       }
     expect(some).toBeGreaterThanOrEqual(16);
+  });
+});
+
+describe('a wheel that is rusted on, under a finger', () => {
+  const RUSTED = readLevel({
+    id: 'rusted',
+    name: 'Rusted',
+    holes: [
+      [0, 0],
+      [4, 4],
+      [3, 0],
+      [0, 4],
+    ],
+    dials: [{ hole: 1, want: { n: 1, d: 1 }, tier: 0, size: 1 }],
+    middle: [2, 2],
+    tray: { kind: 'parts', sizes: [1, 2] },
+    rusted: [{ hole: 2, tier: 0, size: 2 }],
+  });
+  const made = () => rusty(RUSTED);
+
+  it('is not taken up, and the press says why, which is not what is said of a dial’s', () => {
+    const { game, hands } = made();
+    tap(hands, hole(game, 2, TIER_Z[0]));
+    expect([game.placed, game.said]).toEqual([[], 'rusted on']);
+    tap(hands, hole(game, 1, TIER_Z[0]));
+    expect(game.said).toBe('stays');
+    drag(hands, hole(game, 2, TIER_Z[0]), px(TRAY.x, TRAY.y));
+    expect([game.held, game.placed]).toEqual([null, []]);
+  });
+
+  it('gives up the wheel that is over it, by a drag to the tray and by a press held on the two', () => {
+    const { game, hands } = made();
+    expect(game.place(on(2, 1, 1))).toBe(null);
+    hands.down(1, ...hole(game, 2, TIER_Z[1]), true);
+    wait(hands, 1);
+    hands.move(1, W / 2, 20);
+    // held long enough, a stack gives the lower of its two, and here that is not to be had
+    expect(game.held).toEqual({ size: 1, from: { hole: 2, tier: 1 } });
+    hands.cancel();
+    expect(game.placed).toEqual([on(2, 1, 1)]);
+    drag(hands, hole(game, 2, TIER_Z[1]), px(TRAY.x - 20, TRAY.y));
+    expect(game.placed).toEqual([]);
+  });
+
+  it('does not change what a stack elsewhere gives, which held long enough is the lower of its two', () => {
+    const { game, hands } = made();
+    for (const p of [on(3, 0, 2), on(3, 1, 1)]) expect(game.place(p)).toBe(null);
+    hands.down(1, ...hole(game, 3, TIER_Z[1]), true);
+    wait(hands, 1);
+    hands.move(1, W / 2, 20);
+    expect(game.held).toEqual({ size: 2, from: { hole: 3, tier: 0 } });
+  });
+
+  it('has a wheel put on over it from the tray, by a drag and by two taps', () => {
+    const { game, hands } = made();
+    drag(hands, cell(game, 1), over(game, 2));
+    expect(game.placed).toEqual([on(2, 1, 1)]);
+    game.lift(2, 1);
+    tap(hands, cell(game, 1));
+    tap(hands, hole(game, 2));
+    expect(game.placed).toEqual([on(2, 1, 1)]);
+  });
+});
+
+describe('a belt under a finger', () => {
+  const BELTED: Level = { ...SPREAD, id: 'belted', crossed: true };
+  const spread = () => {
+    const made = rusty(BELTED);
+    for (const p of [on(1, 0, 1), on(2, 0, 1), on(3, 0, 1), chain(1, 2)]) expect(made.game.place(p)).toBe(null);
+    return made;
+  };
+  /** So far along one of the two runs of the belt that is on, from one wheel to the other. */
+  const at = (g: Game, side: 0 | 1, t: number): At => {
+    const [c] = chainsOf(g.placed);
+    const [ax, ay, bx, by] = runs(g.level, c, 1, 1)[side];
+    const [mx, my] = g.level.middle;
+    return px(PLATE.x + (ax + (bx - ax) * t - mx) * UNIT, PLATE.y + (ay + (by - ay) * t - my) * UNIT, TIER_Z[c.tier]);
+  };
+
+  it('is taken by either run, near a wheel and where the two cross, and goes back to the tray', () => {
+    for (const side of [0, 1] as const)
+      for (const t of [0.25, 0.5, 0.75]) {
+        const { game, hands } = spread();
+        drag(hands, at(game, side, t), px(TRAY.x - 20, TRAY.y));
+        expect([chainsOf(game.placed), game.left('chain')], `run ${side} at ${t}`).toEqual([[], 1]);
+      }
   });
 });

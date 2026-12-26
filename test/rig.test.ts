@@ -1,6 +1,17 @@
 /** What a level's rig does: the gearing of it, that it is in step at the speed its level asks for and at no other, and what is seen of a wrong one. */
 import { describe, expect, it } from 'vitest';
-import { readLevel, rigWants, sameFraction, turnsOf, type CakesPlan, type Step, type TrainsPlan } from '../src/level';
+import {
+  readLevel,
+  rigWants,
+  sameFraction,
+  STAGES,
+  turnsOf,
+  type CakesPlan,
+  type StageKind,
+  type Step,
+  type TrainsPlan,
+} from '../src/level';
+import type { Stage, StagePose } from '../src/stage';
 import { LEVELS } from '../src/levels';
 import { SPRING_SPEED } from '../src/motion';
 import { LINK } from '../src/chain';
@@ -128,8 +139,11 @@ describe('what a rig wants', () => {
 
   it('is on every level that has one the speed that solves it', () => {
     const rigged = LEVELS.filter((l) => l.rig);
-    expect(rigged.map((l) => l.id)).toEqual(['the-gap', 'round-about', 'linked', 'high-wire', 'last-of-all']);
-    for (const { rig, dials } of rigged) expect(sameFraction(rigWants(rig!), dials[0].want)).toBe(true);
+    expect(rigged.length).toBe(54);
+    // every kind there is
+    expect(new Set(rigged.map((l) => l.rig!.kind)).size).toBe(6);
+    for (const { rig, dials } of rigged)
+      expect(sameFraction(rigWants(rig!, Math.sign(dials[0].want.n)), dials[0].want)).toBe(true);
   });
 
   it('is refused, by the name of its level, where it is not a rig', () => {
@@ -891,18 +905,19 @@ describe('a rig', () => {
     }
   });
 
-  it('has a train that was put in step in the middle of a crossing go on out of it, whatever the cogs do next', () => {
-    // found by the fuzzer: a plate opened solved, and a cog lifted off it straight away
-    for (const made of [TWICE(), ...LEVELS.filter((l) => l.rig?.kind === 'trains')]) {
+  // found by the fuzzer: a plate opened solved, and a cog lifted off it straight away
+  it.each([TWICE(), ...LEVELS.filter((l) => l.rig?.kind === 'trains')])(
+    'has a train that was put in step in the middle of a crossing go on out of it, whatever the cogs do next: $id',
+    (made) => {
       const { n, d } = made.dials[0].want;
       for (const next of [0, n / d / 2, -n / d])
         for (let i = 0; i < 40; i++) {
           const run = new Run(made).go(0, i * 0.4);
           for (let k = 0; k < 1 + (i % 3); k++) run.rig.step(DT, (run.spring += SPRING_SPEED * DT), n / d, Infinity);
-          expect(watch(run, next, 20).near, `${made.id}: ${next}, after ${i}`).toBeGreaterThan(1);
+          expect(watch(run, next, 20).near, `${next}, after ${i}`).toBeGreaterThan(1);
         }
-    }
-  });
+    },
+  );
 
   it('stands where the spring does, and is not taken back where the spring is', () => {
     for (const made of [HALF(), TWICE()]) {
@@ -945,6 +960,22 @@ describe('a rig', () => {
     }
   });
 });
+
+/** A level of the test's own with a stage of this kind to it. */
+const staged = (kind: StageKind) =>
+  readLevel({
+    id: 'staged',
+    name: 'Staged',
+    holes: [
+      [0, 0],
+      [0, 6],
+      [0, 3],
+    ],
+    dials: [{ hole: 1, want: { n: 1, d: 1 }, tier: 0, size: 1 }],
+    middle: [2, 3],
+    tray: { kind: 'parts', sizes: [1] },
+    rig: { kind, scale: 1, at: [4, 3], spring: [12, 6], last: [12, 6], beats: [1, 1] },
+  });
 
 describe('what must always be so of a rig', () => {
   /** One of the levels played for so long, solved or not. */
@@ -1000,6 +1031,39 @@ describe('what must always be so of a rig', () => {
     trains.apart = () => 9;
     trains.blue = NaN;
     expect(checkRig(rig, game)).toEqual(['a train is nowhere']);
+  });
+
+  it('is broken by a stage whose players are through each other, or nowhere', () => {
+    /** What is said of a stage of this kind with its players put so. */
+    const said = (kind: StageKind, pose: Partial<StagePose>, more: Partial<Stage> = {}) => {
+      const of = staged(kind),
+        rig = new Rig();
+      rig.opened(of);
+      Object.assign(rig.stage!.pose, pose);
+      Object.assign(rig.stage!, more);
+      return checkRig(rig, { level: of, solved: false } as unknown as Parameters<typeof checkRig>[1]);
+    };
+    for (const kind of STAGES) expect(said(kind, {}), kind).toEqual([]);
+    const through = (kind: string, v: number) => [`a player on the stage of the ${kind} is ${v} through its part`];
+    expect(said('seals', { red: 1.1 })).toEqual(through('seals', 1.1));
+    expect(said('seals', { blue: -0.1 })).toEqual(through('seals', -0.1));
+    expect(said('frog', { blue: 0, down: 2 })).toEqual(through('frog', 2));
+    expect(said('seals', {}, { jolt: NaN })).toEqual(through('seals', NaN));
+    expect(said('seals', { ball: { live: true, x: 0, y: Infinity } })).toEqual([
+      'something on the stage of the seals is nowhere',
+    ]);
+    expect(said('cuckoo', {}, { b: NaN })).toEqual(['something on the stage of the cuckoo is nowhere']);
+    expect(said('smiths', { red: 0.2, blue: 0.2 })).toEqual(['one hammer is through the other']);
+    expect(said('smiths', { red: 0.2, blue: 0.3 })).toEqual([]);
+    expect(said('smiths', { red: 0.3, blue: 0 })).toEqual([]);
+    expect(said('cuckoo', { red: 0.2, blue: 0.6 })).toEqual(['the cuckoo is through its door']);
+    expect(said('cuckoo', { red: 0.5, blue: 0.6 })).toEqual([]);
+    expect(said('cuckoo', { red: 0.2, blue: 0.3 })).toEqual([]);
+    // a bird is out a little way past the sill before it is through anything
+    expect(said('cuckoo', { red: 0.2, blue: 0.39 })).toEqual([]);
+    expect(said('frog', { down: 0.5, blue: 0.2 })).toEqual(['a frog that is knocked down is in the air']);
+    // and no one else is a frog
+    expect(said('seals', { down: 0.5, blue: 0.2 })).toEqual([]);
   });
 
   it('is broken by a cake that is off its belt, or cakes that are nowhere', () => {

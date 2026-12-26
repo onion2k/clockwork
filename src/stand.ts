@@ -36,10 +36,10 @@ export function lanes(level: Level): (readonly [Point, Point])[] {
   const out: (readonly [Point, Point])[] = [],
     own = fixed(level);
   if (!level.chains) return out;
-  /** Every wheel that could be in a hole on this tier: the level's own, where it has one there. */
+  /** Every wheel that could be in a hole on this tier: the level's own, where it has one there. Over a rusted one there can be another. */
   const could = (hole: number, tier: Tier): Part[] => {
-    const mine = own.find((p) => p.hole === hole);
-    if (mine) return mine.tier === tier ? [mine] : [];
+    const mine = own.find((p) => p.hole === hole && p.tier === tier);
+    if (mine) return [mine];
     return SIZES.map((size) => ({ hole, tier, size })).filter((p) => !fits(level, [], p));
   };
   for (const tier of [0, 1] as Tier[])

@@ -23,6 +23,9 @@ async function play(page: Page, frames: number, stage: string) {
   expect(broken, `invariants after ${stage}`).toEqual([]);
 }
 
+// each has a page of its own, so they are gone through as many at a time as there are workers
+test.describe.configure({ mode: 'parallel' });
+
 const place = (page: Page, part: Piece) => page.evaluate((p) => window.game!.place(p), part);
 const state = (page: Page) => page.evaluate(() => window.game!.state());
 /** What the machine round the puzzle says of how the plate stands. */
@@ -162,7 +165,7 @@ test('every level’s rig: the spring’s half of it going from the start, all o
   const problems = watch(page);
   await start(page, { paused: true });
   const levels = LEVELS.filter((l) => l.rig).map((l) => l.id);
-  expect(levels.length).toBeGreaterThan(4);
+  expect(levels.length).toBeGreaterThan(50);
   const kinds = new Set<string | null>();
   for (const id of levels) {
     const was = await page.evaluate((level) => {
@@ -194,16 +197,22 @@ test('every level’s rig: the spring’s half of it going from the start, all o
     expect(was.solved, id).toBe(true);
     expect(was.broken, id).toEqual([]);
     expect([was.dark.lamps, was.lit.lamps, was.after.lamps], id).toEqual([0, 1, 0]);
-    // a cherry every other second, or a train once in its round
+    // a cherry every other second, a train once in its round, or a beat of a stage
     expect(was.heard, id).toBeGreaterThan(0);
     expect(was.stops, id).toBe(0);
     if (was.dark.cakes) {
       expect([was.dark.cakes.gone > 0, was.dark.cakes.hands, was.dark.cakes.topped], id).toEqual([true, 0.5, 0]);
       expect(was.lit.cakes!.topped, id).toBeGreaterThan(0);
+    } else if (was.dark.trains) {
+      const { red, blue } = was.lit.trains!;
+      expect(Math.abs(red - was.dark.trains.red), id).toBeGreaterThan(5);
+      expect(Math.abs(blue - was.dark.trains.blue), id).toBeGreaterThan(5);
     } else {
-      const { dark, lit } = was;
-      expect(Math.abs(lit.trains!.red - dark.trains!.red), id).toBeGreaterThan(5);
-      expect(Math.abs(lit.trains!.blue - dark.trains!.blue), id).toBeGreaterThan(5);
+      // the spring's player is at it from the start and the other waits, and then both are
+      const { a, b } = was.dark.stage!,
+        lit = was.lit.stage!;
+      expect([a > 0.3, b >= 0 && b < 1], id).toEqual([true, true]);
+      expect(Math.min(Math.abs(lit.a), Math.abs(lit.b)), id).toBeGreaterThan(5);
     }
     const { box, plate } = was;
     expect(
@@ -211,6 +220,6 @@ test('every level’s rig: the spring’s half of it going from the start, all o
       id,
     ).toBeGreaterThan(0);
   }
-  expect([...kinds].sort()).toEqual(['cakes', 'trains']);
+  expect([...kinds].sort()).toEqual(['cakes', 'cuckoo', 'frog', 'seals', 'smiths', 'trains']);
   expect(problems).toEqual([]);
 });

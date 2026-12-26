@@ -8,6 +8,12 @@ import type { Size } from '../src/level';
 
 export const DT = 1 / 60;
 
+/**
+ * For the tests that go through every level there is. They take a second or two, and up to forty times that in the
+ * first run of the mutation gate, which has every line counted: thirty seconds are not enough for some.
+ */
+export const LONG = { timeout: 180_000 } as const;
+
 /** On the tests' own plates, unless others are given. */
 export function newGame(json: string | null = null, content: Content = PLATE_CONTENT) {
   const store = memoryStore(json);

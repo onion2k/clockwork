@@ -13,12 +13,13 @@
  * with a wheel on one, or comes with a chain from one.
  *
  * A chain is only ever put on together with the wheel it carries the turning
- * to, or round a dial's, which is there already, while that stands still. One
+ * to, or round one of the level's own, which is there already, while that
+ * stands still. One
  * put between two axles that both turn already gives neither anything new,
  * then or later, and could always be left out of an answer.
  */
 import type { Level, Size } from './level';
-import { allWheels, fits, meshes, solved, speeds, type Chain, type Part, type Piece, type Tier } from './train';
+import { allWheels, fits, fixed, meshes, solved, speeds, type Chain, type Part, type Piece, type Tier } from './train';
 
 /** How many of each size there are to place; a budget has a slot for any size, so its only limit is the total. */
 function stock({ tray }: Level): Record<Size, number> {
@@ -80,10 +81,10 @@ export function answers(level: Level, most?: number): Piece[][] {
       grow({ wheels, chain: link });
     };
     const link = (tier: Tier, a: number, b: number): Chain => ({ tier, from: Math.min(a, b), to: Math.max(a, b) });
-    // the wheels that turn, a dial's among them once it does: what goes on next is turned by one of these
+    // the wheels that turn, the level's own among them once they do: what goes on next is turned by one of these
     const on = allWheels(level, pieces).filter((w) => turning[w.hole]);
     if (!chain && level.chains)
-      for (const { hole, tier } of level.dials)
+      for (const { hole, tier } of fixed(level))
         if (!turning[hole])
           for (const w of on) {
             const to = link(tier, w.hole, hole);

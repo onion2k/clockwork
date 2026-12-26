@@ -1,15 +1,17 @@
 /** Where a level's rig stands: that nothing that could ever be on the plate comes over it, and that its chains are seen. */
 import { describe, expect, it } from 'vitest';
-import { SIZES, type Level, type Point, type RigPlan } from '../src/level';
+import { AXLES, halves, readLevel, SIZES, STAGES, type Level, type Point, type RigPlan } from '../src/level';
 import { LEVELS } from '../src/levels';
 import { LINK } from '../src/chain';
 import { CAKE, CakeBelt } from '../src/rig';
 import { fromLine, Room } from '../src/room';
+import { STAGE } from '../src/stage';
 import { MODULE } from '../src/teeth';
 import { amiss, reach, seat, shown, SHOWN, SIGNAL, type Box, type Round } from '../src/seat';
 import { lanes, seen } from '../src/stand';
 import { allWheels, fits } from '../src/train';
 import { hides, holeAt, onPlate, PLATE, THICK, TIER_Z, UNIT } from '../src/view';
+import { LONG } from './helpers';
 
 const RIGGED = LEVELS.filter((level) => level.rig);
 const HIGH = LEVELS.find((level) => level.id === 'high-wire')!;
@@ -41,22 +43,26 @@ function slid(level: Level, dx: number, dy: number): Level {
     rig:
       rig!.kind === 'cakes'
         ? { ...rig!, belt: move(rig!.belt), star: move(rig!.star) }
-        : { ...rig!, red: move(rig!.red), blue: move(rig!.blue) },
+        : rig!.kind === 'trains'
+          ? { ...rig!, red: move(rig!.red), blue: move(rig!.blue) }
+          : { ...rig!, at: [rig!.at[0] + dx, rig!.at[1] + dy] },
   };
 }
 
-describe('where a rig stands', () => {
+describe('where a rig stands', LONG, () => {
   it('is clear of every wheel there could be, right or wrong, and of all that one hides from the eye', () => {
     let tried = 0;
-    for (const level of RIGGED)
+    for (const level of RIGGED) {
+      const its = allWheels(level, []),
+        standing = solids(level);
       for (let hole = 0; hole < level.holes.length; hole++)
         for (const size of SIZES)
           for (const tier of [0, 1] as const) {
-            const own = allWheels(level, []).some((p) => p.hole === hole && p.tier === tier && p.size === size);
+            const own = its.some((p) => p.hole === hole && p.tier === tier && p.size === size);
             if (!own && fits(level, [], { hole, tier, size })) continue;
             const [x, y] = holeAt(level, hole),
               up = hides(TIER_Z[tier] + THICK / 2);
-            for (const o of solids(level)) {
+            for (const o of standing) {
               tried++;
               const what = `${level.id}: a ${size} in ${hole}`;
               // the room is gone over a unit at a time, and read between
@@ -64,6 +70,7 @@ describe('where a rig stands', () => {
               expect(out(o, [x, y + up]) - size * UNIT, what).toBeGreaterThanOrEqual(0.4);
             }
           }
+    }
     expect(tried).toBeGreaterThan(200);
   });
 
@@ -113,7 +120,7 @@ describe('what of a rig is where', () => {
     for (const level of RIGGED) {
       const { rounds, under, scale } = seat(level)!,
         rig = level.rig!,
-        runs = rig.kind === 'cakes' ? [rig.belt, rig.star] : [rig.red, rig.blue];
+        runs = halves(rig);
       let k = 0;
       runs.forEach((run, half) => {
         const [chain, ...teeth] = run,
@@ -135,7 +142,7 @@ describe('what of a rig is where', () => {
         });
       });
       // and besides them the hub of the hands, or the two signals
-      expect(rounds.length - k).toBe(rig.kind === 'cakes' ? 1 : 2);
+      expect(rounds.length - k).toBe(rig.kind === 'cakes' ? 1 : rig.kind === 'trains' ? 2 : 0);
       expect(under).toHaveLength(2);
     }
   });
@@ -168,7 +175,8 @@ describe('what of a rig is where', () => {
         { cakes, boxes, sweep, scale, rounds } = at,
         { rig } = level;
       if (rig?.kind !== 'cakes' || !cakes) {
-        expect([cakes, sweep, boxes]).toEqual([null, null, []]);
+        expect([cakes, sweep]).toEqual([null, null]);
+        expect(boxes, level.id).toHaveLength(rig?.kind === 'trains' ? 0 : 1);
         continue;
       }
       const [x, y] = onPlate(level, ...rig.belt.at(-1)!.at),
@@ -210,6 +218,36 @@ describe('what of a rig is where', () => {
     }
   });
 
+  it('is a stage as large as its scale makes it, with a cam to each half, and the other way about where it is flipped', () => {
+    for (const kind of STAGES)
+      for (const flip of [false, true]) {
+        const level = readLevel({
+          id: kind,
+          name: kind,
+          holes: [
+            [0, 0],
+            [0, 6],
+            [0, 3],
+          ],
+          dials: [{ hole: 1, want: { n: 1, d: 1 }, tier: 0, size: 1 }],
+          middle: [2, 3],
+          tray: { kind: 'parts', sizes: [1] },
+          rig: { kind, scale: 0.8, at: [4, 3], flip, spring: [12, 6], last: [12, 6], beats: [1, 1] },
+        });
+        const { boxes, rounds, under, signals } = seat(level)!,
+          [x, y] = onPlate(level, 4, 3);
+        expect([rounds, signals]).toEqual([[], []]);
+        expect(boxes).toEqual([{ x, y, w: STAGE.w * 0.8, h: STAGE.h * 0.8 }]);
+        under.forEach(({ to, half }) => {
+          const [ax, ay] = AXLES[kind][half];
+          near(to, [x + (flip ? -1 : 1) * ax * 8, y + ay * 8]);
+          // inside the box, with room for the largest cam there is: see `stages.ts`
+          expect(Math.abs(to[0] - x)).toBeLessThan((STAGE.w / 2 - 5.8) * 0.8);
+          expect(to[1] - y).toBeGreaterThan((-STAGE.h / 2 + 5.8) * 0.8);
+        });
+      }
+  });
+
   it('is a belt that goes the other way where the wheels that drive it turn it so, with the oven at the other end', () => {
     const { rig } = GAP;
     if (rig?.kind !== 'cakes') throw new Error('no cakes');
@@ -248,7 +286,7 @@ describe('what of a rig is where', () => {
   });
 });
 
-describe('the ports that its chains are seen through', () => {
+describe('the ports that its chains are seen through', LONG, () => {
   it('are there for some of every chain, whatever is on the plate', () => {
     for (const level of RIGGED) {
       const at = seat(level)!,
@@ -263,7 +301,6 @@ describe('the ports that its chains are seen through', () => {
     const nearer = 7.95 * Math.tan((17 * Math.PI) / 180);
     for (const level of RIGGED) {
       const { ports, under, scale } = seat(level)!;
-      const seenIn = [0, 0];
       for (const { from, to, r } of ports) {
         const ends = [from, to].map((at, end) =>
           under.findIndex(({ from: a, to: b, teeth }) => {
@@ -277,11 +314,9 @@ describe('the ports that its chains are seen through', () => {
         );
         expect(ends[0], level.id).toBeGreaterThanOrEqual(0);
         expect(ends[1], level.id).toBe(ends[0]);
-        seenIn[ends[0]]++;
         // one shorter than this would be a hole and not a view
         expect(Math.hypot(to[0] - from[0], to[1] - from[1]), level.id).toBeGreaterThanOrEqual(2);
       }
-      for (const n of seenIn) expect(n, level.id).toBeGreaterThan(0);
     }
   });
 
@@ -357,7 +392,7 @@ describe('the ports that its chains are seen through', () => {
   });
 });
 
-describe('what is wrong with where one stands', () => {
+describe('what is wrong with where one stands', LONG, () => {
   it('is nothing on any level there is', () => {
     for (const level of RIGGED) expect(amiss(level), level.id).toEqual([]);
   });

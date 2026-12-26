@@ -42,6 +42,9 @@ export const FINISH = {
   steel: { albedo: [0.66, 0.7, 0.76], roughness: 0.27, surface: { metal: 1 } },
   /** A chain: copper, so that it is told from the wheels of either tier, and seen in the shadow of one. */
   copper: { albedo: [0.72, 0.24, 0.1], roughness: 0.26, surface: { metal: 1 } },
+  /** A belt: leather, which nothing else on the plate is, and the stitches in it. */
+  leather: { albedo: [0.17, 0.055, 0.02], roughness: 0.55, surface: { coat: 0.35, coatRoughness: 0.35 } },
+  thread: { albedo: [0.78, 0.66, 0.44], roughness: 0.7, surface: {} },
   axle: { albedo: [0.66, 0.7, 0.76], roughness: 0.16, surface: { metal: 1 } },
   gold: { albedo: GOLD_COLOUR, roughness: 0.24, surface: { metal: 1 } },
   plate: {
@@ -89,6 +92,12 @@ export const FINISH = {
   sapphire: { albedo: [0.01, 0.06, 0.66], roughness: 0.25, surface: { metal: 0.55, coat: 1, coatRoughness: 0.03 } },
   ivory: { albedo: [0.8, 0.74, 0.62], roughness: 0.35, surface: { coat: 0.8, coatRoughness: 0.12 } },
   dark: { albedo: [0.006, 0.005, 0.004], roughness: 1, surface: {} },
+  /** A wheel that does not come off: eaten into, and with none of the shine of one that may be taken up. */
+  rust: {
+    albedo: [0.27, 0.085, 0.028],
+    roughness: 0.82,
+    surface: { metal: 0.45, relief: CAST, scale: 1 / 17, slope: 0.75, cavity: 0.85, space: 'local' },
+  },
   // ---- the machine round the puzzle: older, darker and duller than anything that is played with ----
   bronze: {
     albedo: [0.3, 0.165, 0.07],

@@ -168,7 +168,7 @@ const TOYS = {
   },
 } as const satisfies Readonly<Record<ToyKind, Patch>>;
 
-/** What a rig is heard to do once it is in step: a cherry set on a cake, and a train that has come round. */
+/** What a rig is heard to do once it is in step: a cherry set on a cake, a train that has come round, and what is done on a stage. */
 const RIGS = {
   cakes: {
     ...DEFAULT_PATCH,
@@ -182,6 +182,53 @@ const RIGS = {
     volume: 0.13,
   },
   trains: { ...TOYS.train, volume: 0.05 },
+  // a hammer on hot iron
+  smiths: {
+    ...DEFAULT_PATCH,
+    wave: 'triangle',
+    frequency: 940,
+    slide: -60,
+    attack: 0,
+    sustain: 0.015,
+    release: 0.22,
+    punch: 0.6,
+    volume: 0.09,
+  },
+  // the first of its two notes, and down to the second
+  cuckoo: {
+    ...DEFAULT_PATCH,
+    wave: 'sine',
+    frequency: 660,
+    slide: -330,
+    attack: 0.02,
+    sustain: 0.14,
+    release: 0.2,
+    volume: 0.09,
+  },
+  // a croak
+  frog: {
+    ...DEFAULT_PATCH,
+    wave: 'square',
+    frequency: 150,
+    slide: 60,
+    attack: 0.01,
+    sustain: 0.05,
+    release: 0.08,
+    volume: 0.04,
+    cutoff: 900,
+  },
+  // a ball met by a nose
+  seals: {
+    ...DEFAULT_PATCH,
+    wave: 'sine',
+    frequency: 300,
+    slide: 260,
+    attack: 0,
+    sustain: 0.02,
+    release: 0.1,
+    punch: 0.3,
+    volume: 0.1,
+  },
 } as const satisfies Readonly<Record<RigPlan['kind'], Patch>>;
 
 export const PATCHES = {

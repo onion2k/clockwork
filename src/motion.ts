@@ -14,6 +14,7 @@ import { follow, TEETH } from './phase';
 import {
   chained,
   chainsOf,
+  fixed,
   meshes,
   speeds,
   SPRING,
@@ -94,7 +95,7 @@ export class Motion {
     this.speed = Array<number>(places).fill(0);
     this.inTrain = Array<boolean>(places).fill(false);
     this.dials = level.dials.map(({ hole }) => ({ hole, hand: 0, frame: 0 }));
-    // the dials' own wheels are there before anything is put on
+    // the level's own wheels are there before anything is put on
     this.set([]);
   }
 
@@ -160,7 +161,7 @@ export class Motion {
    */
   set(pieces: readonly Piece[]): void {
     const turning = speeds(this.level, pieces);
-    const placed = [...this.level.dials, ...wheelsOf(pieces)];
+    const placed = [...fixed(this.level).slice(1), ...wheelsOf(pieces)];
     this.locked = turning === 'locked';
     if (!this.locked) this.lockedFor = 0;
 
@@ -314,7 +315,14 @@ export class Motion {
     const at = this.angleOf(driver);
     const to = meshes(level, driver, driven)
       ? follow(level, driver, at, driven)
-      : followChain(holeAt(level, driver.hole), driver.size, at, holeAt(level, driven.hole), driven.size);
+      : followChain(
+          holeAt(level, driver.hole),
+          driver.size,
+          at,
+          holeAt(level, driven.hole),
+          driven.size,
+          level.crossed,
+        );
     return wrap(to - this.angleOf(driven), TURN / (TEETH * driven.size));
   }
 }

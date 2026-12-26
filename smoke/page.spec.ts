@@ -4,10 +4,14 @@
  * phone's screen with real touches and on a desktop's. The game is paused and
  * stepped, so that what waits on its time, Next and a line's going, is exact.
  */
+import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-import { LEVELS } from '../src/levels';
+import { CHAPTERS, LEVELS } from '../src/levels';
 import type { Part } from '../src/train';
 import { fingers, offer, ready, start, watch, type At } from './game';
+
+// each has a page of its own, so they are gone through as many at a time as there are workers
+test.describe.configure({ mode: 'parallel' });
 
 const PHONE = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true };
 
@@ -18,6 +22,9 @@ const button = (page: Page, name: string) => page.getByRole('button', { name, ex
 const next = (page: Page) => page.locator('#next');
 const list = (page: Page) => page.locator('#levels');
 const row = (page: Page, name: string) => list(page).locator('li button', { hasText: name });
+/** A chapter's heading in the list, and those of them that are open. */
+const chapter = (page: Page, name: string) => list(page).locator('summary', { hasText: name });
+const opened = (page: Page) => list(page).locator('details[open] summary .name');
 const sound = async (page: Page) => expect(await page.evaluate(() => window.game!.invariants())).toEqual([]);
 
 /** A level opened with these wheels on and no others. */
@@ -32,63 +39,86 @@ const set = (page: Page, id: string, plate: Part[]) =>
     },
     [id, plate] as const,
   );
+const answers = JSON.parse(readFileSync('src/answers.json', 'utf8')) as Record<string, object[][]>;
+/** The fewest wheels a level has been solved with, which is what a save has of it. */
+const best = (id: string) => Math.min(...answers[id].map((a) => a.filter((p) => 'size' in p).length));
 const part = (hole: number, tier: 0 | 1, size: 1 | 2 | 3 | 4): Part => ({ hole, tier, size });
 
 test.describe('on a phone', () => {
   test.use(PHONE);
 
-  test('every level is solved by pressing Hint and doing what it shows, going on by Next', async ({ page }) => {
-    test.setTimeout(180_000);
-    const problems = watch(page);
-    await start(page, { paused: true });
-    const touch = await fingers(page);
-    for (const [i, level] of LEVELS.entries()) {
-      expect((await state(page)).level).toBe(level.id);
-      await expect(page.locator('h1')).toContainText(level.name);
-      await expect(next(page)).toBeHidden();
-      for (let n = 0; !(await state(page)).solved; n++) {
-        expect(n, `${level.id}: still not solved`).toBeLessThan(12);
-        await button(page, 'Hint').tap();
-        const { shown } = await state(page);
-        expect(shown?.do, level.id).toBe('add');
-        const { part } = shown!;
-        const chain = 'from' in part;
-        await expect(line(page)).toHaveText(chain ? 'The chain goes round these' : 'This one goes here');
-        const from = await page.evaluate(
-          (s) => window.game!.inTray(s),
-          'from' in part ? ('chain' as const) : part.size,
-        );
-        const to = await page.evaluate((t) => window.game!.where(t), 'from' in part ? part : part.hole);
-        await touch.drag(from!, to!);
-        await step(page, 2);
-        const now = await state(page);
-        expect([...now.placed, now.chain], `${level.id}: it went where the hint showed`).toContainEqual(part);
-        await sound(page);
+  // a chapter at a time, which can then be played side by side, each from where the one before it leaves off
+  for (const { name, levels } of CHAPTERS)
+    test(`every level of “${name}” is solved by pressing Hint and doing what it shows, going on by Next`, async ({
+      page,
+    }) => {
+      test.setTimeout(180_000);
+      const problems = watch(page);
+      const before = LEVELS.slice(0, LEVELS.indexOf(levels[0]));
+      await start(page, {
+        paused: true,
+        save: { at: levels[0].id, solved: Object.fromEntries(before.map(({ id }) => [id, best(id)])) },
+      });
+      const touch = await fingers(page);
+      for (const level of levels) {
+        expect((await state(page)).level).toBe(level.id);
+        await expect(page.locator('h1')).toContainText(level.name);
+        await expect(next(page)).toBeHidden();
+        for (let n = 0; !(await state(page)).solved; n++) {
+          expect(n, `${level.id}: still not solved`).toBeLessThan(12);
+          await button(page, 'Hint').tap();
+          const { shown } = await state(page);
+          expect(shown?.do, level.id).toBe('add');
+          const { part } = shown!;
+          const chain = 'from' in part;
+          const loop = level.crossed ? 'belt' : 'chain';
+          await expect(line(page)).toHaveText(chain ? `The ${loop} goes round these` : 'This one goes here');
+          const from = await page.evaluate(
+            (s) => window.game!.inTray(s),
+            'from' in part ? ('chain' as const) : part.size,
+          );
+          const to = await page.evaluate((t) => window.game!.where(t), 'from' in part ? part : part.hole);
+          await touch.drag(from!, to!);
+          await step(page, 2);
+          const now = await state(page);
+          expect([...now.placed, now.chain], `${level.id}: it went where the hint showed`).toContainEqual(part);
+          await sound(page);
+        }
+        await expect(line(page)).toHaveText(level.tray.kind === 'budget' ? 'Solved, under par' : 'Solved');
+        await expect(button(page, 'Hint')).toBeDisabled();
+        await step(page, 60);
+        await expect(next(page)).toBeHidden();
+        await step(page, 15);
+        await expect(next(page)).toBeVisible();
+        await next(page).tap();
+        if (level !== LEVELS.at(-1)) await expect(list(page)).toBeHidden();
       }
-      await expect(line(page)).toHaveText(level.tray.kind === 'budget' ? 'Solved, under par' : 'Solved');
-      await expect(button(page, 'Hint')).toBeDisabled();
-      await step(page, 60);
-      await expect(next(page)).toBeHidden();
-      await step(page, 15);
-      await expect(next(page)).toBeVisible();
-      await next(page).tap();
-      if (i < LEVELS.length - 1) await expect(list(page)).toBeHidden();
-    }
-    // from the last, Next is the list
-    await expect(list(page)).toBeVisible();
-    await expect(list(page).locator('li button')).toHaveCount(LEVELS.length);
-    await expect(list(page).locator('li .mark.on:not(.par)')).toHaveCount(LEVELS.length);
-    await expect(list(page).locator('li .mark.par')).toHaveCount(2);
-    await expect(list(page).locator('li .mark.par.on')).toHaveCount(2);
-    expect(problems).toEqual([]);
-  });
+      if (levels !== CHAPTERS.at(-1)!.levels) {
+        expect((await state(page)).level, 'Next goes on into the next chapter').toBe(
+          LEVELS[before.length + levels.length].id,
+        );
+        return;
+      }
+      // from the last of all, Next is the list
+      await expect(list(page)).toBeVisible();
+      await expect(list(page).locator('li button')).toHaveCount(LEVELS.length);
+      await expect(list(page).locator('li .mark.on:not(.par)')).toHaveCount(LEVELS.length);
+      const budgets = LEVELS.filter((l) => l.tray.kind === 'budget').length;
+      await expect(list(page).locator('li .mark.par')).toHaveCount(budgets);
+      await expect(list(page).locator('li .mark.par.on')).toHaveCount(budgets);
+      await expect(list(page).locator('summary .of')).toHaveText(
+        CHAPTERS.map(({ levels }) => `${levels.length} of ${levels.length}`),
+      );
+      await expect(opened(page)).toHaveText([CHAPTERS.at(-1)!.name]);
+      expect(problems).toEqual([]);
+    });
 
   test('the line says what is wrong with each dial, that it is locked, and why a wheel would not go', async ({
     page,
   }) => {
     const problems = watch(page);
     await start(page, { paused: true });
-    await set(page, 'which-on-which', []);
+    await set(page, 'double-time', []);
     await expect(line(page)).toHaveText('Still');
     // where there is a rig, it is said of its blue wheel
     await set(page, 'last-of-all', []);
@@ -96,7 +126,7 @@ test.describe('on a phone', () => {
     await set(page, 'round-about', [part(2, 0, 1)]);
     await expect(line(page)).toHaveText('Blue wheel: backwards');
     await set(page, 'odd-and-even', [part(3, 0, 2)]);
-    await expect(line(page)).toHaveText('Backwards');
+    await expect(line(page)).toHaveText('Blue wheel: backwards');
     await set(page, 'which-on-which', [part(2, 0, 2), part(2, 1, 1)]);
     await expect(line(page)).toHaveText('Too slow');
     await set(page, 'half-and-whole', [part(4, 0, 2), part(5, 0, 1), part(5, 1, 2), part(7, 0, 1)]);
@@ -151,6 +181,35 @@ test.describe('on a phone', () => {
     await expect(page.locator('h1')).toHaveText('VUp and over');
     await button(page, 'Levels').tap();
     await expect(row(page, 'Up and over')).toBeFocused();
+    expect(problems).toEqual([]);
+  });
+
+  test('the list has a chapter open at a time, the one that is being played first, and any level in any of them', async ({
+    page,
+  }) => {
+    const problems = watch(page);
+    await start(page, { save: { at: 'linked', solved: { linked: 0, 'low-road': 2, 'the-gap': 1 } } });
+    await button(page, 'Levels').tap();
+    await expect(opened(page)).toHaveText(['The chain']);
+    await expect(chapter(page, 'The chain').locator('.of')).toHaveText(`2 of ${CHAPTERS[1].levels.length}`);
+    await expect(chapter(page, 'Wheels').locator('.of')).toHaveText(`1 of ${CHAPTERS[0].levels.length}`);
+    await expect(row(page, 'The gap')).toBeHidden();
+    for (const { name, levels } of CHAPTERS) {
+      if (!(await opened(page).allTextContents()).includes(name)) await chapter(page, name).tap();
+      await expect(opened(page)).toHaveText([name]);
+      await expect(list(page).locator('li button:visible')).toHaveCount(levels.length);
+      await expect(list(page).locator('li button:visible').first()).toContainText(levels[0].name);
+    }
+    // by the keyboard as well, and a second press shuts it
+    await chapter(page, 'Wheels').focus();
+    await page.keyboard.press('Enter');
+    await expect(opened(page)).toHaveText(['Wheels']);
+    await page.keyboard.press('Enter');
+    await expect(opened(page)).toHaveCount(0);
+    await page.keyboard.press('Enter');
+    await row(page, 'Round about').tap();
+    await expect(list(page)).toBeHidden();
+    expect((await state(page)).level).toBe('round-about');
     expect(problems).toEqual([]);
   });
 
@@ -303,13 +362,22 @@ for (const viewport of SCREENS)
       await offer(page);
       await button(page, 'Levels').click();
       await expect(button(page, 'Install')).toBeVisible();
-      const small = await list(page)
-        .locator('button')
-        .evaluateAll((all) =>
-          all.filter((el) => Math.min(el.getBoundingClientRect().width, el.getBoundingClientRect().height) < 44),
-        );
-      expect(small).toEqual([]);
-      expect(await list(page).evaluate((el) => el.scrollWidth)).toBeLessThanOrEqual(viewport.width);
+      // each chapter in its turn, whatever its levels are called
+      for (const { name } of CHAPTERS) {
+        if (!(await opened(page).allTextContents()).includes(name)) await chapter(page, name).click();
+        const wrong = await list(page)
+          .locator('button:visible, summary:visible')
+          .evaluateAll((all) =>
+            all
+              .filter((el) => {
+                const { width, height } = el.getBoundingClientRect();
+                return Math.min(width, height) < 44 || el.scrollWidth > el.clientWidth + 1;
+              })
+              .map((el) => el.textContent),
+          );
+        expect(wrong, name).toEqual([]);
+        expect(await list(page).evaluate((el) => el.scrollWidth)).toBeLessThanOrEqual(viewport.width);
+      }
       await info.attach('list', { body: await page.screenshot(), contentType: 'image/png' });
       expect(problems).toEqual([]);
     });

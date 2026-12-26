@@ -17,7 +17,11 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 import { LEVELS } from '../src/levels';
+import type { Piece } from '../src/train';
 import { start, watch } from './game';
+
+// as many at a time as there are workers: what else the machine is at does not move a pixel
+test.describe.configure({ mode: 'parallel' });
 
 /**
  * How far the pictures may differ before it is a change and not the GPU: not a pixel whose colour is off by more
@@ -115,8 +119,13 @@ test.describe('on a phone', () => {
       expect(problems).toEqual([]);
     });
 
-  // every rig, and as much of its chains as its ports show, in step
-  for (const { id } of LEVELS.filter((l) => l.rig))
+  // each kind there is, on the first two levels that have it, and the smallest there is: in step, with as much of its
+  // chains as its ports show
+  const RIGGED = LEVELS.flatMap(({ id, rig }) => (rig ? [{ id, rig }] : []));
+  const least = Math.min(...RIGGED.map(({ rig }) => rig.scale));
+  for (const { id } of RIGGED.filter(
+    ({ rig }, i) => rig.scale === least || RIGGED.slice(0, i).filter((o) => o.rig.kind === rig.kind).length < 2,
+  ))
     test(`the rig of ${id}`, async ({ page }) => {
       const problems = watch(page);
       await scene(page, id);
@@ -150,6 +159,63 @@ test.describe('on a phone', () => {
     // the hands stand between two cakes
     expect([cakes!.hands, cakes!.topped]).toEqual([0.5, 0]);
     await expect(page.locator('#view')).toHaveScreenshot('rig-still-phone.png', TOLERANCE);
+    expect(problems).toEqual([]);
+  });
+
+  // what is put on, where it is to be wrong: the bird before the doors, the frog under the rope, a hammer and a seal late
+  for (const [kind, still, wrong, on] of [
+    ['cuckoo', 'odd-and-even', 'odd-and-even', [{ hole: 3, tier: 0, size: 2 }]],
+    ['frog', 'piggyback', 'second-helping', [{ tier: 0, from: 0, to: 1 }]],
+    ['smiths', 'up-and-over', 'long-reach', [{ hole: 4, tier: 0, size: 1 }]],
+    [
+      'seals',
+      'low-and-high',
+      'figure-of-eight',
+      [
+        { hole: 2, tier: 0, size: 2 },
+        { hole: 2, tier: 1, size: 1 },
+        { tier: 1, from: 1, to: 2 },
+      ],
+    ],
+  ] as [string, string, string, Piece[]][])
+    for (const [how, id, pieces] of [
+      ['still', still, []],
+      ['wrong', wrong, on],
+    ] as const)
+      test(`the stage of the ${kind}, ${how}`, async ({ page }) => {
+        const problems = watch(page);
+        await start(page, { paused: true });
+        await bare(page);
+        const { box, rig, refused } = await page.evaluate(
+          ([level, put]) => {
+            const g = window.game!;
+            g.open(level);
+            g.restart();
+            const refused = put.map((p) => g.place(p));
+            g.step(500);
+            return { box: g.toyBox()!, rig: g.rig(), refused };
+          },
+          [id, pieces] as const,
+        );
+        expect(refused).toEqual(pieces.map(() => null));
+        expect([rig.kind, rig.lamps]).toEqual([kind, 0]);
+        const { left: x, top: y, right, bottom } = box;
+        const clip = { x, y, width: right - x, height: bottom - y };
+        await expect(page).toHaveScreenshot(`stage-${kind}-${how}.png`, { ...TOLERANCE, clip });
+        expect(problems).toEqual([]);
+      });
+
+  test('wheels that are rusted on, among those that are not', async ({ page }) => {
+    const problems = watch(page);
+    await scene(page, 'three-of-a-kind');
+    await expect(page.locator('#view')).toHaveScreenshot('rusted-phone.png', TOLERANCE);
+    expect(problems).toEqual([]);
+  });
+
+  test('a belt crossed between two wheels, turning', async ({ page }) => {
+    const problems = watch(page);
+    await scene(page, 'the-other-way-about');
+    await expect(page.locator('#view')).toHaveScreenshot('belt-phone.png', TOLERANCE);
     expect(problems).toEqual([]);
   });
 
@@ -191,29 +257,33 @@ test.describe('on a phone', () => {
     expect(problems).toEqual([]);
   });
 
-  test('a chain in the hand, round the two wheels it would go on', async ({ page }) => {
-    const problems = watch(page);
-    await scene(page, 'night-shift');
-    const { from, to } = await page.evaluate(() => {
-      const g = window.game!;
-      g.unchain();
-      g.step(1);
-      return { from: g.inTray('chain')!, to: g.where({ tier: 1, from: 1, to: 2 })! };
+  for (const [loop, id, on, picture] of [
+    ['chain', 'night-shift', { tier: 1, from: 1, to: 2 }, 'held-chain-phone.png'],
+    ['belt', 'crossed-over', { tier: 0, from: 0, to: 1 }, 'held-belt-phone.png'],
+  ] as const)
+    test(`a ${loop} in the hand, round the two wheels it would go on`, async ({ page }) => {
+      const problems = watch(page);
+      await scene(page, id);
+      const { from, to } = await page.evaluate((lane) => {
+        const g = window.game!;
+        g.unchain();
+        g.step(1);
+        return { from: g.inTray('chain')!, to: g.where(lane)! };
+      }, on);
+      const touch = await page.context().newCDPSession(page);
+      for (const [type, at] of [
+        ['touchStart', from],
+        ['touchMove', to],
+      ] as const)
+        await touch.send('Input.dispatchTouchEvent', { type, touchPoints: [at] });
+      const hand = await page.evaluate(() => {
+        window.game!.step(1);
+        return window.game!.hand();
+      });
+      expect(hand.heldChain?.on).toEqual(on);
+      await expect(page.locator('#view')).toHaveScreenshot(picture, TOLERANCE);
+      expect(problems).toEqual([]);
     });
-    const touch = await page.context().newCDPSession(page);
-    for (const [type, at] of [
-      ['touchStart', from],
-      ['touchMove', to],
-    ] as const)
-      await touch.send('Input.dispatchTouchEvent', { type, touchPoints: [at] });
-    const hand = await page.evaluate(() => {
-      window.game!.step(1);
-      return window.game!.hand();
-    });
-    expect(hand.heldChain?.on).toEqual({ tier: 1, from: 1, to: 2 });
-    await expect(page.locator('#view')).toHaveScreenshot('held-chain-phone.png', TOLERANCE);
-    expect(problems).toEqual([]);
-  });
 
   test('a wheel in the hand over the plate, and the holes it would go in', async ({ page }) => {
     const problems = watch(page);

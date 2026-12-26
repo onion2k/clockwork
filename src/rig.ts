@@ -3,15 +3,27 @@
  * step. The spring runs half of it from the start and the level's last wheel
  * the other half, so that what is wrong with the train is seen in what the
  * two halves do to each other. A belt of cakes goes under hands with
- * cherries; two trains go round rings that cross.
+ * cherries; two trains go round rings that cross; two players share a stage,
+ * which is `stage.ts`.
  *
  * It is told how far the spring has gone and how fast the last wheel goes for
  * it, and tells the game nothing. It takes no chance and makes nothing as it
  * goes. The picture of it is `rigs.ts`, and where it stands is `seat.ts`.
  */
 import { followChain, LINK } from './chain';
-import { TRACK, turnsOf, type CakesPlan, type Level, type Point, type Step, type TrainsPlan } from './level';
+import {
+  isStage,
+  TRACK,
+  turnsOf,
+  type CakesPlan,
+  type Level,
+  type Point,
+  type RigPlan,
+  type Step,
+  type TrainsPlan,
+} from './level';
 import { TEETH } from './phase';
+import { Stage } from './stage';
 import { lampLight } from './toy';
 import { onPlate, UNIT } from './view';
 
@@ -450,6 +462,9 @@ export class Rig {
   calm = false;
   cakes: CakeBelt | null = null;
   trains: TwoTrains | null = null;
+  stage: Stage | null = null;
+  /** Which it is, or null where the level has none. */
+  kind: RigPlan['kind'] | null = null;
   /** How bright its lamps are, from 0 to 1. */
   lamps = 0;
   /** Where the spring was. */
@@ -469,18 +484,20 @@ export class Rig {
     const { rig } = level;
     this.cakes = rig?.kind === 'cakes' ? new CakeBelt(rig) : null;
     this.trains = rig?.kind === 'trains' ? new TwoTrains(rig, level) : null;
+    this.stage = rig && isStage(rig) ? new Stage(rig, level) : null;
+    this.kind = rig?.kind ?? null;
     this.lamps = 0;
     this.was = NaN;
   }
 
   /** Whether it has just done what it is for, and is to be heard. */
   get rang(): boolean {
-    return !!(this.cakes?.rang || this.trains?.rang);
+    return !!(this.cakes ?? this.trains ?? this.stage)?.rang;
   }
 
   /** Its light, so long after the plate came right: -1 where it is not. */
   light(solvedFor: number) {
-    this.lamps = this.cakes || this.trains ? lampLight(solvedFor) : 0;
+    this.lamps = this.kind ? lampLight(solvedFor) : 0;
   }
 
   /** How far round the spring is now, how fast the last wheel goes for it, and how long the plate has stood solved. */
@@ -498,5 +515,6 @@ export class Rig {
     told.calm = this.calm;
     this.cakes?.step(told);
     this.trains?.step(told);
+    this.stage?.step(told);
   }
 }
