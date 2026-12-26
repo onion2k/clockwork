@@ -4,8 +4,8 @@
  * on it: why the last thing did not go on, which tier the wheel in the hand
  * goes to, what a hint is showing, that it is solved, that it is locked, that
  * the wheel just let go can be tapped to the other tier, what a new player
- * needs told while the plate is bare, and what is wrong with the dials, or
- * with the blue wheel, which a level with a rig has and no dial; of one that
+ * needs told while the plate is bare, that what is on is joined so that it can
+ * never come right, and what is wrong with the dials, or with the blue wheel, which a level with a rig has and no dial; of one that
  * stands still, how it should go, which the arrows show. No figures.
  *
  * It is asked every frame, so every line it can give is made already.
@@ -27,6 +27,8 @@ export interface Telling {
   /** Whether there is anything to say of the two tiers yet; and the wheel just let go, as a tap would have it. */
   readonly tiered: boolean;
   readonly offered: Part | null;
+  /** Whether some of what is on is joined so that it can never come right. */
+  readonly wants: { readonly never: boolean };
   reading(dial: number): Reading;
 }
 
@@ -68,6 +70,9 @@ const WHEEL = { add: 'This one goes here', lift: 'Take this one off' },
 /** What is said of the lower tier and of the upper: of a wheel on its way there, and of one that a tap takes there. */
 const GOES = ['Goes underneath', 'Goes on top'] as const,
   TAPPED = ['Tap it to move it down', 'Tap it to move it up'] as const;
+
+/** Two dials that ask two things of what joins them, or a ring that would lock as soon as it was turned. */
+const NEVER = 'Joined like this, it can never come right';
 
 /** A dial that is not as it should be; one that is right, or locked with all the rest, has nothing said of it. */
 const WRONG: Record<Reading, string> = {
@@ -172,6 +177,7 @@ export function words(game: Telling, going: Tier | null): string {
   if (game.locked) return 'Locked';
   if (game.offered) return TAPPED[game.offered.tier];
   if (level.tells && game.spent === 0) return level.tells;
+  if (game.wants.never) return NEVER;
   return dials(game);
 }
 

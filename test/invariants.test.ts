@@ -94,6 +94,24 @@ describe('what must always hold', () => {
     expect(said(game)).toMatch(/offered a 1 at hole 4 tier 1, which does not go there: taken/);
   });
 
+  it('reports a wheel asked for what it does already, or for what no answer has it do', () => {
+    const game = turning();
+    const ask = (hole: number, n: number, never = false) =>
+      force(game, 'asks', {
+        placed: game.placed,
+        wants: { speeds: game.level.holes.map((_, i) => (i === hole ? { n, d: 1 } : null)), of: [], never },
+      });
+    ask(2, 1);
+    expect(said(game)).toMatch(/hole 2 turns, and is asked to/);
+    game.restart();
+    game.place(on(1, 1, 2));
+    expect(checkInvariants(game)).toEqual([]);
+    ask(1, 3);
+    expect(said(game)).toMatch(/hole 1 is asked for 3\/1, and an answer has it otherwise/);
+    ask(0, 1, true);
+    expect(said(game)).toMatch(/part of an answer, and is said never to come right/);
+  });
+
   it('reports a tray overdrawn and a cap passed', () => {
     const game = turning();
     const three = [on(1, 0, 1), on(1, 1, 1), on(2, 0, 1)] as Part[];

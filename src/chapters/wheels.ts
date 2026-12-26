@@ -100,6 +100,7 @@ export const wheels: readonly Level[] = [
     [3, 5],
     parts(1, 1, 2, 2),
     stage('seals', 0.85, [5.13, 7.03], [12, 8], [12, 8], [2, 1], 'flipped'),
+    { tells: 'You can build from the blue wheel too' },
   ),
   level(
     'Which on which',

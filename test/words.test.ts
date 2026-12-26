@@ -26,6 +26,7 @@ interface Given {
   readings?: Reading[];
   offered?: Part | null;
   tiered?: boolean;
+  never?: boolean;
   /** The tier what is in the hand would go to. */
   going?: Tier | null;
 }
@@ -35,6 +36,7 @@ const say = ({
   said = null,
   shown = null,
   going = null,
+  never = false,
   ...rest
 }: Given = {}) =>
   words(
@@ -48,6 +50,7 @@ const say = ({
       offered: null,
       tiered: true,
       reading: (i) => readings[i],
+      wants: { never },
       ...rest,
     } satisfies Telling,
     going,
@@ -329,5 +332,20 @@ describe('what is said on a level with a rig', () => {
     expect(say({ said: 'the dial' })).toBe('Nothing goes on a dial');
     // and of anything else what is said on every level
     expect(say({ level: RIGGED, said: 'taken' })).toBe('There is a wheel there already');
+  });
+});
+
+describe('wheels joined so that they can never come right', () => {
+  const NEVER = 'Joined like this, it can never come right';
+  it('is said in place of what the dials do', () => {
+    expect(say({ never: true, spent: 1 })).toBe(NEVER);
+    expect(say({ never: true, spent: 1, level: RIGGED })).toBe(NEVER);
+    expect(say({ never: true, spent: 1, level: two([4, 0], [0, 4]), readings: ['still', 'still'] })).toBe(NEVER);
+  });
+  it('waits for all that the last press had to say, and for a lock', () => {
+    expect(say({ never: true, said: 'taken' })).toBe('There is a wheel there already');
+    expect(say({ never: true, shown: ADD })).toBe('This one goes here');
+    expect(say({ never: true, locked: true })).toBe('Locked');
+    expect(say({ never: true, spent: 1, offered: on(1, 1, 2) })).toBe('Tap it to move it up');
   });
 });

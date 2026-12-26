@@ -23,6 +23,7 @@ import {
   meshes,
   same,
   solved,
+  wanted,
   wheelsOf,
   without,
   type Chain,
@@ -30,6 +31,7 @@ import {
   type Piece,
   type Refusal,
   type Tier,
+  type Wants,
 } from './train';
 
 /** `stays` is of a wheel that is the level's own, which is not to be taken up, and `rusted on` of one with no dial to it. */
@@ -129,6 +131,8 @@ export class Game {
   private offerAt = 0;
   /** When the plate that is on was solved: long ago, for one opened that way. */
   private solvedAt = -Infinity;
+  /** What is asked of the wheels on the plate, and the plate it was worked out for. */
+  private asks: { readonly placed: readonly Piece[]; readonly wants: Wants } | null = null;
   private readonly history: (readonly Piece[])[] = [];
   private reduced = false;
   readonly levels: readonly Level[];
@@ -169,6 +173,13 @@ export class Game {
   /** Something else has been pressed: nothing more is said of what was refused, or of what could be tapped. */
   hush() {
     this.why = this.offer = null;
+  }
+
+  /** How the wheels joined to a dial would have to turn for it to come right, until the spring turns them. */
+  get wants(): Wants {
+    // it is asked every frame, and every plate is a list of its own
+    if (this.asks?.placed !== this.placed) this.asks = { placed: this.placed, wants: wanted(this.level, this.placed) };
+    return this.asks.wants;
   }
 
   /** Whether a player has come to the two tiers yet: before that nothing is said of them. */

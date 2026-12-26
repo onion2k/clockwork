@@ -155,8 +155,11 @@ export interface GameApi {
   rig(): RigState;
   /** The box the toy or the rig fills on the screen, all of it that is on the plate; null where the level has neither. */
   toyBox(): Box | null;
-  /** How bright the arrow round each last wheel is, from 0 to 1, and the spring's. */
-  clues(): { each: number[]; spring: number };
+  /**
+   * How bright the arrow round each last wheel is, from 0 to 1, and the spring's; and of the wheels joined to them, by
+   * hole, how bright each one's is and how fast it is asked to go.
+   */
+  clues(): { each: number[]; spring: number; joined: Record<number, { bright: number; asked: number }> };
   /** What is looked at, where a level's drawing is beside its plate. */
   gaze(): GazeState;
 
@@ -343,7 +346,16 @@ export function createApi(host: DebugHost): GameApi {
       };
     },
     toyBox: () => host.toyBox(),
-    clues: () => ({ each: host.clues().each.slice(0, game.level.dials.length), spring: host.clues().spring }),
+    clues: () => {
+      const { each, spring, joined, asked } = host.clues();
+      return {
+        each: each.slice(0, game.level.dials.length),
+        spring,
+        joined: Object.fromEntries(
+          joined.flatMap((bright, hole) => (bright ? [[hole, { bright, asked: asked[hole] }]] : [])),
+        ),
+      };
+    },
     gaze: () => host.gaze(),
 
     open: (id) => game.open(id),

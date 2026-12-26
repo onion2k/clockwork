@@ -256,19 +256,19 @@ export function chained(chains: readonly Chain[], a: Part, b: Part): boolean {
   );
 }
 
-/** The speed of the axle in every hole, null where it stands still; 'locked' where two routes disagree. */
-export function speeds(level: Level, placed: readonly Piece[]): readonly (Fraction | null)[] | 'locked' {
+/**
+ * Outward from the holes in `reached`, whose axles have their speeds in `turning`, to all that they turn or that would
+ * turn them, which is the same thing: a wheel in another's teeth is as sure of its speed from either side. False where
+ * two routes disagree. The list grows while it is walked, and each hole goes on it once, when its axle is first given a
+ * speed.
+ */
+function spread(level: Level, placed: readonly Piece[], turning: (Fraction | null)[], reached: number[]): boolean {
   // sorted in one pass, and a chain asked about only where there is one: a hint comes here hundreds of times
   const wheels = fixed(level);
   const chains: Chain[] = [];
   for (const p of placed)
     if (isChain(p)) chains.push(p);
     else wheels.push(p);
-  const turning: (Fraction | null)[] = level.holes.map(() => null);
-  turning[SPRING.hole] = fraction(1, 1);
-  // Outward from the spring, so that a clash among wheels it never reaches locks nothing. The list grows while it
-  // is walked, and each hole goes on it once, when its axle is first turned.
-  const reached = [SPRING.hole];
   for (const hole of reached) {
     const from = turning[hole]!;
     for (const driver of wheels) {
@@ -282,11 +282,58 @@ export function speeds(level: Level, placed: readonly Piece[]): readonly (Fracti
         if (!already) {
           turning[driven.hole] = speed;
           reached.push(driven.hole);
-        } else if (!sameFraction(already, speed)) return 'locked';
+        } else if (!sameFraction(already, speed)) return false;
       }
     }
   }
-  return turning;
+  return true;
+}
+
+/** The speed of the axle in every hole, null where it stands still; 'locked' where two routes disagree. */
+export function speeds(level: Level, placed: readonly Piece[]): readonly (Fraction | null)[] | 'locked' {
+  const turning: (Fraction | null)[] = level.holes.map(() => null);
+  turning[SPRING.hole] = fraction(1, 1);
+  // from the spring, so that a clash among wheels it never reaches locks nothing
+  return spread(level, placed, turning, [SPRING.hole]) ? turning : 'locked';
+}
+
+/** What the dials ask of the wheels they are joined to, which the spring does not turn yet. */
+export interface Wants {
+  /** How the axle in each hole has to turn for its dial to come right; null where nothing is asked of it. */
+  readonly speeds: readonly (Fraction | null)[];
+  /** Which dial asks it, by its place in the level; -1 where none does. */
+  readonly of: readonly number[];
+  /** Some are joined so that they can never all come right, whatever turns them. */
+  readonly never: boolean;
+}
+
+/**
+ * The rules worked backwards, from each dial at the speed it should have. What the spring turns is asked nothing: it can
+ * be seen to go, and its dial to be right or wrong. Nor is anything that two dials ask two things of, or that is in a
+ * ring that would lock by itself: there is no way for it to turn that would do.
+ */
+export function wanted(level: Level, placed: readonly Piece[]): Wants {
+  const asked: (Fraction | null)[] = level.holes.map(() => null),
+    of = level.holes.map(() => -1);
+  let never = false;
+  level.dials.forEach((dial, i) => {
+    // joined to one before it, which has asked already
+    if (asked[dial.hole]) return;
+    const turning: (Fraction | null)[] = level.holes.map(() => null),
+      reached = [dial.hole];
+    turning[dial.hole] = dial.want;
+    const agreed =
+      spread(level, placed, turning, reached) &&
+      level.dials.every(({ hole, want }) => !turning[hole] || sameFraction(turning[hole], want));
+    if (turning[SPRING.hole]) return;
+    if (!agreed) never = true;
+    else
+      for (const hole of reached) {
+        asked[hole] = turning[hole];
+        of[hole] = i;
+      }
+  });
+  return { speeds: asked, of, never };
 }
 
 /** Every dial at its speed, and nothing locked. Wheels that turn nothing are no matter. */

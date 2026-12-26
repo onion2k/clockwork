@@ -239,6 +239,7 @@ describe('the levels', LONG, () => {
       'round-about',
       'piggyback',
       'up-and-over',
+      'low-and-high',
       'which-on-which',
       'anything-goes',
       'left-over',

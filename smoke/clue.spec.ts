@@ -24,11 +24,11 @@ test('the arrows are bright for a moment, then faint, and go out when the wheel 
   const problems = watch(page);
   await start(page, { paused: true });
   await open(page, 'tight-line', 120);
-  expect(await clues(page)).toEqual({ each: [1], spring: 1 });
+  expect(await clues(page)).toEqual({ each: [1], spring: 1, joined: {} });
   await page.evaluate(() => window.game!.step(120));
   expect((await clues(page)).each[0]).toBeCloseTo(0.25);
   await solve(page);
-  expect(await clues(page)).toEqual({ each: [0], spring: 0 });
+  expect(await clues(page)).toEqual({ each: [0], spring: 0, joined: {} });
   // the last of them off again, there is something to be told again, and it is told faintly
   await page.evaluate(() => {
     window.game!.undo();
@@ -37,7 +37,10 @@ test('the arrows are bright for a moment, then faint, and go out when the wheel 
   expect((await clues(page)).each[0]).toBeCloseTo(0.25);
   // and another level begins as this one did
   await open(page, 'stuck-fast', 120);
-  expect(await clues(page)).toEqual({ each: [1], spring: 1 });
+  const { each, spring, joined } = await clues(page);
+  expect([each, spring]).toEqual([[1], 1]);
+  // but that this one has a rusted wheel in the teeth of the blue one from the start, which is told with it
+  expect(Object.values(joined).map(({ bright }) => bright)).toEqual([1]);
   expect(problems).toEqual([]);
 });
 
@@ -54,7 +57,54 @@ test('each of two wheels has its own, and a level opened solved has none', async
     g.open('two-at-once');
     g.step(30);
   });
-  expect(await clues(page)).toEqual({ each: [0, 0], spring: 0 });
+  expect(await clues(page)).toEqual({ each: [0, 0], spring: 0, joined: {} });
+});
+
+test('a wheel joined to the blue one has an arrow of its own until the spring turns it', async ({ page }) => {
+  const problems = watch(page);
+  await start(page, { paused: true });
+  await open(page, 'up-and-over', 240);
+  const put = (piece: { hole: number; tier: 0 | 1; size: 1 | 2 }, frames: number) =>
+    page.evaluate(
+      ([part, n]) => {
+        const g = window.game!;
+        const why = g.place(part);
+        g.step(n);
+        return { why, bad: g.invariants() };
+      },
+      [piece, frames] as const,
+    );
+  const said = async () =>
+    Object.entries((await clues(page)).joined).map(([hole, { bright, asked }]) => [+hole, asked, +bright.toFixed(2)]);
+  // the wheel next to the blue one, and then the one beyond that, with nothing to turn them
+  expect(await put({ hole: 4, tier: 1, size: 2 }, 40)).toEqual({ why: null, bad: [] });
+  expect(await said()).toEqual([[4, 0.5, 1]]);
+  expect(await put({ hole: 3, tier: 1, size: 1 }, 40)).toEqual({ why: null, bad: [] });
+  expect(await said()).toEqual([
+    [3, -1, 1],
+    [4, 0.5, expect.any(Number)],
+  ]);
+  await page.evaluate(() => window.game!.step(120));
+  expect((await said()).map(([, , bright]) => bright)).toEqual([0.25, 0.25]);
+  expect((await clues(page)).each[0]).toBeCloseTo(0.25);
+  // and the last brings the spring to them, and there is nothing left to ask
+  expect(await put({ hole: 3, tier: 0, size: 1 }, 60)).toEqual({ why: null, bad: [] });
+  expect((await clues(page)).joined).toEqual({});
+  expect(problems).toEqual([]);
+});
+
+test('two dials joined so that they can never agree are said to be', async ({ page }) => {
+  await start(page, { paused: true });
+  await open(page, 'two-at-once', 60);
+  const line = await page.evaluate(() => {
+    const g = window.game!;
+    g.place({ hole: 7, tier: 1, size: 1 });
+    g.place({ hole: 5, tier: 1, size: 2 });
+    g.step(1);
+    return document.querySelector('#line')!.textContent;
+  });
+  expect(line).toBe('Joined like this, it can never come right');
+  expect((await clues(page)).joined).toEqual({});
 });
 
 test('the longest thing the line can say of a wheel fits a narrow phone', async ({ page }) => {

@@ -8,21 +8,33 @@ import {
   DIMS_OVER,
   ENDS,
   FAINT,
+  JOINED_FOR,
   lightOf,
   tailOf,
   thickOf,
 } from '../src/clue';
+import { fraction, type Fraction } from '../src/level';
+import type { Wants } from '../src/train';
 
 const DT = 1 / 60;
 /** Those of a level just opened, and a way to go on so many seconds with its wheels right or not. */
-function opened() {
+function opened(dials: number[] = [1]) {
   const clues = new Clues();
-  clues.opened();
-  const go = (seconds: number, ...right: boolean[]) => {
-    for (let i = 0; i < Math.round(seconds / DT); i++) clues.step(DT, right);
+  clues.opened(dials);
+  const go = (seconds: number, ...right: boolean[]) => ask(seconds, NOTHING, ...right);
+  /** The same with something asked of the wheels that are joined to them. */
+  const ask = (seconds: number, wants: Wants, ...right: boolean[]) => {
+    for (let i = 0; i < Math.round(seconds / DT); i++) clues.step(DT, right, wants);
   };
-  return { clues, go };
+  return { clues, go, ask };
 }
+const NOTHING: Wants = { speeds: [null, null, null, null], of: [-1, -1, -1, -1], never: false };
+/** The first dial, in hole 1, asks this of the wheels in holes 2 and 3. */
+const asks = (two: Fraction | null, three: Fraction | null = null): Wants => ({
+  speeds: [null, fraction(1, 1), two, three],
+  of: [-1, 0, two ? 0 : -1, three ? 0 : -1],
+  never: false,
+});
 const degrees = (speed: number) => (tailOf(speed) * 180) / Math.PI;
 
 describe('how long a tail is', () => {
@@ -107,10 +119,75 @@ describe('the arrows', () => {
   it('begin again when another level is opened', () => {
     const { clues, go } = opened();
     go(10, false, false);
-    clues.opened();
+    clues.opened([1, 2]);
     expect(clues.each).toEqual([0, 0, 0]);
     expect(clues.spring).toBe(0);
     go(1, false);
     expect(clues.each).toEqual([1, 0, 0]);
+  });
+});
+
+describe('the arrows of the wheels that are joined to one', () => {
+  const back = fraction(-1, 2);
+
+  it('are bright for a moment as a wheel is joined, and then as faint as the rest', () => {
+    const { clues, go, ask } = opened();
+    go(10, false);
+    expect(clues.joined.every((light) => light === 0)).toBe(true);
+    ask(CHANGES_OVER, asks(back), false);
+    expect(clues.joined[2]).toBeCloseTo(1);
+    expect([clues.asked[2], clues.by[2]]).toEqual([-0.5, 0]);
+    ask(JOINED_FOR - CHANGES_OVER - 2 * DT, asks(back), false);
+    expect(clues.joined[2]).toBeCloseTo(1);
+    ask(DIMS_OVER + 3 * DT, asks(back), false);
+    expect(clues.joined[2]).toBeCloseTo(FAINT);
+    // what was there already is not made bright again by another that is joined on beyond it
+    ask(CHANGES_OVER, asks(back, fraction(1, 4)), false);
+    expect(clues.joined[2]).toBeCloseTo(FAINT);
+    expect(clues.joined[3]).toBeCloseTo(1);
+  });
+
+  it('are as bright as the rest for as long, where they are there when the level opens', () => {
+    const { clues, ask } = opened();
+    ask(BRIGHT_FOR, asks(back), false);
+    expect([clues.each[0], clues.joined[2]]).toEqual([1, 1]);
+    ask(DIMS_OVER + DT, asks(back), false);
+    expect(clues.joined[2]).toBeCloseTo(FAINT);
+  });
+
+  it('are not said twice of the wheel of a dial, which has its own', () => {
+    const { clues, ask } = opened([1]);
+    ask(1, asks(back), false);
+    expect(clues.joined[1]).toBe(0);
+    expect(clues.each[0]).toBe(1);
+  });
+
+  it('go out once nothing is asked, saying to the last what they said', () => {
+    const { clues, ask, go } = opened();
+    ask(10, asks(back), false);
+    go((CHANGES_OVER * FAINT) / 2, true);
+    expect(clues.joined[2]).toBeGreaterThan(0);
+    expect(clues.joined[2]).toBeLessThan(FAINT * 0.7);
+    expect([clues.asked[2], clues.by[2]]).toEqual([-0.5, 0]);
+    go(CHANGES_OVER, true);
+    expect([clues.joined[2], clues.asked[2]]).toEqual([0, 0]);
+    // and one joined again after that is as good as new
+    ask(CHANGES_OVER, asks(back), false);
+    expect(clues.joined[2]).toBeCloseTo(1);
+  });
+
+  it('are bright again where something else is asked of the same wheel', () => {
+    const { clues, ask } = opened();
+    ask(10, asks(back), false);
+    ask(CHANGES_OVER, asks(fraction(2, 1)), false);
+    expect(clues.joined[2]).toBeCloseTo(1);
+    expect(clues.asked[2]).toBe(2);
+  });
+
+  it('are gone with the level they were on', () => {
+    const { clues, ask } = opened();
+    ask(1, asks(back, back), false);
+    clues.opened([1]);
+    expect([...clues.joined, ...clues.asked].every((n) => n === 0)).toBe(true);
   });
 });
