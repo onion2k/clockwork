@@ -150,11 +150,24 @@ export interface Crank {
   readonly pens: readonly Pen[];
 }
 
-/** A round slate that the spring turns, under one crank or two, each a last wheel's; and which way from the middle its sponge is. */
+/**
+ * The wheel that has hold of the teeth round a slate's rim: how many it has, and which way it is from the slate's middle,
+ * in degrees. The spring's chain turns it, and the slate goes the other way round to the spring. Where `by` is given
+ * there is another of the same size on that side of it, out of sight, which the chain turns, and the slate goes as the
+ * spring does.
+ */
+export interface Hold {
+  readonly teeth: number;
+  readonly toward: number;
+  readonly by: number | null;
+}
+
+/** A round slate that the spring turns by its rim, under one crank or two, each a last wheel's; and which way from the middle its sponge is. */
 export interface SlatePlan extends Scaled {
   readonly kind: 'slate';
   readonly at: Point;
   readonly spring: readonly [number, number];
+  readonly rim: Hold;
   readonly sponge: number;
   readonly cranks: readonly Crank[];
 }
@@ -182,8 +195,10 @@ export type RigPlan = CakesPlan | TrainsPlan | StagePlan | DrawnPlan;
 export const isStage = (plan: RigPlan): plan is StagePlan => 'beats' in plan;
 export const isDrawn = (plan: RigPlan): plan is DrawnPlan => 'cranks' in plan;
 
-/** How far out the slate goes, and the hoop round it, where a rig's scale is one. */
-export const SLATE = { r: 26, hoop: 28.4 } as const;
+/** How far out the slate goes, and the hoop round it to the ends of its teeth, where a rig's scale is one; and how many of those there are. */
+export const SLATE = { r: 26, hoop: 28.4, teeth: 72 } as const;
+/** How far out the middle of a wheel's teeth is, where they are cut as fine as those of a slate's rim. */
+export const fineR = (teeth: number): number => (SLATE.hoop * teeth) / (SLATE.teeth + 2);
 /** How much of each end of a cloth is in its case, where it comes from and goes to. */
 export const CASE = 4.6;
 /** How far past what is seen of what is drawn on the axle stands that an arm's chain comes from. */
@@ -192,6 +207,8 @@ const PAST = 5;
 export const pinionR = ({ pinion }: RollPlan): number => (pinion / 16) * 10;
 
 const DEGREE = Math.PI / 180;
+/** How far out from a wheel's own reach a chain that is round it goes. */
+const CHAINED = 1.5;
 /** Where a crank's own axle is, and where the one at the far end of its arm is, from the middle and in the rig's measure. */
 export function armOf(plan: DrawnPlan, { toward, out }: Crank): readonly [axle: Point, post: Point] {
   const c = Math.cos(toward * DEGREE),
@@ -207,13 +224,33 @@ export function armOf(plan: DrawnPlan, { toward, out }: Crank): readonly [axle: 
   ];
 }
 
-/** How far what is drawn on goes for a turn of the spring, as a share of a turn; and a crank, for a turn of its last wheel. */
-export const bedTurns = ({ spring: [from, to] }: DrawnPlan): number => from / to;
+/** Where the wheel that has hold of a slate's rim is, and where the one is that the spring's chain turns, from the middle and in the rig's measure. */
+export function holdOf({ rim: { teeth, toward, by } }: SlatePlan): readonly [held: Point, driven: Point] {
+  const r = fineR(teeth),
+    far = fineR(SLATE.teeth) + r,
+    held: Point = [far * Math.cos(toward * DEGREE), far * Math.sin(toward * DEGREE)];
+  if (by === null) return [held, held];
+  return [held, [held[0] + 2 * r * Math.cos(by * DEGREE), held[1] + 2 * r * Math.sin(by * DEGREE)]];
+}
+
+/**
+ * How far what is drawn on goes for a turn of the spring, as a share of a turn, and less than nought for a slate that goes
+ * the other way round; and a crank, for a turn of its last wheel.
+ */
+export function bedTurns(plan: DrawnPlan): number {
+  const [from, to] = plan.spring;
+  if (plan.kind === 'roll') return from / to;
+  return ((plan.rim.by === null ? -1 : 1) * from * plan.rim.teeth) / (to * SLATE.teeth);
+}
 export const crankTurns = ({ chain, arm }: Crank): number => (chain[0] * arm[0]) / (chain[1] * arm[1]);
 
-/** How many times a crank goes round to once of the slate, with its last wheel at this speed: a drawing joins up where it is a whole number. */
-export function loopsOf({ spring }: SlatePlan, { chain, arm }: Crank, want: Fraction): Fraction {
-  return fraction(want.n * chain[0] * arm[0] * spring[1], want.d * chain[1] * arm[1] * spring[0]);
+/** How many times a crank goes round to once of the slate, with its last wheel at this speed, and less than none where the two go opposite ways: a drawing joins up where it is a whole number. */
+export function loopsOf({ spring, rim }: SlatePlan, { chain, arm }: Crank, want: Fraction): Fraction {
+  const way = rim.by === null ? -1 : 1;
+  return fraction(
+    way * want.n * chain[0] * arm[0] * spring[1] * SLATE.teeth,
+    want.d * chain[1] * arm[1] * spring[0] * rim.teeth,
+  );
 }
 
 /** Where the axles of a stage's two rods are, under it, from its middle and in wheel sizes at a scale of one. */
@@ -244,7 +281,7 @@ export function halves(plan: RigPlan): readonly (readonly Step[])[] {
     const by = ([from, to]: readonly [number, number], [x, y]: Point): Step[] => [
       { by: 'chain', from, to, at: [plan.at[0] + (x * plan.scale) / 10, plan.at[1] + (y * plan.scale) / 10] },
     ];
-    const first: Point = plan.kind === 'slate' ? [0, 0] : [plan.along, -plan.tall / 2 - pinionR(plan)];
+    const first: Point = plan.kind === 'slate' ? holdOf(plan)[1] : [plan.along, -plan.tall / 2 - pinionR(plan)];
     return [by(plan.spring, first), ...plan.cranks.map((crank) => by(crank.chain, armOf(plan, crank)[1]))];
   }
   const { at, flip, scale } = plan,
@@ -489,7 +526,7 @@ function readStage(kind: StageKind, scale: number, raw: Record<string, unknown>,
 
 /** Something that is drawn on: it wants no speed of its own, for what is painted on it is what the level's own speeds draw. */
 function readDrawn(scale: number, raw: Record<string, unknown>, dials: readonly Dial[], refuse: Refuse): DrawnPlan {
-  const { kind, at, spring, sponge, wide, tall, along, pinion, cranks: rawCranks } = raw;
+  const { kind, at, spring, rim, sponge, wide, tall, along, pinion, cranks: rawCranks } = raw;
   const number = (v: unknown, what: string): number => (Number.isFinite(v) ? (v as number) : refuse(what));
   const teeth = (of: unknown): readonly [number, number] => {
     const [a, b] = list(of);
@@ -532,7 +569,23 @@ function readDrawn(scale: number, raw: Record<string, unknown>, dials: readonly 
       refuse('its rig has chalk that goes off the cloth');
     return plan;
   }
-  const plan: SlatePlan = { ...same, kind: 'slate', sponge: number(sponge, 'its rig has a sponge that is nowhere') };
+  const { teeth: held, toward, by = null } = fields(rim);
+  if (!whole(held) || held < 12) refuse('its rig has a slate with nothing to turn it by its rim');
+  const plan: SlatePlan = {
+    ...same,
+    kind: 'slate',
+    rim: {
+      teeth: held,
+      toward: number(toward, 'its rig has a slate that is turned from nowhere'),
+      by: by === null ? null : number(by, 'its rig has a slate that is turned from nowhere'),
+    },
+    sponge: number(sponge, 'its rig has a sponge that is nowhere'),
+  };
+  const [, [px, py]] = holdOf(plan),
+    clear = Math.hypot(px, py) - SLATE.hoop;
+  // what turns it is under the plate and not under the slate, and of the two wheels only the one has hold of it
+  if (clear < reachOf(plan.spring[1], 1) * 10 + CHAINED) refuse('its rig has a slate over the chain that turns it');
+  if (by !== null && clear < fineR(held) + 1.2) refuse('its rig has a slate that two wheels have hold of');
   cranks.forEach((crank, i) => {
     const { n, d } = loopsOf(plan, crank, dials[i].want);
     if (d !== 1 || Math.abs(n) < 2) refuse(`its rig has a drawing of ${n}/${d} loops, which does not join up`);

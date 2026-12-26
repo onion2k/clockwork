@@ -5,6 +5,7 @@ import {
   changes,
   faults,
   idle,
+  misdrawn,
   loopAgainst,
   luck,
   named,
@@ -501,5 +502,25 @@ describe('what the levels set working', LONG, () => {
     const over = idle([{ ...wire, rig: { ...rig, red: up(rig.red), blue: up(rig.blue) } }]);
     expect(over.length).toBeGreaterThan(0);
     for (const line of over) expect(line).toMatch(/^high-wire: .+/);
+  });
+
+  it('is refused where a wheel that is wrong draws what looks right, by what speed it is and how like the two are', async () => {
+    const bloom = (await load()).find((l) => l.id === 'full-bloom')!,
+      { rig } = bloom;
+    if (rig?.kind !== 'slate') throw new Error('no slate');
+    expect(misdrawn(bloom)).toEqual([]);
+    // a dozen loops for its seven, as thick as it was first made
+    const [crank] = rig.cranks,
+      pens = [{ ...crank.pens[0], swing: 9.9 }],
+      thick = { ...bloom, rig: { ...rig, cranks: [{ ...crank, arm: [36, 8] as const, out: 13.5, pens }] } },
+      wrong = misdrawn(readLevel(thick));
+    expect(wrong.length).toBeGreaterThan(1);
+    for (const line of wrong)
+      expect(line).toMatch(
+        /^full-bloom: a last wheel at -?\d\/\d makes (7|8|9)\d(\.\d+)?% of the drawing that is for 2\/3$/,
+      );
+    expect(idle([readLevel(thick)])).toEqual(wrong);
+    // and what draws nothing has nothing to be taken for it
+    expect(misdrawn(level())).toEqual([]);
   });
 });

@@ -19,6 +19,7 @@ import { LINK } from '../src/chain';
 import { alongRun, CAKE, CAR, meshed, PUFFS, Rig, type Cherry, type TwoTrains } from '../src/rig';
 import { UNIT } from '../src/view';
 import { inWell } from '../src/well';
+import type { Drawing } from '../src/drawing';
 import { checkRig } from '../src/invariants';
 import { contentOf } from './plates';
 import { DT, newGame } from './helpers';
@@ -1212,6 +1213,34 @@ describe('what must always be so of a rig', () => {
     trains.apart = () => 9;
     trains.blue = NaN;
     expect(checkRig(rig, game)).toEqual(['a train is nowhere']);
+  });
+
+  it('is broken by a drawing that is nowhere, or that is right and has its chalk off what is painted', () => {
+    for (const id of ['first-flower', 'garland'])
+      for (const solve of [false, true]) {
+        const { game, rig } = played(id, solve, 10);
+        expect([game.solved, rig.drawing!.done]).toEqual([solve, solve ? 1 : 0]);
+        expect(checkRig(rig, game), id).toEqual([]);
+      }
+    /** What is said of one with something of it put so, and of its one crank with the chalk so far off. */
+    const said = (more: Partial<Drawing>, off?: number) => {
+      const { game, rig } = played('first-flower', false, 1);
+      Object.assign(rig.drawing!, more);
+      if (off !== undefined) rig.drawing!.cranks[0].off = () => off;
+      return checkRig(rig, game);
+    };
+    expect(said({ gone: NaN }, 0)).toEqual(['what is drawn on is nowhere']);
+    expect(said({ lifted: Infinity }, 0)).toEqual(['what is drawn on is nowhere']);
+    // and not where the one makes up for the other
+    expect(said({ gone: Infinity, lifted: Infinity }, 0)).toEqual(['what is drawn on is nowhere']);
+    expect(said({ gone: Infinity, lifted: -Infinity }, 0)).toEqual(['what is drawn on is nowhere']);
+    expect(said({ done: -0.1 })).toEqual(['-0.1 of the drawing is made']);
+    expect(said({ done: 1.1 }, 0)).toEqual(['1.1 of the drawing is made']);
+    expect(said({ done: 1 }, 0)).toEqual([]);
+    expect(said({}, NaN)).toEqual(['chalk 0 is nowhere']);
+    expect(said({ done: 0 }, 0.5)).toEqual([]);
+    expect(said({ done: 0.2 }, 0.01)).toEqual([]);
+    expect(said({ done: 0.2 }, 0.5)).toEqual(['the drawing is right, and chalk 0 is 0.5 off what is painted']);
   });
 
   it('is broken by a stage whose players are through each other, or nowhere', () => {

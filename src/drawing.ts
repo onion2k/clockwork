@@ -25,15 +25,16 @@ import {
   type Point,
 } from './level';
 import type { Told } from './rig';
+import { fromLine } from './room';
 
 const TURN = Math.PI * 2;
 const mod = (v: number, by: number) => ((v % by) + by) % by;
 /** Brought within half of `by` either way. */
 const near = (v: number, by: number) => v - Math.round(v / by) * by;
 
-/** The longest one mark of the chalk is, and the most a crank goes round in it. */
+/** The longest one mark of the chalk is, and the most a crank goes round in it: it is as fine as a hair, and any corner in it is seen. */
 const LONG = 1.1,
-  BEND = 0.28;
+  BEND = 0.2;
 /** How long the lines of a train that has been changed take to be gone, in seconds, and how bright they are as they begin to. */
 export const SMUDGED = 1.1,
   DULL = 0.45;
@@ -41,8 +42,11 @@ export const SMUDGED = 1.1,
 const LAID = 9,
   LIFTS = 4;
 /** How much longer than the right one a drawing can be and all of it be kept: what is longer loses its oldest. */
-const SPARE = 1.7,
-  MOST = 900;
+const SPARE = 1.2,
+  MOST = 2400;
+
+/** How near a line of chalk has to go by one that is painted to be taken for lying on it, in the world's units. */
+const TAKEN = 1.15;
 
 /** How far into the case at the end of a cloth a mark is kept. */
 const PAST = 1;
@@ -113,11 +117,14 @@ export class Swung {
     for (const pen of plan.pens)
       for (let i = 0, was = this.painted(pen, 0); i < 720; i++) {
         const now = this.painted(pen, ((i + 1) / 720) * bed.seen);
-        all += Math.hypot(now[0] - was[0], now[1] - was[1]);
+        // a mark is no shorter than half the longest, or the crank goes round half of the most in it
+        all += Math.max(Math.hypot(now[0] - was[0], now[1] - was[1]) / LONG, (Math.abs(loops) * bed.seen) / 720 / BEND);
         was = now;
       }
-    this.marks = new Marks(Math.min(MOST, Math.ceil((all / LONG) * SPARE) + 8));
+    this.marks = new Marks(Math.min(MOST, Math.ceil(2 * all * SPARE) + 8));
   }
+
+  // How far what is drawn on has gone is less than nought, from here to the end of this, for a slate that goes anticlockwise.
 
   /** What the right speed draws, as it is painted: where a pen is once what is drawn on has gone this far. */
   painted({ swing, across }: Pen, gone: number): Point {
@@ -131,7 +138,7 @@ export class Swung {
     return [out * Math.cos(gone) + swing * Math.cos(a), out * Math.sin(gone) + swing * Math.sin(a)];
   }
 
-  /** Where a pen is on what is drawn on, when that has gone this far: the slate round as the spring does, clockwise, and the cloth to the right. */
+  /** Where a pen is on what is drawn on, when that has gone this far: the slate clockwise, as the spring goes, and the cloth to the right. */
   tip({ swing, across }: Pen, gone: number, angle: number): Point {
     const a = angle + (across ? Math.PI : 0),
       [x, y] = this.axle;
@@ -179,7 +186,7 @@ export class Swung {
     for (let i = 0; i < pens.length; i++) {
       const pen = pens[i],
         tip = this.tips[i],
-        long = this.bed.round ? out * by + pen.swing * Math.abs(turn + by) : by + pen.swing * Math.abs(turn),
+        long = this.bed.round ? out * Math.abs(by) + pen.swing * Math.abs(turn + by) : by + pen.swing * Math.abs(turn),
         n = Math.max(1, Math.ceil(Math.max((2 * long) / LONG, (2 * Math.abs(turn)) / BEND)));
       for (let k = 1; drawn && k <= n; k++) {
         const at = from + (turn * k) / n,
@@ -202,15 +209,17 @@ export interface Bed {
   readonly round: boolean;
   /** How far it goes from where a line is begun to where it is whole: a turn, or as far as the cloth is seen past the crank. */
   readonly seen: number;
-  /** How far it will have gone when a mark that is made here is wiped, or is out of sight. */
-  ends(x: number, y: number, gone: number): number;
+  /** How far it will have gone, whichever way that is, when a mark that is made here with it `at` is wiped, or is out of sight. */
+  ends(x: number, y: number, at: number): number;
 }
 
 export class Drawing implements Bed {
   readonly round: boolean;
   readonly seen: number;
-  /** How far the slate has gone round, or the cloth along. */
+  /** How far the slate has gone round, whichever way it goes, or the cloth along. */
   gone = 0;
+  /** Which way the slate goes: 1 as the spring does, and -1 the other. A cloth goes only the one. */
+  private readonly way: number;
   readonly cranks: readonly Swung[];
   /** How far the sponge is lifted, from 0 to 1. */
   lifted = 0;
@@ -233,7 +242,9 @@ export class Drawing implements Bed {
     this.round = plan.kind === 'slate';
     this.rates = plan.cranks.map(crankTurns);
     this.sponge = plan.kind === 'slate' ? (plan.sponge * Math.PI) / 180 : 0;
-    this.rate = bedTurns(plan) * (plan.kind === 'slate' ? 1 : pinionR(plan));
+    const turns = bedTurns(plan);
+    this.way = Math.sign(turns);
+    this.rate = Math.abs(turns) * (plan.kind === 'slate' ? 1 : pinionR(plan));
     this.seen = plan.kind === 'slate' ? TURN : plan.wide / 2 - CASE - plan.cranks[0].out;
     this.cranks = plan.cranks.map((crank, i) => {
       const { want } = level.dials[i],
@@ -242,11 +253,17 @@ export class Drawing implements Bed {
     });
   }
 
-  ends(x: number, y: number, gone: number): number {
+  /** How far round the slate is, clockwise and so less than nought where it goes the other way; or how far along the cloth. */
+  get at(): number {
+    return this.way * this.gone;
+  }
+
+  ends(x: number, y: number, at: number): number {
     if (this.plan.kind === 'roll') return this.plan.wide / 2 - CASE + PAST - x;
     // a drawing that is to stay has no sponge over it
     if (!Number.isNaN(this.from)) return Infinity;
-    return gone + mod(Math.atan2(y, x) - gone - this.sponge, TURN);
+    const gone = at * this.way;
+    return gone + mod(this.way * (Math.atan2(y, x) - this.sponge) - gone, TURN);
   }
 
   /** How bright a mark is: nought where it is gone. */
@@ -271,7 +288,7 @@ export class Drawing implements Bed {
       // a locked train stands as it is, and so does what it has drawn
       if ((gone > 0 && now !== crank.speed) || right !== was) {
         crank.speed = now;
-        crank.begin(this.gone, atOnce);
+        crank.begin(this.at, atOnce);
       }
       crank.since += dt;
       crank.laid += (crank.to - crank.laid) * (1 - Math.exp(-LAID * dt));
@@ -294,9 +311,47 @@ export class Drawing implements Bed {
     const by = spring * this.rate;
     if (by > 0)
       this.cranks.forEach((crank, i) => {
-        crank.go(this.gone, by, -spring * crank.speed * this.rates[i], !this.round || this.done < 1);
+        crank.go(this.at, by * this.way, -spring * crank.speed * this.rates[i], !this.round || this.done < 1);
       });
     this.gone += by;
     if (!Number.isNaN(this.from)) this.done = Math.min(1, (this.gone - this.from) / this.seen);
   }
+}
+
+/** How many places along each line are asked about, to see how like another it is. */
+const ASKED = 720;
+/**
+ * How like what is painted for one of a level's last wheels the drawing is that it makes at another speed, from 0 to 1:
+ * the less of how much of the chalk lies on the paint and how much of the paint is under the chalk. The first alone would
+ * be all of it for a crank that stands, on a painting with a ring in it, and the second for one so fast that it goes over
+ * everything. It is of what is seen at once, the slate's one turn. The levels gate asks it.
+ */
+export function likeness(level: Level, i: number, speed: number): number {
+  const plan = level.rig as DrawnPlan,
+    drawing = new Drawing(plan, level),
+    crank = drawing.cranks[i],
+    way = Math.sign(bedTurns(plan)),
+    bed = Math.abs(bedTurns(plan)) * (plan.kind === 'slate' ? 1 : pinionR(plan)),
+    near = TAKEN / plan.scale;
+  crank.angle = crank.toward;
+  crank.begin(0, true);
+  let [on, under] = [0, 0];
+  for (const pen of plan.cranks[i].pens) {
+    const along = (at: number): Point[] =>
+      Array.from({ length: ASKED }, (_, k) => {
+        const gone = (k / ASKED) * drawing.seen;
+        return crank.tip(pen, gone * way, crank.toward - (gone / bed) * at * crankTurns(plan.cranks[i]));
+      });
+    const chalk = along(speed),
+      paint = along(level.dials[i].want.n / level.dials[i].want.d);
+    on += share(chalk, paint, near);
+    under += share(paint, chalk, near);
+  }
+  return Math.min(on, under) / plan.cranks[i].pens.length;
+}
+/** How much of one line is within so far of another. */
+function share(of: readonly Point[], line: readonly Point[], within: number): number {
+  const close = ([x, y]: Point) =>
+    line.some(([ax, ay], i) => i > 0 && fromLine([x, y], line[i - 1], [ax, ay]) < within);
+  return of.filter(close).length / of.length;
 }

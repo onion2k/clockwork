@@ -311,7 +311,7 @@ export function createApi(host: DebugHost): GameApi {
           gone: drawing.gone,
           done: drawing.done,
           lifted: drawing.lifted,
-          off: drawing.cranks.map((crank) => crank.off(drawing.gone)),
+          off: drawing.cranks.map((crank) => crank.off(drawing.at)),
           marks: drawing.cranks.map((crank) => crank.marks.ends.filter((_, i) => drawing.bright(crank, i) > 0).length),
         },
       };

@@ -3,7 +3,9 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import {
   armOf,
   AXLES,
+  fineR,
   halves,
+  holdOf,
   isDrawn,
   pinionR,
   readLevel,
@@ -13,6 +15,8 @@ import {
   type Level,
   type Point,
   type RigPlan,
+  type RollPlan,
+  type SlatePlan,
 } from '../src/level';
 import { LEVELS } from '../src/levels';
 import { LINK } from '../src/chain';
@@ -295,7 +299,7 @@ describe('what of a rig is where', () => {
       }
   });
 
-  it('is a slate by its hoop, or a cloth with the top of the pinion that has hold of it, and the chain to each crank’s arm', () => {
+  it('is a slate by its hoop and where that is taken hold of, or a cloth with the top of the pinion that has hold of it, and the chain to each crank’s arm', () => {
     expect(new Set(DRAWN.map(({ rig }) => rig!.kind))).toEqual(new Set(['slate', 'roll']));
     for (const level of DRAWN) {
       const { rig } = level;
@@ -304,11 +308,22 @@ describe('what of a rig is where', () => {
         [x, y] = inWell(level, rig.at),
         [round] = rounds;
       expect(middles).toEqual([[x, y]]);
-      expect(rounds).toHaveLength(1);
+      expect(rounds).toHaveLength(rig.kind === 'slate' ? 2 : 1);
       if (rig.kind === 'slate') {
         expect(boxes).toEqual([]);
         near([round.x, round.y], [x, y]);
         expect(round.r).toBeCloseTo(SLATE.hoop * scale, 9);
+        // the teeth at its edge are in the middle of the other, and enough of the wheel that has hold of them is seen
+        const { [1]: hold } = rounds,
+          [held, driven] = holdOf(rig).map(([u, v]): Point => [u * scale, v * scale]),
+          teeth = fineR(rig.rim.teeth) * scale;
+        expect(Math.hypot(hold.x - x, hold.y - y)).toBeCloseTo(SLATE.hoop * scale, 9);
+        expect(Math.atan2(hold.y - y, hold.x - x)).toBeCloseTo(Math.atan2(held[1], held[0]), 9);
+        const most = beyond(window, x + held[0], y + held[1]);
+        expect(most, level.id).toBeLessThan(teeth - 2);
+        expect(most, level.id).toBeGreaterThan(1);
+        // and the spring's chain goes to the one of its wheels that it turns
+        near(under[0].to, [x + driven[0], y + driven[1]]);
       } else {
         expect(boxes).toEqual([{ x, y, w: rig.wide * scale, h: rig.tall * scale }]);
         near([round.x, round.y], [x + rig.along * scale, y - (rig.tall / 2) * scale]);
@@ -326,6 +341,19 @@ describe('what of a rig is where', () => {
         expect(beyond(window, ...at(axle)), level.id).toBeLessThan(0);
       });
     }
+  });
+
+  it('is as much smaller as its scale says, a cloth as anything else is', () => {
+    const garland = LEVELS.find(({ id }) => id === 'garland')!,
+      rig = garland.rig as RollPlan,
+      k = 0.8,
+      { rounds, boxes, scale } = seat({ ...garland, rig: { ...rig, scale: k } })!,
+      [x, y] = inWell(garland, rig.at),
+      [round] = rounds;
+    expect(scale).toBe(k);
+    expect(boxes).toEqual([{ x, y, w: rig.wide * k, h: rig.tall * k }]);
+    near([round.x, round.y], [x + rig.along * k, y - (rig.tall / 2) * k]);
+    expect(round.r).toBeCloseTo(5 * k, 9);
   });
 
   it('is a belt that goes the other way where the wheels that drive it turn it so, with the oven at the other end', () => {
@@ -561,5 +589,36 @@ describe('what is wrong with where one stands', LONG, () => {
     expect(amiss(hands(0, 0.1)).join()).toMatch(/the hands come \d\.\d\d over where the cherries go/);
     expect(amiss(hands(0, -0.1)).join()).toMatch(/the hands come -\d\.\d\d over/);
     expect(amiss(hands(-1.3, 0)).join()).toMatch(/the hands are not over the belt/);
+  });
+  it('says where a wheel that turns a slate comes out from under the plate, though it is the one that is not seen', () => {
+    const flower = LEVELS.find(({ id }) => id === 'first-flower')!,
+      turned = (toward: number, by: number | null) =>
+        amiss(readLevel({ ...flower, rig: { ...flower.rig!, rim: { teeth: 24, toward, by } } })),
+      OUT = 'a wheel that turns the slate comes out from under the plate';
+    expect(turned(312, 240)).toEqual([]);
+    expect(turned(180, 90)).toEqual([]);
+    // over the plate's head, and then past its side; and with the one that is seen where it was and the other not
+    for (const [toward, by] of [
+      [72, 90],
+      [0, 90],
+      [180, 240],
+      [180, 120],
+    ])
+      expect(turned(toward, by), `${toward} ${by}`).toEqual([OUT]);
+    expect(turned(312, 0)).toEqual([OUT]);
+  });
+  it('says where a sponge is on the side of the chalk that wipes it as soon as it is drawn, whichever way the slate goes', () => {
+    const flower = LEVELS.find(({ id }) => id === 'first-flower')!,
+      plan = flower.rig as SlatePlan,
+      wiped = (sponge: number, by: number | null) =>
+        amiss(readLevel({ ...flower, rig: { ...plan, sponge, rim: { teeth: 24, toward: 312, by } } })),
+      SOON = 'the sponge wipes the slate too soon after the chalk';
+    const [{ toward }] = plan.cranks;
+    expect(wiped(toward + 60, 240)).toEqual([]);
+    expect(wiped(toward - 60, 240)).toEqual([SOON]);
+    expect(wiped(toward + 120, 240)).toEqual([SOON]);
+    expect(wiped(toward - 60, null)).toEqual([]);
+    expect(wiped(toward + 60, null)).toEqual([SOON]);
+    expect(wiped(toward - 60 - 720, null)).toEqual([]);
   });
 });

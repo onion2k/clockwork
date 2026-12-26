@@ -203,7 +203,11 @@ it.
 - A rig that draws (`isDrawn`) is a slate or a cloth that the spring takes along under a crank for each last wheel, so it
   is the one rig that can have two. `drawing.ts` is what it is doing: what the right speed would draw is painted there, laid
   under the chalk again whenever the train changes, so that a right wheel keeps to it from wherever it began and a wrong one
-  leaves it. The marks are a ring of so many, and never more. `machines/drawing.ts` draws it.
+  leaves it. The marks are a ring of so many, and never more. `machines/drawing.ts` draws it. A slate is turned by
+  the teeth round its rim, by one wheel or by that and another out of sight (`Hold`), so that it goes either way: what is
+  said of it by `gone` is how far, and by `at` how far clockwise. No speed there is to be had on a level's plate may make more
+  than 70% of its drawing (`likeness`), or a wheel that is wrong looks right: the levels gate asks the solver which there are.
+  The chalk is as fine as a hair and the paint hardly there, by the user's word: neither is made bolder to be sure it is seen.
 - `src/rungs.ts` is what a slower machine gives up, and when: only where frames
   are shown late and the GPU is slow over them too. A phone saving its battery
   halves the frames whatever they cost, and one's word that a frame is done waits for

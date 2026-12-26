@@ -2,7 +2,8 @@
  * The machines that draw: a round slate that the spring turns under a crank with chalk in it, and a cloth without an end
  * that it draws along under one. What each is to draw is painted on it already, and turns or goes by with it.
  *
- * The spring's half is what is drawn on: the slate's hoop, and the pinion and the toothed edge of the cloth. The last
+ * The spring's half is what is drawn on: the slate's hoop and the wheel in its teeth, and the pinion and the toothed edge
+ * of the cloth. The last
  * wheel's is the crank, by a chain along the arm that holds it over the work. A sponge lies on the slate until the plate
  * is right, and is drawn out of the way then through the side of the well.
  *
@@ -31,7 +32,10 @@ import { Drawing, type Swung } from '../drawing';
 import type { Finish } from '../finishes';
 import {
   armOf,
+  bedTurns,
   CASE,
+  fineR,
+  holdOf,
   pinionR,
   SLATE,
   type ChalkDye,
@@ -62,9 +66,9 @@ const OVER = 0.035;
 const CRANK = 7.4,
   ARM = 8.9,
   CHAIN = 10.6;
-/** How wide a line of chalk is, and one that is painted for it, in the world's units and whatever size the rig is: as thick as is seen on a phone. */
-const WIDE = 0.95,
-  UNDER = 1.35;
+/** How wide a line of chalk is, and one that is painted for it: as fine as can be made out on a phone. */
+const WIDE = 0.27,
+  UNDER = 0.36;
 /** How large the chain along an arm is against the rig's own. */
 const FINE = 0.42;
 
@@ -72,12 +76,12 @@ const FINE = 0.42;
 const CHALK: Finish = { albedo: [1, 1, 1], roughness: 1, surface: { metal: 0, glow: 0.5 } };
 /** Paint gives a very little, so as to be made out in the shade of the plate. */
 const PAINTED_ON: Finish = { albedo: [1, 1, 1], roughness: 1, surface: { metal: 0, glow: 0.12 } };
-/** What each stick draws, what is painted for it to go over, and the stick. */
+/** What each stick draws, what is painted for it to go over, and the stick. The paint is a shade over the slate and no more: it is there for who looks for it. */
 const TINT: Readonly<Record<ChalkDye, { line: Colour; paint: Dye; stick: Dye }>> = {
-  white: { line: [1, 0.94, 0.8], paint: [0.36, 0.22, 0.075], stick: [0.9, 0.86, 0.74] },
-  rose: { line: [1, 0.42, 0.5], paint: [0.33, 0.085, 0.12], stick: [0.9, 0.4, 0.46] },
-  lemon: { line: [1, 0.72, 0.14], paint: [0.3, 0.18, 0.02], stick: [0.92, 0.7, 0.16] },
-  sky: { line: [0.36, 0.74, 1], paint: [0.06, 0.16, 0.3], stick: [0.36, 0.68, 0.92] },
+  white: { line: [1, 0.94, 0.8], paint: [0.058, 0.061, 0.057], stick: [0.9, 0.86, 0.74] },
+  rose: { line: [1, 0.42, 0.5], paint: [0.062, 0.043, 0.047], stick: [0.9, 0.4, 0.46] },
+  lemon: { line: [1, 0.72, 0.14], paint: [0.05, 0.049, 0.036], stick: [0.92, 0.7, 0.16] },
+  sky: { line: [0.36, 0.74, 1], paint: [0.032, 0.054, 0.07], stick: [0.36, 0.68, 0.92] },
 };
 const LACQUER: readonly Dye[] = [DYE.red, DYE.blue, [0.82, 0.48, 0.03]];
 const BOARD: Dye = [0.022, 0.034, 0.036],
@@ -112,11 +116,14 @@ function painted(at: readonly Vec2[], w: number, dye: Dye): Mesh {
     { glow: 0.12 },
   );
 }
-/** One mark, a unit long and a unit wide, with its ends round where the next begins. There are hundreds: it is six triangles. */
+/** One mark, a unit wide and a little over a unit long, to go over the end of the next. There are a thousand and more: it is two triangles. */
 function mark(): Mesh {
-  const outline = [1, -1].flatMap((side) =>
-    [-1.2, -0.45, 0.45, 1.2].map((a): Vec2 => [side * (0.5 + 0.32 * Math.cos(a)), side * 0.53 * Math.sin(a)]),
-  );
+  const outline: Vec2[] = [
+    [0.56, -0.5],
+    [0.56, 0.5],
+    [-0.56, 0.5],
+    [-0.56, -0.5],
+  ];
   return {
     positions: Float32Array.from(outline.flatMap(([x, y]) => [x, y, 0])),
     normals: Float32Array.from(outline.flatMap(() => [0, 0, 1])),
@@ -233,14 +240,14 @@ const lit = (light: number, finished: number) =>
   1 + 0.35 * light + (finished >= 0 && finished < 1.4 ? 1.1 * Math.sin((finished / 1.4) * Math.PI) : 0);
 
 /** What one crank is to draw on a slate, each line of it in the colour that goes under its chalk. */
-const paintedFor = (crank: Swung, k: number): Mesh => {
+const paintedFor = (crank: Swung): Mesh => {
   const n = Math.ceil((TAU / crank.again) * 56);
   return mergeMeshes(
     crank.plan.pens.map((pen, over) =>
       shifted(
         painted(
           Array.from({ length: n + 1 }, (_, i): Vec2 => [...crank.painted(pen, (i / n) * TAU)]),
-          UNDER / k,
+          UNDER,
           TINT[pen.dye].paint,
         ),
         0,
@@ -271,7 +278,7 @@ function chalked(pool: Pool, now: Drawing, [x0, y0]: Point, k: number, angle: nu
         angle + way[i],
         long[i] * k,
         // no line of chalk is all of one width
-        WIDE * (0.86 + 0.28 * ((i * 0.618) % 1)),
+        WIDE * k * (0.86 + 0.28 * ((i * 0.618) % 1)),
         TINT[pens[pen[i]].dye].line,
         b * bright,
       );
@@ -321,26 +328,67 @@ function board(): Mesh {
     dabbed(face, [x, y, FACE], r, DUST, 0.55);
   return face;
 }
-/** The hoop it is held in, which is the spring's, and the pin it goes round on. */
+/**
+ * The outline of a wheel whose teeth are as fine as those of a slate's rim, its first tooth's middle on +x. They are as
+ * tall and as wide as the player's own for their size, and so small that the flank of one is straight.
+ */
+const fine = (teeth: number): Vec2[] => {
+  const r = fineR(teeth),
+    module = (2 * r) / teeth,
+    half = (Math.PI / 2 - 0.22) / teeth;
+  return Array.from({ length: teeth }, (_, i) => (i / teeth) * TAU).flatMap((a) =>
+    (
+      [
+        [-1.5, -1.25],
+        [-0.55, 1],
+        [0.55, 1],
+        [1.5, -1.25],
+      ] as const
+    ).map(([w, up]): Vec2 => {
+      const at = r + up * module;
+      return [at * Math.cos(a + w * half), at * Math.sin(a + w * half)];
+    }),
+  );
+};
+/** The hoop it is held in, which is the spring's, with teeth cut round it, and the pin it goes round on. */
 const hoop = (): Mesh =>
   mergeMeshes([
-    collar(DYE.red, SLATE.r - 0.35, SLATE.hoop, FACE - 2.4, 3.5, 96),
-    collar(DYE.brass, SLATE.r - 0.8, SLATE.r - 0.2, FACE - 1, 1.75, 96, true),
-    each(STUDS, (i) => {
-      const a = (i / STUDS) * TAU,
-        r = (SLATE.r + SLATE.hoop) / 2;
-      return shifted(
-        spun(DYE.brass, true, 10, 0.55, FACE + 0.95, 0.42, FACE + 1.35, 0, FACE + 1.5),
-        r * Math.cos(a),
-        r * Math.sin(a),
-      );
-    }),
+    // it is a whole disc, and so lies under the slate's face
+    dyed(cut(fine(SLATE.teeth), FACE - 2.6, 2.3, 0.2), DYE.red),
+    spun(
+      DYE.red,
+      false,
+      72,
+      ...[SLATE.r + 0.5, FACE - 0.4, SLATE.r + 0.5, FACE + 0.9, SLATE.r + 0.3, FACE + 1.1, SLATE.r - 0.3, FACE + 1.1],
+    ),
+    collar(DYE.brass, SLATE.r - 0.8, SLATE.r - 0.2, FACE - 1, 1.75, 72, true),
     spun(DYE.brass, true, 20, 1, FACE - 0.1, 1, FACE + 0.3, 0.7, FACE + 0.5, 0, FACE + 0.5),
   ]);
-const STUDS = 24;
+/** The wheel that has hold of those teeth, of which no more is seen than comes out from under the edge of the plate. */
+const holder = (teeth: number): Mesh => {
+  const r = fineR(teeth);
+  return mergeMeshes([
+    dyed(cut(fine(teeth), FACE - 2.4, 2.2, 0.2), DYE.red),
+    collar(DYE.red, r * 0.5, r - 1.5, FACE - 0.3, 0.7, 36),
+    each(6, (i) => {
+      const a = (i / 6) * TAU,
+        at = r - 1.1 - (r * 0.5 - 1.5) / 2;
+      return shifted(
+        spun(DYE.brass, true, 8, 0.6, FACE + 0.3, 0.45, FACE + 0.7, 0, FACE + 0.85),
+        at * Math.cos(a),
+        at * Math.sin(a),
+      );
+    }),
+  ]);
+};
+/** How far round the wheel at a slate's rim has to be for its teeth to be between the slate's, which is this far round itself. */
+const between = ({ rim: { teeth, toward } }: SlatePlan, angle: number) => {
+  const at = (toward * Math.PI) / 180;
+  return at + Math.PI + ((at - angle) * SLATE.teeth + Math.PI) / teeth;
+};
 
-/** The sponge on its stick, lying from near the middle to the hoop along x, a finish at a time. */
-const SPONGE = { from: 5, to: 24.8 } as const;
+/** The sponge on its stick, lying from near the middle to the hoop along x, a finish at a time; and the pin past the hoop that it swings on. */
+const SPONGE = { from: 5, to: 24.8, pin: 30.5 } as const;
 const sponge = (): (readonly [Mesh, Finish])[] => {
   const long = SPONGE.to - SPONGE.from,
     x = (SPONGE.from + SPONGE.to) / 2;
@@ -349,7 +397,7 @@ const sponge = (): (readonly [Mesh, Finish])[] => {
     [dyed(shifted(blocked(long + 1, 2.4, 0, 1.1, 0.3), x, 0, FACE + 2), WALNUT), GRAIN],
     [
       mergeMeshes([
-        metalled(shifted(blocked(20, 0.9, 0, 0.8, 0.3), SPONGE.to + 6, 0, FACE + 3), DYE.brass),
+        metalled(shifted(blocked(9, 0.9, 0, 0.8, 0.3), SPONGE.pin - 3.6, 0, FACE + 3), DYE.brass),
         ...[0.2, 0.8].map((t) =>
           shifted(spun(DYE.brass, true, 12, 0.6, 0, 0.45, 0.35, 0, 0.45), SPONGE.from + t * long * 0.8, 0, FACE + 3.05),
         ),
@@ -358,17 +406,20 @@ const sponge = (): (readonly [Mesh, Finish])[] => {
     ],
   ];
 };
-/** How far out the sponge goes to be off the slate and out of sight, and how far up on its way. */
-const AWAY = 27,
+/** How far round the sponge swings to be off the slate and out of sight under the plate, and how far up on its way. */
+const AWAY = 1.9,
   UP = 1.2;
 
 function drawSlate(at: Point, plan: SlatePlan, drawn: readonly Swung[], put: Put, pool: Make): Write {
   const k = plan.scale,
     [x0, y0] = at,
     toward = (plan.sponge * Math.PI) / 180,
+    way = Math.sign(bedTurns(plan)),
     slates = pool(board(), MATT, 1),
     hoops = pool(hoop(), VARNISH, 1),
-    paints = drawn.map((crank) => pool(paintedFor(crank, k), MATT, 1)),
+    holders = pool(holder(plan.rim.teeth), VARNISH, 1),
+    [[hx, hy]] = holdOf(plan),
+    paints = drawn.map((crank) => pool(paintedFor(crank), MATT, 1)),
     marks = pool(
       mark(),
       CHALK,
@@ -379,18 +430,27 @@ function drawSlate(at: Point, plan: SlatePlan, drawn: readonly Swung[], put: Put
     cranks = cranked(plan, at, put, pool);
   return ({ drawing, lamps }, turned) => {
     const now = drawing!,
-      angle = -(now.gone % TAU);
+      angle = -(now.at % TAU);
     slates.add(x0, y0, 0, angle, k);
     hoops.add(x0, y0, 0, angle, k);
+    holders.add(x0 + hx * k, y0 + hy * k, 0, between(plan, angle), k);
     for (let i = 0; i < cranks.length; i++) {
       paints[i].add(x0, y0, (PAINTED + i * OVER) * k, angle + now.cranks[i].laid, k);
       show(cranks[i], now.cranks[i].angle, turned[i + 1], k);
     }
     chalked(marks, now, at, k, angle, 0, lamps);
     if (now.lifted > 0.98) return;
-    const out = now.lifted * AWAY * k;
+    // it swings away from the crank, which is on the side of it that the slate goes to
+    const a = toward - way * now.lifted * AWAY,
+      out = SPONGE.pin * k;
     for (const part of sponges)
-      part.add(x0 + out * Math.cos(toward), y0 + out * Math.sin(toward), now.lifted * UP * k, toward, k);
+      part.add(
+        x0 + out * (Math.cos(toward) - Math.cos(a)),
+        y0 + out * (Math.sin(toward) - Math.sin(a)),
+        now.lifted * UP * k,
+        a,
+        k,
+      );
   };
 }
 
@@ -525,7 +585,7 @@ function drawRoll(at: Point, plan: RollPlan, drawn: readonly Swung[], put: Put, 
         const u = begin + i * again + x;
         // none past where the cloth goes into its cases: it would be seen beyond the plate
         if (Math.abs(u) > open / 2) continue;
-        paints.dab(x0 + u * k, y0 + y * k, (PAINTED + over * OVER) * k, way, long * k, UNDER, paint, 1);
+        paints.dab(x0 + u * k, y0 + y * k, (PAINTED + over * OVER) * k, way, long * k, UNDER * k, paint, 1);
       }
     chalked(marks, now, at, k, 0, gone, lamps);
     show(crank, chalk.angle, turned[1], k);

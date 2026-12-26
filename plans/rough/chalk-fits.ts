@@ -17,15 +17,17 @@ for (const l of LEVELS) {
   const w = l.dials[0].want.n / l.dials[0].want.d; let best: { worth: number; scale: number; rig?: unknown; bad: string[] } = { worth: -99, scale: 0, bad: ['no room'] };
   look: for (const { middle, room, free, at } of places) for (const less of [1, 0.93]) {
     const scale = Math.min(1.04, Math.floor((((free - 0.4) / 28.4) * less) * 50) / 50); if (scale < 0.66) continue;
-    for (let t = 0; t < 360; t += 30) for (const chain of [[24, 8], [18, 6]]) {
+    const tries: [number, number | null, number][] = [];
+    for (let q = 0; q < 24; q++) for (const by of [null, 0, 60, 120, 180, 240, 300]) if (by === null ? process.env.WAY !== 'idle' : process.env.WAY === 'idle') for (let t = 0; t < 360; t += 40) tries.push([((q * 7) % 24) * 15, by, (t + q * 80) % 360]);
+    for (const [toward, by, t] of tries.sort((a, b) => ((a[0] * 31 + a[2] * 7 + (a[1] ?? 0)) % 97) - ((b[0] * 31 + b[2] * 7 + (b[1] ?? 0)) % 97))) {
       if (Date.now() > end) break look;
       // any gearing that comes out whole will do to see where it all goes
-      let rig; for (const loops of [6, 8, 9, 5, 12, 10, 7]) { const need = loops / Math.abs(w) / (chain[0] / chain[1]) * 1.5; const d = [6, 7, 8, 10].find((x) => Math.abs(need * x - Math.round(need * x)) < 1e-9 && need * x >= 6 && need * x <= 30); if (d) { rig = { kind: 'slate', scale, at: [+((at[0] - PLATE.x) / 10 + middle[0]).toFixed(2), +((at[1] - 1.08 - PLATE.y) / 10 + middle[1]).toFixed(2)], spring: [18, 12], sponge: (t + 60) % 360, cranks: l.dials.map((_, i) => ({ chain, arm: [Math.round(need * d), d], toward: (t + i * 50) % 360, out: 15, pens: [{ swing: 8, dye: 'white', across: false }] })) }; break; } }
+      let rig; for (const loops of [6, 8, 9, 5, 12, 10, 7]) { const need = (loops / Math.abs(w) / 3) * 1.5; const d = [6, 7, 8, 10].find((x) => Math.abs(need * x - Math.round(need * x)) < 1e-9 && need * x >= 6 && need * x <= 30); if (d) { rig = { kind: 'slate', scale, at: [+((at[0] - PLATE.x) / 10 + middle[0]).toFixed(2), +((at[1] - 1.08 - PLATE.y) / 10 + middle[1]).toFixed(2)], spring: [36, 8], rim: { teeth: 24, toward, by: by === null ? null : toward + by }, sponge: (t + 60) % 360, cranks: l.dials.map((_, i) => ({ chain: [24, 8], arm: [Math.round(need * d), d], toward: (t + i * 50) % 360, out: 15, pens: [{ swing: 8, dye: 'white', across: false }] })) }; break; } }
       if (!rig || l.dials.length > 1) break look;
-      let level; try { level = readLevel({ ...base, middle, rig }); } catch { continue; }
+      let level; try { level = readLevel({ ...base, middle, rig }); } catch (e) { if (!/two wheels/.test(String(e))) console.error(String(e).slice(0, 120)); continue; }
       const bad = amiss(level, room), long = seat(level)!.ports.map((q) => (q ? Math.hypot(q.to[0] - q.from[0], q.to[1] - q.from[1]) : 0)), worth = Math.min(...long) + 6 * scale - 20 * bad.length;
       if (worth > best.worth) best = { worth, scale, rig, bad };
-      if (best.worth > 5.5 + 6 * scale - 0.01) break look;
+      if (!bad.length && Math.min(...long) >= 4) break look;
     }
   }
   console.log(JSON.stringify({ id: l.id, toy: !l.rig, scale: best.scale, bad: best.bad }));

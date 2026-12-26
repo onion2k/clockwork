@@ -64,6 +64,8 @@ const rigOf = (level: Level, over: number) => {
 
 /** So many moments of a cake's coming on and going off again. */
 const CAKES = Array.from({ length: 30 }, (_, i) => 0.5 + i * 0.006);
+/** A slate that is wrong, and then so many moments of its coming right. */
+const SPONGED = [0.5, 0.8, ...Array.from({ length: 14 }, (_, i) => 1 + (i + 1) / 100), 2];
 
 describe('the machine as it is drawn', LONG, () => {
   it('lies under the lowest chain wherever it is on the plate, whatever it is doing', () => {
@@ -180,8 +182,8 @@ describe('the machine as it is drawn', LONG, () => {
       eye = eyeFor(390, 844),
       out = new Set<string>();
     for (const level of LEVELS.filter((l) => l.rig))
-      // a cake is a second and a half going by, and is looked at all the way
-      for (const over of level.rig!.kind === 'cakes' ? CAKES : [0.5, 0.8, 1]) {
+      // a cake is a second and a half going by, and is looked at all the way, and so is a sponge on its way off a slate
+      for (const over of level.rig!.kind === 'cakes' ? CAKES : level.rig!.kind === 'slate' ? SPONGED : [0.5, 0.8, 1]) {
         const { pools } = rigs.still(level);
         for (const pool of rigs.pools) pool.count = 0;
         rigs.write(rigOf(level, over), -over * 9, over * 5, over * 4);

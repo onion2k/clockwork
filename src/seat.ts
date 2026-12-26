@@ -11,13 +11,25 @@
  * behind one. The levels gate holds that, by `amiss`.
  */
 import { LINK } from './chain';
-import { halves, isDrawn, isStage, reachOf, SLATE, type Level, type Point, type RigPlan } from './level';
+import {
+  bedTurns,
+  fineR,
+  halves,
+  holdOf,
+  isDrawn,
+  isStage,
+  reachOf,
+  SLATE,
+  type Level,
+  type Point,
+  type RigPlan,
+} from './level';
 import { CAKE } from './rig';
 import { fromLine, type Room } from './room';
 import { STAGE } from './stage';
 import { seen } from './stand';
 import { MODULE } from './teeth';
-import { holeAt, TILT, UNIT } from './view';
+import { holeAt, PLATE, TILT, UNIT } from './view';
 import { inWell } from './well';
 import { around, beyond, roundRect, type Box, type Round } from './window';
 
@@ -95,6 +107,10 @@ const NEAR = 0.4;
 export const UNDER_Z = [-8.9, -7, -7] as const;
 /** How far down from the edge of a cloth the top of its pinion is seen. */
 const PEEP = 5;
+/** How far round the place where a slate's rim is taken hold of is seen, for some of the wheel that has hold of it to be. */
+const HELD = 3.4;
+/** How far a slate goes round, in degrees, from where the chalk is on it to where it is wiped, at the least. */
+const SEEN = 250;
 /** How far apart the points of a chain are that are asked about. */
 const ALONG = 0.5;
 
@@ -176,8 +192,13 @@ export function seat(level: Level): Seat | null {
   } else if (isDrawn(plan)) {
     const [x, y] = inWell(level, plan.at);
     middles.push([x, y]);
-    if (plan.kind === 'slate') rounds.push({ x, y, r: SLATE.hoop * scale });
-    else {
+    if (plan.kind === 'slate') {
+      rounds.push({ x, y, r: SLATE.hoop * scale });
+      // where the teeth of the wheel that turns it are in its own
+      const [[u, v]] = holdOf(plan),
+        out = SLATE.hoop / Math.hypot(u, v);
+      rounds.push({ x: x + u * out * scale, y: y + v * out * scale, r: HELD * scale });
+    } else {
       boxes.push({ x, y, w: plan.wide * scale, h: plan.tall * scale });
       // the top of the pinion, where its teeth are in the cloth's
       rounds.push({ x: x + plan.along * scale, y: y - (plan.tall / 2) * scale, r: PEEP * scale });
@@ -323,6 +344,23 @@ export function amiss(level: Level, room: Room = seen(level)): string[] {
   // all of it is seen through the one opening
   if (at.rounds.flatMap(about).some((p) => beyond(at.window, ...p) > 0.1))
     out.push('the opening over the rig leaves some of it out');
+  if (level.rig?.kind === 'slate') {
+    // the wheels that turn it are out of sight but for where one has hold of it, and so all under the plate
+    const { rim, scale, sponge, cranks } = level.rig,
+      way = Math.sign(bedTurns(level.rig)),
+      r = (fineR(rim.teeth) + 1) * scale,
+      [mx, my] = at.middles[0];
+    if (
+      holdOf(level.rig).some(
+        ([x, y]) =>
+          Math.abs(mx + x * scale - PLATE.x) + r > PLATE.w / 2 || Math.abs(my + y * scale - PLATE.y) + r > PLATE.h / 2,
+      )
+    )
+      out.push('a wheel that turns the slate comes out from under the plate');
+    // a drawing is judged by a turn of it, and has to be there for most of one before it is wiped
+    if (cranks.some(({ toward }) => ((((toward - sponge) * way) % 360) + 360) % 360 < SEEN))
+      out.push('the sponge wipes the slate too soon after the chalk');
+  }
   if (at.cakes) {
     // a hand at its lowest has its cherry just where the top of a cake is
     const { star, reach, top } = at.cakes,

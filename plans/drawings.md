@@ -1,6 +1,7 @@
 # Clockwork: every level a drawing
 
-State: a plan, waiting for Chris to agree it. Nothing in it is built. `plans/chalk.md` is the trial it follows.
+State: agreed by Chris, 2026-12-26, for parts 1 and 2. Part 1 is built. Part 2 is a moving sketch, `plans/rough/draughtsman.html`,
+waiting for Chris to see it. `plans/chalk.md` is the trial it follows.
 
 ## Why
 
@@ -48,12 +49,16 @@ Two arms holding one chalk were tried and dropped: right and wrong are both a sc
 This was measured on 24 slate drawings, 8 line pictures and the trial's own, as the share of a wrong drawing that lies on the
 right one, and of the right that lies under the wrong, whichever is less.
 
-- **Line pictures are the clearest.** The mistake that looks most like the right one covers 25% to 58%.
+- **Line pictures are clear, where they are not the same over and under their middle.** From one place to begin, the mistake
+  that looks most like the right one covers 25% to 58%. But a wheel is put on at any moment, and from the worst of those a
+  backwards one makes 94% of a fish lying level and 83% of a key. Tilted they come to 70% and 68%; the boat and the cat are
+  73%. Those two are changed a little more, or go where no wheel can turn backwards.
 - **Open flowers are clear,** at 30% to 60%.
-- **Thick rosettes are not,** at 80% to 92%. Full bloom (86%) and Snowflake's yellow chalk (85%) are two of these.
+- **Thick rosettes are not,** at 80% to 92%. Full bloom (86%) and Snowflake's yellow chalk (85%) were two of these.
 
 So the levels gate gets a rule: for every speed a player can make on that plate, a wrong drawing covers no more than 70%.
-Full bloom and Snowflake get more open drawings.
+Full bloom and Snowflake have more open drawings for it: 64% is the most a wrong wheel makes of any of
+the five.
 
 ## Room on the plate
 
@@ -71,8 +76,9 @@ player has drawn. The pictures are made from the same sums as the chalk, and add
 
 Each is built on a branch, checked, and playable on this Mac before the next begins. Nothing is pushed until Chris says so.
 
-- [ ] **0. Chris plays the five.** What is found there changes what follows. Parts 1 and 2 do not have to wait for it.
-- [ ] **1. The slate driven by its rim, and the rule for wrong drawings.** The gaps the mutation gate finds in `drawing.ts` and
+- [x] **0. Chris plays the five.** The flower was "fantastic". The chalk "could be more refined and delicate, and the light brown
+      hint at what's expected could be much less obvious": both done with part 1. Four were played and solved; Garland was not.
+- [x] **1. The slate driven by its rim, and the rule for wrong drawings.** The gaps the mutation gate finds in `drawing.ts` and
       `seat.ts` are closed first. _Check:_ the five still play; Full bloom as it is now is refused by the rule.
 - [ ] **2. The draughtsman.** A moving sketch first, for Chris to see. Then the machine, and one level with it. _Check:_
       its picture comes out right, and a wrong speed fails the rule above, on the real plate.
@@ -94,7 +100,9 @@ wrong turns, and an answer count the levels gate writes down.
 ## What is not known
 
 - Whether a drawing on nearly every level is a pleasure or becomes the same fault again. Part 3 is there to find out.
-- Whether the draughtsman's cams fit under the plate at a size that can be seen. The sketch says.
+- Whether the draughtsman fits a level's own plate. On a bare one it does: its picture is 39% of the plate across, its cams are
+  about 40 units, no push on one is steeper than 40 degrees, and it wants two ports for them and one for its chain. Its slate has
+  to be in a corner, with the two sides away from it free underneath.
 - Whether 41% of the plate is large enough on a phone in the hand.
 
 ## Edge cases
@@ -103,5 +111,6 @@ wrong turns, and an answer count the levels gate writes down.
 - A save with a plate half done on one of the 16 that go: left alone, as any level the game does not know.
 - Two last wheels, one right and one wrong: one drawing is whole and the other strays.
 - A lock, with the chalk halfway: it stops where it is and goes on from there.
-- A line picture whose wheel comes right in the middle of it: the chalk joins the paint where it is, as the slate's does.
+- A line picture whose wheel comes right in the middle of it: the paint cannot be turned to meet the chalk, as a slate's is. The
+  chalk lifts, a felt goes over, the blue cam comes round to its place meanwhile, and it begins again on the line.
 - Less motion asked for: the drawing goes, being the game, and nothing else does.
