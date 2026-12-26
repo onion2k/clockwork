@@ -18,9 +18,12 @@ part of the game and are finished before the chalk is gone on with: "we'll finis
       their plates have the room. _Check:_ each beside a machine, at its size on a phone; none slower to draw than the limit.
       Each is in a well of its own as deep as its window is from the middle to the edge, and stands in a place: the bell in a
       belfry with two soldiers to strike it, the train in a valley, the duck in a tub under a pump. Four plates were slid or
-      turned for the room, with the same answers and the same odds. On a phone 390 wide they are from 70 pixels across (Anything
-      goes, whose plate has no more to give) to 140 (Low road), and most about 105. The limit on what a plate may draw went from
-      57,000 triangles to 69,000: The long way has the most, and takes 1.12 ms a frame here where the most there was took 0.95.
+      turned for the room, with the same answers and the same odds. On a phone 390 wide they are from 79 pixels across (Two
+      at once) to 142 (Low road), and most about 105. The butterfly was "still flat and dull" and was made again: held aslant, so
+      that its wings come at us as they beat, blue in gold wire over a flower that opens when it is right. Anything goes was laid
+      out afresh for it, with as many answers and as few wheels, and its window went from 69 pixels to 134. The limit on what
+      a plate may draw went from 57,000 triangles to 69,000: The long way has the most, and takes 1.12 ms a frame here where
+      the most there was took 0.95.
 - [ ] **2. More machines, for the forty levels after XXIX.** Eleven were sketched with the chalk flower and never used
       (`plans/rough/twelve`): a galloping horse, a tea tray, water wheels, a loom, a bell barrel, a sweet sorter, a wallpaper
       press, a sea serpent, a rowing boat, a two-bear saw and a mouse on a cheese. Six of them would bring it to twelve machines,

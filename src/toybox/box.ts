@@ -160,13 +160,16 @@ export function shaftsTo(box: Box, rim: number, goal: (angle: number, dial: numb
   };
 }
 
-/** A sky, or whatever is furthest off: a bowl that is nearly flat in the middle and goes straight up at its edge, by the side of the well. */
-export const vault = (): Mesh =>
+/**
+ * A sky, or whatever is furthest off: a bowl that is nearly flat in the middle and goes straight up at its edge, by the side of
+ * the well. The nearer `round` is to nought, the further out it is flat.
+ */
+export const vault = (round = 0.55): Mesh =>
   raked(
     lathed(
       Array.from({ length: 19 }, (_, i): Vec2 => {
         const a = (1 - i / 18) * (Math.PI / 2);
-        return [9.9 * Math.sin(a) ** 0.55, 0.2 + 7.9 * (1 - Math.cos(a)) ** 1.6];
+        return [9.9 * Math.sin(a) ** round, 0.2 + 7.9 * (1 - Math.cos(a)) ** 1.6];
       }),
       2,
       56,

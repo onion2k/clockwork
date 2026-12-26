@@ -35,6 +35,12 @@ const EYED = {
 } as const;
 
 describe('the well a rig is in', () => {
+  it('is deeper only under what is on an easel, and not under what says that it is on none', () => {
+    const [drawn] = IN_PLATE.map(({ rig }) => rig!).filter((rig) => isDrawn(rig));
+    expect(deep({ ...drawn, easel: false })).toBe(DEEP);
+    expect(deep({ ...drawn, easel: true })).toBe(EASEL_DEEP);
+  });
+
   it('has the room for the largest there is, made as high as one may be, just under the plate’s face', () => {
     const largest = (easel: boolean) =>
       Math.max(...RIGGED.filter((l) => onEasel(l) === easel).map(({ rig }) => rig!.scale));
