@@ -96,6 +96,8 @@ export interface Run {
   readonly scale: number;
   /** The port that one under the plate is seen through: it is drawn there and nowhere else, not in the other's either. */
   readonly port?: Port | null;
+  /** From where to where across it is drawn, for one that goes over from the plate to an easel, and is under both at its ends. */
+  readonly gap?: readonly [number, number];
   readonly inner: Pool;
   readonly outer: Pool;
   readonly pins: Pool;
@@ -110,7 +112,7 @@ export function runOf(
   finish: Finish,
   [a, n]: readonly [Point, number],
   [b, m]: readonly [Point, number],
-  { z, flat, scale, port, fine }: Pick<Run, 'z' | 'flat' | 'scale' | 'port'> & { readonly fine?: boolean },
+  { z, flat, scale, port, gap, fine }: Pick<Run, 'z' | 'flat' | 'scale' | 'port' | 'gap'> & { readonly fine?: boolean },
 ): Run {
   const loop = { a: small(a, scale), sizeA: n / TEETH, b: small(b, scale), sizeB: m / TEETH, angle: 0 },
     half = linksIn(loop.a, loop.sizeA, loop.b, loop.sizeB) / 2;
@@ -120,6 +122,7 @@ export function runOf(
     flat,
     scale,
     port,
+    gap,
     inner: make(fine ? smallLink(0.2, 1.1) : innerLink(), finish, half),
     outer: make(fine ? smallLink(1.4, 0.9) : outerLink(), finish, half),
     pins: make(fine ? smallPins() : pins(), FINISH.axle, half),
@@ -129,7 +132,8 @@ export function runOf(
 // the chain being laid, for the one function that lays every link
 let laying: Run | null = null;
 const link = (x: number, y: number, along: number, inner: boolean) => {
-  const { z, flat, port, scale: k, inner: narrow, outer, pins } = laying!;
+  const { z, flat, port, gap, scale: k, inner: narrow, outer, pins } = laying!;
+  if (gap && (x * k < gap[0] || x * k > gap[1])) return;
   let at = 0,
     long = k;
   if (port !== undefined) {

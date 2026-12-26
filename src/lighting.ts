@@ -4,12 +4,16 @@
  * metals. A machine let into the plate has two small lamps of its own, just
  * under the lip of its window, which light what is in the well and nothing on
  * the plate; they come up when it has been put right.
+ *
+ * What is on an easel beside the plate is lit just as the plate is. Where the
+ * eye goes over to it, the lamps go with the eye. Where the two are seen
+ * together, the easel has the warm lamp's twin to itself.
  */
 import type { Gpu } from 'artshape-render/gpu/context';
 import { LightPool } from 'artshape-render/game/lights';
 import type { GameRenderer } from 'artshape-render/game/renderer';
 import { bakeEnvironment } from 'artshape-render/render/env';
-import { PLATE, type Vec3 } from './view';
+import { EASEL, PLATE, type Vec3 } from './view';
 
 const LAMP: Vec3 = [-94, 95, 150];
 
@@ -20,8 +24,11 @@ interface Opening {
   readonly w: number;
   readonly h: number;
 }
-/** Lights the well under a window, by how far its own lamps are up, from 0 to 1; or where there is none, nothing. */
-export type LightWell = (window: Opening | null, lit: number) => void;
+/**
+ * Lights the well under a window, by how far its own lamps are up, from 0 to 1; or where there is none, nothing. `over` is how
+ * far the eye has gone from the plate to the easel, from 0 to 1, or null where both are seen.
+ */
+export type LightWell = (window: Opening | null, lit: number, over: number | null) => void;
 
 /** How far under the plate's face a well's lamps hang: nothing on the plate is lit by them. */
 const HUNG = -1.4;
@@ -52,39 +59,49 @@ export function light(ctx: Gpu, renderer: GameRenderer): LightWell {
   renderer.setSunShadow(null);
   const lamps = new LightPool(4);
   const aim: Vec3 = [PLATE.x - LAMP[0], 8 - LAMP[1], -LAMP[2]],
-    far = Math.hypot(...aim);
-  const own = () => {
-    lamps.set(0, {
-      position: LAMP,
-      radius: 700,
-      colour: [1, 0.8, 0.56],
-      intensity: 14,
-      direction: [aim[0] / far, aim[1] / far, aim[2] / far],
-      cone: [6, 28],
-    });
-    // off to the side, so that its reflection falls beside the tray and not on a wheel lying in it
-    lamps.set(1, {
-      position: [-80, -30, 90],
-      radius: 400,
-      colour: [1, 0.82, 0.6],
-      intensity: 3.8,
-      direction: [0.642, -0.257, -0.722],
-      cone: [8, 30],
-    });
+    beside = EASEL.x - PLATE.x;
+  /** The same lamps, so far over to the right. */
+  const lamp = (x: number) => ({
+    position: [LAMP[0] + x, LAMP[1], LAMP[2]] as Vec3,
+    radius: 700,
+    colour: [1, 0.8, 0.56] as Vec3,
+    intensity: 14,
+    direction: aim,
+    cone: [6, 28] as [number, number],
+  });
+  // off to the side, so that its reflection falls beside the tray and not on a wheel lying in it
+  const low = {
+    position: [-80, -30, 90] as Vec3,
+    radius: 400,
+    colour: [1, 0.82, 0.6] as Vec3,
+    intensity: 3.8,
+    direction: [0.642, -0.257, -0.722] as Vec3,
+    cone: [8, 30] as [number, number],
   };
-  own();
-  renderer.setLights(lamps, [0]);
+  const main = lamp(0),
+    twin = lamp(beside);
+  const own = (x: number) => {
+    main.position[0] = LAMP[0] + x;
+    lamps.set(0, main);
+    lamps.set(1, low);
+  };
+  const ONE = [0],
+    TWO = [0, 2];
+  own(0);
+  renderer.setLights(lamps, ONE);
 
   let was: Opening | null = null,
-    up = -1;
-  return (window, lit) => {
+    up = -1,
+    at: number | null = 0;
+  return (window, lit, over) => {
     const step = Math.round(lit * STEPS);
-    if (window === was && step === up) return;
+    if (window === was && step === up && over === at) return;
     was = window;
     up = step;
+    at = over;
     const bright = 1 + (0.7 * step) / STEPS;
     lamps.clear();
-    own();
+    own((over ?? 0) * beside);
     const hang = (i: number, across: number, high: number, colour: Vec3, intensity: number) => {
       const { x, y, w, h } = window!;
       lamps.set(i, {
@@ -96,10 +113,9 @@ export function light(ctx: Gpu, renderer: GameRenderer): LightWell {
         cone: [50, 84],
       });
     };
-    if (window) {
-      hang(2, -0.3, 0.44, [1, 0.74, 0.44], 5);
-      hang(3, 0.42, -0.1, [0.62, 0.74, 1], 1.6);
-    }
-    renderer.setLights(lamps, [0]);
+    if (over === null) lamps.set(2, twin);
+    else if (window) hang(2, -0.3, 0.44, [1, 0.74, 0.44], 5);
+    if (window) hang(3, 0.42, -0.1, [0.62, 0.74, 1], 1.6);
+    renderer.setLights(lamps, over === null ? TWO : ONE);
   };
 }

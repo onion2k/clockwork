@@ -13,10 +13,12 @@ import { createApi } from './debug';
 import { Hands } from './drag';
 import { reliefs } from './finishes';
 import { frameCost } from './frame-cost';
+import { Gaze } from './gaze';
+import { Little } from './little';
 import { Game, type GameEvents } from './game';
 import { InstallOffer, registerWorker, type WorkerState } from './install';
 import { CHAPTERS } from './levels';
-import { isDrawn, type Size } from './level';
+import { isDrawn, onEasel, type Size } from './level';
 import { light } from './lighting';
 import { Page, type PageState } from './page';
 import { PlateScene, type DrawnChain, type Picture } from './picture';
@@ -30,7 +32,22 @@ import { stand } from './stand';
 import { air, FLOATS, MOST } from './steam';
 import { chainsOf, isChain, runs, type Chain, type Part, type Piece, type Tier } from './train';
 import { planTray } from './tray';
-import { PLATE, TIER_Z, TRAY, across, between, eyeFor, holeAt, seenAt, UNIT, type Eye } from './view';
+import {
+  PLATE,
+  TIER_Z,
+  TRAY,
+  across,
+  between,
+  EASEL,
+  eyeFor,
+  eyesFor,
+  holeAt,
+  seenAt,
+  slid,
+  UNIT,
+  type Eye,
+  type Eyes,
+} from './view';
 import { Toy } from './toy';
 import { words } from './words';
 import { Works } from './works';
@@ -95,6 +112,7 @@ async function main() {
     opened(id) {
       log(`opened ${id}`);
       laid();
+      look();
       works.opened();
     },
     placed(part) {
@@ -127,15 +145,17 @@ async function main() {
   const game = new Game(progress, events);
   const works = new Works(),
     toy = new Toy(),
-    rig = new Rig();
-  // a plate is dressed the more the further on it is, among those that are: the levels that draw come after, and are not
-  const dressed = game.levels.filter((level) => !level.rig || !isDrawn(level.rig)).length;
+    rig = new Rig(),
+    gaze = new Gaze();
+  // a plate is dressed the more the further on it is, as far as the last that is
+  const dressed = 1 + game.levels.reduce((last, { rig }, i) => (rig && isDrawn(rig) ? last : i), 0);
   /** The open level laid out: what of it stands still, and what moves, which is another toy's with every level, or a rig's. */
   function laid() {
     renderer.setStatic(scene.still(game.level, game.levels.indexOf(game.level) + 1, dressed));
     renderer.setDynamic(scene.dynamic());
     toy.opened(game.level);
     rig.opened(game.level);
+    gaze.opened(onEasel(game.level));
   }
   laid();
   const inAir = new Float32Array(MOST * FLOATS);
@@ -144,7 +164,7 @@ async function main() {
 
   const still = matchMedia('(prefers-reduced-motion: reduce)');
   const calm = () => {
-    game.calm = hands.calm = works.calm = toy.calm = rig.calm = still.matches;
+    game.calm = hands.calm = works.calm = toy.calm = rig.calm = gaze.calm = still.matches;
   };
   calm();
   still.addEventListener('change', calm);
@@ -183,11 +203,25 @@ async function main() {
       game.level.id,
     );
   };
+  /** What is done to the plate is seen done. */
+  const toPlate =
+    (does: () => void): (() => void) =>
+    () => {
+      gaze.back();
+      does();
+    };
+  const hint = toPlate(() => game.hint()),
+    undo = toPlate(() => game.undo());
   const page = new Page({
     levels: openList,
-    hint: () => game.hint(),
-    undo: () => game.undo(),
-    clear: () => game.restart(),
+    hint,
+    undo,
+    clear: toPlate(() => game.restart()),
+    easel: () => {
+      // nothing is carried over to it
+      cancel();
+      gaze.turn();
+    },
     next: () => {
       if (!game.next()) openList();
     },
@@ -210,6 +244,9 @@ async function main() {
     won: false,
     muted: sound.muted,
     installable: false,
+    easel: false,
+    away: false,
+    over: false,
   };
   const present = () => {
     round.number = game.levels.indexOf(game.level) + 1;
@@ -222,6 +259,9 @@ async function main() {
     round.won = game.solved;
     round.muted = sound.muted;
     round.installable = offer.offered;
+    round.easel = gaze.apart;
+    round.away = gaze.away;
+    round.over = gaze.over > 0.5;
     page.show(round);
   };
   present();
@@ -236,9 +276,10 @@ async function main() {
     if (page.listing) return;
     if (key === 'z' && command && !e.shiftKey && !e.altKey) {
       e.preventDefault();
-      game.undo();
+      undo();
     } else if (command || e.altKey || e.repeat) return;
-    else if (key === 'h') game.hint();
+    else if (key === 'h') hint();
+    else if (key === 'd' && gaze.apart) page.press('easel');
     else if (key === 'escape') cancel();
   });
 
@@ -246,7 +287,9 @@ async function main() {
 
   let width = 1,
     height = 1;
-  let eye: Eye = eyeFor(width, height);
+  // the one eye there is, which goes from the first of these to the second
+  const eye: Eye = eyeFor(width, height);
+  let eyes: Eyes = eyesFor(width, height, false);
   /** What a slower machine has given up. */
   const ladder = new Ladder();
   const resize = () => {
@@ -257,11 +300,22 @@ async function main() {
     canvas.width = width;
     canvas.height = height;
     renderer.resize(width, height);
-    const [top, bottom] = page.keepClear(),
+    look();
+  };
+  /** Where the eye may be, for this level and this screen, and the page laid out by it. */
+  const look = () => {
+    const [top, bottom, side] = page.keepClear(),
       tall = canvas.clientHeight;
-    eye = eyeFor(width, height, top / tall, bottom / tall);
-    const gap = between(eye);
-    page.placeLine(gap.middle, gap.height * tall);
+    eyes = eyesFor(width, height, onEasel(game.level), top / tall, bottom / tall, side / canvas.clientWidth);
+    gaze.together(eyes.both);
+    page.spread(eyes.both);
+    const gap = between(eyes.plate);
+    page.placeLine(gap, tall, canvas.clientWidth, across(eyes.easel, EASEL).bottom);
+    aim();
+  };
+  /** The eye where it is now, on its way from the plate to the easel. */
+  const aim = () => {
+    slid(eye, eyes.plate, eyes.easel, gaze.over);
     Object.assign(renderer.camera, {
       position: eye.position,
       target: eye.target,
@@ -289,6 +343,11 @@ async function main() {
   canvas.addEventListener('pointerdown', (e) => {
     e.preventDefault();
     if (e.pointerType === 'mouse' && e.button !== 0) return;
+    // what is not on the screen is not taken hold of; and one who cannot wait to does not have to
+    if (!gaze.there) {
+      if (!gaze.away) gaze.back();
+      return;
+    }
     canvas.setPointerCapture(e.pointerId);
     down.add(e.pointerId);
     hands.down(e.pointerId, ...at(e), e.pointerType !== 'mouse');
@@ -432,7 +491,7 @@ async function main() {
     picture.used = game.spent + (hands.held ? 1 : 0);
     picture.shake = motion.shake;
     scene.write(picture, eye);
-    lightWell(scene.well, rig.lamps);
+    lightWell(scene.well, rig.lamps, eyes.both ? null : gaze.over);
     renderer.setSprites(inAir, air(inAir, works));
     for (let i = 0; i < scene.pools.length; i++) {
       const pool = scene.pools[i];
@@ -484,6 +543,10 @@ async function main() {
     hands.step(dt);
     works.step(dt, game, game.motion.spring);
     toy.step(game.motion.dials, solvedFor());
+    const from = gaze.over;
+    // it does not go off by itself with something in the hand, and waits for that to be let go
+    gaze.step(dt, game.solved && (hands.held || hands.heldChain) ? 0 : solvedFor());
+    if (gaze.over !== from) aim();
     rig.step(dt, game.motion.spring, game.motion.turning(0), solvedFor(), game.motion.turning(1));
     // after the game, so that a game that is not stepping has no tick
     sound.turn(game.motion.spring);
@@ -497,8 +560,11 @@ async function main() {
       log('sound rig');
     }
   }
+  const little = new Little(page.little);
   const draw = (dt: number) => {
     present();
+    // a frame of no time is one that a test asked for, and is all drawn
+    if (gaze.apart && !gaze.away) little.draw(rig, dt || 1);
     render(ctx.context.getCurrentTexture().createView(), dt);
   };
 
@@ -559,7 +625,7 @@ async function main() {
     },
     extent() {
       const box = canvas.getBoundingClientRect();
-      const piece = (of: typeof PLATE | typeof TRAY) => {
+      const piece = (of: typeof PLATE | typeof TRAY | typeof EASEL) => {
         const { left, top, right, bottom } = across(eye, of);
         return {
           left: box.left + left * box.width,
@@ -568,7 +634,7 @@ async function main() {
           bottom: box.top + bottom * box.height,
         };
       };
-      return { plate: piece(PLATE), tray: piece(TRAY) };
+      return { plate: piece(PLATE), tray: piece(TRAY), easel: onEasel(game.level) ? piece(EASEL) : null };
     },
     measureFrame,
     wake,
@@ -600,6 +666,7 @@ async function main() {
         to = onScreen(at.x + at.w / 2, at.y - at.h / 2);
       return { left: from.x, top: from.y, right: to.x, bottom: to.y };
     },
+    gaze: () => ({ over: gaze.over, away: gaze.away, both: eyes.both, there: gaze.there }),
     rung: () => ladder.rung,
     slow(ms) {
       ladder.took(ms);

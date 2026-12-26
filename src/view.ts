@@ -1,10 +1,11 @@
 /**
  * Where the plate is seen from, and what a point of the screen is on it.
  *
- * The camera never moves in play: it stands back until the plate and the
- * tray both fit, whichever way round the screen is, so all of this is
- * arithmetic on the screen's size and needs no renderer. What is drawn on
- * top of the wheels, and the finger that points at them, both go by it.
+ * The camera stands back until the plate and the tray both fit, whichever way
+ * round the screen is, so all of this is arithmetic on the screen's size and
+ * needs no renderer. What is drawn on top of the wheels, and the finger that
+ * points at them, both go by it. It moves only to slide over to the easel that
+ * a level's drawing is on, and back, and never turns or comes nearer.
  *
  * Lengths are in the world's units, of which a wheel's size is ten.
  */
@@ -28,6 +29,8 @@ export const DIAL_R = 9.4;
 /** The two pieces everything stands on: their middles, and how wide and tall they are. */
 export const PLATE = { x: 0, y: 24, w: 92, h: 116 } as const,
   TRAY = { x: 0, y: -62, w: 92, h: 40 } as const;
+/** What a level's drawing is made on, beside the plate and as large, where the level has one. */
+export const EASEL = { x: 114, y: 24, w: 92, h: 116 } as const;
 
 const FOV = 22;
 /** How far the eye leans from straight over the plate. */
@@ -41,8 +44,8 @@ const TARGET_Y = -1.5;
 export type Vec3 = [number, number, number];
 
 export interface Eye {
-  readonly position: Vec3;
-  readonly target: Vec3;
+  readonly position: Readonly<Vec3>;
+  readonly target: Readonly<Vec3>;
   /** Up the screen, in degrees. */
   readonly fov: number;
   readonly aspect: number;
@@ -72,20 +75,62 @@ function clearOf(y: number, clear: number): number {
  * plate and the tray, for what stands there: the eye goes further back where it must, and nowhere else.
  */
 export function eyeFor(width: number, height: number, top = 0, bottom = 0): Eye {
-  const aspect = width / height,
-    t = Math.tan((FOV * Math.PI) / 360);
-  const back = Math.max(
+  return over(PLATE.x, TARGET_Y, width / height, backFor(width / height, top, bottom));
+}
+const over = (x: number, y: number, aspect: number, back: number): Eye => ({
+  position: [x, y - back * Math.sin(TILT), back * Math.cos(TILT)],
+  target: [x, y, 0],
+  fov: FOV,
+  aspect,
+});
+/** How far back the eye is. */
+function backFor(aspect: number, top: number, bottom: number): number {
+  const t = Math.tan((FOV * Math.PI) / 360);
+  return Math.max(
     ACROSS / (2 * t * aspect),
     UP / (2 * t),
     clearOf(PLATE.y + PLATE.h / 2, top),
     clearOf(TRAY.y - TRAY.h / 2, bottom),
   );
-  return {
-    position: [PLATE.x, TARGET_Y - back * Math.sin(TILT), back * Math.cos(TILT)],
-    target: [PLATE.x, TARGET_Y, 0],
-    fov: FOV,
-    aspect,
-  };
+}
+
+/** Where the eye looks at the plate from, and at the easel; and whether the two are seen from the one place, and are one eye. */
+export interface Eyes {
+  readonly plate: Eye;
+  readonly easel: Eye;
+  readonly both: boolean;
+}
+/** From the left of the plate to the right of the easel, with as much round them as the plate has to either side of it alone. */
+const LEFT = PLATE.x - ACROSS / 2,
+  RIGHT = EASEL.x + ACROSS / 2;
+/** How much further back the eye may stand for the two to be seen together. */
+const FURTHER = 1.2;
+/**
+ * The eye over the plate of a level, and over its easel where it has one. `side` is the share of the screen's width that is
+ * wanted at each side of it for what stands there. Where there is room between for the two, with the plate as large as it
+ * would be alone or not much smaller, they are seen together.
+ */
+export function eyesFor(width: number, height: number, easel: boolean, top = 0, bottom = 0, side = 0): Eyes {
+  const aspect = width / height,
+    back = backFor(aspect, top, bottom),
+    plate = over(PLATE.x, TARGET_Y, aspect, back);
+  if (!easel) return { plate, easel: plate, both: false };
+  const wide = (RIGHT - LEFT) / (1 - 2 * side) / (2 * Math.tan((FOV * Math.PI) / 360) * aspect);
+  if (wide <= back * FURTHER) {
+    const eye = over((LEFT + RIGHT) / 2, TARGET_Y, aspect, Math.max(back, wide));
+    return { plate: eye, easel: eye, both: true };
+  }
+  return { plate, easel: over(EASEL.x, EASEL.y, aspect, back), both: false };
+}
+/** Puts an eye so far on the way from one to another, which look the same way from as far off. */
+export function slid(eye: Eye, from: Eye, to: Eye, far: number): Eye {
+  const position = eye.position as Vec3,
+    target = eye.target as Vec3;
+  for (let k = 0; k < 3; k++) {
+    position[k] = from.position[k] + (to.position[k] - from.position[k]) * far;
+    target[k] = from.target[k] + (to.target[k] - from.target[k]) * far;
+  }
+  return Object.assign(eye, { fov: from.fov, aspect: from.aspect });
 }
 
 /** The point at height `z` that is seen at (u, v), each from 0 to 1 across and down the screen. */
@@ -134,9 +179,9 @@ export function across(eye: Eye, { x, y, w, h }: { x: number; y: number; w: numb
   return { left, top, right, bottom };
 }
 
-/** The bare screen between the plate's foot and the tray's head: how far down its middle is, and how tall it is. */
-export function between(eye: Eye): { middle: number; height: number } {
-  const plate = across(eye, PLATE).bottom,
-    tray = across(eye, TRAY).top;
-  return { middle: (plate + tray) / 2, height: tray - plate };
+/** The bare screen between the plate's foot and the tray's head: how far across and down its middle is, and how tall it is. */
+export function between(eye: Eye): { across: number; middle: number; height: number } {
+  const { left, right, bottom } = across(eye, PLATE),
+    { top } = across(eye, TRAY);
+  return { across: (left + right) / 2, middle: (bottom + top) / 2, height: top - bottom };
 }

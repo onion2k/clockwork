@@ -170,6 +170,8 @@ gates hold, and the edge cases a new thing has to meet. `.claude/settings.json` 
     src/autopilot.ts   the answers played by themselves, for the gates
     src/progress.ts    the save, and where it is kept
     src/page.ts        the buttons, the words' line and the list of levels
+    src/gaze.ts        what is looked at, where a level's drawing is on an easel beside its plate
+    src/little.ts      that drawing, very small, on the button that goes over to it
     src/words.ts       what the line says
     src/sound.ts       the game's side of artshape-sound, and its sounds
     scripts/           the gates, each with its baseline beside it, and the session recorder

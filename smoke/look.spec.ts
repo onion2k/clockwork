@@ -16,6 +16,7 @@
  * `test-results/`. Look at all three before deciding which is right.
  */
 import { expect, test, type Page } from '@playwright/test';
+import { isDrawn } from '../src/level';
 import { LEVELS } from '../src/levels';
 import type { Piece } from '../src/train';
 import { start, watch } from './game';
@@ -121,10 +122,13 @@ test.describe('on a phone', () => {
 
   // each kind there is, on the first two levels that have it, and the smallest there is: in step, in the window it is
   // seen through
-  const RIGGED = LEVELS.flatMap(({ id, rig }) => (rig ? [{ id, rig }] : []));
+  // what draws on an easel is another kind of thing to look at from what draws in the plate
+  const RIGGED = LEVELS.flatMap(({ id, rig }) =>
+    rig ? [{ id, rig, kind: `${rig.kind} ${isDrawn(rig) && rig.easel}` }] : [],
+  );
   const least = Math.min(...RIGGED.map(({ rig }) => rig.scale));
   for (const { id, rig } of RIGGED.filter(
-    ({ rig }, i) => rig.scale === least || RIGGED.slice(0, i).filter((o) => o.rig.kind === rig.kind).length < 2,
+    ({ rig, kind }, i) => rig.scale === least || RIGGED.slice(0, i).filter((o) => o.kind === kind).length < 2,
   ))
     test(`the rig of ${id}`, async ({ page }) => {
       const problems = watch(page);
@@ -137,8 +141,11 @@ test.describe('on a phone', () => {
       } = (await page.evaluate(
         // a picture takes a whole turn of its cams, and is wiped of what was there first
         (frames) => {
-          window.game!.step(frames);
-          return window.game!.toyBox();
+          const g = window.game!,
+            go = document.querySelector<HTMLButtonElement>('#easel')!;
+          if (!go.hidden) go.click();
+          g.step(frames);
+          return g.toyBox();
         },
         rig.kind === 'draughtsman' ? 640 : 420,
       ))!;
@@ -155,7 +162,7 @@ test.describe('on a phone', () => {
     await bare(page);
     const { cakes } = await page.evaluate(() => {
       const g = window.game!;
-      g.open('the-gap');
+      g.open('linked');
       g.restart();
       g.step(400);
       return g.rig();
@@ -225,9 +232,9 @@ test.describe('on a phone', () => {
 
   // what is put on, where it is to be wrong: the bird before the doors, the frog under the rope, a hammer and a seal late
   for (const [kind, still, wrong, on] of [
-    ['cuckoo', 'odd-and-even', 'odd-and-even', [{ hole: 3, tier: 0, size: 2 }]],
-    ['frog', 'piggyback', 'second-helping', [{ tier: 0, from: 0, to: 1 }]],
-    ['smiths', 'up-and-over', 'long-reach', [{ hole: 4, tier: 0, size: 1 }]],
+    ['cuckoo', 'red-dust', 'red-dust', [{ hole: 3, tier: 0, size: 2 }]],
+    ['frog', 'second-helping', 'second-helping', [{ tier: 0, from: 0, to: 1 }]],
+    ['smiths', 'long-reach', 'long-reach', [{ hole: 4, tier: 0, size: 1 }]],
     [
       'seals',
       'low-and-high',
@@ -286,9 +293,11 @@ test.describe('on a phone', () => {
     await bare(page);
     const { trains } = await page.evaluate(() => {
       const g = window.game!;
-      g.open('round-about');
+      g.open('any-old-how');
       g.restart();
-      g.place({ hole: 2, tier: 0, size: 1 });
+      g.place({ hole: 4, tier: 0, size: 1 });
+      g.place({ hole: 3, tier: 1, size: 2 });
+      g.place({ hole: 2, tier: 1, size: 1 });
       for (let i = 0; i < 6000 && g.rig().trains!.stopped < 0; i++) g.step(1);
       g.step(20);
       return g.rig();
@@ -382,11 +391,11 @@ test('a train that has locked, and the machine with its needle in the red', asyn
   await bare(page);
   const { locked } = await page.evaluate(() => {
     const g = window.game!;
-    g.open('odd-and-even');
+    g.open('left-over');
     g.restart();
     g.step(60);
     for (const [hole, size] of [
-      [2, 1],
+      [5, 1],
       [4, 1],
       [3, 2],
     ] as const)
@@ -456,6 +465,27 @@ test.describe('the page round the plate', () => {
       expect(problems).toEqual([]);
     });
 
+    test('an easel with its drawing nearly done, and the plate it is driven from with the drawing on its button', async ({
+      page,
+    }) => {
+      const problems = watch(page);
+      await start(page, { paused: true });
+      await page.evaluate(() => {
+        const g = window.game!;
+        g.open('up-and-over');
+        g.restart();
+        g.step(2);
+        for (const p of g.answers()[0]) g.place(p);
+        g.step(400);
+      });
+      await expect(page.getByRole('button', { name: 'Back to the plate' })).toBeVisible();
+      await expect(page).toHaveScreenshot('easel-phone.png', TOLERANCE);
+      await page.getByRole('button', { name: 'Back to the plate' }).tap();
+      await page.evaluate(() => window.game!.step(60));
+      await expect(page).toHaveScreenshot('easel-plate-phone.png', TOLERANCE);
+      expect(problems).toEqual([]);
+    });
+
     test('the list of levels, some solved and one under par', async ({ page }) => {
       const problems = watch(page);
       const solved = { 'the-gap': 1, 'round-about': 2, 'odd-and-even': 2, 'anything-goes': 3, 'opposite-ways': 4 };
@@ -465,6 +495,21 @@ test.describe('the page round the plate', () => {
       await expect(page).toHaveScreenshot('levels-phone.png', TOLERANCE);
       expect(problems).toEqual([]);
     });
+  });
+
+  test('a desktop, with an easel beside the plate', async ({ page }) => {
+    const problems = watch(page);
+    await start(page, { paused: true });
+    await page.evaluate(() => {
+      const g = window.game!;
+      g.open('odd-and-even');
+      g.restart();
+      for (const p of g.answers()[0]) g.place(p);
+      g.step(640);
+    });
+    await expect(page.locator('#next')).toBeVisible();
+    await expect(page).toHaveScreenshot('easel-desktop.png', DESKTOP_PAGE);
+    expect(problems).toEqual([]);
   });
 
   test('a desktop, solved, with Next', async ({ page }) => {

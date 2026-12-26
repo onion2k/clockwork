@@ -10,6 +10,7 @@ import {
   isCranked,
   isDrawn,
   leverOf,
+  onEasel,
   pinionR,
   readLevel,
   SIZES,
@@ -36,8 +37,10 @@ import { inWell } from '../src/well';
 import { beyond, outside } from '../src/window';
 import { LONG } from './helpers';
 import { jams } from './jams';
+import { machine, MACHINES } from './machines';
 
-const RIGGED = LEVELS.filter((level) => level.rig),
+/** Those that are let into the plate. What is on an easel beside it has tests of its own (`easel.test.ts`). */
+const RIGGED = [...MACHINES, ...LEVELS.filter((level) => level.rig && !onEasel(level))],
   /** What the machines that draw are, which is less than what the others are: nothing of them stands by itself. */
   DRAWN = RIGGED.filter(({ rig }) => isDrawn(rig!)),
   BUILT = RIGGED.filter(({ rig }) => !isDrawn(rig!));
@@ -54,8 +57,8 @@ const seat = (level: Level): Seat | null => {
   return seats.get(level)!;
 };
 const HIGH = LEVELS.find((level) => level.id === 'high-wire')!;
-const GAP = LEVELS.find((level) => level.id === 'the-gap')!;
-const SMITHS = LEVELS.find((level) => level.id === 'up-and-over')!;
+const GAP = machine('the-gap');
+const SMITHS = machine('up-and-over');
 
 /** Points along a line, a unit apart. */
 const along = ([ax, ay]: Point, [bx, by]: Point): Point[] => {
@@ -618,7 +621,7 @@ describe('the ports that its chains are seen through', LONG, () => {
 
   it('are cut whichever way about leaves the shorter the longer: each of these takes the other’s room, cut first', () => {
     const long = (id: string) =>
-      seat(LEVELS.find((l) => l.id === id)!)!.ports.map((port) => Math.round(sized(port) * 10));
+      seat(RIGGED.find((l) => l.id === id)!)!.ports.map((port) => Math.round(sized(port) * 10));
     // the spring's first, and the last wheel's has none, or less than it might
     expect(long('odd-and-even')).toEqual([55, 70]);
     expect(long('dead-weight')).toEqual([70, 70]);

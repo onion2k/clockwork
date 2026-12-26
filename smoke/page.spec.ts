@@ -67,6 +67,8 @@ test.describe('on a phone', () => {
         for (let n = 0; !(await state(page)).solved; n++) {
           expect(n, `${level.id}: still not solved`).toBeLessThan(12);
           await button(page, 'Hint').tap();
+          // the plate is come back to for it, where an easel was looked at
+          await step(page, 45);
           const { shown } = await state(page);
           expect(shown?.do, level.id).toBe('add');
           const { part } = shown!;
@@ -308,6 +310,9 @@ for (const viewport of SCREENS)
           g.restart();
           for (const p of g.answers()[0]) g.place(p);
           g.step(90);
+          // one with an easel is on its way over to that by now, and is looked at with its plate
+          if (g.gaze().away) document.querySelector<HTMLButtonElement>('#easel')!.click();
+          g.step(60);
         }, level.id);
         await expect(next(page)).toBeVisible();
         await line(page).evaluate((el, text) => (el.textContent = text), longest);
@@ -324,7 +329,8 @@ for (const viewport of SCREENS)
           };
           return {
             ...window.game!.extent(),
-            buttons: Array.from(document.querySelectorAll('#ui button'), box),
+            both: window.game!.gaze().both,
+            buttons: Array.from(document.querySelectorAll('#ui button:not([hidden])'), box),
             title: words(document.querySelector('h1')!),
             // as wide as its words, and as tall as its one line: the font's own box is taller than what is inked
             line: (() => {
@@ -343,6 +349,13 @@ for (const viewport of SCREENS)
           a.left >= 0 && a.top >= 0 && a.right <= viewport.width && a.bottom <= viewport.height;
         expect(found.width, where).toBeLessThanOrEqual(viewport.width);
         for (const piece of [found.plate, found.tray]) expect(inside(piece), where).toBe(true);
+        // an easel is wholly on the screen with the plate, and as clear of the page's own, or it is over at the side of it
+        const easel = found.both ? found.easel! : null;
+        if (easel) {
+          expect(inside(easel), where).toBe(true);
+          for (const b of [...found.buttons, found.title])
+            expect(over(b, easel), `${where}: a button or the name over the easel`).toBe(false);
+        }
         for (const b of found.buttons) {
           expect(inside(b), where).toBe(true);
           expect(Math.min(b.right - b.left, b.bottom - b.top), where).toBeGreaterThanOrEqual(44);

@@ -15,7 +15,7 @@ import {
   type Fits,
   type Randoms,
 } from '../scripts/levels';
-import { fraction, isDrawn, readLevel, type Level } from '../src/level';
+import { fraction, isDrawn, onEasel, readLevel, type Level } from '../src/level';
 import { seeded } from '../src/random';
 import { answers } from '../src/solve';
 import { fits, solved, speeds, wheelsOf, type Piece } from '../src/train';
@@ -161,9 +161,9 @@ describe('the levels', LONG, () => {
       ).toEqual([]);
     }
     for (const l of [...rusted, ...together]) expect(l.rusted.length, l.id).toBeGreaterThan(0);
-    // every one of the last is drawn, and no other is; and what loop it has is needed
+    // every one of the last is drawn on its own plate, and no other is: theirs are on an easel; and what loop it has is needed
     for (const l of all.flatMap(({ levels }) => levels))
-      expect(l.rig !== null && isDrawn(l.rig), l.id).toBe(chalk.includes(l));
+      expect(l.rig !== null && isDrawn(l.rig) && !onEasel(l), l.id).toBe(chalk.includes(l));
     for (const l of chalk.slice(1)) expect(answers({ ...l, chains: 0 }), l.id).toEqual([]);
     // and both kinds of loop are in what brings them together
     expect(new Set(together.map((l) => l.crossed))).toEqual(new Set([true, false]));

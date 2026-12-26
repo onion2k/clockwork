@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { outerLink, pins, plate } from '../src/cogs';
 import { Dressing } from '../src/dressing';
 import { FINISH } from '../src/finishes';
-import type { Level, Point } from '../src/level';
+import { onEasel, type Level, type Point } from '../src/level';
 import { LEVELS } from '../src/levels';
 import type { Pool } from '../src/pool';
 import { Rig } from '../src/rig';
@@ -12,10 +12,11 @@ import { Rigs } from '../src/rigs';
 import { fromLine } from '../src/room';
 import { seat } from '../src/seat';
 import { Toy } from '../src/toy';
-import { eyeFor, holeAt, PLATE, pointAt, seenAt, TIER_Z, TILT } from '../src/view';
-import { DEEP } from '../src/well';
+import { EASEL, eyesFor, holeAt, PLATE, pointAt, seenAt, TIER_Z, TILT } from '../src/view';
+import { deep } from '../src/well';
 import { Works } from '../src/works';
 import { LONG } from './helpers';
+import { MACHINES } from './machines';
 
 /**
  * A little over what the pipes and gauges, about 23,000, and the fullest of the machines took when those were carved in the
@@ -62,6 +63,10 @@ const rigOf = (level: Level, over: number) => {
   return rig;
 };
 
+/** Every level that has one, and the machines that no level has any more; and what each is let into. */
+const RIGGED = [...MACHINES, ...LEVELS.filter((l) => l.rig)];
+const sheetOf = (level: Level) => (onEasel(level) ? EASEL : PLATE);
+
 /** So many moments of a cake's coming on and going off again. */
 const CAKES = Array.from({ length: 30 }, (_, i) => 0.5 + i * 0.006);
 /** A slate that is wrong, and then so many moments of its coming right. */
@@ -95,21 +100,22 @@ describe('the machine as it is drawn', LONG, () => {
     });
   });
 
-  it('has all of a rig under the plate and in an opening of it, but for the frames round them: what is on top is the player’s', () => {
+  it('has all of a rig under the plate or the easel and in an opening of it, but for the frames round them: what is on top is the player’s', () => {
     const rigs = new Rigs(),
       tops = new Map<Pool, number>();
     const top = (pool: Pool) => tops.get(pool) ?? tops.set(pool, height(pool)).get(pool)!;
-    let red = 0;
+    let red = 0,
+      over = 0;
     // half of them in step, and half not
-    LEVELS.filter((l) => l.rig).forEach((level, i) => {
+    RIGGED.forEach((level, i) => {
       const { pools, openings } = rigs.still(level),
-        { ports, eyes, scale } = seat(level)!,
+        { ports, eyes, scale, under } = seat(level)!,
         // the chains are made first of all that moves: three pools to each
-        links = new Set(rigs.pools.slice(0, 3 * ports.length));
+        links = new Set(rigs.pools.slice(0, 3 * under.length));
       expect(openings, level.id).toHaveLength(1 + ports.length + eyes.length);
-      const over = i % 2 || 0.5;
+      const by = i % 2 || 0.5;
       for (const pool of rigs.pools) pool.count = 0;
-      rigs.write(rigOf(level, over), -over * 9, over * 5, over * 4);
+      rigs.write(rigOf(level, by), -by * 9, by * 5, by * 4);
       let frames = 0;
       for (const pool of [...pools, ...rigs.pools])
         for (let k = 0; k < pool.count; k++) {
@@ -124,9 +130,16 @@ describe('the machine as it is drawn', LONG, () => {
             continue;
           }
           // and none of it goes down past the floor of the well
-          expect(m[14], what).toBeGreaterThan(-DEEP - 0.01);
+          expect(m[14], what).toBeGreaterThan(-deep(level.rig!) - 0.01);
           // a chain that drives it is drawn at its own port and nowhere else
           if (!links.has(pool)) continue;
+          if (onEasel(level)) {
+            // and one that goes over to an easel, between the two, with its ends under both
+            over++;
+            expect(m[12], what).toBeGreaterThan(PLATE.x + PLATE.w / 2 - 4);
+            expect(m[12], what).toBeLessThan(EASEL.x - EASEL.w / 2 + 4);
+            continue;
+          }
           red++;
           const at: Point = [m[12], m[13] + m[14] * Math.tan(TILT)];
           expect(Math.min(...ports.map((port) => fromLine(at, port!.from, port!.to) - port!.r)), what).toBeLessThan(
@@ -136,6 +149,7 @@ describe('the machine as it is drawn', LONG, () => {
       expect(frames, level.id).toBe(openings.length);
     });
     expect(red).toBeGreaterThan(500);
+    expect(over).toBeGreaterThan(100);
   });
 
   it('is seen through openings with none of the plate left over them, on every level that has a rig', () => {
@@ -148,12 +162,12 @@ describe('the machine as it is drawn', LONG, () => {
       });
       return is;
     };
-    LEVELS.forEach((level, i) => {
-      if (!level.rig) return;
-      const from = ([x, y]: readonly number[]): Vec2 => [x - PLATE.x, y - PLATE.y],
-        ports = dressing.still(level, i + 1, LEVELS.length).ports.map((line) => line.map(from)),
-        holes = level.holes.map((_, hole) => from(holeAt(level, hole))),
-        { positions: p, indices } = plate(PLATE.w, PLATE.h, holes, [], ports);
+    RIGGED.forEach((level, i) => {
+      const sheet = sheetOf(level),
+        from = ([x, y]: readonly number[]): Vec2 => [x - sheet.x, y - sheet.y],
+        ports = dressing.still(level, i + 1, RIGGED.length).ports.map((line) => line.map(from)),
+        holes = onEasel(level) ? [] : level.holes.map((_, hole) => from(holeAt(level, hole))),
+        { positions: p, indices } = plate(sheet.w, sheet.h, holes, [], ports);
       const asked = ports.flatMap((line) => {
         const [xs, ys] = [0, 1].map((k) => line.map((at) => at[k])),
           [left, low] = [Math.min(...xs), Math.min(...ys)],
@@ -179,15 +193,19 @@ describe('the machine as it is drawn', LONG, () => {
 
   it('has nothing of a rig come out from under the plate past its edge, where there is no plate over it', () => {
     const rigs = new Rigs(),
-      eye = eyeFor(390, 844),
+      eyes = eyesFor(390, 844, true),
       out = new Set<string>();
-    for (const level of LEVELS.filter((l) => l.rig))
+    for (const level of RIGGED) {
+      const sheet = sheetOf(level),
+        eye = onEasel(level) ? eyes.easel : eyes.plate;
       // a cake is a second and a half going by, and is looked at all the way, and so is a sponge on its way off a slate
       for (const over of level.rig!.kind === 'cakes' ? CAKES : level.rig!.kind === 'slate' ? SPONGED : [0.5, 0.8, 1]) {
-        const { pools } = rigs.still(level);
+        const { pools } = rigs.still(level),
+          // the chains to an easel are seen to go over to it
+          chains = onEasel(level) ? 3 * seat(level)!.under.length : 0;
         for (const pool of rigs.pools) pool.count = 0;
         rigs.write(rigOf(level, over), -over * 9, over * 5, over * 4);
-        for (const pool of [...pools, ...rigs.pools]) {
+        for (const pool of [...pools, ...rigs.pools.slice(chains)]) {
           const p = pool.mesh.positions;
           for (let k = 0; k < pool.count; k++) {
             const m = pool.matrices.subarray(k * 16, k * 16 + 16);
@@ -195,13 +213,14 @@ describe('the machine as it is drawn', LONG, () => {
               const at = (n: number) => m[n] * p[i] + m[4 + n] * p[i + 1] + m[8 + n] * p[i + 2] + m[12 + n];
               // past the bench it is not seen at all, and what is over the edge may be behind the plate from where the eye is
               const [x, y, z] = [at(0), at(1), at(2)];
-              if (z < -11 || (Math.abs(x - PLATE.x) < PLATE.w / 2 && Math.abs(y - PLATE.y) < PLATE.h / 2 - 5)) continue;
+              if (z < -11 || (Math.abs(x - sheet.x) < sheet.w / 2 && Math.abs(y - sheet.y) < sheet.h / 2 - 5)) continue;
               const [u, v] = pointAt(eye, ...seenAt(eye, x, y, z));
-              if (Math.abs(u - PLATE.x) > PLATE.w / 2 || Math.abs(v - PLATE.y) > PLATE.h / 2) out.add(level.id);
+              if (Math.abs(u - sheet.x) > sheet.w / 2 || Math.abs(v - sheet.y) > sheet.h / 2) out.add(level.id);
             }
           }
         }
       }
+    }
     expect([...out]).toEqual([]);
   });
 

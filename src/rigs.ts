@@ -1,8 +1,9 @@
 /**
  * How a level's rig is let into the plate: the window all of it is seen
  * through, the well under that and the lamp in it, and a short slot over each
- * of the two chains that drive it. The thing itself is one of the machines in
- * `machines`, each a file of its own.
+ * of the two chains that drive it. One on an easel is let into that in the
+ * same way, and its chains are seen going over to it. The thing itself is one
+ * of the machines in `machines`, each a file of its own.
  *
  * It is made again with the level, in pools sized then, and written each
  * frame from what the rig is doing. Where everything stands is `seat.ts`.
@@ -12,7 +13,7 @@ import type { Mesh } from 'artshape-render/mesh/types';
 import { dyed, faded, POURED, shaded, walled, type Dye } from './carve';
 import { wire } from './cogs';
 import { FINISH, finished, type Finish } from './finishes';
-import { halves, isCranked, isStage, type Level, type Point, type Step } from './level';
+import { halves, isCranked, isStage, onEasel, type Level, type Point, type Step } from './level';
 import type { Make, Put, Write } from './machines/boards';
 import { drawCakes } from './machines/cakes';
 import { drawDraughtsman } from './machines/draughtsman';
@@ -25,8 +26,8 @@ import { alongRun, type Rig } from './rig';
 import { reach, seat, UNDER_Z, type Box, type Port, type Seat } from './seat';
 import { cut } from './sheet';
 import { drawStage } from './stages';
-import { TILT } from './view';
-import { aslant, DEEP } from './well';
+import { EASEL, PLATE, TILT } from './view';
+import { aslant, DEEP, deep } from './well';
 
 /** A half's chain, which is seen in the dark under the plate and gives a little light of its own. */
 const LINKS: readonly [Finish, Finish, Finish] = [
@@ -73,43 +74,42 @@ const ALONG = Math.tan(TILT),
  */
 const PLATE_THICK = 6.1,
   UNDER_FRAME = 0.25;
+/** Where the chains to an easel are seen: from just under the plate's edge to just under its own. */
+const OVER: readonly [number, number] = [PLATE.x + PLATE.w / 2 - 3, EASEL.x - EASEL.w / 2 + 3];
 /**
  * The side of a well. A stage's is a box, whose ceiling is seen. The others' goes down the way it is looked at once it is
  * past the plate, so that it is in front of nothing that stands at the edge of the window, and is drawn in at the foot
  * like a dish.
  */
-const side = (at: Seat, shape: 'box' | 'dish' | 'deep'): Mesh =>
-  shaded(
+const side = (at: Seat, shape: 'box' | 'dish' | 'open', down: number): Mesh => {
+  /** So far out at this depth of a well in the plate, and as much deeper in a deeper one; and seen edge on. */
+  const ring = (out: number, z: number): readonly [number, number, number] => {
+    const at = (z * down) / DEEP;
+    return [out, -at, at * ALONG];
+  };
+  return shaded(
     faded(
       walled(outline(at), [
         [UNDER_FRAME - 0.1, -0.1],
         [UNDER_FRAME - 0.1, -PLATE_THICK],
         ...(shape === 'box'
-          ? ([[UNDER_FRAME, -DEEP, DEEP * SEEN]] as const)
-          : shape === 'deep'
-            ? ([
-                [1.2, -7, 7 * ALONG],
-                [1.2, -DEEP - 0.5, DEEP * ALONG],
-              ] as const)
-            : ([
-                [1.2, -7, 7 * ALONG],
-                [1, -9, 9 * ALONG],
-                [0.1, -12, 12 * ALONG],
-                [-1.6, -13.6, 13.6 * ALONG],
-                [-3, -DEEP, DEEP * ALONG],
-              ] as const)),
+          ? ([[UNDER_FRAME, -down, down * SEEN]] as const)
+          : shape === 'open'
+            ? [ring(1.2, 7), [1.2, -down - 0.5, down * ALONG] as const]
+            : [ring(1.2, 7), ring(1, 9), ring(0.1, 12), ring(-1.6, 13.6), ring(-3, DEEP)]),
       ]),
       2,
-      -DEEP,
+      -down,
       -2,
       LINING,
       LIP,
     ),
     2,
-    -DEEP,
+    -down,
     -4,
     0.45,
   );
+};
 /** The side of a slot: straight down past the chain, for nothing but the chain to be seen in it. */
 const sleeve = (port: Port): Mesh =>
   faded(
@@ -156,27 +156,29 @@ export class Rigs {
   /** The level's rig made, what of it stands still, and the openings it wants in the plate. */
   still(level: Level): { pools: Pool[]; openings: readonly (readonly Vec2[])[] } {
     const at = (this.seat = seat(level)),
-      plan = level.rig;
+      plan = level.rig,
+      gap = onEasel(level) ? OVER : undefined;
     this.pools = this.runs = [];
     this.thing = () => undefined;
     this.well = at && reach(at);
     if (!at || !plan) return { pools: [], openings: [] };
     const k = at.scale,
+      down = deep(plan),
       still: Pool[] = [],
       moving: Pool[] = [];
     /** Lets down what is made to stand on the plate. */
-    const sunk = (pool: Pool) => Object.assign(pool, { down: DEEP, aslant: aslant(plan) });
+    const sunk = (pool: Pool) => Object.assign(pool, { down, aslant: aslant(plan) });
     const put: Put = (mesh, finish, places, z = 0) => {
       const pool = sunk(new Pool(mesh, finish, places.length));
       for (const [x, y, angle] of places) pool.add(x, y, z * k, angle, k);
       still.push(pool);
     };
-    const deep: Make = (mesh, finish, most, tinted = false) => {
+    const under: Make = (mesh, finish, most, tinted = false) => {
       const made = new Pool(mesh, finish, most, tinted);
       moving.push(made);
       return made;
     };
-    const pool: Make = (mesh, finish, most, tinted) => sunk(deep(mesh, finish, most, tinted));
+    const pool: Make = (mesh, finish, most, tinted) => sunk(under(mesh, finish, most, tinted));
 
     this.steps = halves(plan);
     this.starts = [level.holes[0], ...level.dials.map(({ hole }) => level.holes[hole])];
@@ -184,7 +186,13 @@ export class Rigs {
     // ---- the chains under the plate, and the slots they are seen through ----
 
     this.runs = at.under.map(({ from, to, teeth: [n, m], half }) =>
-      runOf(deep, LINKS[half], [from, n], [to, m], { z: UNDER_Z[half], flat: FLAT, scale: k, port: at.ports[half] }),
+      runOf(under, LINKS[half], [from, n], [to, m], {
+        z: UNDER_Z[half],
+        flat: FLAT,
+        scale: at.links,
+        port: at.ports[half],
+        gap,
+      }),
     );
     const ports = at.ports.filter((port) => port !== null);
     for (const port of ports) {
@@ -197,7 +205,7 @@ export class Rigs {
     // what is seen through one of these is as deep as the rig is, and goes on under the plate all round it
     for (const eye of at.eyes) {
       still.push(whole(hole(eye), POURED));
-      still.push(whole(cut(slot(eye, 7, DEEP * ALONG), -DEEP, 0.05), BACK));
+      still.push(whole(cut(slot(eye, 7, down * ALONG), -down, 0.05), BACK));
       still.push(whole(finished(wire(slot(eye, 0.45), 0.6, 0.1, 6), 1, 1), FINISH.bronze));
     }
 
@@ -205,9 +213,9 @@ export class Rigs {
 
     // round a slate that has levers come up past it the floor is seen, and goes on past the foot of the side
     const open = plan.kind === 'draughtsman';
-    still.push(whole(side(at, isStage(plan) ? 'box' : open ? 'deep' : 'dish'), POURED));
+    still.push(whole(side(at, isStage(plan) ? 'box' : open ? 'open' : 'dish', down), POURED));
     if (!isStage(plan))
-      still.push(whole(dyed(cut(outline(at, open ? 3 : -2.9, DEEP * ALONG), -DEEP, 0.05), LINING), POURED));
+      still.push(whole(dyed(cut(outline(at, open ? 3 : -2.9, down * ALONG), -down, 0.05), LINING), POURED));
     still.push(whole(finished(wire(outline(at), 0.85, 0.2, 8), 1, 1), FINISH.bronze));
 
     this.thing =

@@ -217,6 +217,15 @@ it.
   under the slate or off it. All that is seen of a cam is where it meets its roller, through a small opening (`Seat.eyes`).
   What a picture may share with a wrong one is `resembles`, over every moment the turn might begin at, held to the same 70%.
   `machines/draughtsman.ts` draws it, and `machines/chalk.ts` has what the two sorts share.
+- What draws may be on an easel (`easel: true` in its plan, `onEasel`), a board as large as the plate and to the right of it, and
+  then nothing of it is let into the plate: no window and no slot, and what is on the plate is only the player's. `view.ts` has
+  where it is (`EASEL`) and how both are looked at (`eyesFor`): together, where the eye need stand hardly further back for it, or
+  one at a time. `gaze.ts` is which of them, and the way between: the page's button turns it, it goes over by itself once when
+  the plate comes right, and whatever is done to the plate (undo, clear, a hint) brings that back. It says how far over it is, and
+  `main.ts` moves the eye and the lamps. While it is not at the plate nothing there is taken hold of, and it does not go off with
+  a wheel in the hand. The button is a small live slate (`little.ts`), since a wrong wheel has to be seen to draw something
+  wrong from the plate. `seat.ts` asks of an easel what it asks of a plate. A slate there is about 1.3 of its size, and the well
+  under it deeper (`deep`). `plans/rough/easel-place.ts` looks for where a drawing's chains and levers can go.
 - `src/rungs.ts` is what a slower machine gives up, and when: only where frames
   are shown late and the GPU is slow over them too. A phone saving its battery
   halves the frames whatever they cost, and one's word that a frame is done waits for
@@ -367,6 +376,9 @@ For anything new on the plate, check what it does:
   level opened solved, in step at once and not heard for it; a chain over its ports, and no wheel ever; the biggest wheel there could be beside its window; less motion asked for,
   where it goes, being the game, and nothing flies or puffs; a stage the other way about, with the spring's player on
   the right, whose picture is a mirror's
+- **an easel:** gone over to with nothing on the plate, with a wheel in the hand, and as the plate comes right; pressed, dragged on
+  and tapped while it is looked at; Next, a hint, undo and clear from it; Next pressed on the way over; the screen turned to one
+  that shows both, and back; a level with none after one with; opened solved, where it stays at the plate; less motion asked for
 - **the page as an app:** opened with no network, or with one that has a newer build;
   the worker refused; the offer to install made before the game is ready, while the list is
   open, or never (Safari); installed from the browser's own menu
@@ -384,7 +396,7 @@ middle of a chain's lane as well. `unchain` and `moveChain` are the chain's own
 (the first gesture) work the sound. `measureFrame` and `bootMs` are the perf
 gate's; `slow(ms)` tells the ladder of a late, slow frame, and `rung` says where it
 stands. `machine` is what the machine round the puzzle says, `toy` and `rig` what the level's toy or rig is doing and
-`toyBox` the box it fills on the screen, and `app` where the worker has got to and
+`toyBox` the box it fills on the screen, `gaze` how far over to an easel the eye is, and `app` where the worker has got to and
 whether there is an offer to install. `hand`, `inTray`
 and `extent` (the boxes the plate and tray fill on the screen) are for tests
 that press and measure the real page, and `state().shown` is the step a hint is showing. Unit

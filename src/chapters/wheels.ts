@@ -1,6 +1,6 @@
 /** Wheels alone: one in the teeth of another, one on top of another, what a second tier is for, and a budget. */
 import type { Level } from '../level';
-import { budget, chain, level, parts, stage, teeth } from './making';
+import { budget, level, parts, stage } from './making';
 
 export const wheels: readonly Level[] = [
   level(
@@ -14,14 +14,24 @@ export const wheels: readonly Level[] = [
     [-2, -0.25],
     parts(2),
     {
-      kind: 'cakes',
-      scale: 1.1,
-      hands: 6,
-      apart: 3,
-      sprocket: 8,
-      long: 10,
-      belt: [chain(12, 8, [-4.4, -4.46])],
-      star: [chain(8, 6, [-4.15, -1.83]), teeth(8, 8, [-3.05, -1.79])],
+      kind: 'slate',
+      scale: 1.32,
+      easel: true,
+      spring: [36, 10],
+      rim: { teeth: 18, toward: 275, by: 0 },
+      sponge: 160,
+      cranks: [
+        {
+          chain: [36, 10],
+          arm: [16, 8],
+          toward: 60,
+          out: 15,
+          pens: [
+            { swing: 9, dye: 'white', across: false },
+            { swing: 5, dye: 'white', across: false },
+          ],
+        },
+      ],
     },
     { tells: 'Drag the wheel into the hole' },
   ),
@@ -38,10 +48,15 @@ export const wheels: readonly Level[] = [
     [3, -4.25],
     parts(1, 2),
     {
-      kind: 'trains',
-      scale: 0.9,
-      red: [chain(8, 8, [0.2, -6.83]), teeth(16, 22, [2.08, -7.85])],
-      blue: [chain(12, 6, [5.31, -7.78]), teeth(16, 22, [3.25, -7.21])],
+      kind: 'slate',
+      scale: 1.32,
+      easel: true,
+      spring: [36, 10],
+      rim: { teeth: 18, toward: 275, by: 0 },
+      sponge: 160,
+      cranks: [
+        { chain: [36, 8], arm: [18, 9], toward: 60, out: 14, pens: [{ swing: 10, dye: 'rose', across: false }] },
+      ],
     },
     { tells: 'Neither train should have to stop' },
   ),
@@ -57,7 +72,15 @@ export const wheels: readonly Level[] = [
     [[1, -1, 2, 0, 2]],
     [4, -1.75],
     parts(1, 1, 2),
-    stage('cuckoo', 0.85, [4.6, 1.87], [16, 6], [16, 6], [1, 2], 'flipped'),
+    {
+      kind: 'draughtsman',
+      scale: 1.25,
+      easel: true,
+      picture: 'snail',
+      dye: 'rose',
+      across: { from: 1, long: -62, short: 6.5, bent: 350, off: -10, chain: [10, 12] },
+      up: { from: 1, long: -55, short: 7.5, bent: 235, off: 15, chain: [15, 9] },
+    },
   ),
   level(
     'Piggyback',
@@ -69,7 +92,17 @@ export const wheels: readonly Level[] = [
     [[1, 1, 4, 1, 2]],
     [2, 0.25],
     parts(1, 2),
-    stage('frog', 1.1, [1.97, 3.4], [12, 6], [16, 6], [1, 3], 'flipped'),
+    {
+      kind: 'slate',
+      scale: 1.32,
+      easel: true,
+      spring: [28, 8],
+      rim: { teeth: 12, toward: 225, by: 305 },
+      sponge: 90,
+      cranks: [
+        { chain: [30, 6], arm: [14, 6], toward: 80, out: 12, pens: [{ swing: 12, dye: 'lemon', across: false }] },
+      ],
+    },
     { tells: 'A wheel can sit on top of another' },
   ),
   level(
@@ -84,7 +117,26 @@ export const wheels: readonly Level[] = [
     [[1, -1, 2, 1, 2]],
     [2, 7.25],
     parts(1, 1, 2),
-    stage('smiths', 1, [1.75, 10.59], [12, 8], [12, 6], [2, 3], 'flipped'),
+    {
+      kind: 'slate',
+      scale: 1.32,
+      easel: true,
+      spring: [36, 10],
+      rim: { teeth: 18, toward: 275, by: 0 },
+      sponge: 160,
+      cranks: [
+        {
+          chain: [36, 10],
+          arm: [12, 8],
+          toward: 60,
+          out: 15,
+          pens: [
+            { swing: 9, dye: 'white', across: false },
+            { swing: 9, dye: 'rose', across: true },
+          ],
+        },
+      ],
+    },
     { tells: 'Each wheel turns the next the other way' },
   ),
   level(
@@ -162,7 +214,18 @@ export const wheels: readonly Level[] = [
     ],
     [1, 2.5],
     budget(4, 8),
-    'train',
+    {
+      kind: 'slate',
+      scale: 1.3,
+      easel: true,
+      spring: [20, 8],
+      rim: { teeth: 20, toward: 225, by: 315 },
+      sponge: 180,
+      cranks: [
+        { chain: [20, 12], arm: [15, 12], toward: 115, out: 18.5, pens: [{ swing: 5.5, dye: 'sky', across: false }] },
+        { chain: [10, 9], arm: [10, 8], toward: 75, out: 8, pens: [{ swing: 5, dye: 'lemon', across: false }] },
+      ],
+    },
   ),
   level(
     'Left over',

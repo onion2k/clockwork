@@ -10,8 +10,10 @@
 import type { Level, Point, RigPlan } from './level';
 import { onPlate, TILT } from './view';
 
-/** How far under the plate's face the floor of a well is. The chains that drive a rig are seen only at their own ports. */
-export const DEEP = 14;
+/** How far under the plate's face the floor of a well is, and under an easel's, where what draws is larger. The chains that drive a rig are seen only at their own ports. */
+export const DEEP = 14,
+  EASEL_DEEP = 18;
+export const deep = (plan: RigPlan): number => ('easel' in plan && plan.easel ? EASEL_DEEP : DEEP);
 /** How high a rig may be made, where its scale is one: the largest there is then stays under the plate's face. */
 export const ROOM = 11;
 /** How high that part of each kind is which is seen just where the plate says it is; what is deeper is seen a little lower. */
@@ -28,7 +30,7 @@ const EYED: Readonly<Record<RigPlan['kind'], number>> = {
   draughtsman: 6.4,
 };
 /** How far up the plate a rig is from where its plan has it: what is deep is seen low, and the foot of the window would hide it. */
-const RAISED = 1.08;
+export const RAISED = 1.08;
 
 /** Where on the plate's face a place of the rig is seen. */
 export function inWell(level: Level, [x, y]: Point): Point {
@@ -37,6 +39,6 @@ export function inWell(level: Level, [x, y]: Point): Point {
 }
 
 /** How much further up all of a rig is than it is seen to be: the eye looks up the plate, and it is that far under it. */
-export const aslant = (plan: RigPlan): number => (DEEP - EYED[plan.kind] * plan.scale) * Math.tan(TILT);
+export const aslant = (plan: RigPlan): number => (deep(plan) - EYED[plan.kind] * plan.scale) * Math.tan(TILT);
 /** How much further up the plate a thing of the rig's is seen than where it is, by how high it is in the rig's own measure. */
 export const seenUp = (plan: RigPlan, z: number): number => (z - EYED[plan.kind]) * plan.scale * Math.tan(TILT);
