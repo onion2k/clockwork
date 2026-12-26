@@ -24,6 +24,12 @@ export interface PageState {
   installable: boolean;
 }
 
+/** A chapter of the levels: its name, and how many of them there are in it. */
+export interface Chapter {
+  readonly name: string;
+  readonly levels: number;
+}
+
 /** What was pressed, for whoever does it. */
 export interface Presses {
   levels(): void;
@@ -54,7 +60,7 @@ export class Page {
   private readonly sound = one<HTMLButtonElement>('#sound');
   private readonly install = one<HTMLButtonElement>('#install');
   private readonly dialog = one<HTMLDialogElement>('#levels');
-  private readonly rows = one<HTMLOListElement>('#levels ol');
+  private readonly chapters = one<HTMLElement>('#chapters');
   /** What was last written, so that nothing is written twice. */
   private readonly was: Partial<PageState> = {};
 
@@ -93,41 +99,58 @@ export class Page {
     return this.dialog.open;
   }
 
-  /** The list of levels opened, with the one being played marked and focused. */
-  list(marks: readonly Mark[], current: string) {
-    let here: HTMLButtonElement | null = null;
-    this.rows.replaceChildren(
-      ...marks.map(({ id, name, solved, under }, i) => {
-        const button = document.createElement('button');
-        const text = (className: string, content: string) => {
-          const span = document.createElement('span');
-          span.className = className;
-          span.textContent = content;
-          return span;
-        };
-        const mark = (className: string, on: boolean, what: string) => {
-          const spot = text(`mark${className}${on ? ' on' : ''}`, '');
-          if (on) {
-            spot.setAttribute('role', 'img');
-            spot.setAttribute('aria-label', what);
-          }
-          return spot;
-        };
-        const spots = text('marks', '');
-        if (under !== null) spots.append(mark(' par', under, 'Under par'));
-        spots.append(mark('', solved, 'Solved'));
-        button.append(text('n', roman(i + 1)), text('', name), spots);
-        if (id === current) {
-          button.setAttribute('aria-current', 'true');
-          here = button;
-        }
-        button.addEventListener('click', () => {
-          this.dialog.close();
-          this.presses.choose(id);
-        });
-        const row = document.createElement('li');
-        row.append(button);
-        return row;
+  /** The list of levels opened, at the chapter that has the one being played, which is marked and focused. */
+  list(marks: readonly Mark[], chapters: readonly Chapter[], current: string) {
+    const span = (className: string, content = '') => {
+      const made = document.createElement('span');
+      made.className = className;
+      made.textContent = content;
+      return made;
+    };
+    const mark = (className: string, on: boolean, what: string) => {
+      const spot = span(`mark${className}${on ? ' on' : ''}`);
+      if (on) {
+        spot.setAttribute('role', 'img');
+        spot.setAttribute('aria-label', what);
+      }
+      return spot;
+    };
+    let here: HTMLButtonElement | null = null,
+      first = 0;
+    const tile = ({ id, name, solved, under }: Mark, number: number) => {
+      const button = document.createElement('button'),
+        spots = span('marks');
+      if (under !== null) spots.append(mark(' par', under, 'Under par'));
+      spots.append(mark('', solved, 'Solved'));
+      button.append(span('n', roman(number)), spots, span('name', name));
+      if (id === current) {
+        button.setAttribute('aria-current', 'true');
+        here = button;
+      }
+      button.addEventListener('click', () => {
+        this.dialog.close();
+        this.presses.choose(id);
+      });
+      const row = document.createElement('li');
+      row.append(button);
+      return row;
+    };
+    this.chapters.replaceChildren(
+      ...chapters.map(({ name, levels }) => {
+        const its = marks.slice(first, first + levels),
+          done = its.filter(({ solved }) => solved).length;
+        const chapter = document.createElement('details'),
+          heading = document.createElement('summary'),
+          tiles = document.createElement('ol');
+        // of those with one name the browser lets only one be open
+        chapter.name = 'chapter';
+        chapter.open = its.some(({ id }) => id === current);
+        heading.append(span('name', name), span(done === levels ? 'of all' : 'of', `${done} of ${levels}`));
+        heading.insertAdjacentHTML('beforeend', '<svg viewBox="0 0 24 24"><path d="M6 9.5l6 6 6-6" /></svg>');
+        tiles.append(...its.map((level, i) => tile(level, first + i + 1)));
+        chapter.append(heading, tiles);
+        first += levels;
+        return chapter;
       }),
     );
     this.dialog.showModal();

@@ -22,7 +22,10 @@ export interface Part {
   readonly size: Size;
 }
 
-/** Joins the wheels in two holes on one tier, so that they turn the same way. `from` is the lower-numbered hole. */
+/**
+ * Joins the wheels in two holes on one tier, so that they turn the same way, or on a level whose chain is a belt that
+ * crosses, opposite ways. `from` is the lower-numbered hole.
+ */
 export interface Chain {
   readonly tier: Tier;
   readonly from: number;
@@ -65,6 +68,7 @@ export type Refusal =
   | 'hits a wheel'
   | 'covers an axle'
   | 'axle blocked'
+  | 'rusted'
   | 'no wheels'
   | 'in the teeth'
   | 'in the way';
@@ -72,8 +76,8 @@ export type Refusal =
 /** The spring's own wheel. It is fixed, so it is never among the parts placed. */
 export const SPRING: Part = { hole: 0, tier: 0, size: 1 };
 
-/** The wheels that are the level's and not the player's: the spring's, and the one under each dial. */
-export const fixed = (level: Level): Part[] => [SPRING, ...level.dials];
+/** The wheels that are the level's and not the player's: the spring's, the one under each dial, and those rusted on. */
+export const fixed = (level: Level): Part[] => [SPRING, ...level.dials, ...level.rusted];
 
 /** Every wheel there is with these pieces on: the level's own first, and then what was put on, in its order. */
 export const allWheels = (level: Level, placed: readonly Piece[]): Part[] => [...fixed(level), ...wheelsOf(placed)];
@@ -97,7 +101,7 @@ export function meshes(level: Level, a: Part, b: Part): boolean {
 
 /**
  * Whether the axle in this hole comes up as far as this tier. The spring's
- * and a dial's stand through both, wheels or no wheels; a free hole's goes
+ * and a dial's stand through both, wheels or no wheels; any other's goes
  * only as high as its highest wheel.
  */
 function reaches(level: Level, wheels: readonly Part[], hole: number, tier: Tier): boolean {
@@ -112,12 +116,15 @@ function reaches(level: Level, wheels: readonly Part[], hole: number, tier: Tier
 export type Run = readonly [ax: number, ay: number, bx: number, by: number];
 
 /**
- * The two straight runs of a chain round wheels of these sizes: the outer tangents of the two circles.
+ * The two straight runs of a chain round wheels of these sizes: the outer tangents of the two circles, or for a belt
+ * that crosses the inner.
  *
  * These take square roots, which speeds could not bear, since two that should agree might not. A run is only ever
  * asked whether something is nearer it than the gap, and that could go wrong only where a plate stands within
  * rounding of the line. Some whole numbers do stand exactly on it, but with two holes under 2 apart, or wheels that
- * no one room holds. On plates that can be made the nearest is 0.0000083 off, which a test looks for.
+ * no one room holds. On plates that can be made the nearest is 0.0000083 off, which a test looks for. For a belt
+ * there are such plates: round two 1s that are 8 apart, it passes a hole between them at the gap exactly. That is
+ * room enough, and `HAIR` is what makes sure of it.
  */
 export function runs(level: Level, chain: Chain, fromSize: Size, toSize: Size): readonly [Run, Run] {
   const [ax, ay] = level.holes[chain.from];
@@ -126,12 +133,13 @@ export function runs(level: Level, chain: Chain, fromSize: Size, toSize: Size): 
   const ux = (bx - ax) / long;
   const uy = (by - ay) / long;
   // how far the normal to a run leans along the line of the holes: not at all where the wheels are one size
-  const lean = (fromSize - toSize) / long;
+  const far = level.crossed ? -toSize : toSize;
+  const lean = (fromSize - far) / long;
   const square = Math.sqrt(1 - lean * lean);
   const run = (side: 1 | -1): Run => {
     const nx = lean * ux - side * square * uy;
     const ny = lean * uy + side * square * ux;
-    return [ax + fromSize * nx, ay + fromSize * ny, bx + toSize * nx, by + toSize * ny];
+    return [ax + fromSize * nx, ay + fromSize * ny, bx + far * nx, by + far * ny];
   };
   return [run(1), run(-1)];
 }
@@ -144,9 +152,12 @@ function away([px, py]: readonly [number, number], [ax, ay, bx, by]: Run): numbe
   return Math.hypot(px - ax - along * dx, py - ay - along * dy);
 }
 
+/** Less than any plate is off the line, and more than rounding is. */
+const HAIR = 1e-9;
+
 /** Whether either run of a chain comes within the gap of a circle of this radius at this hole; 0 is an axle. */
 function crosses(level: Level, lanes: readonly Run[], hole: number, reach: number): boolean {
-  return lanes.some((run) => away(level.holes[hole], run) < reach + GAP);
+  return lanes.some((run) => away(level.holes[hole], run) < reach + GAP - HAIR);
 }
 
 /** The wheel in this hole on this tier, where there is one. */
@@ -215,18 +226,20 @@ export function fits(level: Level, placed: readonly Piece[], piece: Piece): Refu
   if (level.dials.some((d) => d.hole === hole)) return 'the dial';
   const wheels = allWheels(level, placed);
   if (wheelAt(wheels, hole, tier)) return 'taken';
+  // one that is rusted on does not come off to let a wheel go on under it
+  if (level.rusted.some((r) => r.hole === hole && r.tier > tier)) return 'rusted';
   if (!inRoom(level.middle, level.holes[hole], size)) return 'off the plate';
   return among(level, wheels, piece) ?? againstChains(level, wheels, placed, piece);
 }
 
-/** What is wrong with where a level has put a dial's wheel, among the rest of its own; null where they all stand. */
+/** What is wrong with where a level has put a dial's wheel, or a rusted one, among the rest of its own; null where they all stand. */
 export function stands(level: Level): Refusal | null {
   const own = fixed(level);
-  for (const dial of level.dials) {
+  for (const wheel of own.slice(1)) {
     const why = among(
       level,
-      own.filter((w) => w !== dial),
-      dial,
+      own.filter((w) => w !== wheel),
+      wheel,
     );
     if (why) return why;
   }
@@ -263,8 +276,8 @@ export function speeds(level: Level, placed: readonly Piece[]): readonly (Fracti
       for (const driven of wheels) {
         const meshed = meshes(level, driver, driven);
         if (!meshed && !(chains.length && chained(chains, driver, driven))) continue;
-        // teeth turn a wheel the other way, and a chain the same way
-        const speed = fraction((meshed ? -from.n : from.n) * driver.size, from.d * driven.size);
+        // teeth turn a wheel the other way, and so does a belt that crosses; a chain turns it the same way
+        const speed = fraction((meshed || level.crossed ? -from.n : from.n) * driver.size, from.d * driven.size);
         const already = turning[driven.hole];
         if (!already) {
           turning[driven.hole] = speed;

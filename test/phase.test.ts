@@ -12,6 +12,8 @@ const plate = (holes: Point[]): Level => ({
   middle: [0, 0],
   tray: { kind: 'parts', sizes: [1] },
   chains: 0,
+  crossed: false,
+  rusted: [],
   tells: '',
   toy: null,
   rig: null,

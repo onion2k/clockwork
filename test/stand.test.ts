@@ -7,7 +7,7 @@ import { lanes, LEAST_ROOM, MOST_ROOM, seen, stand } from '../src/stand';
 import { allWheels, chainsOf, fits, runs, type Chain, type Part, type Piece } from '../src/train';
 import { DIAL_R, DIAL_Z, hides, holeAt, onPlate, PLATE, THICK, TIER_Z, UNIT } from '../src/view';
 import answers from '../src/answers.json';
-import { small } from './helpers';
+import { LONG, small } from './helpers';
 
 /** Those with a toy: a rig stands by `seat.ts`. */
 const TOYED = LEVELS.filter((level) => level.toy);
@@ -15,7 +15,7 @@ const TOYED = LEVELS.filter((level) => level.toy);
 const stood = (level: Level) => stand(level)!;
 const inside = ({ x, y }: { x: number; y: number }, [px, py]: readonly [number, number]) => Math.hypot(x - px, y - py);
 
-describe('where a toy stands', () => {
+describe('where a toy stands', LONG, () => {
   it('is a place on every level that has one, with the room for it to be worth looking at and no more than it takes', () => {
     const rooms = TOYED.map((level) => stood(level).r);
     for (const r of rooms) {
@@ -82,7 +82,7 @@ describe('where a toy stands', () => {
           }
         }
     }
-    expect(chained).toBe(14);
+    expect(chained).toBe(12);
   });
 
   it('goes by every chain that could be put on, and by none that could not', () => {

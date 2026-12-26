@@ -50,8 +50,8 @@ type On =
       readonly tier: Tier;
       readonly stack: boolean;
     }
-  /** A wheel that is the level's own, the spring's or a dial's, which does not come up. */
-  | { readonly kind: 'fixed' };
+  /** A wheel that is the level's own, the spring's, a dial's or one rusted on, which does not come up. */
+  | { readonly kind: 'fixed'; readonly why: 'stays' | 'rusted on' };
 
 interface Press {
   readonly id: number;
@@ -334,7 +334,7 @@ export class Hands {
     press.dragging = true;
     this.disarm();
     const { on } = press;
-    if (on?.kind === 'fixed') this.said = this.game.refuse('stays');
+    if (on?.kind === 'fixed') this.said = this.game.refuse(on.why);
     else if (on) press.carrying = this.take(on, press.peeked) === null;
     this.refresh();
   }
@@ -344,7 +344,9 @@ export class Hands {
     if (on.kind === 'tray') return game.take(on.size);
     if (on.kind === 'chain') return game.takeChain();
     // from under a lifted wheel it is the lower one that comes, since that is what the finger is on
-    return game.takeOff(on.hole, peeked ? 0 : on.tier);
+    // a stack that has been looked into gives the lower of its two, unless that one is rusted on
+    const lower = peeked && !game.level.rusted.some((w) => w.hole === on.hole);
+    return game.takeOff(on.hole, lower ? 0 : on.tier);
   }
 
   /** What is carried where the finger has it, or over the hole, or round the wheels, it aims at, where they will have it. */
@@ -425,7 +427,7 @@ export class Hands {
     } else if (on?.kind === 'chain') {
       const { tier, from, to } = on.chain;
       this.said = game.moveChain({ tier: tier ? 0 : 1, from, to });
-    } else if (on?.kind === 'fixed') this.said = game.refuse('stays');
+    } else if (on?.kind === 'fixed') this.said = game.refuse(on.why);
     else if (on) {
       const { hole, tier } = on;
       this.said = game.move({ hole, tier }, { hole, tier: tier ? 0 : 1 });
@@ -596,9 +598,11 @@ export class Hands {
 
     const own = fixed(game.level),
       wheels = allWheels(game.level, game.placed);
+    const { rusted } = game.level;
+    // the player's may be over one that is rusted on, and is the only thing there to be lifted
     const wheel = (hole: number, tier: Tier): On =>
-      own.some((w) => w.hole === hole)
-        ? { kind: 'fixed' }
+      own.some((w) => w.hole === hole && w.tier === tier)
+        ? { kind: 'fixed', why: rusted.some((w) => w.hole === hole) ? 'rusted on' : 'stays' }
         : { kind: 'wheel', hole, tier, stack: wheels.filter((p) => p.hole === hole).length > 1 };
     const near = this.holeNear(x, y, TOUCH);
     const top = near === null ? null : this.top(near);

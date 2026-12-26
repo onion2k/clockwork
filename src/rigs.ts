@@ -14,19 +14,20 @@ import { LINK, layLinks, linksIn } from './chain';
 import { moved, roundRect, wire } from './cogs';
 import { dome, each, lamp, mirrored, PAINT, ring, rod, spun, tin, WARM } from './craft';
 import { FINISH, finished, type Finish } from './finishes';
-import { TRACK, type Level, type Point, type Step } from './level';
+import { halves, isStage, TRACK, type Level, type Point, type Step } from './level';
 import { TEETH } from './phase';
 import { Pool, type Colour } from './pool';
 import { alongRun, CAKE, CAR, PUFF_LASTS, PUFFS, type CakeBelt, type Rig, type TwoTrains } from './rig';
 import { radius, seat, UNDER_Z, type CakesSeat, type Port, type Seat } from './seat';
 import { block, cut, disc } from './sheet';
+import { drawStage } from './stages';
 import { MODULE, toothOutline } from './teeth';
 import { holeAt, onPlate } from './view';
 
 const TAU = Math.PI * 2;
 
 /** What each half is painted: the spring's, and the last wheel's. A lacquer over metal, so that the teeth still shine. */
-const HALF: readonly [Finish, Finish] = [
+export const HALF: readonly [Finish, Finish] = [
   { albedo: [0.62, 0.05, 0.035], roughness: 0.34, surface: { metal: 0.75, coat: 0.5, coatRoughness: 0.25 } },
   { albedo: [0.05, 0.17, 0.6], roughness: 0.34, surface: { metal: 0.75, coat: 0.5, coatRoughness: 0.25 } },
 ];
@@ -85,7 +86,7 @@ export function opening({ from, to, r }: Port, out = 0): Vec2[] {
   const across = Math.atan2(to[1] - from[1], to[0] - from[0]),
     long = Math.hypot(to[0] - from[0], to[1] - from[1]),
     lean = Math.asin((r[0] - r[1]) / long),
-    n = 16;
+    n = 14;
   const end = ([x, y]: Point, wide: number, a: number, turn: number) =>
     Array.from({ length: n + 1 }, (_, i): Vec2 => {
       const b = a + (turn * i) / n;
@@ -283,7 +284,15 @@ interface Turning {
 }
 
 /** What is drawn of the thing itself, once it is known which it is. */
-type Write = (rig: Rig) => void;
+export type Write = (rig: Rig) => void;
+/** Things that stand still, each where it is told; and a pool for things that do not. */
+export type Put = (
+  mesh: Mesh,
+  finish: Finish,
+  places: readonly (readonly [number, number, number?])[],
+  z?: number,
+) => void;
+export type Make = (mesh: Mesh, finish: Finish, most: number, tinted?: boolean) => Pool;
 
 export class Rigs {
   pools: readonly Pool[] = [];
@@ -337,7 +346,7 @@ export class Rigs {
       return made;
     };
 
-    this.steps = plan.kind === 'cakes' ? [plan.belt, plan.star] : [plan.red, plan.blue];
+    this.steps = halves(plan);
     const last = level.dials[0].hole;
     this.starts = [level.holes[0], level.holes[last]];
 
@@ -381,7 +390,7 @@ export class Rigs {
         wheel(n, from, i - 1);
         wheel(m, to, i);
         // an axle from the one under the plate to what it turns on it
-        if (under) put(disc(1, UNDER_Z[half] / k, HIGH + THIN + 1 - UNDER_Z[half] / k, 20), FINISH.axle, [to]);
+        if (under) put(disc(1, UNDER_Z[half] / k, HIGH + THIN + 1 - UNDER_Z[half] / k, 14), FINISH.axle, [to]);
         from = to;
       });
     });
@@ -390,7 +399,9 @@ export class Rigs {
     this.thing =
       plan.kind === 'cakes'
         ? this.cakes(at.cakes!, plan.hands, plan.sprocket, run, put, pool)
-        : this.trains(at, plan.red.at(-1)!.to, put, pool);
+        : isStage(plan)
+          ? drawStage(level, plan, HALF, put, pool)
+          : this.trains(at, plan.red.at(-1)!.to, put, pool);
     this.pools = moving;
     return { pools: still, ports: at.ports };
   }
@@ -400,8 +411,8 @@ export class Rigs {
     n: number,
     sprocket: number,
     run: (a: Point, n: number, b: Point, m: number, z: number, flat: number, finish: Finish) => Run,
-    put: (mesh: Mesh, finish: Finish, places: readonly (readonly [number, number, number?])[], z?: number) => void,
-    pool: (mesh: Mesh, finish: Finish, most: number, tinted?: boolean) => Pool,
+    put: Put,
+    pool: Make,
   ): Write {
     const k = this.seat!.scale,
       { star, way, start, end, top, oven: o, crate: c, spout: s } = at,
@@ -469,12 +480,7 @@ export class Rigs {
     };
   }
 
-  private trains(
-    at: Seat,
-    teeth: number,
-    put: (mesh: Mesh, finish: Finish, places: readonly (readonly [number, number, number?])[], z?: number) => void,
-    pool: (mesh: Mesh, finish: Finish, most: number, tinted?: boolean) => Pool,
-  ): Write {
+  private trains(at: Seat, teeth: number, put: Put, pool: Make): Write {
     const k = at.scale,
       middles = this.steps.map((run) => onPlate(this.level!, ...run.at(-1)!.at)),
       out = (radius(teeth, k) - 1.35 * MODULE * k) / k,
@@ -552,7 +558,7 @@ export class Rigs {
 
   /** Everything of it that moves: with the spring and the last wheel this far round. */
   write(rig: Rig, spring: number, last: number) {
-    if (!this.seat || !(rig.cakes || rig.trains)) return;
+    if (!this.seat || !rig.kind) return;
     const k = this.seat.scale,
       from = [spring, last];
     for (let half = 0; half < 2; half++) alongRun(this.starts[half], this.steps[half], from[half], this.angles[half]);

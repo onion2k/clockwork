@@ -9,7 +9,7 @@ import { answers } from '../src/solve';
 import { allWheels, fits, meshes, speeds, SPRING, wheelsOf, type Part } from '../src/train';
 import { holeAt } from '../src/view';
 import type { Level } from '../src/level';
-import { DT, chain, on, small } from './helpers';
+import { chain, DT, LONG, on, small } from './helpers';
 import { level, PLATES } from './plates';
 
 const TURN = Math.PI * 2;
@@ -84,7 +84,7 @@ describe('the spring', () => {
   });
 });
 
-describe('a wheel on the plate', () => {
+describe('a wheel on the plate', LONG, () => {
   const at = level('four-holes');
 
   it("turns at its axle's speed", () => {

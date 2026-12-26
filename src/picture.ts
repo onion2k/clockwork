@@ -24,6 +24,7 @@ import { DIAL_Z, HELD_Z, holeAt, inFront, PLATE, THICK, TIER_Z, TOP_Z, TRAY, UNI
 /** A wheel on the plate, and how far round it is. */
 export interface DrawnWheel extends Part {
   readonly angle: number;
+  readonly rusted: boolean;
 }
 
 /** A chain round two wheels: their holes and sizes, and how far round the first of them is. */
@@ -39,7 +40,7 @@ export interface DrawnChain {
 /** Everything that changes from frame to frame, as the scene is told it. */
 export interface Picture {
   readonly level: Level;
-  /** The wheels on the plate, the dials' own among them and the spring's left out. */
+  /** The wheels on the plate, the dials' own first among them and then those rusted on, and the spring's left out. */
   readonly wheels: readonly DrawnWheel[];
   /** The chain on the plate, if there is one. */
   readonly chain: DrawnChain | null;
@@ -75,9 +76,10 @@ export interface Picture {
   readonly rig: Rig;
 }
 
-/** The most holes a level is drawn with, and the most dials: a pool is never sized again. */
+/** The most holes a level is drawn with, the most dials, and the most wheels rusted on: a pool is never sized again. */
 export const MOST_HOLES = 9,
-  MOST_DIALS = 3;
+  MOST_DIALS = 3,
+  MOST_RUSTED = 3;
 const MOST_CUPS = 16;
 
 const BED_Z = -4.4;
@@ -93,12 +95,19 @@ const ARMED_SCALE = 1.2,
  */
 const SLACK: Loop = { a: [-1.5, 0], sizeA: 1, b: [1.5, 0], sizeB: 1, angle: 0.1 };
 const SLACK_HELD = 1;
+/** A belt as it lies there: no longer than the chain is, and crossed, so that it is told for what it does. */
+const SLACK_BELT: Loop = { a: [-6.9, 0], sizeA: 0.6, b: [6.9, 0], sizeB: 0.6, angle: 0.1, crossed: true };
+/** How far a run of a belt is lifted over the other where they cross, and that one pressed down. */
+const CROSSING = 1.3;
 
 export class PlateScene {
   private readonly wheels = SIZES.map(shape.wheel);
   /** One pool to a size and a metal: brass is the lower tier's and the tray's, steel the upper's. */
   private readonly brass = this.wheels.map((m, i) => new Pool(m, turned('brass', SIZES[i]), MOST_HOLES + 2));
   private readonly steel = this.wheels.map((m, i) => new Pool(m, turned('steel', SIZES[i]), MOST_HOLES + 1));
+  /** Those that do not come off, on either tier, and the nut that each is held by. */
+  private readonly rust = this.wheels.map((m) => new Pool(m, FINISH.rust, MOST_RUSTED));
+  private readonly nuts = new Pool(shape.nut(), FINISH.rust, MOST_RUSTED);
   private readonly outlines = SIZES.map(shape.wheelLine);
   private readonly lines = this.outlines.map((m) => new Pool(m, FINISH.faint, 2));
   /** The light on a wheel as it goes through a train that has come right. */
@@ -121,12 +130,16 @@ export class PlateScene {
   private readonly innerLinks = new Pool(shape.innerLink(), FINISH.copper, MOST_LINKS / 2);
   private readonly outerLinks = new Pool(shape.outerLink(), FINISH.copper, MOST_LINKS / 2);
   private readonly pins = new Pool(shape.pins(), FINISH.gold, MOST_LINKS / 2);
+  private readonly straps = new Pool(shape.strap(), FINISH.leather, MOST_LINKS);
+  private readonly stitches = new Pool(shape.stitch(), FINISH.thread, MOST_LINKS);
   private readonly linkLines = new Pool(shape.linkLine(), FINISH.faint, MOST_LINKS);
   private readonly dressing = new Dressing();
   /** What moves on every level. */
   private readonly always: readonly Pool[] = [
     ...this.brass,
     ...this.steel,
+    ...this.rust,
+    this.nuts,
     ...this.lines,
     ...this.gleams,
     ...this.meets,
@@ -144,15 +157,17 @@ export class PlateScene {
     this.innerLinks,
     this.outerLinks,
     this.pins,
+    this.straps,
+    this.stitches,
     this.linkLines,
   ];
   /** What moves on the open one, in the order the renderer is given it: it is given it again with each level, for the toy or the rig. */
   pools: readonly Pool[] = [...this.always, ...this.dressing.pools];
 
   // where the links being laid go: written before each loop, since nothing is made in a frame, a function included
-  private readonly laying = { x: 0, y: 0, z: 0, scale: 1, top: 0, ex: 0, ey: 0, ez: 1, lines: false };
-  private readonly link = (lx: number, ly: number, along: number, inner: boolean) => {
-    const { x, y, z, scale, top, ex, ey, ez, lines } = this.laying;
+  private readonly laying = { x: 0, y: 0, z: 0, scale: 1, top: 0, ex: 0, ey: 0, ez: 1, lines: false, belt: false };
+  private readonly link = (lx: number, ly: number, along: number, inner: boolean, over: number) => {
+    const { x, y, z, scale, top, ex, ey, ez, lines, belt } = this.laying;
     // as `inFront` has it, for a loop that is to be seen over everything
     const k = (top - z) / (ez - z),
       px = x + lx * scale,
@@ -161,7 +176,11 @@ export class PlateScene {
       sy = py + (ey - py) * k,
       size = scale * (1 - k);
     if (lines) this.linkLines.add(sx, sy, top, along, size);
-    else if (inner) this.innerLinks.add(sx, sy, top, along, size);
+    else if (belt) {
+      const lifted = top + over * CROSSING * size;
+      this.straps.add(sx, sy, lifted, along, size);
+      this.stitches.add(sx, sy, lifted, along, size);
+    } else if (inner) this.innerLinks.add(sx, sy, top, along, size);
     else {
       this.outerLinks.add(sx, sy, top, along, size);
       this.pins.add(sx, sy, top, along, size);
@@ -268,6 +287,9 @@ export class PlateScene {
         const u = peek.amount * peek.amount * (3 - 2 * peek.amount);
         this.steel[w.size - 1].add(x, y + u * (w.size * UNIT + 14), TIER_Z[1] + u * 16, angle);
         this.lines[w.size - 1].add(x, y, TIER_Z[1], angle);
+      } else if (w.rusted) {
+        this.rust[w.size - 1].add(x, y, TIER_Z[w.tier], angle);
+        this.nuts.add(x, y, TIER_Z[w.tier] + THICK / 2 + 0.6, angle);
       } else (w.tier ? this.steel : this.brass)[w.size - 1].add(x, y, TIER_Z[w.tier], angle);
     }
 
@@ -278,7 +300,7 @@ export class PlateScene {
     if (chain) this.chain(level, chain, eye, shake, aside);
     if (hintChain) this.chain(level, hintChain, eye, 0, true, TOP_Z);
     if (heldChain?.on) this.chain(level, heldChain.on, eye, shake, false, HELD_Z);
-    else if (heldChain) this.slack(heldChain.x, heldChain.y, HELD_Z, SLACK_HELD);
+    else if (heldChain) this.slack(level.crossed, heldChain.x, heldChain.y, HELD_Z, SLACK_HELD);
 
     if (!level.rig)
       for (const d of picture.dials) {
@@ -306,7 +328,13 @@ export class PlateScene {
     if (tray.chain && picture.chainLeft) {
       const { x, y, scale } = tray.chain;
       const up = picture.armed === 'chain';
-      this.slack(x, y, BED_Z + THICK * scale * 0.5 + (up ? ARMED_NEAR : 0), scale * (up ? ARMED_SCALE : 1));
+      this.slack(
+        level.crossed,
+        x,
+        y,
+        BED_Z + THICK * scale * 0.5 + (up ? ARMED_NEAR : 0),
+        scale * (up ? ARMED_SCALE : 1),
+      );
     }
     if (tray.par) for (let i = 0; i < Math.min(picture.used, tray.cups.length); i++) this.stud(tray.cups[i]);
     else {
@@ -376,6 +404,7 @@ export class PlateScene {
     laying.top = top;
     laying.scale = 1;
     laying.lines = lines;
+    laying.belt = level.crossed;
     [laying.ex, laying.ey, laying.ez] = eye.position;
     layLinks(
       {
@@ -384,20 +413,22 @@ export class PlateScene {
         b: holeAt(level, chain.to),
         sizeB: chain.sizeTo,
         angle: chain.angle + shake / chain.sizeFrom,
+        crossed: level.crossed,
       },
       this.link,
     );
   }
 
-  /** The chain when it is round nothing. */
-  private slack(x: number, y: number, z: number, scale: number) {
+  /** The chain, or the belt, when it is round nothing. */
+  private slack(belt: boolean, x: number, y: number, z: number, scale: number) {
     const { laying } = this;
     laying.x = x;
     laying.y = y;
     laying.z = laying.top = z;
     laying.scale = scale;
     laying.lines = false;
-    layLinks(SLACK, this.link);
+    laying.belt = belt;
+    layLinks(belt ? SLACK_BELT : SLACK, this.link);
   }
 
   private stud({ x, y }: { x: number; y: number }) {

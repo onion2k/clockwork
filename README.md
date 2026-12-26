@@ -11,19 +11,23 @@ the wheel that gives the right speed is often not the one that fits. Two
 wheels on one axle turn together, on two tiers, and that is where most of
 the answers are. Later on there is a chain, which joins two wheels however far
 apart and turns them the same way, where teeth can only reach the next wheel
-and turn it the other way.
+and turn it the other way. After it come wheels that are rusted on, which are in
+the way and will not come off, and can be driven all the same; and a belt that
+crosses over itself between its two wheels, and turns them opposite ways.
 
-On some levels there is no dial, and a machine on the plate is what is solved.
-The spring runs half of it from the start, cakes going by on a belt, or a red
-train round its track. Your wheels run the other half, by the wheel with the blue
-stone, and it has to keep step: a hand to each cake with a cherry in it, or a blue
-train that crosses the red one's track and never has to stop for it.
+On most levels there is no dial, and a machine on the plate is what is solved.
+The spring runs half of it from the start, and your wheels run the other half, by
+the wheel with the blue stone, which has to keep step. There are six: a hand to
+put a cherry on each cake as it goes by, a blue train that crosses a red one's
+track and never has to stop for it, a smith to strike between another's blows, a
+cuckoo to come out as its doors open, a frog to jump a rope, and a seal to send
+back a ball.
 
 On the rest the dial drives something let into the plate: a bell, a train on its
 track, an owl. It goes as the dial goes, so it runs slow, or backwards, or stands
 still, until the level is solved, and then its lamps are lit.
 
-There are twenty-four levels, all open from the start. Play them at
+There are sixty-nine levels in five chapters, all open from the start. Play them at
 https://onion2k.github.io/clockwork/, on a phone or a desktop with WebGPU, or
 with `npm run dev`:
 
@@ -36,14 +40,15 @@ with `npm run dev`:
 - **Put a chain on:** drag it from the tray to between two wheels, or tap it and
   then between them, or on one and then the other. It shows which two it would
   go round. Drag it off by either run, and tap a run to move it to the other
-  tier. It comes off with a wheel it is on.
+  tier. It comes off with a wheel it is on. A belt is put on as a chain is.
 - **Above the plate:** the list of levels, the level's number and name, and a
   hint, which shows one thing to put on or take off.
 - **Under it:** a line that says what is wrong with each dial, that the train
   is locked, which tier a wheel goes to and that a tap would move it, why a
   thing would not go on, or that it is solved; _Next_ once it is; undo, and
   clear the plate.
-- **In the list:** a gold mark for a level solved, a ruby for one solved with
+- **In the list:** the chapters, one of them open at a time, and how many of the
+  levels in each are solved; in the one that is open, a gold mark for a level solved, a ruby for one solved with
   fewer wheels than its par, the sound, on or off, and _Install_ where the
   browser offers it.
 - **Keys:** Ctrl or Cmd and Z undoes, `h` asks for a hint, `m` mutes, Escape
@@ -63,9 +68,9 @@ it is played on.
 
 The plans are `plans/clockwork.md`, for the game, `plans/chains.md`, for the
 chain, `plans/dials.md`, for the wheel each dial has, `plans/mechanisms.md`,
-for what each dial sets working and the levels as they are now, and
-`plans/machines.md`, for the machines that take the dial's place: their parts
-are ticked as they land.
+for what each dial sets working, `plans/machines.md`, for the machines that take
+the dial's place, and `plans/more.md`, for the rusted wheels, the belt, four more
+machines and the levels as they are now: their parts are ticked as they land.
 `plans/look/` is the approved look, as a page that was rendered, and
 `plans/rough/` the solvers and the search the levels were found with. Both are
 kept to be read, and neither is built or linted.
@@ -125,7 +130,8 @@ gates hold, and the edge cases a new thing has to meet. `.claude/settings.json` 
 
     src/game.ts        the game without the picture
     src/train.ts       the rules of a train of wheels and chains
-    src/level.ts       what a level is; levels.ts has them all
+    src/level.ts       what a level is
+    src/levels.ts      all of them, by chapter; src/chapters/ has each, and the words they are written in
     src/solve.ts       every answer to a level, written to answers.json
     src/hint.ts        the way from any plate to an answer
     src/motion.ts      how far round everything is
@@ -140,8 +146,9 @@ gates hold, and the edge cases a new thing has to meet. `.claude/settings.json` 
     src/room.ts        how much of a plate is bare, whatever is put on it
     src/toys.ts        the twelve kinds, as they are drawn
     src/rig.ts         what a level's rig is doing: the machine that is solved, where there is no dial
+    src/stage.ts       the same for those of its kinds that are two players on a stage
     src/seat.ts        where all of it stands, and the ports its chains are seen through
-    src/rigs.ts        the two kinds, as they are drawn (craft has the paints and shapes)
+    src/rigs.ts        the kinds, as they are drawn; stages.ts has the stages (craft and sheet have the paints and shapes)
     src/works.ts       what the machine round the puzzle is doing
     src/steam.ts       the steam and the dust in the air
     src/dressing.ts    the machine as it is drawn (ornaments, pool)

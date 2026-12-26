@@ -19,62 +19,147 @@ import { seeded } from '../src/random';
 import { answers } from '../src/solve';
 import { fits, solved, speeds, wheelsOf, type Piece } from '../src/train';
 import { level as plate } from './plates';
+import { LONG } from './helpers';
 
 // Loaded inside each test and not at the top: a level the reader refuses would otherwise stop this file from loading,
 // which fails no test, and the mutation gate would count it as let through.
 const load = async () => (await import('../src/levels')).LEVELS;
+const chapters = async () => (await import('../src/levels')).CHAPTERS;
 
 const file = JSON.parse(readFileSync('src/answers.json', 'utf8')) as Answers;
+/** The odds of solving each by luck, as the levels gate has worked them out and holds them, exactly. */
+const odds = JSON.parse(readFileSync('scripts/levels-baseline.json', 'utf8')) as Randoms;
 
-describe('the levels', () => {
+describe('the levels', LONG, () => {
   /** Each level's name, how many answers it has, and the wheels in the best of them. */
-  const TABLE: [name: string, answers: number, best: number][] = [
-    ['The gap', 1, 1],
-    ['Round about', 1, 2],
-    ['Odd and even', 1, 2],
-    ['Piggyback', 1, 2],
-    ['Up and over', 1, 3],
-    ['Which on which', 1, 4],
-    ['Anything goes', 4, 3],
-    ['Opposite ways', 2, 3],
-    ['Left over', 1, 3],
-    ['Double time', 1, 4],
-    ['Two at once', 1, 4],
-    ['Five in hand', 1, 5],
-    ['Half and whole', 1, 5],
-    ['Fair wind', 1, 5],
-    ['Linked', 1, 0],
-    ['High wire', 1, 2],
-    ['Low road', 1, 2],
-    ['Quick step', 1, 3],
-    ['Two for one', 1, 3],
-    ['Odd one out', 1, 4],
-    ['Far and wide', 1, 4],
-    ['Night shift', 1, 4],
-    ['The long way', 1, 5],
-    ['Last of all', 1, 6],
-  ];
-  /** Where the chain comes, after all that is done with wheels alone. */
-  const CHAINED = 14;
+  const TABLE: Record<string, [name: string, answers: number, best: number][]> = {
+    Wheels: [
+      ['The gap', 1, 1],
+      ['Round about', 1, 2],
+      ['Odd and even', 1, 2],
+      ['Piggyback', 1, 2],
+      ['Up and over', 1, 3],
+      ['Low and high', 1, 3],
+      ['Which on which', 1, 4],
+      ['Anything goes', 4, 3],
+      ['Half measures', 1, 2],
+      ['Opposite ways', 2, 3],
+      ['Left over', 1, 3],
+      ['Upper hand', 1, 4],
+      ['Double time', 1, 4],
+      ['Two at once', 1, 4],
+      ['Five in hand', 1, 5],
+      ['Half and whole', 1, 5],
+      ['Fair wind', 1, 5],
+    ],
+    'The chain': [
+      ['Linked', 1, 0],
+      ['High wire', 1, 2],
+      ['Low road', 1, 2],
+      ['Quick step', 1, 3],
+      ['Long reach', 1, 4],
+      ['Two for one', 1, 3],
+      ['Full tilt', 1, 4],
+      ['Odd one out', 1, 4],
+      ['Second helping', 1, 4],
+      ['Far and wide', 1, 4],
+      ['Night shift', 1, 4],
+      ['The long way', 1, 5],
+      ['Tight line', 1, 5],
+      ['Last of all', 1, 6],
+    ],
+    'Rusted on': [
+      ['Stuck fast', 1, 2],
+      ['On top of it', 1, 2],
+      ['Old iron', 1, 2],
+      ['Set in its ways', 1, 2],
+      ['In the way', 1, 3],
+      ['Dead weight', 1, 3],
+      ['Any old how', 2, 3],
+      ['Red dust', 1, 4],
+      ['Cold shoulder', 1, 3],
+      ['Hold still', 1, 3],
+      ['Three to one', 1, 3],
+      ['Rough company', 1, 4],
+      ['Left out in the rain', 1, 4],
+    ],
+    'The crossing': [
+      ['Crossed over', 1, 0],
+      ['The other way about', 1, 3],
+      ['Figure of eight', 1, 2],
+      ['Cross purposes', 1, 2],
+      ['Twist', 1, 3],
+      ['Half a mind', 1, 3],
+      ['Cross as you like', 2, 2],
+      ['Three times over', 1, 4],
+      ['Double cross', 1, 4],
+      ['Crooked mile', 1, 4],
+      ['Change of heart', 1, 3],
+      ['Tangle', 1, 5],
+      ['Star crossed', 1, 4],
+    ],
+    'All together': [
+      ['Old and new', 1, 2],
+      ['Full house', 1, 4],
+      ['Back to front', 1, 3],
+      ['Short cut', 1, 3],
+      ['Odd job', 1, 4],
+      ['Hand in hand', 1, 2],
+      ['Have it your way', 2, 3],
+      ['Both sides', 1, 4],
+      ['Three of a kind', 1, 3],
+      ['Tight corner', 1, 3],
+      ['Round the houses', 1, 4],
+      ['The last word', 1, 3],
+    ],
+  };
+  const ROWS = Object.values(TABLE).flat();
 
   it('are the table, in order, each a level the reader takes', async () => {
     const LEVELS = await load();
-    expect(LEVELS.map((l) => l.name)).toEqual(TABLE.map(([name]) => name));
-    expect(LEVELS.map((l) => l.chains)).toEqual(LEVELS.map((_, i) => (i < CHAINED ? 0 : 1)));
+    expect(LEVELS.map((l) => l.name)).toEqual(ROWS.map(([name]) => name));
     expect(LEVELS[0].id).toBe('the-gap');
-    expect(LEVELS.at(-1)!.id).toBe('last-of-all');
+    expect(LEVELS.at(-1)!.id).toBe('the-last-word');
     for (const level of LEVELS) expect(readLevel(level)).toEqual(level);
     expect(LEVELS.filter((l) => l.tray.kind === 'budget').map((l) => l.name)).toEqual([
       'Anything goes',
       'Opposite ways',
+      'Any old how',
+      'Cross as you like',
+      'Have it your way',
     ]);
+  });
+
+  it('are in chapters, each with what it is named for on every level, and no level solved without it', async () => {
+    const all = await chapters();
+    expect(all.map(({ name, levels }) => [name, levels.length])).toEqual(
+      Object.entries(TABLE).map(([name, rows]) => [name, rows.length]),
+    );
+    const [wheels, linked, rusted, crossing, together] = all.map(({ levels }) => levels);
+    for (const l of [...wheels, ...linked]) expect([l.crossed, l.rusted], l.id).toEqual([false, []]);
+    for (const l of wheels) expect(l.chains, l.id).toBe(0);
+    for (const l of [...linked, ...crossing, ...together]) {
+      expect(l.chains, l.id).toBe(1);
+      expect(answers({ ...l, chains: 0 }), l.id).toEqual([]);
+    }
+    for (const l of crossing) {
+      expect([l.crossed, l.rusted], l.id).toEqual([true, []]);
+      // the same loop with no cross in it turns the last wheel the wrong way
+      const right = new Set(answers(l).map((a) => JSON.stringify(a)));
+      expect(
+        answers({ ...l, crossed: false }).filter((a) => right.has(JSON.stringify(a))),
+        l.id,
+      ).toEqual([]);
+    }
+    for (const l of [...rusted, ...together]) expect(l.rusted.length, l.id).toBeGreaterThan(0);
+    // and both kinds of loop are in what brings them together
+    expect(new Set(together.map((l) => l.crossed))).toEqual(new Set([true, false]));
   });
 
   it("have the table's answers, by wheels, which is what a record counts", async () => {
     const LEVELS = await load();
     const found = LEVELS.map((l) => [l.name, answers(l).length, wheelsOf(answers(l)[0]).length]);
-    expect(found).toEqual(TABLE);
-    for (const l of LEVELS.slice(CHAINED)) expect(answers({ ...l, chains: 0 }), l.id).toEqual([]);
+    expect(found).toEqual(ROWS);
   });
 
   it('have a dial that stands still until something is put on, and a hole for every wheel of an answer', async () => {
@@ -97,13 +182,18 @@ describe('the levels', () => {
     expect(LEVELS.filter((l) => l.tells).map((l) => l.id)).toEqual([
       'the-gap',
       'round-about',
-      'odd-and-even',
       'piggyback',
       'up-and-over',
+      'which-on-which',
       'anything-goes',
       'left-over',
       'linked',
       'high-wire',
+      'stuck-fast',
+      'any-old-how',
+      'crossed-over',
+      'cross-as-you-like',
+      'have-it-your-way',
     ]);
     // as many letters as the longest thing said of two dials, which the page is measured with
     for (const { id, tells } of LEVELS) expect(tells.length, id).toBeLessThanOrEqual(44);
@@ -111,11 +201,15 @@ describe('the levels', () => {
 
   it('are not to be had by luck once there is more to them than what they teach', async () => {
     const LEVELS = await load();
-    for (const l of LEVELS.slice(9, CHAINED)) expect(luck(l), l.id).toBeLessThan(0.02);
-    // the first five with a chain are there to show what it does, and have little else on them
-    for (const l of LEVELS.slice(CHAINED + 5)) expect(luck(l), l.id).toBeLessThan(0.02);
-    // under a second, and forty times that where the mutation gate has every line of the solver counted
-  }, 180_000);
+    // the wheels to begin with, and what a chain does, take some levels to show, with little else on them
+    const from = (id: string) => LEVELS.findIndex((l) => l.id === id);
+    for (const { id } of LEVELS.slice(from('double-time'), from('linked'))) expect(odds[id], id).toBeLessThan(0.02);
+    // and every chapter is easy where it begins and is not where it ends
+    for (const { name, levels } of await chapters()) {
+      expect(odds[levels[0].id], name).toBeGreaterThan(0.15);
+      expect(odds[levels.at(-1)!.id], name).toBeLessThan(0.02);
+    }
+  });
 
   it('have every answer in the file, each going on one part at a time and solving its level', async () => {
     const LEVELS = await load();
@@ -147,6 +241,8 @@ const level = (change: Partial<Level> = {}): Level => ({
   middle: [1.5, 0],
   tray: { kind: 'parts', sizes: [2] },
   chains: 0,
+  crossed: false,
+  rusted: [],
   tells: '',
   toy: null,
   rig: null,
@@ -172,7 +268,7 @@ describe('solving by luck', () => {
   it('stops at the cap of a budget', async () => {
     const LEVELS = await load();
     // three wheels are needed here, so with room for two no run of luck gets it
-    const own = LEVELS[6];
+    const own = LEVELS.find((l) => l.id === 'anything-goes')!;
     expect(luck({ ...own, tray: { kind: 'budget', par: 2, cap: 2 } }, 300)).toBe(0);
     expect(luck(own, 300)).toBeGreaterThan(0);
   });
@@ -195,13 +291,15 @@ const rhombus = level({
   tray: { kind: 'parts', sizes: [2, 2, 3, 3] },
 });
 
-describe('the gate', () => {
+describe('the gate', LONG, () => {
   const judge = (...levels: Level[]) => faults(levels, levels.map(work));
 
   it('passes the levels', async () => {
     const LEVELS = await load();
-    expect(faults(LEVELS, LEVELS.map(work))).toEqual([]);
-  }, 180_000);
+    // the answers are the file's, which are held to the solver above; and the odds of luck are no part of a fault
+    const figures = LEVELS.map(({ id }) => ({ answers: file[id], random: 0 }));
+    expect(faults(LEVELS, figures)).toEqual([]);
+  });
 
   it('fails a level with no answer', () => {
     expect(judge(level({ tray: { kind: 'parts', sizes: [1] } }))).toEqual(['one: no answer']);
@@ -217,7 +315,7 @@ describe('the gate', () => {
     // three from the spring: a 3 there runs into its wheel, and a 2 is in its teeth
     const own = (size: 2 | 3) =>
       level({ dials: [{ hole: 1, want: fraction(-1, 2), tier: 0, size }], tray: { kind: 'parts', sizes: [1] } });
-    expect(judge(own(3))).toContain("one: a dial's wheel cannot stand where it is: hits a wheel");
+    expect(judge(own(3))).toContain('one: one of its own wheels cannot stand where it is: hits a wheel');
     expect(judge(own(2))).toContain('one: a dial turns with nothing put on');
     expect(judge(level()).join()).not.toMatch(/dial/);
   });
@@ -367,7 +465,7 @@ describe('a chain in the gate', () => {
   });
 });
 
-describe('what the levels set working', () => {
+describe('what the levels set working', LONG, () => {
   it('is something on every one, with the room for it', async () => {
     expect(idle(await load())).toEqual([]);
   });

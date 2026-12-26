@@ -36,6 +36,7 @@ import {
   type Piece,
 } from './train';
 import type { Rig } from './rig';
+import { AJAR, HEAD, SILL } from './stage';
 import type { Toy } from './toy';
 import { holeAt } from './view';
 import { RED, type Plate, type Works } from './works';
@@ -108,7 +109,7 @@ export function checkInvariants(game: Game): string[] {
         if (!on && !meshes(level, a, b)) continue;
         const pitch = TURN / (TEETH * b.size);
         const to = on
-          ? followChain(holeAt(level, a.hole), a.size, angle(a), holeAt(level, b.hole), b.size)
+          ? followChain(holeAt(level, a.hole), a.size, angle(a), holeAt(level, b.hole), b.size, level.crossed)
           : follow(level, a, angle(a), b);
         const gap = to - angle(b);
         const off = Math.abs(gap - Math.round(gap / pitch) * pitch) / pitch;
@@ -191,7 +192,7 @@ export function checkToy(toy: Toy, { level, motion, solved }: Game): string[] {
  */
 export function checkRig(rig: Rig, { level, solved }: Game): string[] {
   const out: string[] = [];
-  const kind = rig.cakes ? 'cakes' : rig.trains ? 'trains' : null,
+  const { kind } = rig,
     has = level.rig?.kind ?? null;
   if (kind !== has) out.push(`the rig is ${kind}, and the level has ${has}`);
   if (!(rig.lamps >= 0 && rig.lamps <= 1)) out.push(`the light in the rig's lamps stands at ${rig.lamps}`);
@@ -206,6 +207,16 @@ export function checkRig(rig: Rig, { level, solved }: Game): string[] {
     if (!Number.isFinite(gone + hands)) out.push('the cakes or the hands are nowhere');
     for (const cake of cakes)
       if (cake.live && !(cake.past >= -before && cake.past <= after)) out.push(`a cake is ${cake.past} past the hands`);
+  }
+  if (rig.stage) {
+    const { a, b, pose, jolt } = rig.stage;
+    const { red, blue, down, ball } = pose;
+    if (!Number.isFinite(a + b + ball.x + ball.y)) out.push(`something on the stage of the ${kind} is nowhere`);
+    for (const v of [red, blue, down, jolt])
+      if (!(v >= 0 && v <= 1)) out.push(`a player on the stage of the ${kind} is ${v} through its part`);
+    if (kind === 'smiths' && red < HEAD - 1e-9 && blue < HEAD - 1e-9) out.push('one hammer is through the other');
+    if (kind === 'cuckoo' && blue > SILL + 0.02 && red < AJAR - 1e-9) out.push('the cuckoo is through its door');
+    if (kind === 'frog' && down > 0 && blue > 0) out.push('a frog that is knocked down is in the air');
   }
   return out;
 }

@@ -40,6 +40,13 @@ export interface Dial {
   readonly size: Size;
 }
 
+/** A wheel that is rusted on: there from the start, and there for good. */
+export interface Rusted {
+  readonly hole: number;
+  readonly tier: Tier;
+  readonly size: Size;
+}
+
 export type Tray =
   | { readonly kind: 'parts'; readonly sizes: readonly Size[] }
   | { readonly kind: 'budget'; readonly par: number; readonly cap: number };
@@ -101,8 +108,67 @@ export interface TrainsPlan extends Scaled {
   readonly blue: readonly Step[];
 }
 
+export const STAGES = ['smiths', 'cuckoo', 'frog', 'seals'] as const;
+export type StageKind = (typeof STAGES)[number];
+
+/**
+ * Two players on a stage, each worked by a cam on an axle of its own that a chain comes to from under the plate: the
+ * first the spring's, and the second the last wheel's. They keep time where a beat of the one is a beat of the other,
+ * whichever way round the second goes.
+ */
+export interface StagePlan extends Scaled {
+  readonly kind: StageKind;
+  /** The middle of it, as the level's holes are; and whether it is made the other way about, with the spring's player on the right. */
+  readonly at: Point;
+  readonly flip: boolean;
+  /** The teeth on the two wheels of each chain, and how many beats there are to a turn of each cam. */
+  readonly spring: readonly [number, number];
+  readonly last: readonly [number, number];
+  readonly beats: readonly [number, number];
+}
+
 /** What a level is solved to bring into step: see `rig.ts`. The spring runs half of it, and its last wheel the other half. */
-export type RigPlan = CakesPlan | TrainsPlan;
+export type RigPlan = CakesPlan | TrainsPlan | StagePlan;
+
+export const isStage = (plan: RigPlan): plan is StagePlan => 'beats' in plan;
+
+/** Where the two cams of a stage stand, from its middle, in wheel sizes at a scale of one. */
+export const AXLES: Readonly<Record<StageKind, readonly [Point, Point]>> = {
+  smiths: [
+    [-0.85, -1.1],
+    [0.85, -1.1],
+  ],
+  cuckoo: [
+    [1.1, -1.1],
+    [-0.5, -1.1],
+  ],
+  frog: [
+    [-1.4, -1.1],
+    [0.2, -1.1],
+  ],
+  seals: [
+    [-1.2, -1.1],
+    [1.2, -1.1],
+  ],
+};
+
+/** The steps from the spring to one half of a rig, and those from the last wheel to the other. */
+export function halves(plan: RigPlan): readonly [readonly Step[], readonly Step[]] {
+  if (plan.kind === 'cakes') return [plan.belt, plan.star];
+  if (plan.kind === 'trains') return [plan.red, plan.blue];
+  const { at, flip, scale } = plan,
+    step = ([from, to]: readonly [number, number], [x, y]: Point): Step[] => [
+      { by: 'chain', from, to, at: [at[0] + (flip ? -x : x) * scale, at[1] + y * scale] },
+    ],
+    [a, b] = AXLES[plan.kind];
+  return [step(plan.spring, a), step(plan.last, b)];
+}
+
+/** How far each cam of a stage goes for a turn of what its chain comes from. */
+export const stageTurns = ({ spring, last }: StagePlan): readonly [number, number] => [
+  spring[0] / spring[1],
+  last[0] / last[1],
+];
 
 /** How far out a ring's rails are, as a share of the ring. */
 export const TRACK = 0.76;
@@ -119,6 +185,10 @@ export interface Level {
   readonly tray: Tray;
   /** How many chains the tray has, beside its wheels. */
   readonly chains: 0 | 1;
+  /** Whether that one is a belt, which crosses over itself between its wheels and turns them opposite ways. */
+  readonly crossed: boolean;
+  /** The wheels that are rusted on: the level's own, as a dial's is, with no dial to them. None comes off. */
+  readonly rusted: readonly Rusted[];
   /** What a new player needs told of it, said while its plate is bare; empty on most. */
   readonly tells: string;
   /** What its dials drive; null where it has a rig, and on a plate that is only for trying the rules on. */
@@ -189,6 +259,31 @@ function readDials(raw: unknown, holes: number, refuse: Refuse): Dial[] {
   });
 }
 
+/** One written before there were belts says nothing of them, and any chain it has is one. */
+function readCrossed(raw: unknown, chains: 0 | 1, refuse: Refuse): boolean {
+  if (raw === undefined || raw === false) return false;
+  if (raw !== true) refuse('whether its chain is a belt is neither true nor false');
+  if (!chains) refuse('it has a belt that crosses, and no chain to be one');
+  return true;
+}
+
+function readRusted(raw: unknown, holes: number, dials: readonly Dial[], refuse: Refuse): Rusted[] {
+  if (raw === undefined) return [];
+  if (!Array.isArray(raw)) refuse('its rusted wheels are not a list');
+  const taken = new Set<number>();
+  return list(raw).map((wheel): Rusted => {
+    const { hole, tier, size } = fields(wheel);
+    if (!whole(hole) || hole < 0 || hole >= holes) refuse('a rusted wheel is on a hole that is not there');
+    if (hole === 0) refuse('a rusted wheel is on the spring');
+    if (dials.some((d) => d.hole === hole)) refuse('a rusted wheel is on a dial');
+    if (taken.has(hole)) refuse(`two rusted wheels are on hole ${hole}`);
+    taken.add(hole);
+    if (tier !== 0 && tier !== 1) refuse(`the rusted wheel on hole ${hole} is on no tier`);
+    if (!isSize(size)) refuse(`the rusted wheel on hole ${hole} is not 1 to 4`);
+    return { hole, tier, size };
+  });
+}
+
 /** A tray may have no wheels in it where it has a chain. */
 function readTray(raw: unknown, chains: 0 | 1, refuse: Refuse): Tray {
   const { kind, sizes, par, cap } = fields(raw);
@@ -236,9 +331,13 @@ export const reachOf = (teeth: number, scale: number) => (teeth / 16) * scale;
 /**
  * The speed of the last wheel at which a rig is in step, against the spring's. In both of them the two halves turn
  * opposite ways: a hand's end is under the star's axle and a cake is over the belt's, and two trains that go round
- * opposite ways come to the two crossings alike.
+ * opposite ways come to the two crossings alike. A stage's second player will have either, and `way` says which.
  */
-export function rigWants(plan: RigPlan): Fraction {
+export function rigWants(plan: RigPlan, way = 1): Fraction {
+  if (isStage(plan)) {
+    const { spring, last, beats } = plan;
+    return fraction(way * spring[0] * last[1] * beats[0], spring[1] * last[0] * beats[1]);
+  }
   const [spring, last, share] =
     plan.kind === 'trains'
       ? [plan.red, plan.blue, fraction(1, 1)]
@@ -270,6 +369,31 @@ function readRun(raw: unknown, what: string, scale: number, refuse: Refuse): Ste
     if (Math.abs(out) > MEET) refuse(`its rig has two wheels for the ${what} that are ${out.toFixed(3)} from meshing`);
   });
   return run;
+}
+
+function readStage(kind: StageKind, scale: number, raw: Record<string, unknown>, refuse: Refuse): StagePlan {
+  const [x, y] = list(raw.at);
+  if (list(raw.at).length !== 2 || !Number.isFinite(x) || !Number.isFinite(y))
+    refuse('its rig is a stage that is nowhere');
+  const { flip = false } = raw;
+  if (typeof flip !== 'boolean') refuse('its rig is a stage with a flip that is neither true nor false');
+  const two = (of: unknown, least: number, what: string): readonly [number, number] => {
+    const [a, b] = list(of);
+    if (list(of).length !== 2 || !whole(a) || !whole(b) || a < least || b < least) refuse(what);
+    return [a, b];
+  };
+  const teeth = 'its rig is a stage with a wheel of fewer than 6 teeth, or not a whole number';
+  const beats = two(raw.beats, 1, 'its rig is a stage with no beats to a turn of a cam, or not a whole number');
+  if (kind === 'frog' && beats[0] !== 1) refuse('its rig has a rope that goes round other than once to a beat');
+  return {
+    kind,
+    scale,
+    at: [x as number, y as number],
+    flip,
+    spring: two(raw.spring, 6, teeth),
+    last: two(raw.last, 6, teeth),
+    beats,
+  };
 }
 
 function readRig(raw: unknown, dials: readonly Dial[], refuse: Refuse): RigPlan | null {
@@ -304,17 +428,20 @@ function readRig(raw: unknown, dials: readonly Dial[], refuse: Refuse): RigPlan 
     const across = Math.hypot(a.at[0] - b.at[0], a.at[1] - b.at[1]) / (2 * TRACK * reachOf(a.to, scale));
     if (!(across > 0.5 && across < 0.75))
       refuse(`its rig has two rings whose rails cross ${across.toFixed(2)} of the way out`);
-  } else return refuse('its rig is nothing there is');
+  } else {
+    const stage = STAGES.find((k) => k === kind) ?? refuse('its rig is nothing there is');
+    plan = readStage(stage, scale, fields(raw), refuse);
+  }
   if (dials.length !== 1) refuse('its rig is for one wheel to bring right, and there are more');
-  const is = rigWants(plan),
-    { want } = dials[0];
+  const { want } = dials[0],
+    is = rigWants(plan, Math.sign(want.n));
   if (!sameFraction(is, want)) refuse(`its rig wants ${is.n}/${is.d} of it, and the level ${want.n}/${want.d}`);
   return plan;
 }
 
 /** A level from data that has not been looked at yet; throws, naming the level, where it will not do. */
 export function readLevel(raw: unknown): Level {
-  const { id, name, holes: rawHoles, dials, middle, tray, chains, tells = '', toy, rig } = fields(raw);
+  const { id, name, holes: rawHoles, dials, rusted, middle, tray, chains, crossed, tells = '', toy, rig } = fields(raw);
   if (typeof id !== 'string' || id === '') throw new Error('a level with no id: it has no id');
   const refuse: Refuse = (why) => {
     throw new Error(`level ${id}: ${why}`);
@@ -329,7 +456,10 @@ export function readLevel(raw: unknown): Level {
     if (!inRoom(centre, hole, 1)) refuse(`hole ${i} is outside the plate's room`);
   });
   const read = readDials(dials, holes.length, refuse);
-  const links = readChains(chains, refuse);
+  const links = readChains(chains, refuse),
+    rust = readRusted(rusted, holes.length, read, refuse);
+  for (const { hole, size } of rust)
+    if (!inRoom(centre, holes[hole], size)) refuse(`the rusted wheel on hole ${hole} is outside the plate's room`);
   for (const { hole, size } of read)
     if (!inRoom(centre, holes[hole], size)) refuse(`the wheel of the dial on hole ${hole} is outside the plate's room`);
   return {
@@ -340,6 +470,8 @@ export function readLevel(raw: unknown): Level {
     middle: centre,
     tray: readTray(tray, links, refuse),
     chains: links,
+    crossed: readCrossed(crossed, links, refuse),
+    rusted: rust,
     tells,
     toy: readToy(toy, refuse),
     rig: readRig(rig, read, refuse),

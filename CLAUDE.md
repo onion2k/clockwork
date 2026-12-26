@@ -7,7 +7,7 @@ from [artshape-sound](https://github.com/onion2k/artshape-sound). The README
 says what the game is; this file says how it is made. The house rules in
 `~/.claude/CLAUDE.md` apply too. `plans/clockwork.md` is what is being built,
 part by part, and `plans/chains.md`, `plans/dials.md`, `plans/flourishes.md` and `plans/mechanisms.md` what
-came after. `plans/machines.md` is what is being built now. `plans/differentials.md` is what was built, played and taken out.
+came after. `plans/machines.md` and `plans/more.md` are what is being built now. `plans/differentials.md` is what was built, played and taken out.
 
 ## The factory
 
@@ -58,12 +58,20 @@ and says why. A new file of logic is added to `stryker.config.mjs`; the
 page, the picture, the browser's events and the test API are left out, as
 none of them is unit-tested.
 
+It is quick only while two things hold. **No test file works out a rule or a
+level's answers as it loads,** only inside a test: every fault that is met
+while a file loads has every test there is run for it, and one line that
+solved the levels at the top of a file made hours of minutes. The answers to a
+level are in `src/answers.json`. And **`test/loads.test.ts` runs first,** and
+loads every module inside a test: a fault that stops a module loading fails
+no test otherwise, and is counted as one let through.
+
 ## Commands
 
     npm run dev            the game at http://localhost:5210
     npm run record         the same, with each session written to sessions/ as it is played
     npm run check:quick    formatting, types, lint, unit tests (the pre-commit hook; ~10 s)
-    npm run check          all of it: check:quick, fuzz, determinism, leaks, levels, bench, mutate, smoke with perf and look (a minute or two on a quiet machine; longer with no mutation report yet)
+    npm run check          all of it: check:quick, fuzz, determinism, leaks, levels, bench, mutate, smoke with perf and look (a quarter of an hour: ten minutes of it the mutation gate counting which test runs what, and four the browser; hours with no mutation report yet)
     npm test               unit tests (Vitest, test/)
     npm run fuzz           the game played at random; -- --seed N plays one failure again
     npm run determinism | leaks | levels | bench | perf | look | smoke | mutate
@@ -119,7 +127,13 @@ it.
   one, always, and every stack is read by that: a dial whose two wheels turned apart
   was built, could not be made clear, and was taken out. A record can be 0, on a level its chain
   solves alone.
-- `src/levels.ts` is the levels as data, `src/solve.ts` finds every answer
+  A wheel that is rusted on (`Level.rusted`) is the level's too, and no dial's: it is in `fixed`, it is never lifted
+  and never counted. The player's may go over one on its shaft, and never under it. A level's one loop is a chain, or a
+  belt that crosses itself (`Level.crossed`), and never both, so that there is one thing to call it in the tray, the hand
+  and the save. A belt is a `Chain` to everything: only what may lie between its wheels, and which way it turns them, differ.
+- `src/levels.ts` is the levels by the chapters the list shows, each a file of data in `src/chapters`, written in the
+  words of `making.ts`. A chapter brings in one thing, is easy where it begins and is not where it ends, which
+  `test/levels.test.ts` holds. `src/solve.ts` finds every answer
   to a level, and `src/hint.ts` the way from any plate to one. The levels
   gate works them through, and refuses one that has no answer, that is solved or
   has a dial turning with nothing on it, that has a hole nothing can go in, or
@@ -168,7 +182,10 @@ it.
   is a dial's, as any is, so `train.ts`, the solver, the hints and the save know nothing of rigs. `level.ts` has what a
   rig is (`RigPlan`): how large, and the run of chains and teeth to each half, with the level's `want` refused unless it
   is the speed that brings the two together (`rigWants`). `rig.ts` is what it is doing: a belt of cakes under hands with
-  cherries, or two trains whose rings cross. The trains never touch, whatever the wheels do and whenever: one that is in
+  cherries, two trains whose rings cross, or a stage (`stage.ts`) with a player to each half: two smiths, a cuckoo and its
+  doors, a frog and its rope, two seals and a ball. A stage's two are lifted by cams, so many beats to a turn, and the
+  rims are cut (`stages.ts`) to the very `lift` that moves them. The second is out of step at every speed and either
+  way round but the one. The trains never touch, whatever the wheels do and whenever: one that is in
   a crossing goes on out of it. Once the plate is right the blue one catches up, and is never stopped after.
   `seat.ts` says where all of it stands, and `amiss` what is wrong with that, which the levels gate refuses. Its chains
   run under the plate, and are seen through ports cut where nothing but a wheel or a chain ever comes; some of each is
@@ -282,6 +299,11 @@ For anything new on the plate, check what it does:
   by a hint; a wheel put where it is, or in the teeth of one it is on; two
   lanes near each other under one finger, or crossing, with a
   hint for one; a level that has none
+- **a belt:** all that a chain is asked, and a wheel where its two sides cross; in the hand, where the way
+  it would lie is shown crossed; the tray's own picture of it; the words, which call it a belt
+- **a wheel that is rusted on:** pressed, dragged and tapped, saying so; on either tier, with nothing to be put
+  under it; a stack over one, held to be looked into, then dragged; a chain round it; in a train that locks;
+  cleared, undone and hinted round; the last thing on a plate that is otherwise bare
 - **a loop:** one through a 3-4-5, where the speeds agree and the teeth do
   not; a ring through two stacks, where one stacked wheel has to give
 - **the tray:** an empty one, with only the chain; an exact one; a budget at par
@@ -293,7 +315,7 @@ For anything new on the plate, check what it does:
 - **the page:** what the line says of it, and in which order; pressed in the
   middle of a drag; pressed from the keyboard, and not while the list is open;
   nothing under 44 px, off the screen or over the plate or the tray at
-  320x568, 390x844, 844x390, 768x1024 and 1280x800
+  320x568, 390x844, 844x390, 768x1024 and 1280x800; the list with each of its chapters open, all solved and none
 - **a pointer:** a finger covers what it is on, comes with a second one,
   leaves the screen; is put on the hole by some, and by others has the wheel
   put there; slips as it lets go; a mouse whose window loses the focus,
@@ -317,7 +339,8 @@ For anything new on the plate, check what it does:
 - **a level's rig:** nothing on the plate; its last wheel slow, fast, the wrong way and right; a lock, which stops the
   spring's half too; a wheel lifted with a train in the middle of a crossing, one that was put in step there with it; a
   level opened solved, in step at once and not heard for it; a chain or a wheel over its ports; less motion asked for,
-  where it goes, being the game, and nothing flies or puffs
+  where it goes, being the game, and nothing flies or puffs; a stage the other way about, with the spring's player on
+  the right, whose picture is a mirror's and whose cams still go the way the wheels do
 - **the page as an app:** opened with no network, or with one that has a newer build;
   the worker refused; the offer to install made before the game is ready, while the list is
   open, or never (Safari); installed from the browser's own menu

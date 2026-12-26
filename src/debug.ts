@@ -112,6 +112,7 @@ export interface RigState {
   lamps: number;
   cakes: { gone: number; hands: number; topped: number; loose: number } | null;
   trains: { red: number; blue: number; stopped: number } | null;
+  stage: { a: number; b: number; red: number; blue: number; jolt: number } | null;
 }
 
 export interface GameApi {
@@ -142,7 +143,8 @@ export interface GameApi {
   /**
    * The level's rig: which it is, or null; its lamps from 0 to 1; how many cakes have gone by and how many hands, how many
    * of the cakes on the belt have a cherry and how many cherries are loose; and where the two trains are, and at which
-   * crossing the blue one is stopped, or -1.
+   * crossing the blue one is stopped, or -1; and on a stage how many beats each of the two has gone through, how far
+   * through its part each is seen to be, and how hard one has just been knocked.
    */
   rig(): RigState;
   /** The box the toy or the rig fills on the screen, all of it that is on the plate; null where the level has neither. */
@@ -290,9 +292,9 @@ export function createApi(host: DebugHost): GameApi {
       return { kind, turned: [...turned], shafts, lamps };
     },
     rig() {
-      const { cakes, trains, lamps } = host.rig();
+      const { kind, cakes, trains, stage, lamps } = host.rig();
       return {
-        kind: cakes ? 'cakes' : trains ? 'trains' : null,
+        kind,
         lamps,
         cakes: cakes && {
           gone: cakes.gone,
@@ -301,6 +303,7 @@ export function createApi(host: DebugHost): GameApi {
           loose: cakes.loose.filter((c) => c.live).length,
         },
         trains: trains && { red: trains.red, blue: trains.blue, stopped: trains.stopped },
+        stage: stage && { a: stage.a, b: stage.b, red: stage.pose.red, blue: stage.pose.blue, jolt: stage.jolt },
       };
     },
     toyBox: () => host.toyBox(),

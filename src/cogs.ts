@@ -177,6 +177,27 @@ function cheek(): Vec2[] {
   return [...end, [0, WAIST], ...end.map(([x, y]): Vec2 => [-x, -y]), [0, -WAIST]];
 }
 
+/** A straight strip with a round end, along x: `half` from its middle to each joint, and `wide` to each side. */
+const strip = (half: number, wide: number, around = 6): Vec2[] => {
+  const end = Array.from({ length: around + 1 }, (_, i): Vec2 => {
+    const at = (i / around - 0.5) * Math.PI;
+    return [half + wide * Math.cos(at), wide * Math.sin(at)];
+  });
+  return [...end, ...end.map(([x, y]): Vec2 => [-x, -y])];
+};
+/** How wide a belt is to either side, seen from above, and how far it stands over the wheel it is on and under it. */
+const LEATHER = 1.35,
+  OVER = 0.75;
+/** What a belt is made of, a tooth's length at a time, its ends round so that it bends where they meet. */
+export const strap = (): Mesh =>
+  finished(extrude({ outline: strip(LINK / 2, LEATHER), thickness: THICK + 2 * OVER, bevel: 0.35 }), 1, 0.9);
+/** The stitch along the middle of it, by which it is seen to go. */
+export const stitch = (): Mesh => {
+  const mesh = finished(extrude({ outline: strip(LINK * 0.23, 0.36, 4), thickness: 0.4, bevel: 0.1 }));
+  for (let i = 2; i < mesh.positions.length; i += 3) mesh.positions[i] += THICK / 2 + OVER + 0.1;
+  return mesh;
+};
+
 /** Something standing at each of a link's two joints. */
 const atJoints = (make: () => Mesh): Mesh[] => [moved(make(), -LINK / 2, 0), moved(make(), LINK / 2, 0)];
 /** Its plates at `z` over and under the wheel it is on. */
@@ -504,6 +525,27 @@ export const cup = (): Mesh =>
     1,
     1,
   );
+/** What holds a rusted wheel on: six-sided, standing on the wheel's face with the axle up through it. */
+export const nut = (): Mesh =>
+  finished(
+    moved(
+      extrude({
+        outline: Array.from({ length: 6 }, (_, i): Vec2 => [
+          2.75 * Math.cos((i * TAU) / 6),
+          2.75 * Math.sin((i * TAU) / 6),
+        ]),
+        holes: [],
+        thickness: 1.5,
+        bevel: 0.3,
+      }),
+      0,
+      0,
+      0.2,
+    ),
+    1,
+    0.9,
+  );
+
 export const stud = (): Mesh =>
   finished(
     turned(

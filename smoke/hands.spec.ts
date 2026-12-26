@@ -5,8 +5,12 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 import type { Kind } from '../src/game';
+import { CHAPTERS } from '../src/levels';
 import type { Chain, Part } from '../src/train';
 import { fingers, start, watch, type At } from './game';
+
+// each has a page of its own, so they are gone through as many at a time as there are workers
+test.describe.configure({ mode: 'parallel' });
 
 const where = async (page: Page, target: number | Chain) =>
   (await page.evaluate((t) => window.game!.where(t), target))!;
@@ -204,56 +208,66 @@ test.describe('by touch', () => {
     expect(problems).toEqual([]);
   });
 
-  test('every target is at least 44 pixels: each cell of the tray, and round every hole', async ({ page }) => {
-    test.setTimeout(180_000);
-    const problems = watch(page);
-    await start(page, { paused: true });
-    const touch = await fingers(page);
-    // the middle of a target and 22 pixels each way from it
-    const round = ({ x, y }: At): At[] => [
-      { x: x - 22, y },
-      { x: x + 22, y },
-      { x, y: y - 22 },
-      { x, y: y + 22 },
-    ];
-    const levels = await page.evaluate(() => window.game!.levels().map((l) => l.id));
-    for (const id of levels) {
-      await open(page, id);
-      const sizes = await page.evaluate(() =>
-        ([1, 2, 3, 4] as const).filter((s) => window.game!.state().left[s - 1] > 0),
-      );
-      const chains = (await state(page)).chainLeft;
-      for (const size of [...sizes, ...(chains ? (['chain'] as const) : [])])
-        for (const at of round(await inTray(page, size))) {
-          await touch.tap(at);
-          expect((await hand(page)).armed, `${id}: the cell of size ${size}`).toBe(size);
-          // tapped again, to disarm
-          await touch.tap(at);
-        }
-      // one level has only a chain, and nothing to put in a hole
-      if (!sizes.length) continue;
-      const holes = await page.evaluate(() => {
-        let n = 0;
-        while (window.game!.where(n)) n++;
-        return n;
-      });
-      for (let hole = 0; hole < holes; hole++)
-        for (const at of round(await where(page, hole))) {
-          await page.evaluate(() => window.game!.restart());
-          await step(page, 1);
-          await touch.tap(await inTray(page, sizes[0]));
-          await touch.tap(at);
-          // on the hole it goes on there, or says why not; only a tap on nothing does neither
-          const { said } = await hand(page);
-          const placed = (await state(page)).placed;
-          if (placed.length) expect(placed[0].hole, `${id}: hole ${hole}`).toBe(hole);
-          else expect(said, `${id}: hole ${hole}`).not.toBe(null);
-          if ((await hand(page)).armed !== null) await touch.tap(await inTray(page, sizes[0]));
-        }
-    }
-    await sound(page);
-    expect(problems).toEqual([]);
-  });
+  // a chapter at a time, which can then be gone through side by side
+  for (const { name, levels } of CHAPTERS)
+    test(`every target is at least 44 pixels: each cell of the tray, and round every hole, in “${name}”`, async ({
+      page,
+    }) => {
+      test.setTimeout(180_000);
+      const problems = watch(page);
+      await start(page, { paused: true });
+      const touch = await fingers(page);
+      // the middle of a target and 22 pixels each way from it
+      const round = ({ x, y }: At): At[] => [
+        { x: x - 22, y },
+        { x: x + 22, y },
+        { x, y: y - 22 },
+        { x, y: y + 22 },
+      ];
+      for (const { id } of levels) {
+        await open(page, id);
+        // asked for all at once: it is the going to and fro that takes the time, and there are thousands of taps
+        const { cells, holes } = await page.evaluate(() => {
+          const g = window.game!,
+            { left, chainLeft } = g.state(),
+            holes: { x: number; y: number }[] = [];
+          const kinds = [
+            ...([1, 2, 3, 4] as const).filter((s) => left[s - 1] > 0),
+            ...(chainLeft ? ['chain' as const] : []),
+          ];
+          for (let n = 0; g.where(n); n++) holes.push(g.where(n)!);
+          return { cells: kinds.map((kind) => ({ kind, at: g.inTray(kind)! })), holes };
+        });
+        for (const { kind, at } of cells)
+          for (const near of round(at)) {
+            await touch.tap(near);
+            expect((await hand(page)).armed, `${id}: the cell of size ${kind}`).toBe(kind);
+            // tapped again, to disarm
+            await touch.tap(near);
+          }
+        // two levels have only a chain or a belt, and nothing to put in a hole
+        if (cells[0].kind === 'chain') continue;
+        for (const [hole, at] of holes.entries())
+          for (const near of round(at)) {
+            await touch.tap(cells[0].at);
+            await touch.tap(near);
+            // on the hole it goes on there, or says why not; only a tap on nothing does neither
+            const { said, armed, placed } = await page.evaluate(() => {
+              const g = window.game!,
+                { said, armed } = g.hand(),
+                { placed } = g.state();
+              g.restart();
+              g.step(1);
+              return { said, armed, placed };
+            });
+            if (placed.length) expect(placed[0].hole, `${id}: hole ${hole}`).toBe(hole);
+            else expect(said, `${id}: hole ${hole}`).not.toBe(null);
+            if (armed !== null) await touch.tap(cells[0].at);
+          }
+      }
+      await sound(page);
+      expect(problems).toEqual([]);
+    });
 });
 
 test.describe('by mouse', () => {
@@ -388,7 +402,7 @@ test.describe('by mouse', () => {
     await step(page, 1);
     await expect(line).toHaveText('Tap it to move it up');
     await step(page, 150);
-    await expect(line).toHaveText('Still');
+    await expect(line).toHaveText('Blue wheel: still');
     // the tap does what it says, and then there is room below for the other
     await page.mouse.click(low.x, low.y);
     expect((await state(page)).placed).toEqual([{ hole: 3, tier: 1, size: 1 }]);
@@ -396,10 +410,10 @@ test.describe('by mouse', () => {
     await expect(line).toHaveText('Goes underneath');
     await page.mouse.up();
     await step(page, 1);
-    await expect(line, 'there is nowhere else for it').toHaveText('Still');
+    await expect(line, 'there is nowhere else for it').toHaveText('Blue wheel: still');
     await carry(2, high);
     await expect(line).toHaveText('Goes on top');
-    expect(await lit(), 'the dial and the wheel on top').toEqual([
+    expect(await lit(), 'the blue wheel and the one on top').toEqual([
       [1, 1],
       [3, 1],
     ]);

@@ -81,7 +81,9 @@ are a grid, three across. It opens at the chapter being played. No level is shut
       is in `rough/more-search.mjs`. A test found that a chain over a rusted wheel had been left out of what a
       machine has to stand clear of: two of them were moved.
 - [x] **5. The list.** _Check:_ every target 44 px or more at 320x568, 390x844, 844x390, 768x1024 and 1280x800.
-- [ ] **6. Every gate,** and the frame and the download before and after.
+- [x] **6. Every gate,** and the frame and the download before and after.
+      _Was:_ 0.96 ms a frame, from 1.11, and 185,872 bytes, from 174,995. The mutation gate was made to finish
+      again: `CLAUDE.md`, under Gates, says what had it running for hours.
 - [ ] **7. Chris plays them.**
 
 ## Out of scope

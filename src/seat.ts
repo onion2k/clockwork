@@ -11,9 +11,10 @@
  * that, by `amiss`.
  */
 import { LINK } from './chain';
-import { reachOf, type Level, type Point, type RigPlan, type Step } from './level';
+import { halves, isStage, reachOf, type Level, type Point, type RigPlan, type Step } from './level';
 import { CAKE } from './rig';
 import { fromLine, Room } from './room';
+import { STAGE } from './stage';
 import { seen } from './stand';
 import { MODULE } from './teeth';
 import { holeAt, onPlate, TILT, UNIT } from './view';
@@ -163,9 +164,10 @@ export function seat(level: Level): Seat | null {
   let cakes: CakesSeat | null = null,
     sweep: Round | null = null;
   const signals: Point[] = [];
+  halves(plan).forEach((steps, i) => {
+    run(i ? last : 0, steps, i as 0 | 1);
+  });
   if (plan.kind === 'cakes') {
-    run(0, plan.belt, 0);
-    run(last, plan.star, 1);
     cakes = cakesAt(level, plan);
     const { star, reach, top, start, end, oven, crate, spout } = cakes,
       out = radius(plan.sprocket, scale) + ROUND_IT * scale,
@@ -178,9 +180,10 @@ export function seat(level: Level): Seat | null {
     });
     sweep = { x: star[0], y: star[1], r: reach + CAKE.cherry * 1.4 * scale };
     rounds.push({ x: star[0], y: star[1], r: 2.2 * scale });
+  } else if (isStage(plan)) {
+    const [x, y] = onPlate(level, ...plan.at);
+    boxes.push({ x, y, w: STAGE.w * scale, h: STAGE.h * scale });
   } else {
-    run(0, plan.red, 0);
-    run(last, plan.blue, 1);
     const ring = plan.red.at(-1)!,
       [ax, ay] = onPlate(level, ...ring.at),
       [bx, by] = onPlate(level, ...plan.blue.at(-1)!.at),

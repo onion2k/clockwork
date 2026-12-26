@@ -8,7 +8,7 @@ import { seat } from '../src/seat';
 import { stand } from '../src/stand';
 import { fits, fixed } from '../src/train';
 import { holeAt, PLATE, UNIT } from '../src/view';
-import { small } from './helpers';
+import { LONG, small } from './helpers';
 
 const rich = (level: Level) => LEVELS.indexOf(level) / (LEVELS.length - 1);
 const apart = (a: { x: number; y: number }, [x, y]: readonly [number, number]) => Math.hypot(a.x - x, a.y - y);
@@ -26,17 +26,19 @@ const BARE = (
     return { ...level, middle: [level.middle[0] + x, level.middle[1] + y] };
   }),
 );
+/** A third of the levels, from every chapter: enough for what no one level could have wrong by itself. */
+const SOME = LEVELS.filter((_, i) => i % 3 === 0);
 /** Twice what the last level has, for a plate as full as it can be. */
 const FULL = 2;
-/** Every fitting of every level as it is played, and of the bare plates as full as they can be. */
-const each = (check: (level: Level, fitting: Fitting, all: Fitting[]) => void) => {
-  for (const level of [...LEVELS, ...BARE]) {
+/** Every fitting of these levels as they are played, and of the bare plates as full as they can be. */
+const each = (check: (level: Level, fitting: Fitting, all: Fitting[]) => void, levels: readonly Level[] = SOME) => {
+  for (const level of [...levels, ...BARE]) {
     const all = dress(level, LEVELS.includes(level) ? rich(level) : FULL);
     for (const f of all) check(level, f, all);
   }
 };
 
-describe('what a plate is dressed with', () => {
+describe('what a plate is dressed with', LONG, () => {
   it('is never where a wheel could be put, right or wrong, on either tier', () => {
     let tried = 0;
     each((level, f) => {
@@ -48,7 +50,8 @@ describe('what a plate is dressed with', () => {
             const gap = apart(f, holeAt(level, hole)) - size * UNIT - f.r;
             expect(gap, `${level.id}: a ${size} in ${hole} and the ${f.kind}`).toBeGreaterThanOrEqual(1);
           }
-    });
+      // every level there is, since this one would be in the way of the puzzle
+    }, LEVELS);
     expect(tried).toBeGreaterThan(500);
   });
 
@@ -88,7 +91,7 @@ describe('what a plate is dressed with', () => {
 
   it('leaves a level’s rig its room, and the ports its chains are seen through', () => {
     let tried = 0;
-    for (const level of LEVELS) {
+    for (const level of SOME) {
       const at = seat(level);
       if (!at) continue;
       for (const f of dress(level, FULL)) {
@@ -162,7 +165,7 @@ describe('what a plate is dressed with', () => {
     expect(Math.max(...many)).toBe(4);
     expect(many.at(-1)).toBe(4);
     expect(many.every((n, i) => n >= (many[i - 1] ?? 0))).toBe(true);
-    for (const level of LEVELS) {
+    for (const level of SOME) {
       const all = dress(level, 1),
         [first] = all;
       if (first.r >= KINDS.window.least) expect(first.kind, level.id).toBe('window');
@@ -196,7 +199,7 @@ describe('what a plate is dressed with', () => {
   });
 
   it('is the same every time, and another level’s is another', () => {
-    for (const level of LEVELS) expect(dress(level, 0.5)).toEqual(dress(level, 0.5));
+    for (const level of SOME) expect(dress(level, 0.5)).toEqual(dress(level, 0.5));
     const all = LEVELS.map((level) => dress(level, 1));
     expect(new Set(all.map((d) => JSON.stringify(d))).size).toBe(LEVELS.length);
     // and by more than where the room is: two plates cut alike and named apart are not dressed alike

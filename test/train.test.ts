@@ -20,6 +20,7 @@ import {
   type Piece,
   type Tier,
 } from '../src/train';
+import { LONG } from './helpers';
 
 /** A plate with these holes, the spring's first. A test says where its middle is only where the room matters. */
 const plate = (holes: Point[], dials: Dial[] = [], middle: Point = [2, 2]): Level => ({
@@ -30,6 +31,8 @@ const plate = (holes: Point[], dials: Dial[] = [], middle: Point = [2, 2]): Leve
   middle,
   tray: { kind: 'parts', sizes: [1] },
   chains: 1,
+  crossed: false,
+  rusted: [],
   tells: '',
   toy: null,
   rig: null,
@@ -812,7 +815,7 @@ describe("where a level puts its dials' wheels", () => {
   });
 });
 
-describe('the order pieces go on in', () => {
+describe('the order pieces go on in', LONG, () => {
   const sizes = [1, 2, 3, 4] as Size[];
   const tiers = [0, 1] as Tier[];
 
