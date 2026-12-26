@@ -4,8 +4,9 @@
  * The camera stands back until the plate and the tray both fit, whichever way
  * round the screen is, so all of this is arithmetic on the screen's size and
  * needs no renderer. What is drawn on top of the wheels, and the finger that
- * points at them, both go by it. It moves only to slide over to the easel that
- * a level's drawing is on, and back, and never turns or comes nearer.
+ * points at them, both go by it. It slides over to the easel that a level's
+ * drawing is on, and back, and a finger turns it a little way round what it
+ * looks at. It never comes nearer.
  *
  * Lengths are in the world's units, of which a wheel's size is ten.
  */
@@ -49,6 +50,8 @@ export interface Eye {
   /** Up the screen, in degrees. */
   readonly fov: number;
   readonly aspect: number;
+  /** How far the renderer's camera is turned about its own line of sight, for up the plate to stay up the screen. */
+  readonly roll: number;
 }
 
 /**
@@ -82,6 +85,7 @@ const over = (x: number, y: number, aspect: number, back: number): Eye => ({
   target: [x, y, 0],
   fov: FOV,
   aspect,
+  roll: 0,
 });
 /** How far back the eye is. */
 function backFor(aspect: number, top: number, bottom: number): number {
@@ -130,33 +134,64 @@ export function slid(eye: Eye, from: Eye, to: Eye, far: number): Eye {
     position[k] = from.position[k] + (to.position[k] - from.position[k]) * far;
     target[k] = from.target[k] + (to.target[k] - from.target[k]) * far;
   }
-  return Object.assign(eye, { fov: from.fov, aspect: from.aspect });
+  return Object.assign(eye, { fov: from.fov, aspect: from.aspect, roll: 0 });
+}
+
+const dot = (a: Readonly<Vec3>, b: Readonly<Vec3>) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross = (a: Readonly<Vec3>, b: Readonly<Vec3>): Vec3 => [
+  a[1] * b[2] - a[2] * b[1],
+  a[2] * b[0] - a[0] * b[2],
+  a[0] * b[1] - a[1] * b[0],
+];
+const unit = (a: Readonly<Vec3>): Vec3 => {
+  const long = Math.hypot(...a);
+  return [a[0] / long, a[1] / long, a[2] / long];
+};
+
+/** Which way the eye looks, and what is to the right of it and up the screen: up the plate, however it is turned. */
+function facing({ position: p, target: t }: Eye): { along: Vec3; right: Vec3; up: Vec3 } {
+  const along = unit([t[0] - p[0], t[1] - p[1], t[2] - p[2]]),
+    right = unit(cross(along, [0, 1, 0]));
+  return { along, right, up: cross(right, along) };
+}
+
+/**
+ * Takes an eye that stands as it was laid out so far round what it looks at: to the right, and down toward the foot of
+ * the plate, in radians. The renderer's camera has the height of a thing for its up, and would turn the plate about on
+ * the screen to keep to it, so it is told how far to turn it back.
+ */
+export function leaned(eye: Eye, side: number, up: number): Eye {
+  const { position: p, target: t } = eye,
+    back = Math.hypot(p[0] - t[0], p[1] - t[1], p[2] - t[2]),
+    lean = TILT + up,
+    position = p as Vec3;
+  position[0] = t[0] + back * Math.sin(side);
+  position[1] = t[1] - back * Math.cos(side) * Math.sin(lean);
+  position[2] = t[2] + back * Math.cos(side) * Math.cos(lean);
+  const { along, right } = facing(eye),
+    theirs = unit(cross(along, [0, 0, 1]));
+  return Object.assign(eye, { roll: -Math.atan2(dot(right, cross(theirs, along)), dot(right, theirs)) });
 }
 
 /** The point at height `z` that is seen at (u, v), each from 0 to 1 across and down the screen. */
 export function pointAt(eye: Eye, u: number, v: number, z = 0): Point {
-  const t = Math.tan((eye.fov * Math.PI) / 360);
-  const sx = (u * 2 - 1) * t * eye.aspect,
-    sy = (1 - v * 2) * t;
-  // the camera looks up the plate and down at it, and never to a side: right is +x, up the screen is this much of
-  // +y and of +z
-  const along = [0, Math.sin(TILT), -Math.cos(TILT)],
-    up = [0, Math.cos(TILT), Math.sin(TILT)];
-  const dy = along[1] + up[1] * sy,
-    dz = along[2] + up[2] * sy;
-  const k = (z - eye.position[2]) / dz;
-  return [eye.position[0] + sx * k, eye.position[1] + dy * k];
+  const t = Math.tan((eye.fov * Math.PI) / 360),
+    sx = (u * 2 - 1) * t * eye.aspect,
+    sy = (1 - v * 2) * t,
+    { along, right, up } = facing(eye),
+    toward = (k: 0 | 1 | 2) => along[k] + right[k] * sx + up[k] * sy,
+    far = (z - eye.position[2]) / toward(2);
+  return [eye.position[0] + toward(0) * far, eye.position[1] + toward(1) * far];
 }
 
 /** Where on the screen a point is seen, from 0 to 1 across and down. */
 export function seenAt(eye: Eye, x: number, y: number, z = 0): Point {
-  const t = Math.tan((eye.fov * Math.PI) / 360);
-  const dx = x - eye.position[0],
-    dy = y - eye.position[1],
-    dz = z - eye.position[2];
-  const deep = dy * Math.sin(TILT) - dz * Math.cos(TILT),
-    up = dy * Math.cos(TILT) + dz * Math.sin(TILT);
-  return [(dx / (deep * t * eye.aspect) + 1) / 2, (1 - up / (deep * t)) / 2];
+  const t = Math.tan((eye.fov * Math.PI) / 360),
+    [ex, ey, ez] = eye.position,
+    to: Vec3 = [x - ex, y - ey, z - ez],
+    { along, right, up } = facing(eye),
+    deep = dot(to, along);
+  return [(dot(to, right) / (deep * t * eye.aspect) + 1) / 2, (1 - dot(to, up) / (deep * t)) / 2];
 }
 
 /**

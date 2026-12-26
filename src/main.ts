@@ -15,6 +15,7 @@ import { reliefs } from './finishes';
 import { frameCost } from './frame-cost';
 import { Clues } from './clue';
 import { Gaze } from './gaze';
+import { Orbit } from './orbit';
 import { Little } from './little';
 import { Game, type GameEvents } from './game';
 import { InstallOffer, registerWorker, type WorkerState } from './install';
@@ -43,6 +44,7 @@ import {
   eyeFor,
   eyesFor,
   holeAt,
+  leaned,
   seenAt,
   slid,
   UNIT,
@@ -148,6 +150,7 @@ async function main() {
     toy = new Toy(),
     rig = new Rig(),
     gaze = new Gaze(),
+    orbit = new Orbit(),
     clues = new Clues(),
     right: boolean[] = [];
   /** The open level laid out: what of it stands still, and what moves, which is another toy's with every level, or a rig's. */
@@ -169,7 +172,7 @@ async function main() {
 
   const still = matchMedia('(prefers-reduced-motion: reduce)');
   const calm = () => {
-    game.calm = hands.calm = works.calm = toy.calm = rig.calm = gaze.calm = still.matches;
+    game.calm = hands.calm = works.calm = toy.calm = rig.calm = gaze.calm = orbit.calm = still.matches;
   };
   calm();
   still.addEventListener('change', calm);
@@ -321,14 +324,16 @@ async function main() {
     page.placeLine(gap, tall, canvas.clientWidth, across(eyes.easel, EASEL).bottom);
     aim();
   };
-  /** The eye where it is now, on its way from the plate to the easel. */
+  /** The eye where it is now, on its way from the plate to the easel, and as far round as a finger has turned it. */
   const aim = () => {
     slid(eye, eyes.plate, eyes.easel, gaze.over);
+    if (!orbit.still) leaned(eye, orbit.side, orbit.up);
     Object.assign(renderer.camera, {
       position: eye.position,
       target: eye.target,
       fov: eye.fov,
       aspect: eye.aspect,
+      roll: eye.roll,
       near: 40,
       far: 1500,
     });
@@ -352,8 +357,8 @@ async function main() {
     e.preventDefault();
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     // what is not on the screen is not taken hold of; and one who cannot wait to does not have to
-    if (!gaze.there) {
-      if (!gaze.away) gaze.back();
+    if (!gaze.there && !gaze.away) {
+      gaze.back();
       return;
     }
     canvas.setPointerCapture(e.pointerId);
@@ -500,7 +505,7 @@ async function main() {
     picture.used = game.spent + (hands.held ? 1 : 0);
     picture.shake = motion.shake;
     scene.write(picture, eye);
-    lightWell(scene.well, Math.max(rig.lamps, toy.lamps), eyes.both ? null : gaze.over);
+    lightWell(scene.well, Math.max(rig.lamps, toy.lamps), eyes.both ? null : gaze.over, orbit.side, orbit.up);
     renderer.setSprites(inAir, air(inAir, works));
     for (let i = 0; i < scene.pools.length; i++) {
       const pool = scene.pools[i];
@@ -557,7 +562,10 @@ async function main() {
     const from = gaze.over;
     // it does not go off by itself with something in the hand, and waits for that to be let go
     gaze.step(dt, game.solved && (hands.held || hands.heldChain) ? 0 : solvedFor());
-    if (gaze.over !== from) aim();
+    hands.blind = !gaze.there;
+    const round = !orbit.still || !!hands.turn;
+    orbit.step(dt, hands.turn);
+    if (gaze.over !== from || round) aim();
     rig.step(dt, game.motion.spring, game.motion.turning(0), solvedFor(), game.motion.turning(1));
     // after the game, so that a game that is not stepping has no tick
     sound.turn(game.motion.spring);
@@ -678,6 +686,12 @@ async function main() {
       return { left: from.x, top: from.y, right: to.x, bottom: to.y };
     },
     clues: () => clues,
+    turned: () => ({ side: orbit.side, up: orbit.up }),
+    turnTo: (side, up) => {
+      orbit.put(side, up);
+      aim();
+      draw(0);
+    },
     gaze: () => ({ over: gaze.over, away: gaze.away, both: eyes.both, there: gaze.there }),
     rung: () => ladder.rung,
     slow(ms) {

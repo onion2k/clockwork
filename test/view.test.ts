@@ -1,4 +1,5 @@
 /** The eye, and what a point of the screen is on the plate. */
+import { Camera } from 'artshape-render/gpu/camera';
 import { describe, expect, it } from 'vitest';
 import {
   across,
@@ -8,6 +9,7 @@ import {
   eyesFor,
   holeAt,
   inFront,
+  leaned,
   PLATE,
   pointAt,
   seenAt,
@@ -246,5 +248,106 @@ describe('the easel beside the plate', () => {
       [u, v] = seenAt(eye, ...at, 4);
     expect(u).toBeCloseTo(0.3);
     expect(v).toBeCloseTo(0.6);
+  });
+});
+
+describe('the eye gone round to a side', () => {
+  const LEANS: [side: number, up: number][] = [
+    [0, 0],
+    [0.43, 0],
+    [-0.43, 0.26],
+    [0.3, -0.26],
+    [0, -0.26],
+    [-0.1, 0.26],
+  ];
+  /** Another eye that is where this one is, to be moved. */
+  const copy = (eye: Eye): Eye => ({ ...eye, position: [...eye.position], target: [...eye.target] });
+  const RESTS = [PHONE, DESKTOP, eyesFor(270, 600, true).easel];
+  const all = RESTS.flatMap((rest) => LEANS.map((lean) => ({ rest, lean, eye: leaned(copy(rest), ...lean) })));
+
+  it('looks at the same place from as far off', () => {
+    for (const { rest, eye } of all) {
+      expect(eye.target).toEqual(rest.target);
+      const far = (e: Eye) => Math.hypot(...[0, 1, 2].map((k) => e.position[k] - e.target[k]));
+      expect(far(eye)).toBeCloseTo(far(rest), 6);
+      const [u, v] = seenAt(eye, ...(eye.target as [number, number, number]));
+      expect(u).toBeCloseTo(0.5, 9);
+      expect(v).toBeCloseTo(0.5, 9);
+    }
+  });
+
+  it('is where it was with no lean, and goes to the right and toward the foot with one', () => {
+    const at = leaned(copy(PHONE), 0, 0);
+    // it keeps as far off, whatever height it looks at
+    const high: Eye = { ...copy(PHONE), target: [PHONE.target[0], PHONE.target[1], 9] },
+      off = ({ position: p, target: t }: Eye) => Math.hypot(p[0] - t[0], p[1] - t[1], p[2] - t[2]),
+      was = off(high);
+    expect(off(leaned(high, 0.3, 0.1))).toBeCloseTo(was, 9);
+    at.position.forEach((n, k) => expect(n).toBeCloseTo(PHONE.position[k], 9));
+    expect(at.roll).toBeCloseTo(0, 9);
+    expect(leaned(copy(PHONE), 0.3, 0).position[0]).toBeGreaterThan(PHONE.position[0] + 10);
+    expect(leaned(copy(PHONE), 0, 0.2).position[1]).toBeLessThan(PHONE.position[1] - 10);
+  });
+
+  it('finds what is under a finger as well as from the front, at any height', () => {
+    for (const { eye } of all)
+      for (const [x, y, z] of [
+        [0, 0, 0],
+        [-41, 70, 13],
+        [38, -60, 21],
+      ]) {
+        const [u, v] = seenAt(eye, x, y, z),
+          [px, py] = pointAt(eye, u, v, z);
+        expect(px).toBeCloseTo(x, 6);
+        expect(py).toBeCloseTo(y, 6);
+      }
+  });
+
+  it('has up the plate up the screen still, and does not turn the plate about on it', () => {
+    for (const { eye } of all) {
+      const [x, y] = eye.target,
+        [u0, v0] = seenAt(eye, x, y - 10),
+        [u1, v1] = seenAt(eye, x, y + 10);
+      expect(v1).toBeLessThan(v0);
+      expect(Math.abs(u1 - u0) * eye.aspect).toBeLessThan(0.35 * (v0 - v1));
+    }
+  });
+
+  it('is what the renderer draws: a point is seen where its camera has it', () => {
+    for (const { eye } of all) {
+      const camera = new Camera();
+      Object.assign(camera, { ...eye, position: [...eye.position], target: [...eye.target], near: 40, far: 1500 });
+      camera.update();
+      const m = camera.viewProjection;
+      for (const [x, y, z] of [
+        [0, 0, 0],
+        [-41, 70, 13],
+        [38, -60, 21],
+        [20, 30, -25],
+      ]) {
+        const at = (r: number) => m[r] * x + m[4 + r] * y + m[8 + r] * z + m[12 + r],
+          [u, v] = seenAt(eye, x, y, z);
+        // the camera keeps its figures short, so this is as near as they are
+        expect(u).toBeCloseTo((at(0) / at(3) + 1) / 2, 4);
+        expect(v).toBeCloseTo((1 - at(1) / at(3)) / 2, 4);
+      }
+    }
+  });
+
+  it('keeps the whole of the plate on the screen, as far as it goes', () => {
+    for (const eye of [eyeFor(270, 600), PHONE, DESKTOP])
+      for (const side of [-1, 1])
+        for (const up of [-1, 1]) {
+          const at = leaned(copy(eye), (side * 25 * Math.PI) / 180, (up * 15 * Math.PI) / 180);
+          for (const [i, j] of [
+            [-1, -1],
+            [1, -1],
+            [-1, 1],
+            [1, 1],
+          ]) {
+            const [u, v] = seenAt(at, PLATE.x + (i * PLATE.w) / 2, PLATE.y + (j * PLATE.h) / 2);
+            expect(Math.min(u, v, 1 - u, 1 - v)).toBeGreaterThan(-0.005);
+          }
+        }
   });
 });

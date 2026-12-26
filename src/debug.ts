@@ -162,6 +162,9 @@ export interface GameApi {
   clues(): { each: number[]; spring: number; joined: Record<number, { bright: number; asked: number }> };
   /** What is looked at, where a level's drawing is beside its plate. */
   gaze(): GazeState;
+  /** How far round the eye is to the right and down toward the foot of the plate, in radians; and put there, until time goes on. */
+  turned(): { side: number; up: number };
+  turnTo(side: number, up: number): void;
 
   /** As `Game` has them: the level opened, a wheel placed, lifted or moved, and why not where it was not. */
   open(id: string): boolean;
@@ -246,6 +249,8 @@ export interface DebugHost {
   toyBox(): Box | null;
   clues(): Clues;
   gaze(): GazeState;
+  turned(): { side: number; up: number };
+  turnTo(side: number, up: number): void;
   rung(): Rung;
   slow(ms: number): void;
   events: string[];
@@ -357,6 +362,8 @@ export function createApi(host: DebugHost): GameApi {
       };
     },
     gaze: () => host.gaze(),
+    turned: () => host.turned(),
+    turnTo: (side, up) => host.turnTo(side, up),
 
     open: (id) => game.open(id),
     place: (part) => game.place(part),

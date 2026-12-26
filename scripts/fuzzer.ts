@@ -24,6 +24,7 @@
  * --seed N` does, and prints what was done before it went wrong.
  */
 import { Hands } from '../src/drag';
+import { Orbit } from '../src/orbit';
 import { Game, type GameEvents, type Place } from '../src/game';
 import type { Step } from '../src/hint';
 import type { Level, Size } from '../src/level';
@@ -46,7 +47,7 @@ import {
 import { Rig } from '../src/rig';
 import { Toy } from '../src/toy';
 import { planTray } from '../src/tray';
-import { PLATE, TIER_Z, TRAY, UNIT, eyeFor, holeAt, seenAt } from '../src/view';
+import { PLATE, TIER_Z, TRAY, UNIT, eyeFor, holeAt, leaned, seenAt } from '../src/view';
 import { Works } from '../src/works';
 
 const DT = 1 / 60;
@@ -129,9 +130,16 @@ export function fuzz(seed: number, frames: number): FuzzResult {
     const fingers: { id: number; x: number; y: number }[] = [];
     /** The plate as it was when the wheel in the hand was taken, which is what a reload must give. */
     let before = '[]';
+    // the scene as the hands have turned it, which they and what is aimed at are both read by
+    const orbit = new Orbit();
+    let eye = eyeFor(screen.width, screen.height);
+    const look = () => {
+      eye = leaned(eyeFor(screen.width, screen.height), orbit.side, orbit.up);
+      hands.look(eye, screen.width, screen.height);
+    };
     const onScreen = (to: (typeof SCREENS)[number]) => {
       screen = to;
-      hands.look(eyeFor(to.width, to.height), to.width, to.height);
+      look();
     };
     onScreen(screen);
     const int = (n: number) => Math.floor(random() * n);
@@ -181,7 +189,6 @@ export function fuzz(seed: number, frames: number): FuzzResult {
     const point = (carried = false): [number, number] => {
       const { width, height, touch } = screen;
       if (random() < 0.15) return [random() * width, random() * height];
-      const eye = eyeFor(width, height);
       const { cells, chain } = planTray(game.level);
       const inTray = random() < (carried ? 0.15 : 0.4);
       const cell = pick(chain ? [...cells, chain] : cells);
@@ -207,6 +214,15 @@ export function fuzz(seed: number, frames: number): FuzzResult {
       go();
       did(what, JSON.stringify(about));
       note();
+      // turned by a finger that has hold of nothing, and on its way back a while after
+      if (hands.turn) {
+        count(happened, 'turned');
+        if (game.held) return 'the scene is turned with a wheel in the hand';
+        if (what === 'drag' && !held && JSON.stringify(game.placed) !== before)
+          return 'the plate was changed by turning the scene';
+      }
+      orbit.step(random() * 0.3, hands.turn);
+      look();
       const problems = checkInvariants(game);
       if (problems.length) return problems.join('; ');
     };

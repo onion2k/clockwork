@@ -58,6 +58,7 @@ export const wheels: readonly Level[] = [
     [4, -1.75],
     parts(1, 1, 2),
     stage('cuckoo', 0.85, [4.6, 1.87], [16, 6], [16, 6], [1, 2], 'flipped'),
+    { tells: 'Drag the bare plate to look round it' },
   ),
   level(
     'Piggyback',

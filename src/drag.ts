@@ -69,6 +69,8 @@ interface Press {
   lane: Chain | null;
   still: number;
   peeked: boolean;
+  /** Whether the plate was not what was looked at as it began: it is on nothing, and says nothing. */
+  readonly blind: boolean;
 }
 
 const NONE: readonly Part[] = [];
@@ -115,8 +117,13 @@ export class Hands {
    * The pointers that are down, which is a handful at most. Only one that comes down alone starts a press, so after
    * one is broken off nothing is read until every pointer is up.
    */
-  private readonly pointers = new Set<number>();
+  private readonly pointers = new Map<number, [x: number, y: number]>();
   private press: Press | null = null;
+  /** The easel is what is looked at, and nothing on the plate can be taken hold of. */
+  blind = false;
+  /** Where what turns the scene was as it took hold, and how far it has gone since: a finger, or the middle of two. */
+  private grip: [x: number, y: number] | null = null;
+  private readonly went = { x: 0, y: 0 };
   private eye: Eye = eyeFor(1, 1);
   private width = 1;
   private height = 1;
@@ -130,6 +137,14 @@ export class Hands {
     this.seen = game.placed;
     this.level = game.level;
     this.tray = planTray(game.level);
+  }
+
+  /**
+   * How far a drag that has hold of nothing has gone, or two fingers wherever they are, in shares of the lesser side of
+   * the screen: it is for a look round, and touches nothing on the plate. Null where there is none.
+   */
+  get turn(): { readonly x: number; readonly y: number } | null {
+    return this.grip && this.went;
   }
 
   /** The wheel being carried, as the picture draws it. */
@@ -180,14 +195,15 @@ export class Hands {
     // a pointer pressed again was let go without our hearing of it
     if (this.pointers.has(id)) this.cancel();
     this.sync();
-    this.pointers.add(id);
+    this.pointers.set(id, [x, y]);
     if (this.pointers.size > 1) {
       this.drop();
+      if (this.pointers.size === 2) this.grasp();
       return;
     }
     this.said = null;
     this.game.hush();
-    const on = this.under(x, y);
+    const on = this.blind ? null : this.under(x, y);
     this.press = {
       id,
       touch,
@@ -202,11 +218,20 @@ export class Hands {
       lane: null,
       still: 0,
       peeked: false,
+      blind: this.blind,
     };
   }
 
   move(id: number, x: number, y: number) {
     this.sync();
+    const at = this.pointers.get(id);
+    if (at) [at[0], at[1]] = [x, y];
+    this.moved(id, x, y);
+    this.turned();
+  }
+
+  /** What the finger that began the press does by going there. */
+  private moved(id: number, x: number, y: number) {
     const press = this.press;
     if (press?.id !== id) return;
     press.x = x;
@@ -218,8 +243,36 @@ export class Hands {
     if (press.carrying) this.carry(press);
   }
 
+  /** What turns the scene has hold of it from here: where it is now, if nothing else is said. */
+  private grasp(from = this.middle()) {
+    this.grip = from;
+    this.went.x = this.went.y = 0;
+  }
+  /** Where on its way a press had gone too far to be a slip: a finger may go a long way in its first move, and that is counted. */
+  private slipped({ x0, y0, x, y, touch }: Press): [x: number, y: number] {
+    const far = (touch ? SLOP.finger : SLOP.mouse) / Math.hypot(x - x0, y - y0);
+    return [x0 + (x - x0) * far, y0 + (y - y0) * far];
+  }
+  /** How far what has hold of the scene has gone, if anything has. */
+  private turned() {
+    const { grip } = this;
+    if (!grip) return;
+    const [x, y] = this.middle(),
+      side = Math.min(this.width, this.height);
+    this.went.x = (x - grip[0]) / side;
+    this.went.y = (y - grip[1]) / side;
+  }
+  /** The middle of the first two pointers that are down, or where the only one is. */
+  private middle(): [x: number, y: number] {
+    const [a, b = a] = this.pointers.values();
+    return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+  }
+
   up(id: number, x: number, y: number) {
+    const two = [...this.pointers.keys()].indexOf(id);
     this.pointers.delete(id);
+    // one of those that had hold of the scene
+    if (two === 0 || two === 1) this.grip = null;
     if (this.press?.id !== id) return;
     if (x < 0 || y < 0 || x > this.width || y > this.height) {
       this.drop();
@@ -259,6 +312,7 @@ export class Hands {
   cancel() {
     this.drop();
     this.pointers.clear();
+    this.grip = null;
   }
 
   step(dt: number) {
@@ -296,7 +350,7 @@ export class Hands {
       this.disarm();
       this.lifted.amount = 0;
       // a press begun on the level that was is nothing on this one
-      this.press = null;
+      this.press = this.grip = null;
     }
     if (this.armed !== null && game.left(this.armed) <= 0) this.disarm();
     // the wheel it was to go round first may have gone
@@ -332,10 +386,15 @@ export class Hands {
   /** A press moved far enough is a drag, and takes up what it was on. */
   private begin(press: Press) {
     press.dragging = true;
-    this.disarm();
     const { on } = press;
-    if (on?.kind === 'fixed') this.said = this.game.refuse(on.why);
-    else if (on) press.carrying = this.take(on, press.peeked) === null;
+    if (!on) {
+      // what was tapped in the tray is ready still: it was only a look round, or, where it is up already, not even that
+      if (this.pointers.size) this.grasp(this.slipped(press));
+      return;
+    }
+    this.disarm();
+    if (on.kind === 'fixed') this.said = this.game.refuse(on.why);
+    else press.carrying = this.take(on, press.peeked) === null;
     this.refresh();
   }
 
@@ -398,6 +457,7 @@ export class Hands {
   }
 
   private tap(press: Press) {
+    if (press.blind) return;
     const { game } = this;
     const { on } = press;
     if (on?.kind === 'tray') {

@@ -7,7 +7,20 @@ import { readLevel, type Level, type Size } from '../src/level';
 import { LEVELS } from '../src/levels';
 import { chainsOf, isChain, runs, same, wheelsOf, type Chain, type Piece } from '../src/train';
 import { planTray } from '../src/tray';
-import { DIAL_Z, HELD_Z, PLATE, TIER_Z, TRAY, UNIT, eyeFor, holeAt, inFront, pointAt, seenAt } from '../src/view';
+import {
+  DIAL_Z,
+  HELD_Z,
+  PLATE,
+  TIER_Z,
+  TRAY,
+  UNIT,
+  eyeFor,
+  holeAt,
+  inFront,
+  leaned,
+  pointAt,
+  seenAt,
+} from '../src/view';
 import { chain, newGame, on, play } from './helpers';
 import { contentOf, level, PLATES } from './plates';
 
@@ -598,10 +611,10 @@ describe('a tap', () => {
     expect(hands.said).toBe('taken');
   });
 
-  it('is disarmed by a drag', () => {
+  it('is disarmed by a drag that takes something up', () => {
     const { game, hands } = rig();
     tap(hands, cell(game, 2));
-    drag(hands, [5, 5], [50, 50]);
+    drag(hands, cell(game, 1), [50, 50]);
     expect(hands.armed).toBe(null);
   });
 
@@ -1729,5 +1742,209 @@ describe('a belt under a finger', () => {
         drag(hands, at(game, side, t), px(TRAY.x - 20, TRAY.y));
         expect([chainsOf(game.placed), game.left('chain')], `run ${side} at ${t}`).toEqual([[], 1]);
       }
+  });
+});
+
+describe('a drag that has hold of nothing', () => {
+  /** A bare place: the corner of the plate, clear of every hole. */
+  const BARE = px(PLATE.x - PLATE.w / 2 + 4, PLATE.y + PLATE.h / 2 - 4);
+  const least = Math.min(W, H);
+
+  it('is said for a look round, in shares of the lesser side, from where it began to be one', () => {
+    for (const touch of [true, false]) {
+      const { game, hands } = rig();
+      const slop = touch ? 8 : 4,
+        [x, y] = BARE;
+      hands.down(1, x, y, touch);
+      expect(hands.turn).toBe(null);
+      hands.move(1, x + slop, y);
+      expect(hands.turn).toBe(null);
+      // nothing jumps: it is counted from there
+      hands.move(1, x + slop + 1, y);
+      expect(hands.turn!.x).toBeCloseTo(1 / least, 9);
+      expect(hands.turn!.y).toBeCloseTo(0, 9);
+      hands.move(1, x + slop + least / 10, y + least / 5);
+      expect(hands.turn!.x).toBeCloseTo(0.1, 9);
+      expect(hands.turn!.y).toBeCloseTo(0.2, 9);
+      hands.up(1, x + slop + least / 10, y + least / 5);
+      expect(hands.turn).toBe(null);
+      expect([game.placed, game.said, hands.said]).toEqual([[], null, null]);
+      sound(game);
+    }
+  });
+
+  it('is not one that began on a wheel, the tray or the spring, whatever became of it', () => {
+    const { game, hands } = rig();
+    game.place(on(2, 0, 2));
+    for (const from of [hole(game, 2), hole(game, 0), cell(game, 1)]) {
+      hands.down(1, ...from, true);
+      hands.move(1, from[0] + 30, from[1] - 30);
+      hands.move(1, ...BARE);
+      expect(hands.turn).toBe(null);
+      hands.cancel();
+    }
+  });
+
+  it('leaves what was tapped in the tray ready, and a tap is a tap still', () => {
+    const { game, hands } = rig();
+    tap(hands, cell(game, 2));
+    drag(hands, BARE, [BARE[0] + 60, BARE[1] + 20]);
+    expect(hands.armed).toBe(2);
+    tap(hands, BARE);
+    expect(hands.armed).toBe(null);
+  });
+
+  it('counts all of a first move that is a long one, but for the slip that made it a drag', () => {
+    const { hands } = rig();
+    hands.down(1, ...BARE, true);
+    hands.move(1, BARE[0] + 100, BARE[1]);
+    const once = hands.turn!.x;
+    hands.move(1, BARE[0] + 200, BARE[1]);
+    // so far again is as much again, and the slip
+    const slip = hands.turn!.x - 2 * once;
+    expect(once).toBeGreaterThan(0.1);
+    expect(slip).toBeGreaterThan(0);
+    expect(slip).toBeLessThan(0.05);
+    hands.up(1, ...BARE);
+    // the slip is along the way it went, whichever that is
+    for (const [dx, dy] of [
+      [60, -80],
+      [-30, 40],
+      [0, 50],
+    ]) {
+      hands.down(1, ...BARE, true);
+      hands.move(1, BARE[0] + dx, BARE[1] + dy);
+      const left = 1 - 8 / Math.hypot(dx, dy);
+      expect(hands.turn!.x).toBeCloseTo((dx * left) / least, 9);
+      expect(hands.turn!.y).toBeCloseTo((dy * left) / least, 9);
+      hands.up(1, ...BARE);
+    }
+  });
+
+  it('is none where the first that is seen of it is its being let go', () => {
+    const { game, hands } = rig();
+    hands.down(1, ...BARE, true);
+    hands.up(1, BARE[0] + 90, BARE[1] + 90);
+    expect(hands.turn).toBe(null);
+    hands.step(1 / 60);
+    expect([hands.turn, hands.said, game.placed]).toEqual([null, null, []]);
+  });
+
+  it('ends when the pointer is cancelled, or goes unheard, or another level is opened', () => {
+    const begin = () => {
+      const r = rig();
+      r.hands.down(1, ...BARE, true);
+      r.hands.move(1, BARE[0] + 50, BARE[1]);
+      expect(r.hands.turn).not.toBe(null);
+      return r;
+    };
+    const a = begin();
+    a.hands.cancel();
+    expect(a.hands.turn).toBe(null);
+    const b = begin();
+    b.hands.gone(1);
+    expect(b.hands.turn).toBe(null);
+    const c = begin();
+    c.game.open('six');
+    c.hands.step(1 / 60);
+    expect(c.hands.turn).toBe(null);
+  });
+
+  it('is two fingers’ anywhere, by the middle of them, and what was in the hand goes back', () => {
+    const { game, hands } = rig();
+    game.place(on(2, 0, 2));
+    const from = hole(game, 2);
+    hands.down(1, ...from, true);
+    hands.move(1, from[0] + 40, from[1]);
+    expect(game.held).not.toBe(null);
+    hands.down(2, from[0] + 100, from[1], true);
+    expect(game.held).toBe(null);
+    expect(game.placed).toHaveLength(1);
+    expect(hands.turn).toEqual({ x: 0, y: 0 });
+    // one of them going twice as far is the middle going as far
+    hands.move(2, from[0] + 100 + least / 5, from[1]);
+    expect(hands.turn!.x).toBeCloseTo(0.1, 9);
+    hands.move(1, from[0] + 40, from[1] + least / 5);
+    expect(hands.turn!.y).toBeCloseTo(0.1, 9);
+    // a third is nobody's
+    hands.down(3, 5, 5, true);
+    hands.move(3, 50, 50);
+    expect(hands.turn!.x).toBeCloseTo(0.1, 9);
+    hands.up(1, from[0] + 40, from[1] + least / 5);
+    expect(hands.turn).toBe(null);
+    // and what is left of them takes nothing up until all are off
+    hands.move(2, ...from);
+    expect([hands.turn, game.held]).toEqual([null, null]);
+    hands.up(2, ...from);
+    hands.up(3, 50, 50);
+    drag(hands, from, cell(game, 2));
+    expect(game.placed).toHaveLength(0);
+    sound(game);
+  });
+
+  it('ends with whichever of two fingers is lifted, and not with another', () => {
+    for (const lifted of [1, 2, 3]) {
+      const { hands } = rig();
+      hands.down(1, ...BARE, true);
+      hands.down(2, BARE[0] + 80, BARE[1] + 80, true);
+      hands.down(3, BARE[0] + 20, BARE[1] + 90, true);
+      hands.up(lifted, ...BARE);
+      expect(hands.turn === null, `${lifted}`).toBe(lifted < 3);
+    }
+  });
+
+  it('is all there is while the plate is not what is looked at', () => {
+    const { game, hands } = rig();
+    game.place(on(2, 0, 2));
+    hands.blind = true;
+    const from = hole(game, 2);
+    tap(hands, from);
+    tap(hands, cell(game, 1));
+    expect([game.placed, hands.armed, hands.said]).toEqual([[on(2, 0, 2)], null, null]);
+    hands.down(1, ...from, true);
+    hands.move(1, from[0] + 20, from[1]);
+    hands.move(1, from[0] + 40, from[1]);
+    expect(game.held).toBe(null);
+    expect(hands.turn!.x).toBeCloseTo(32 / least, 9);
+    hands.up(1, from[0] + 40, from[1]);
+    // what was made ready before stays so, and is put nowhere
+    hands.blind = false;
+    tap(hands, cell(game, 1));
+    hands.blind = true;
+    tap(hands, hole(game, 1));
+    expect([game.placed, hands.armed]).toEqual([[on(2, 0, 2)], 1]);
+    hands.blind = false;
+    tap(hands, cell(game, 1));
+    expect(hands.armed).toBe(null);
+    hands.blind = true;
+    // nor does looking back at it make a press of one that began before
+    hands.down(1, ...from, true);
+    hands.blind = false;
+    hands.up(1, ...from);
+    expect(game.placed).toEqual([on(2, 0, 2)]);
+  });
+});
+
+describe('the hands with the scene turned', () => {
+  it('take up and put down what is seen under the finger', () => {
+    for (const [side, up] of [
+      [0.4, 0.2],
+      [-0.4, -0.2],
+    ]) {
+      const { game, hands } = rig();
+      const round = leaned({ ...eye, position: [...eye.position], target: [...eye.target] }, side, up);
+      hands.look(round, W, H);
+      const at = (x: number, y: number, z = 0): At => {
+        const [u, v] = seenAt(round, x, y, z);
+        return [u * W, v * H];
+      };
+      const c = planTray(game.level).cells.find((cell) => cell.size === 2)!;
+      const [hx, hy] = holeAt(game.level, 2);
+      const [x, y] = at(hx, hy);
+      drag(hands, at(c.x, TRAY.y), [x, y + LIFT / 2]);
+      expect(game.placed).toEqual([on(2, 0, 2)]);
+      tap(hands, at(hx, hy, TIER_Z[0]));
+      expect(game.placed).toEqual([on(2, 1, 2)]);
+    }
   });
 });

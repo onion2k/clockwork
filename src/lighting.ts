@@ -26,9 +26,17 @@ interface Opening {
 }
 /**
  * Lights the well under a window, by how far its own lamps are up, from 0 to 1; or where there is none, nothing. `over` is how
- * far the eye has gone from the plate to the easel, from 0 to 1, or null where both are seen.
+ * far the eye has gone from the plate to the easel, from 0 to 1, or null where both are seen; `side` and `down` how far
+ * round it has been turned, in radians.
  */
-export type LightWell = (window: Opening | null, lit: number, over: number | null) => void;
+export type LightWell = (window: Opening | null, lit: number, over: number | null, side: number, down: number) => void;
+
+/** A place, or a way, gone so far round the middle of the plate: to the left, and up it. */
+function swung([x, y, z]: Readonly<Vec3>, side: number, down: number): Vec3 {
+  const u = x * Math.cos(side) - z * Math.sin(side),
+    w = x * Math.sin(side) + z * Math.cos(side);
+  return [u, y * Math.cos(down) + w * Math.sin(down), w * Math.cos(down) - y * Math.sin(down)];
+}
 
 /** How far under the plate's face a well's lamps hang: nothing on the plate is lit by them. */
 const HUNG = -1.4;
@@ -70,18 +78,25 @@ export function light(ctx: Gpu, renderer: GameRenderer): LightWell {
     cone: [6, 28] as [number, number],
   });
   // off to the side, so that its reflection falls beside the tray and not on a wheel lying in it
+  const LOW: Vec3 = [-80, -30, 90],
+    LOW_AIM: Vec3 = [0.642, -0.257, -0.722];
   const low = {
-    position: [-80, -30, 90] as Vec3,
+    position: LOW,
     radius: 400,
     colour: [1, 0.82, 0.6] as Vec3,
     intensity: 3.8,
-    direction: [0.642, -0.257, -0.722] as Vec3,
+    direction: LOW_AIM,
     cone: [8, 30] as [number, number],
   };
   const main = lamp(0),
     twin = lamp(beside);
-  const own = (x: number) => {
-    main.position[0] = LAMP[0] + x;
+  const own = (x: number, side = 0, down = 0) => {
+    const at = swung(LAMP, side, down);
+    at[0] += x;
+    main.position = at;
+    main.direction = swung(aim, side, down);
+    low.position = swung(LOW, side, down);
+    low.direction = swung(LOW_AIM, side, down);
     lamps.set(0, main);
     lamps.set(1, low);
   };
@@ -92,16 +107,20 @@ export function light(ctx: Gpu, renderer: GameRenderer): LightWell {
 
   let was: Opening | null = null,
     up = -1,
-    at: number | null = 0;
-  return (window, lit, over) => {
+    at: number | null = 0,
+    round = 0,
+    under = 0;
+  return (window, lit, over, side, down) => {
     const step = Math.round(lit * STEPS);
-    if (window === was && step === up && over === at) return;
+    if (window === was && step === up && over === at && side === round && down === under) return;
     was = window;
     up = step;
     at = over;
+    round = side;
+    under = down;
     const bright = 1 + (0.7 * step) / STEPS;
     lamps.clear();
-    own((over ?? 0) * beside);
+    own((over ?? 0) * beside, side, down);
     const hang = (i: number, across: number, high: number, colour: Vec3, intensity: number) => {
       const { x, y, w, h } = window!;
       lamps.set(i, {
@@ -113,8 +132,13 @@ export function light(ctx: Gpu, renderer: GameRenderer): LightWell {
         cone: [50, 84],
       });
     };
-    if (over === null) lamps.set(2, twin);
-    else if (window) hang(2, -0.3, 0.44, [1, 0.74, 0.44], 5);
+    if (over === null) {
+      const at = swung(LAMP, side, down);
+      at[0] += beside;
+      twin.position = at;
+      twin.direction = main.direction;
+      lamps.set(2, twin);
+    } else if (window) hang(2, -0.3, 0.44, [1, 0.74, 0.44], 5);
     if (window) hang(3, 0.42, -0.1, [0.62, 0.74, 1], 1.6);
     renderer.setLights(lamps, over === null ? TWO : ONE);
   };

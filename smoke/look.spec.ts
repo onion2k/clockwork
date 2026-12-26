@@ -190,6 +190,27 @@ test.describe('on a phone', () => {
     expect(problems).toEqual([]);
   });
 
+  // as far round as a finger can take it, the one way and the other: into a toy's well, a stage and an easel
+  for (const [what, id, side, up] of [
+    ['toy', 'five-in-hand', 0.42, 0.25],
+    ['stage', 'up-and-over', -0.42, 0.25],
+    ['easel', 'first-flower', 0.42, -0.25],
+  ] as const)
+    test(`the eye turned to look into the ${what} of ${id}`, async ({ page }) => {
+      const problems = watch(page);
+      await scene(page, id);
+      if (what === 'easel') {
+        await page.evaluate(() => {
+          document.getElementById('easel')!.click();
+          window.game!.step(60);
+        });
+        expect((await page.evaluate(() => window.game!.gaze())).over).toBe(1);
+      }
+      await page.evaluate(([a, b]) => window.game!.turnTo(a, b), [side, up] as const);
+      await expect(page.locator('#view')).toHaveScreenshot(`turned-${what}-phone.png`, TOLERANCE);
+      expect(problems).toEqual([]);
+    });
+
   test('a plate with a rig and nothing on it: the cakes going by bare, and a little of each chain in its port', async ({
     page,
   }) => {
