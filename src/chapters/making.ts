@@ -1,6 +1,7 @@
 /** What a level is written in: the words for its tray, its chain or its belt, and what is driven by it. */
 import {
   readLevel,
+  type DrawnPlan,
   type Level,
   type Point,
   type RigPlan,
@@ -25,13 +26,18 @@ interface More {
   tells?: string;
 }
 
+/** What draws, as it is written: with its place on the plate, or on the easel, which has its own. */
+type Placed<T> = T extends DrawnPlan
+  ? Omit<T, 'at' | 'easel'> & ({ readonly at: Point; readonly easel?: false } | { readonly easel: true })
+  : T;
+
 export function level(
   name: string,
   holes: Point[],
   dials: Want[],
   middle: Point,
   tray: Tray,
-  drives: ToyKind | RigPlan,
+  drives: ToyKind | Placed<RigPlan>,
   more: More = {},
 ): Level {
   return readLevel({

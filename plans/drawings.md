@@ -1,8 +1,9 @@
 # Clockwork: every level a drawing
 
-State: agreed by Chris, 2026-12-26, for parts 1 and 2. Both are built, and go live by Chris's word of the same day. The
-draughtsman was a moving sketch first, `plans/rough/draughtsman.html` ("Build it"), and has not been played yet. `plans/chalk.md`
-is the trial that all of this follows.
+State: agreed by Chris, 2026-12-26, for parts 1 and 2. Both are built and live. The draughtsman was a moving sketch first,
+`plans/rough/draughtsman.html` ("Build it"), and has not been played yet. `plans/chalk.md` is the trial that all of this
+follows. **The easel, below, is Chris's idea of the same day and changes what follows it:** a trial of it is part 3, and the
+rest waits until that has been played.
 
 ## Why
 
@@ -12,21 +13,30 @@ Chris asked for the five trial levels, and then for the rest to be planned aroun
 
 **Out of scope:** the endgame, a daily puzzle, the stepper, a drawing the player makes freely, speeds in figures.
 
+## The easel
+
+"I think the space issue can be solved for all puzzles by making the picture area something the player can scroll to using a
+button." So the picture has a place of its own, to the right of the plate, as large as the plate is.
+
+- **Every puzzle stays,** those with two dials too, and what a player has solved is kept on all of them. None has to be found again.
+- **Every drawing is full size:** four fifths of the board across, where on the plate they were between 41% and 60% of it.
+- **The plate is only the player's.** There is no window in it and no slot. The red stone and the blue one are on its wheels as
+  before, and a chain from each goes off under it, across the gap, and under the easel.
+- **A wrong wheel still has to be seen to draw something wrong, from the plate.** So the button is a small slate itself, and the
+  drawing is made on it as it is made on the easel.
+- **It goes there by itself once,** when the plate comes right and the light has run through it, so that the drawing is seen to
+  be finished. Whatever is done to the plate brings the plate back: undo, clear and a hint.
+- **A wide screen shows the two side by side,** and has no such button.
+
 ## What there will be
 
-Seventy-four levels, in the five chapters there are now:
+Every level there is now, with its puzzle just as it is, and:
 
-| Levels | What they are                                                                               |
-| ------ | ------------------------------------------------------------------------------------------- |
-| 41     | today's puzzle, just as it is solved now, with a drawing in place of its machine            |
-| 16     | a new puzzle with a drawing, where today's has no room for one: the 15 toys and one railway |
-| 12     | today's puzzle with its machine kept: each of the six machines twice, spread out            |
-| 5      | the trial levels, moved into the chapters whose parts they use                              |
+- **a drawing in place of the toy or the machine** on all but the few whose machines are kept, spread out;
+- **the six of the Chalk chapter** moved to the easel, and into the chapters whose parts they use, and that chapter gone;
+- **the toys gone,** and their code with them.
 
-- **The chapters keep their order and what each brings in.** First flower opens the game, Widdershins and Garland go
-  to The chain, Full bloom and Snowflake to The crossing. The Chalk chapter goes.
-- **The toys go,** and their code with them.
-- **What a player has solved is kept** on the 53 puzzles that stay.
+How many machines are kept, and which, is for after the trial: they have their windows in the plate, and may want an easel as well.
 
 ## Three machines that draw
 
@@ -63,10 +73,8 @@ the five.
 
 ## Room on the plate
 
-- With the spring's chain going to the middle of the slate, as in the trial, 20 of the 69 puzzles can have one. **With a small
-  cog turning the slate by its rim, 47 can.** So the slate gets teeth round its edge and is driven there.
-- The smallest slate in the trial is 46% of the plate across. 18 of the 47 have room only for less, down to 41%. Those get
-  the simplest drawings, and are looked at on a phone's width before they are kept.
+This is what the easel does away with. With a slate let into the plate, 47 of the 69 puzzles had room for one, 18 of those only for
+one smaller than any in the trial, and the draughtsman fitted 9 of 30 plates that were looked for. Sixteen puzzles were to go for it.
 
 ## The list
 
@@ -83,14 +91,12 @@ Each is built on a branch, checked, and playable on this Mac before the next beg
       `seat.ts` are closed first. _Check:_ the five still play; Full bloom as it is now is refused by the rule.
 - [x] **2. The draughtsman.** A moving sketch first, for Chris to see. Then the machine, and one level with it: Curiosity, a
       cat, the 74th. _Check:_ its picture comes out right, and a wrong speed fails the rule above, on the real plate.
-- [ ] **3. Wheels.** The first chapter remade, with the new puzzles it needs. _Check:_ Chris plays it. This is where the look
-      of the whole is settled, before four more chapters are made the same way.
-- [ ] **4. The other four chapters,** one at a time: The chain, Rusted on, The crossing, All together.
+- [ ] **3. The easel, on a few levels.** Six of the first chapter: one wheel, a stack, an up-and-over, and two dials. _Check:_ Chris
+      plays it, on a phone and on a wide screen. This is where the look of the whole is settled. _Built,_ on The gap, Round about,
+      Odd and even (a snail, by the draughtsman), Piggyback, Up and over and Opposite ways; not played yet.
+- [ ] **4. The chapters,** one at a time, Wheels first, with the Chalk levels put among them.
 - [ ] **5. The list,** with the finished drawings in it.
 - [ ] **6. The toys taken out,** `CLAUDE.md` and the README put right, and every gate run.
-
-New puzzles are found by search, as the trial's were, and held to what they replace: the same parts brought in, about as many
-wrong turns, and an answer count the levels gate writes down.
 
 ## What it costs
 
@@ -101,10 +107,7 @@ wrong turns, and an answer count the levels gate writes down.
 ## What is not known
 
 - Whether a drawing on nearly every level is a pleasure or becomes the same fault again. Part 3 is there to find out.
-- Whether the draughtsman fits more than a few of the levels' own plates. It fits one that was found for it. It wants a slate
-  nearly four and a half of the smallest wheel's radius across, two openings over its rollers and a slot for each chain, all clear of every wheel there might be.
-  `plans/rough/picture-place.ts` looks for where it goes on a plate, and `chalk-search.mjs` for plates with the room.
-- Whether a slate that is 41% of the plate is large enough on a phone in the hand. It reads there in a picture; nobody has held it.
+- Whether a player on a phone looks at the small slate while the plate is in front of them, or only solves for the stones.
 
 ## What building the draughtsman showed
 
@@ -118,7 +121,12 @@ wrong turns, and an answer count the levels gate writes down.
 ## Edge cases
 
 - A level solved before it was remade: opened solved, with its drawing whole at once.
-- A save with a plate half done on one of the 16 that go: left alone, as any level the game does not know.
+- The easel on the screen when the plate is pressed, or a wheel is in the hand as the button is: a drag is given up, and nothing
+  behind the easel is ever taken hold of. A key does what its button does.
+- The screen turned while the easel is looked at: to one with room for both, and back.
+- A level with no drawing, after one with: there is no button, and the plate is what is seen.
+- A level opened solved, which stays at its plate, and one solved with less motion asked for, which is at its easel at once.
+- The button at 320 pixels across, with _Next_ beside it.
 - Two last wheels, one right and one wrong: one drawing is whole and the other strays.
 - A lock, with the chalk halfway: it stops where it is and goes on from there.
 - A line picture whose wheel comes right in the middle of it: the paint cannot be turned to meet the chalk, as a slate's is. The

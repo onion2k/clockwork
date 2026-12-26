@@ -22,6 +22,7 @@ import { inWell } from '../src/well';
 import type { Draughtsman } from '../src/draughtsman';
 import type { Drawing } from '../src/drawing';
 import { checkRig } from '../src/invariants';
+import { MACHINES } from './machines';
 import { contentOf } from './plates';
 import { DT, newGame } from './helpers';
 
@@ -142,8 +143,8 @@ describe('what a rig wants', () => {
   });
 
   it('is on every level that has one the speed that solves it', () => {
-    const rigged = LEVELS.filter((l) => l.rig);
-    expect(rigged.length).toBe(60);
+    expect(LEVELS.filter((l) => l.rig).length).toBe(61);
+    const rigged = [...MACHINES, ...LEVELS.filter((l) => l.rig)];
     // every kind there is
     expect(new Set(rigged.map((l) => l.rig!.kind)).size).toBe(9);
     // one that draws has a speed to each of its cranks, which `test/drawing.test.ts` has
@@ -719,7 +720,9 @@ const outOfStep = (t: TwoTrains) => {
 };
 
 /** The two rings that are here, and every level's, no two of which are geared alike. */
-const EVERY = [TWICE(), ...LEVELS.filter((l) => l.rig?.kind === 'trains')].map((l) => [l.id, l] as const);
+const EVERY = [TWICE(), ...[...MACHINES, ...LEVELS].filter((l) => l.rig?.kind === 'trains')].map(
+  (l) => [l.id, l] as const,
+);
 
 describe('where the trains are', () => {
   it('is on rails three quarters of the way out, which cross at two places', () => {
@@ -1089,7 +1092,7 @@ describe('a rig', () => {
   });
 
   // found by the fuzzer: a plate opened solved, and a cog lifted off it straight away
-  it.each([TWICE(), ...LEVELS.filter((l) => l.rig?.kind === 'trains')])(
+  it.each([TWICE(), ...[...MACHINES, ...LEVELS].filter((l) => l.rig?.kind === 'trains')])(
     'has a train that was put in step in the middle of a crossing go on out of it, whatever the cogs do next: $id',
     (made) => {
       const { n, d } = made.dials[0].want;
@@ -1163,7 +1166,7 @@ const staged = (kind: StageKind) =>
 describe('what must always be so of a rig', () => {
   /** One of the levels played for so long, solved or not. */
   const played = (id: string, solve: boolean, seconds: number) => {
-    const of = LEVELS.find((l) => l.id === id)!,
+    const of = [...MACHINES, ...LEVELS].find((l) => l.id === id)!,
       { game } = newGame(null, contentOf([of])),
       rig = new Rig();
     rig.opened(of);

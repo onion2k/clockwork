@@ -9,6 +9,10 @@
  *
  * None of it is where a wheel or a chain of the player's could ever be, or
  * behind one. The levels gate holds that, by `amiss`.
+ *
+ * What draws may be on an easel beside the plate, and then nothing of it is
+ * let into the plate at all: its chains are seen going over from the one to
+ * the other, and there is no slot for them.
  */
 import { LINK } from './chain';
 import { CAM_TOP, camOf } from './draughtsman';
@@ -21,6 +25,7 @@ import {
   isCranked,
   isStage,
   leverOf,
+  onEasel,
   PUSHED,
   reachOf,
   SLATE,
@@ -30,11 +35,11 @@ import {
   type RigPlan,
 } from './level';
 import { CAKE } from './rig';
-import { fromLine, type Room } from './room';
+import { EASEL_ROOM, fromLine, type Room } from './room';
 import { STAGE } from './stage';
 import { seen } from './stand';
 import { MODULE } from './teeth';
-import { holeAt, PLATE, TILT, UNIT } from './view';
+import { EASEL, holeAt, PLATE, TILT, UNIT } from './view';
 import { inWell, seenUp } from './well';
 import { around, beyond, roundRect, type Box, type Round } from './window';
 
@@ -84,9 +89,11 @@ export interface Seat {
   /** The middles of two trains' rings, the spring's first; or of what is drawn on, by itself. */
   readonly middles: readonly Point[];
   readonly under: readonly Under[];
+  /** How large the links of those are, against the game's own. */
+  readonly links: number;
   /** The outline of the one opening that all of it but the chains is seen through. */
   readonly window: readonly Point[];
-  /** The port over each of the chains, in the same order; null where there is no room for one. */
+  /** The port over each of the chains, in the same order; null where there is no room for one, and none at all for an easel. */
   readonly ports: readonly (Port | null)[];
   /** The openings over whatever else of it is under the plate: over the roller at the end of each lever, where it lies on its cam. */
   readonly eyes: readonly Port[];
@@ -129,6 +136,14 @@ const STEEPEST = 45,
 const SEEN = 250;
 /** How far apart the points of a chain are that are asked about. */
 const ALONG = 0.5;
+/** How large the links are of a chain that goes over to an easel. The machine there is large, and one as large would come out past the plate. */
+const GOES_OVER = 0.72;
+
+/** What a level's rig is let into. */
+const sheetOf = (level: Level) => (onEasel(level) ? EASEL : PLATE);
+/** How much of that is bare, and always seen. */
+type Bare = Pick<Room, 'round'>;
+const bareOf = (level: Level): Bare => (onEasel(level) ? EASEL_ROOM : seen(level));
 
 /** How large a wheel is, by its teeth. */
 export const radius = (teeth: number, scale: number) => reachOf(teeth, scale) * UNIT;
@@ -249,7 +264,8 @@ export function seat(level: Level): Seat | null {
     }
   }
   const window = windowOf(level, plan, rounds, boxes),
-    eyes = plan.kind === 'draughtsman' ? eyesOf(plan, middles[0]) : [];
+    eyes = plan.kind === 'draughtsman' ? eyesOf(plan, middles[0]) : [],
+    over = onEasel(level);
   return {
     scale,
     cakes,
@@ -258,14 +274,15 @@ export function seat(level: Level): Seat | null {
     signals,
     middles,
     under,
+    links: over ? GOES_OVER : scale,
     window,
-    ports: portsOf(level, scale, under, window, eyes),
+    ports: over ? [] : portsOf(level, scale, under, window, eyes),
     eyes,
   };
 }
 
 /** The opening over each lever's roller, and a little of the cam that it lies on. */
-const eyesOf = (plan: DraughtsmanPlan, [x0, y0]: Point): Port[] =>
+export const eyesOf = (plan: DraughtsmanPlan, [x0, y0]: Point): Port[] =>
   ([0, 1] as const).map((which) => {
     const { roller, axle } = leverOf(plan, which),
       [x, y] = roller(0),
@@ -285,7 +302,7 @@ function windowOf(level: Level, plan: RigPlan, rounds: readonly Round[], boxes: 
     return roundRect(w - 1.6 * scale, h - 1.6 * scale, 2.2 * scale, 6).map(([u, v]): Point => [x + u, y + v]);
   }
   // its frame may come a little nearer to a wheel or a chain than what is seen in it
-  const room = seen(level);
+  const room = bareOf(level);
   return around([...rounds, ...boxes], ROUND, 9 * scale, (x, y) => room.round(x, y) + ROUND / 2);
 }
 
@@ -372,8 +389,9 @@ export function reach({ window }: Seat): Box {
 }
 
 /** What is wrong with where a level's rig stands: nothing, where it has none. */
-export function amiss(level: Level, room: Room = seen(level)): string[] {
+export function amiss(level: Level, room: Bare = bareOf(level)): string[] {
   const at = seat(level),
+    sheet = sheetOf(level),
     out: string[] = [];
   if (!at) return out;
   /** The least room there is along an outline, from what is there: under none, where something could be over it. */
@@ -411,7 +429,7 @@ export function amiss(level: Level, room: Room = seen(level)): string[] {
     if (
       holdOf(level.rig).some(
         ([x, y]) =>
-          Math.abs(mx + x * scale - PLATE.x) + r > PLATE.w / 2 || Math.abs(my + y * scale - PLATE.y) + r > PLATE.h / 2,
+          Math.abs(mx + x * scale - sheet.x) + r > sheet.w / 2 || Math.abs(my + y * scale - sheet.y) + r > sheet.h / 2,
       )
     )
       out.push('a wheel that turns the slate comes out from under the plate');
@@ -419,7 +437,7 @@ export function amiss(level: Level, room: Room = seen(level)): string[] {
     if (cranks.some(({ toward }) => ((((toward - sponge) * way) % 360) + 360) % 360 < SEEN))
       out.push('the sponge wipes the slate too soon after the chalk');
   }
-  if (level.rig?.kind === 'draughtsman') out.push(...jammed(level.rig, at, room));
+  if (level.rig?.kind === 'draughtsman') out.push(...jammed(level.rig, at, sheet, room));
   if (at.cakes) {
     // a hand at its lowest has its cherry just where the top of a cake is
     const { star, reach, top } = at.cakes,
@@ -438,14 +456,19 @@ export function amiss(level: Level, room: Room = seen(level)): string[] {
 }
 
 /** What is wrong with a draughtsman's cams and levers, and the openings over them: they have to go, and there has to be the room. */
-function jammed(plan: DraughtsmanPlan, { middles, eyes, window }: Seat, room: Room): string[] {
+export function jammed(
+  plan: DraughtsmanPlan,
+  { middles, eyes, window }: Seat,
+  sheet: typeof PLATE | typeof EASEL,
+  room: Bare,
+): string[] {
   const out = new Set<string>(),
     [[x0, y0]] = middles,
     { scale: k, up, across } = plan,
     names = ['spring', 'last wheel'],
     wide = LEVER * k,
     put = ([x, y]: Point): Point => [x0 + x * k, y0 + y * k],
-    inPlate = ([x, y]: Point) => Math.min(PLATE.w / 2 - Math.abs(x - PLATE.x), PLATE.h / 2 - Math.abs(y - PLATE.y)),
+    inPlate = ([x, y]: Point) => Math.min(sheet.w / 2 - Math.abs(x - sheet.x), sheet.h / 2 - Math.abs(y - sheet.y)),
     // where the ends of the levers are seen, past the slate, and what is under it is seen as well
     [ends, sides] = [BOARD.h, BOARD.w].map((v) => v / 2 + BOARD.end),
     strips = [

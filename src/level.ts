@@ -3,6 +3,8 @@
  * level is turned away here, by name, so that nothing further in has to
  * wonder whether a hole is there or a speed is a fraction.
  */
+import { EASEL, PLATE, UNIT } from './view';
+import { RAISED } from './well';
 
 /** The size of a wheel, which is its radius; a wheel of size n has 16n teeth. */
 export type Size = 1 | 2 | 3 | 4;
@@ -76,6 +78,13 @@ export interface Step {
   readonly to: number;
   /** Where the axle it goes to stands, as the level's holes are. */
   readonly at: Point;
+}
+
+/** Where a rig is that draws: on its own easel, whose middle is then its place, or let into the plate. */
+interface Drawn {
+  /** The middle of it, as the level's holes are. */
+  readonly at: Point;
+  readonly easel: boolean;
 }
 
 /** What every rig has: how large its wheels and its chains are drawn against the game's own, tooth for tooth. */
@@ -163,9 +172,8 @@ export interface Hold {
 }
 
 /** A round slate that the spring turns by its rim, under one crank or two, each a last wheel's; and which way from the middle its sponge is. */
-export interface SlatePlan extends Scaled {
+export interface SlatePlan extends Scaled, Drawn {
   readonly kind: 'slate';
-  readonly at: Point;
   readonly spring: readonly [number, number];
   readonly rim: Hold;
   readonly sponge: number;
@@ -176,9 +184,8 @@ export interface SlatePlan extends Scaled {
  * A long cloth to chalk on, that has no end and goes by under a crank: the spring turns a pinion in the teeth along its
  * foot. `out` is then how far along from the middle the crank is.
  */
-export interface RollPlan extends Scaled {
+export interface RollPlan extends Scaled, Drawn {
   readonly kind: 'roll';
-  readonly at: Point;
   readonly spring: readonly [number, number];
   /** How much of the cloth is seen, across and up; how far along the pinion is, and the teeth on it. */
   readonly wide: number;
@@ -189,7 +196,7 @@ export interface RollPlan extends Scaled {
 }
 export type CrankedPlan = SlatePlan | RollPlan;
 
-export const PICTURES = ['boat', 'cat', 'fish', 'key'] as const;
+export const PICTURES = ['boat', 'cat', 'fish', 'key', 'snail', 'bird'] as const;
 export type PictureKind = (typeof PICTURES)[number];
 
 /**
@@ -214,10 +221,8 @@ export interface Lever {
  * to side, and the last wheel's the one that goes up and down, and only where the two cams go round together is what they draw
  * the picture that they were cut for.
  */
-export interface DraughtsmanPlan extends Scaled {
+export interface DraughtsmanPlan extends Scaled, Drawn {
   readonly kind: 'draughtsman';
-  /** The middle of the slate, as the level's holes are. */
-  readonly at: Point;
   readonly picture: PictureKind;
   readonly dye: ChalkDye;
   readonly across: Lever;
@@ -232,6 +237,8 @@ export const isStage = (plan: RigPlan): plan is StagePlan => 'beats' in plan;
 /** What draws with a crank, and all that draws. */
 export const isCranked = (plan: RigPlan): plan is CrankedPlan => 'cranks' in plan;
 export const isDrawn = (plan: RigPlan): plan is DrawnPlan => isCranked(plan) || plan.kind === 'draughtsman';
+/** Whether a level's rig is on an easel beside the plate, and nothing of it is let into the plate. */
+export const onEasel = ({ rig }: Level): boolean => rig !== null && isDrawn(rig) && rig.easel;
 
 /** How far out the slate goes, and the hoop round it to the ends of its teeth, where a rig's scale is one; and how many of those there are. */
 export const SLATE = { r: 26, hoop: 28.4, teeth: 72 } as const;
@@ -621,9 +628,35 @@ function readStage(kind: StageKind, scale: number, raw: Record<string, unknown>,
   };
 }
 
+/** How far over from the middle of its easel a slate with rods is, to the side that the lever from there ends at: the opening over its roller is at the other. */
+const OVER = 5;
+
+/** Where something that draws is. One that is on the easel has its place there, whatever is said of one on the plate. */
+function readPlace({ at, easel = false, up }: Record<string, unknown>, middle: Point, refuse: Refuse): Drawn {
+  if (typeof easel !== 'boolean') refuse('its rig is a drawing that is neither on an easel nor off one');
+  if (easel)
+    return {
+      easel,
+      at: [
+        middle[0] + (EASEL.x - PLATE.x + (fields(up).from === 1 ? OVER : up ? -OVER : 0)) / UNIT,
+        middle[1] + (EASEL.y - PLATE.y - RAISED) / UNIT,
+      ],
+    };
+  const [x, y] = list(at);
+  if (list(at).length !== 2 || !Number.isFinite(x) || !Number.isFinite(y))
+    refuse('its rig is a drawing that is nowhere');
+  return { easel, at: [x as number, y as number] };
+}
+
 /** Something that is drawn on: it wants no speed of its own, for what is painted on it is what the level's own speeds draw. */
-function readDrawn(scale: number, raw: Record<string, unknown>, dials: readonly Dial[], refuse: Refuse): CrankedPlan {
-  const { kind, at, spring, rim, sponge, wide, tall, along, pinion, cranks: rawCranks } = raw;
+function readDrawn(
+  scale: number,
+  raw: Record<string, unknown>,
+  dials: readonly Dial[],
+  place: Drawn,
+  refuse: Refuse,
+): CrankedPlan {
+  const { kind, spring, rim, sponge, wide, tall, along, pinion, cranks: rawCranks } = raw;
   const number = (v: unknown, what: string): number => (Number.isFinite(v) ? (v as number) : refuse(what));
   const teeth = (of: unknown): readonly [number, number] => {
     const [a, b] = list(of);
@@ -631,9 +664,6 @@ function readDrawn(scale: number, raw: Record<string, unknown>, dials: readonly 
       refuse('its rig is a drawing with a wheel of fewer than 6 teeth, or not a whole number');
     return [a, b];
   };
-  const [x, y] = list(at);
-  if (list(at).length !== 2 || !Number.isFinite(x) || !Number.isFinite(y))
-    refuse('its rig is a drawing that is nowhere');
   const cranks = list(rawCranks).map((of): Crank => {
     const { chain, arm, toward, out, pens } = fields(of);
     if (list(pens).length === 0) refuse('its rig has a crank with no chalk in it');
@@ -652,7 +682,7 @@ function readDrawn(scale: number, raw: Record<string, unknown>, dials: readonly 
   });
   if (cranks.length !== dials.length)
     refuse(`its rig has ${cranks.length} cranks, and the level ${dials.length} last wheels`);
-  const same = { scale, at: [x as number, y as number] as Point, spring: teeth(spring), cranks };
+  const same = { scale, ...place, spring: teeth(spring), cranks };
   if (kind === 'roll') {
     const plan: RollPlan = {
       ...same,
@@ -697,11 +727,9 @@ function readDraughtsman(
   scale: number,
   raw: Record<string, unknown>,
   dials: readonly Dial[],
+  place: Drawn,
   refuse: Refuse,
 ): DraughtsmanPlan {
-  const [x, y] = list(raw.at);
-  if (list(raw.at).length !== 2 || !Number.isFinite(x) || !Number.isFinite(y))
-    refuse('its rig is a drawing that is nowhere');
   const lever = (of: unknown): Lever => {
     const { from, long, short, bent, off, chain } = fields(of),
       [a, b] = list(chain);
@@ -717,7 +745,7 @@ function readDraughtsman(
   const plan: DraughtsmanPlan = {
     kind: 'draughtsman',
     scale,
-    at: [x as number, y as number],
+    ...place,
     picture: PICTURES.find((p) => p === raw.picture) ?? refuse('its rig has a picture that nobody has drawn'),
     dye: CHALKS.find((d) => d === raw.dye) ?? refuse('its rig has chalk of no colour there is'),
     across: lever(raw.across),
@@ -731,12 +759,14 @@ function readDraughtsman(
   return plan;
 }
 
-function readRig(raw: unknown, dials: readonly Dial[], refuse: Refuse): RigPlan | null {
+function readRig(raw: unknown, dials: readonly Dial[], middle: Point, refuse: Refuse): RigPlan | null {
   if (raw === undefined || raw === null) return null;
   const { kind, scale, hands, apart, sprocket, long, belt, star, red, blue } = fields(raw);
   if (typeof scale !== 'number' || !(scale > 0)) refuse('its rig is of no size');
-  if (kind === 'slate' || kind === 'roll') return readDrawn(scale, fields(raw), dials, refuse);
-  if (kind === 'draughtsman') return readDraughtsman(scale, fields(raw), dials, refuse);
+  if (kind === 'slate' || kind === 'roll' || kind === 'draughtsman') {
+    const place = readPlace(fields(raw), middle, refuse);
+    return (kind === 'draughtsman' ? readDraughtsman : readDrawn)(scale, fields(raw), dials, place, refuse);
+  }
   let plan: Exclude<RigPlan, DrawnPlan>;
   if (kind === 'cakes') {
     if (!whole(hands) || hands < 3 || !whole(apart) || apart < 1)
@@ -811,6 +841,6 @@ export function readLevel(raw: unknown): Level {
     rusted: rust,
     tells,
     toy: readToy(toy, refuse),
-    rig: readRig(rig, read, refuse),
+    rig: readRig(rig, read, centre, refuse),
   };
 }

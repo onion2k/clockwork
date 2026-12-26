@@ -3,12 +3,15 @@ import { describe, expect, it } from 'vitest';
 import {
   across,
   between,
+  EASEL,
   eyeFor,
+  eyesFor,
   holeAt,
   inFront,
   PLATE,
   pointAt,
   seenAt,
+  slid,
   TRAY,
   DIAL_Z,
   HELD_Z,
@@ -16,6 +19,7 @@ import {
   TIER_Z,
   TOP_Z,
 } from '../src/view';
+import type { Eye } from '../src/view';
 import { level } from './plates';
 
 const PHONE = eyeFor(390, 844),
@@ -155,5 +159,88 @@ describe('the gap between the plate and the tray', () => {
     expect(gap.height).toBeGreaterThan(0.02);
     expect(gap.middle - gap.height / 2).toBeCloseTo(plate.bottom, 3);
     expect(gap.middle + gap.height / 2).toBeCloseTo(tray.top, 3);
+  });
+});
+
+/** Whether all of a piece is on the screen, and off it altogether. */
+const onScreen = (eye: Eye, piece: { x: number; y: number; w: number; h: number }) => {
+  const { left, top, right, bottom } = across(eye, piece);
+  // a tablet held upright has the edge of the other at the side of it
+  return { all: Math.min(left, top, 1 - right, 1 - bottom) > 0, none: left > 0.97 || right < 0.03 };
+};
+
+describe('the easel beside the plate', () => {
+  it('is what is seen from one of two places on a phone, and the plate from the other', () => {
+    for (const [w, h] of [
+      [390, 844],
+      [320, 568],
+      [768, 1024],
+    ]) {
+      const { plate, easel, both } = eyesFor(w, h, true);
+      expect(both).toBe(false);
+      expect(onScreen(plate, PLATE).all).toBe(true);
+      expect(onScreen(plate, TRAY).all).toBe(true);
+      expect(onScreen(plate, EASEL).none).toBe(true);
+      expect(onScreen(easel, EASEL).all).toBe(true);
+      expect(onScreen(easel, PLATE).none).toBe(true);
+    }
+  });
+
+  it('is seen from where the plate is, as large, on a screen with room for the two and for what stands beside them', () => {
+    for (const [w, h, side] of [
+      [1280, 800, 150],
+      [844, 390, 150],
+      [1920, 1080, 180],
+    ]) {
+      const { plate, easel, both } = eyesFor(w, h, true, 0, 0, side / w),
+        alone = eyeFor(w, h);
+      expect(both).toBe(true);
+      expect(easel).toBe(plate);
+      expect(plate.position[2]).toBe(alone.position[2]);
+      const from = across(plate, PLATE),
+        to = across(plate, EASEL);
+      expect(from.left).toBeGreaterThan(side / w);
+      expect(to.right).toBeLessThan(1 - side / w);
+      // as far in from the one side as from the other
+      expect(from.left).toBeCloseTo(1 - to.right, 2);
+    }
+  });
+
+  it('is seen with the plate from a little further back where that is all it wants, and no more than a little', () => {
+    const alone = eyeFor(1024, 768).position[2],
+      { plate, both } = eyesFor(1024, 768, true, 0, 0, 0.13);
+    expect(both).toBe(true);
+    expect(plate.position[2]).toBeGreaterThan(alone * 1.1);
+    expect(plate.position[2]).toBeLessThan(alone * 1.2);
+    expect(across(plate, PLATE).left).toBeGreaterThan(0.13);
+    expect(eyesFor(1024, 768, true, 0, 0, 0.16).both).toBe(false);
+    expect(eyesFor(960, 800, true, 0, 0, 0.13).both).toBe(false);
+  });
+
+  it('changes nothing of a level that has none', () => {
+    for (const [w, h] of [
+      [390, 844],
+      [1280, 800],
+    ]) {
+      const { plate, easel, both } = eyesFor(w, h, false, 0.1, 0.1);
+      expect(both).toBe(false);
+      expect(easel).toBe(plate);
+      expect(plate).toEqual(eyeFor(w, h, 0.1, 0.1));
+    }
+  });
+
+  it('is slid to with nothing turned or drawn nearer on the way, so that a finger is read by the same sums all along it', () => {
+    const { plate, easel } = eyesFor(390, 844, true),
+      eye = eyeFor(1, 1);
+    expect(slid(eye, plate, easel, 0)).toEqual(plate);
+    expect(slid(eye, plate, easel, 1)).toEqual(easel);
+    slid(eye, plate, easel, 0.25);
+    expect(eye.position[0]).toBeCloseTo(PLATE.x + (EASEL.x - PLATE.x) * 0.25);
+    expect(eye.position[2]).toBe(plate.position[2]);
+    for (const k of [0, 1, 2]) expect(eye.target[k] - eye.position[k]).toBeCloseTo(plate.target[k] - plate.position[k]);
+    const at = pointAt(eye, 0.3, 0.6, 4),
+      [u, v] = seenAt(eye, ...at, 4);
+    expect(u).toBeCloseTo(0.3);
+    expect(v).toBeCloseTo(0.6);
   });
 });

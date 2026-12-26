@@ -9,12 +9,13 @@ import type { Mesh } from 'artshape-render/mesh/types';
 import type { Vec2, Vec3 } from 'artshape-render/geom/types';
 import { dress, type Fitting } from './dress';
 import { FINISH, type Finish } from './finishes';
-import type { Level } from './level';
+import { onEasel, type Level } from './level';
 import * as shape from './ornaments';
 import { ROUND } from './ornaments';
 import { Pool, type Colour } from './pool';
 import { PLAQUE } from './room';
 import { stand } from './stand';
+import { EASEL, PLATE } from './view';
 import type { Rig } from './rig';
 import { Rigs } from './rigs';
 import type { Toy } from './toy';
@@ -103,7 +104,10 @@ export class Dressing {
 
   private fittings: readonly Fitting[] = [];
   private tubes: readonly Tube[] = [];
-  private readonly round = surround();
+  /** Whether there is an easel beside the plate, where the gauge would be. */
+  private easel = false;
+  /** What is round a plate that is alone, and round one with an easel: each made when it is first wanted. */
+  private readonly round: (Pool[] | undefined)[] = [];
   private readonly parts = {
     frame: shape.paneFrame(),
     bolts: shape.paneBolts(),
@@ -123,13 +127,18 @@ export class Dressing {
     plaque: shape.plaque(PLAQUE.w, PLAQUE.h),
   };
 
-  /** What of it stands still on this level, which is the `number`th of `of`, and the rounds and the other openings it wants cut out. */
+  /** What of it stands still on this level, which is the `number`th of `of`, and the rounds and the other openings it wants cut out of the plate, or of the easel where it has one. */
   still(level: Level, number: number, of: number): { pools: Pool[]; panes: Vec3[]; ports: Vec2[][] } {
     const at = stand(level);
     this.fittings = dress(level, of > 1 ? (number - 1) / (of - 1) : 1, at);
+    this.easel = onEasel(level);
     const { parts } = this,
       rig = this.rigs.still(level),
-      pools: Pool[] = [...this.round, ...this.toys.still(level, at), ...rig.pools];
+      pools: Pool[] = [
+        ...(this.round[Number(this.easel)] ??= surround(this.easel)),
+        ...this.toys.still(level, at),
+        ...rig.pools,
+      ];
     this.pools = [...this.always, ...this.toys.pools, ...this.rigs.pools];
     const only = (kind: Fitting['kind']) => this.fittings.filter((f) => f.kind === kind);
     const put = (mesh: Mesh, finish: Finish, on: readonly Fitting[], z = 0) => {
@@ -226,7 +235,8 @@ export class Dressing {
       } else if (kind === 'gem')
         this.gems.tint(x, y, 0.3, chance * 6, k, GEMS[Math.floor(chance * GEMS.length)], 0.55 + 2.2 * works.light);
     }
-    this.needles.add(GAUGE.x, GAUGE.y, GAUGE.z, shape.FROM - shape.SWEEP * works.needle, GAUGE.r / ROUND);
+    if (!this.easel)
+      this.needles.add(GAUGE.x, GAUGE.y, GAUGE.z, shape.FROM - shape.SWEEP * works.needle, GAUGE.r / ROUND);
     for (const tube of this.tubes) this.fill(tube, works);
   }
 
@@ -252,8 +262,16 @@ export class Dressing {
 }
 
 /** What stands round the plate on every level, and never moves. */
-function surround(): Pool[] {
-  const all: Pool[] = [];
+/**
+ * The pipes and the glass round the plate and the tray, once for all levels with an easel and once for all with none: that is
+ * where the gauge would be, and its valve, and so the tall pipes to the right are past it.
+ */
+function surround(easel: boolean): Pool[] {
+  const all: Pool[] = [],
+    past = easel ? 118 + EASEL.x - PLATE.x - 30 : 118;
+  /** What is only where there is no easel. */
+  type Place = readonly [number, number, number, number?];
+  const on = (...places: Place[]): Place[] => (easel ? [] : places);
   const put = (
     mesh: Mesh,
     finish: Finish,
@@ -327,30 +345,32 @@ function surround(): Pool[] {
     ),
     FINISH.pipe,
   );
-  put(
-    shape.pipe(
-      shape.bent(
-        [
-          [73, 24, z],
-          [73, -52, z],
-          [44, -52, z],
-        ],
-        6,
+  if (!easel) {
+    put(
+      shape.pipe(
+        shape.bent(
+          [
+            [73, 24, z],
+            [73, -52, z],
+            [44, -52, z],
+          ],
+          6,
+        ),
+        wide,
       ),
-      wide,
-    ),
-    FINISH.pipe,
-  );
-  put(
-    shape.pipe(
-      [
-        [46, 36, z],
-        [62, 36, z],
-      ],
-      wide,
-    ),
-    FINISH.pipe,
-  );
+      FINISH.pipe,
+    );
+    put(
+      shape.pipe(
+        [
+          [46, 36, z],
+          [62, 36, z],
+        ],
+        wide,
+      ),
+      FINISH.pipe,
+    );
+  }
   put(
     shape.pipe(
       [
@@ -374,8 +394,8 @@ function surround(): Pool[] {
   put(
     shape.pipe(
       [
-        [118, -140, z],
-        [118, 140, z],
+        [past, -140, z],
+        [past, 140, z],
       ],
       5,
     ),
@@ -384,8 +404,8 @@ function surround(): Pool[] {
   put(
     shape.pipe(
       [
-        [132, -140, z],
-        [132, 140, z],
+        [past + 14, -140, z],
+        [past + 14, 140, z],
       ],
       3,
     ),
@@ -393,18 +413,17 @@ function surround(): Pool[] {
   );
   put(shape.flange(wide), FINISH.bronze, [
     [-60, 14, z],
-    [73, 12, z],
-    [73, -38, z],
+    ...on([73, 12, z], [73, -38, z]),
     [-58, -52, z, Math.PI / 2],
-    [60, -52, z, Math.PI / 2],
-    [55.5, 36, z, Math.PI / 2],
+    ...on([60, -52, z, Math.PI / 2], [55.5, 36, z, Math.PI / 2]),
   ]);
   put(shape.flange(5), FINISH.bronze, [
     [-118, 40, z],
     [-118, -40, z],
-    [118, 20, z],
-    [118, -60, z],
+    [past, 20, z],
+    [past, -60, z],
   ]);
+  if (easel) return all;
   put(shape.valve(), FINISH.warning, [[VALVE.x, VALVE.y, VALVE.z, 0.3]]);
   const { x, y, r } = GAUGE,
     k = r / ROUND;

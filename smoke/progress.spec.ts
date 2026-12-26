@@ -41,10 +41,10 @@ test('the first level solved, another locked, freed and solved, and one with a c
   await play(page, 60, 'starting');
   const resting = await machine(page);
   expect([resting.lever, resting.light]).toEqual([0, 0]);
-  // the spring has its half of the level's rig going already: the cakes come, and the hands stand between two of them
+  // the spring has its half of the level's rig going already: the slate goes round, and nothing of the drawing is on it
   const bare = await rig(page);
-  expect([bare.kind, bare.lamps, bare.cakes!.hands, bare.cakes!.topped]).toEqual(['cakes', 0, 0.5, 0]);
-  expect(bare.cakes!.gone).toBeGreaterThan(0);
+  expect([bare.kind, bare.lamps, bare.drawing!.done]).toEqual(['slate', 0, 0]);
+  expect(bare.drawing!.gone).toBeGreaterThan(0);
 
   for (const part of (await page.evaluate(() => window.game!.answers()))[0]) expect(await place(page, part)).toBe(null);
   await play(page, 90, 'solving the first');
@@ -56,13 +56,13 @@ test('the first level solved, another locked, freed and solved, and one with a c
   expect(awake.liquid).toBeGreaterThan(resting.liquid + 0.3);
   expect(awake.needle).toBeGreaterThan(resting.needle + 0.3);
   expect(awake.vented).toBeLessThan(2);
-  // and its last wheel has set the hands going, each to a cake; it is lit when the light has come to it, and then heard
+  // and its last wheel has set the crank going; it is lit when the light has come to it, and heard when all of it is drawn
   await play(page, 10, 'the light come to the rig');
   expect((await rig(page)).lamps).toBe(1);
-  await play(page, 400, 'a cherry on each cake');
-  const { cakes } = await rig(page);
-  expect(cakes!.topped).toBeGreaterThan(1);
-  expect(cakes!.hands).toBeGreaterThan(1.5);
+  await play(page, 900, 'the whole of the drawing');
+  const { drawing } = await rig(page);
+  expect(drawing!.done).toBe(1);
+  expect(Math.max(...drawing!.off)).toBeLessThan(1e-6);
   const said = await events(page);
   expect(said).toContain('solved the-gap 1 best');
   expect(said).toContain('sound rig');
@@ -119,7 +119,7 @@ test('every level’s toy set going by its dials, lit and heard, and dark again 
   const problems = watch(page);
   await start(page, { paused: true });
   const levels = LEVELS.filter((l) => l.toy).map((l) => l.id);
-  expect(levels.length).toBeGreaterThan(12);
+  expect(levels.length).toBeGreaterThan(11);
   const kinds = new Set<string | null>();
   for (const id of levels) {
     const { dials, box, plate, ...was } = await page.evaluate((level) => {
@@ -155,7 +155,7 @@ test('every level’s toy set going by its dials, lit and heard, and dark again 
       id,
     ).toBeGreaterThan(0);
   }
-  expect(kinds.size).toBe(12);
+  expect(kinds.size).toBe(11);
   expect(problems).toEqual([]);
 });
 
@@ -191,7 +191,7 @@ test('every level’s rig: the spring’s half of it going from the start, all o
       g.restart();
       broken.push(...g.invariants());
       g.step(1);
-      return { dark, lit, heard, broken, stops, solved, after: g.rig(), box: g.toyBox()!, plate: g.extent().plate };
+      return { dark, lit, heard, broken, stops, solved, after: g.rig(), box: g.toyBox()!, ...g.extent() };
     }, id);
     kinds.add(was.lit.kind);
     expect(was.solved, id).toBe(true);
@@ -232,7 +232,9 @@ test('every level’s rig: the spring’s half of it going from the start, all o
       expect([a > 0.3, b >= 0 && b < 1], id).toEqual([true, true]);
       expect(Math.min(Math.abs(lit.a), Math.abs(lit.b)), id).toBeGreaterThan(5);
     }
-    const { box, plate } = was;
+    // all of it is on the plate, or on the easel where that is what it is let into
+    const { box } = was,
+      plate = was.easel ?? was.plate;
     expect(
       Math.min(box.left - plate.left, plate.right - box.right, box.top - plate.top, plate.bottom - box.bottom),
       id,

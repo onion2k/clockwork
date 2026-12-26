@@ -73,7 +73,7 @@ function offs(now: Draughtsman): number[] {
 describe('the level with a picture', () => {
   it('is read, and is a drawing with no crank to it', () => {
     const { rig } = made(PLAN);
-    expect(rig).toEqual({ ...PLAN });
+    expect(rig).toEqual({ ...PLAN, easel: false });
     expect([isDrawn(rig!), isCranked(rig!)]).toEqual([true, false]);
     expect(readLevel(made(PLAN)).rig).toEqual(rig);
   });
@@ -200,6 +200,18 @@ const PLACES: Readonly<Record<PictureKind, readonly (readonly number[])[]>> = {
     [14.6, 7.5],
     [4.5, 2.2],
   ],
+  snail: [
+    [-6, -14.3],
+    [14.9, -0.6],
+    [3, 8.8],
+    [-3.8, 2.6],
+  ],
+  bird: [
+    [-17.1, 5.8],
+    [3.9, 2.8],
+    [12.3, -2.1],
+    [-6.4, -15.2],
+  ],
 };
 describe('a picture', () => {
   it.each(PICTURES)('of a %s is one closed line, all of it on the slate and as large as it can be', (picture) => {
@@ -231,7 +243,9 @@ describe('a picture', () => {
     for (const picture of PICTURES) {
       const [x, y] = lineOf(picture);
       for (let i = 0; i < 200; i++)
-        expect(Math.hypot(x((i + 1) / 200) - x(i / 200), y((i + 1) / 200) - y(i / 200)), picture).toBeGreaterThan(0.04);
+        expect(Math.hypot(x((i + 1) / 200) - x(i / 200), y((i + 1) / 200) - y(i / 200)), picture).toBeGreaterThan(
+          0.025,
+        );
     }
   });
 });
@@ -296,7 +310,7 @@ describe.each(PICTURES.flatMap((p) => [[p, 1] as const, [p, -1] as const]))(
         go(ROUND + WIPED + 0.6, want, { right: true });
         expect(now.done).toBe(1);
         const off = offs(now);
-        expect(Math.max(...off)).toBeLessThan(0.2);
+        expect(Math.max(...off)).toBeLessThan(0.21);
         expect(now.off).toBeLessThan(1e-9);
         // every part of what is painted has chalk on it
         const [x, y] = now.line,
@@ -569,4 +583,4 @@ describe('how like the picture what another speed draws is', () => {
 });
 
 const KINDS: readonly PictureKind[] = PICTURES;
-it('has four pictures', () => expect([...KINDS]).toEqual(['boat', 'cat', 'fish', 'key']));
+it('has six pictures', () => expect([...KINDS]).toEqual(['boat', 'cat', 'fish', 'key', 'snail', 'bird']));

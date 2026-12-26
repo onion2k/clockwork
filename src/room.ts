@@ -6,7 +6,7 @@
  */
 import { SIZES, type Level, type Point } from './level';
 import { fits, fixed, type Part, type Tier } from './train';
-import { holeAt, PLATE, UNIT } from './view';
+import { EASEL, holeAt, PLATE, UNIT } from './view';
 
 /** How far what is let into the plate keeps from a wheel's teeth and from the next thing, and from the lines round its border. */
 export const APART = 1.5;
@@ -18,13 +18,24 @@ const BUSH = 4.5;
  * over the plaque's top edge and stops short of the number.
  */
 export const PLAQUE = { x: PLATE.x, y: PLATE.y - PLATE.h / 2 + 3.8, w: 20, h: 5.4, figure: 2.4 } as const;
-/** What is at every corner, from the corner screw: the screw, and the two scrolls beside it. */
+/** What is at every corner of the plate or of an easel, from the corner screw: the screw, and the two scrolls beside it. */
 const CORNER = { x: PLATE.w / 2 - 9, y: PLATE.h / 2 - 9 } as const;
 const SCROLLS: readonly (readonly [number, number, number])[] = [
   [0, 0, 3.5],
   [-8.4, 0, 4],
   [0, -8.4, 4],
 ];
+
+/** How far a place on a sheet of metal is from the lines round its border, and from what is at its corners. */
+function within(sheet: typeof PLATE | typeof EASEL, x: number, y: number): number {
+  const fromX = Math.abs(x - sheet.x),
+    fromY = Math.abs(y - sheet.y);
+  let most = Math.min(sheet.w / 2 - BORDER - fromX, sheet.h / 2 - BORDER - fromY);
+  for (const [dx, dy, r] of SCROLLS) most = Math.min(most, long2(fromX - CORNER.x - dx, fromY - CORNER.y - dy) - r);
+  return most;
+}
+/** The room there is on an easel: all that is within its lines and clear of its corners. Nothing is ever put on it. */
+export const EASEL_ROOM = { round: (x: number, y: number) => within(EASEL, x, y) };
 
 /** Every wheel there could ever be on the plate, right or wrong, by itself; and the level's own. */
 export function everyWheel(level: Level): Part[] {
@@ -66,14 +77,10 @@ export class Room {
   /** The room on the level's plate: inside its lines, and clear of its corners, its plaque, its holes and these wheels, or every wheel there could be. */
   constructor(level: Level, wheels: readonly Part[] = largest(level)) {
     this.over((x, y) => {
-      const fromX = Math.abs(x - PLATE.x),
-        fromY = Math.abs(y - PLATE.y);
-      let most = Math.min(PLATE.w / 2 - BORDER - fromX, PLATE.h / 2 - BORDER - fromY);
-      for (const [dx, dy, r] of SCROLLS) most = Math.min(most, long2(fromX - CORNER.x - dx, fromY - CORNER.y - dy) - r);
       // as far as the plaque's box, which is as wide as the scrolls leave
-      const outX = Math.max(0, fromX - PLAQUE.w / 2),
+      const outX = Math.max(0, Math.abs(x - PLATE.x) - PLAQUE.w / 2),
         outY = Math.max(0, y - PLAQUE.y - PLAQUE.h / 2);
-      return Math.min(most, long2(outX, outY) - APART);
+      return Math.min(within(PLATE, x, y), long2(outX, outY) - APART);
     });
     level.holes.forEach((_, hole) => this.keepOff(holeAt(level, hole), BUSH));
     for (const { hole, size } of wheels) this.keepOff(holeAt(level, hole), size * UNIT + APART);

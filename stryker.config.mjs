@@ -1,4 +1,4 @@
-// The logic is mutated and not the page: main.ts and page.ts are the page, matrix.ts,
+// The logic is mutated and not the page: main.ts, page.ts and little.ts are the page, matrix.ts,
 // picture.ts, cogs.ts, toys.ts, rigs.ts, stages.ts and what is in machines, sheet.ts, carve.ts, craft.ts, finishes.ts and lighting.ts its picture, sw.ts
 // the browser's own events and debug.ts the test API, and of them only the marks on a wheel's metal are held by a unit
 // test. The chapters are the levels themselves, which the levels gate holds to their answers, exactly. The rest is
@@ -13,6 +13,7 @@ export default {
     'src/**/*.ts',
     '!src/main.ts',
     '!src/page.ts',
+    '!src/little.ts',
     '!src/matrix.ts',
     '!src/picture.ts',
     '!src/pool.ts',

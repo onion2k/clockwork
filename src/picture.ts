@@ -11,7 +11,7 @@ import { passing, settling } from './arrival';
 import { layLinks, MOST_LINKS, type Loop } from './chain';
 import * as shape from './cogs';
 import { FINISH, turned, type Finish } from './finishes';
-import { SIZES, type Level, type Point, type Size } from './level';
+import { onEasel, SIZES, type Level, type Point, type Size } from './level';
 import { Dressing } from './dressing';
 import { Pool } from './pool';
 import type { Part, Tier } from './train';
@@ -20,7 +20,21 @@ import type { Toy } from './toy';
 import { roundRect } from './window';
 import type { Works } from './works';
 import { planTray, type TrayPlan } from './tray';
-import { DIAL_Z, HELD_Z, holeAt, inFront, PLATE, THICK, TIER_Z, TOP_Z, TRAY, UNIT, type Eye, type Vec3 } from './view';
+import {
+  DIAL_Z,
+  EASEL,
+  HELD_Z,
+  holeAt,
+  inFront,
+  PLATE,
+  THICK,
+  TIER_Z,
+  TOP_Z,
+  TRAY,
+  UNIT,
+  type Eye,
+  type Vec3,
+} from './view';
 
 /** A wheel on the plate, and how far round it is. */
 export interface DrawnWheel extends Part {
@@ -209,17 +223,8 @@ export class PlateScene {
     const tray = this.plan(level),
       dressed = this.dressing.still(level, number, of);
     this.pools = [...this.always, ...this.dressing.pools];
-    // each level's plate is its own piece of metal: what it is worn with is read from another part of the same tile
-    const from = number * 37;
-    const metal = shape.plate(
-      PLATE.w,
-      PLATE.h,
-      holes.map(([x, y]): [number, number] => [x - PLATE.x, y - PLATE.y]),
-      dressed.panes.map(([x, y, r]): Vec3 => [x - PLATE.x, y - PLATE.y, r]),
-      dressed.ports.map((port) => port.map(([x, y]): [number, number] => [x - PLATE.x, y - PLATE.y])),
-    );
-    const plate = new Pool(shape.moved(metal, from, from), FINISH.plate, 1);
-    plate.add(PLATE.x - from, PLATE.y - from, -3);
+    const beside = onEasel(level),
+      plate = metal(PLATE, number * 37, beside ? [] : dressed.ports, holes, dressed.panes);
     const { bush, dark, face, bezel, marks, cup, bar } = this.fittings;
     const at = (mesh: Mesh, finish: Finish, points: readonly Point[], z: number) => {
       const pool = new Pool(mesh, finish, points.length);
@@ -230,7 +235,8 @@ export class PlateScene {
     const dials = level.rig ? [] : level.dials.map((d) => holes[d.hole]);
     const pools = [
       ...this.fittings.always,
-      this.fittings.benches[level.rig ? 1 : 0],
+      this.fittings.benches[beside ? 2 : level.rig ? 1 : 0],
+      ...(beside ? [...this.fittings.easel, metal(EASEL, number * 37 + 19, dressed.ports)] : []),
       ...dressed.pools,
       plate,
       at(bush, FINISH.brass, holes, 0),
@@ -448,55 +454,90 @@ export class PlateScene {
   }
 }
 
+/** A sheet of metal with so much cut out of it. Each is its own piece: what it is worn with is read from another part of the same tile. */
+function metal(
+  { x: x0, y: y0, w, h }: typeof PLATE | typeof EASEL,
+  from: number,
+  ports: readonly (readonly (readonly [number, number])[])[],
+  holes: readonly Point[] = [],
+  panes: readonly Vec3[] = [],
+): Pool {
+  const off = ([x, y]: readonly [number, number]): [number, number] => [x - x0, y - y0];
+  const mesh = shape.plate(
+    w,
+    h,
+    holes.map(off),
+    panes.map(([x, y, r]): Vec3 => [x - x0, y - y0, r]),
+    ports.map((port) => port.map(off)),
+  );
+  const pool = new Pool(shape.moved(mesh, from, from), FINISH.plate, 1);
+  pool.add(x0 - from, y0 - from, -3);
+  return pool;
+}
+
 /** The fittings that are the same for every level: those that never move, and the shapes a level stands about. */
 function furniture() {
-  const always: Pool[] = [];
-  const put = (mesh: Mesh, finish: Finish, places: readonly (readonly [number, number, number, number?])[]) => {
+  const always: Pool[] = [],
+    easel: Pool[] = [];
+  const put = (
+    mesh: Mesh,
+    finish: Finish,
+    places: readonly (readonly [number, number, number, number?])[],
+    to = always,
+  ) => {
     const pool = new Pool(mesh, finish, places.length);
     for (const [x, y, z, angle] of places) pool.add(x, y, z, angle);
-    always.push(pool);
+    to.push(pool);
   };
-  put(shape.inlay(PLATE.w, PLATE.h), FINISH.gold, [[PLATE.x, PLATE.y, 0]]);
+  const lines = shape.inlay(PLATE.w, PLATE.h),
+    [screw, slot, scrolls] = [shape.screw(), shape.slot(), shape.scrolls()];
+  for (const [{ x: x0, y: y0, w, h }, to] of [
+    [PLATE, always],
+    [EASEL, easel],
+  ] as const) {
+    put(lines, FINISH.gold, [[x0, y0, 0]], to);
+    const corners = [
+      [1, 1],
+      [-1, 1],
+      [-1, -1],
+      [1, -1],
+    ].map(([i, j]): Point => [x0 + i * (w / 2 - 9), y0 + j * (h / 2 - 9)]);
+    // each screw stopped at an angle of its own, as screws are
+    const each = (z: number, angle: (k: number) => number) => corners.map(([x, y], k) => [x, y, z, angle(k)] as const);
+    put(
+      screw,
+      FINISH.brass,
+      each(0.8, (k) => 0.5 + k * 1.1),
+      to,
+    );
+    put(
+      slot,
+      FINISH.dark,
+      each(1.5, (k) => 0.5 + k * 1.1),
+      to,
+    );
+    put(
+      scrolls,
+      FINISH.gold,
+      each(0, (k) => (k * Math.PI) / 2),
+      to,
+    );
+  }
   put(shape.trayFrame(TRAY.w, TRAY.h), FINISH.plate, [[TRAY.x, TRAY.y, -3]]);
   put(shape.trayBed(TRAY.w, TRAY.h), FINISH.felt, [[TRAY.x, TRAY.y, -5]]);
   put(shape.trayLine(TRAY.w, TRAY.h), FINISH.gold, [[TRAY.x, TRAY.y, 0]]);
-  const inX = PLATE.w / 2 - 9,
-    inY = PLATE.h / 2 - 9;
-  const corners = [
-    [1, 1],
-    [-1, 1],
-    [-1, -1],
-    [1, -1],
-  ].map(([i, j]): Point => [PLATE.x + i * inX, PLATE.y + j * inY]);
-  // each screw stopped at an angle of its own, as screws are
-  put(
-    shape.screw(),
-    FINISH.brass,
-    corners.map(([x, y], k) => [x, y, 0.8, 0.5 + k * 1.1] as const),
-  );
-  put(
-    shape.slot(),
-    FINISH.dark,
-    corners.map(([x, y], k) => [x, y, 1.5, 0.5 + k * 1.1] as const),
-  );
-  put(
-    shape.scrolls(),
-    FINISH.gold,
-    corners.map(([x, y], k) => [x, y, 0, (k * Math.PI) / 2] as const),
-  );
   // the second is for a level whose machine goes down past the top of it: the room for that is nowhere to be seen, and it
-  // goes as far up as the plate does, since a well goes up under that as it goes down
-  const under = roundRect(PLATE.w - 8, PLATE.h - 3, 6).map(([x, y]): [number, number] => [
-      x + PLATE.x,
-      y + PLATE.y + 2.5,
-    ]),
-    benches = [shape.bench(), shape.bench(under)].map((mesh) => {
+  // goes as far up as the plate does, since a well goes up under that as it goes down; and the third is for one on an easel
+  const under = ({ x: x0, y: y0, w, h }: typeof PLATE | typeof EASEL) =>
+      roundRect(w - 8, h - 3, 6).map(([x, y]): [number, number] => [x + x0, y + y0 + 2.5]),
+    benches = [shape.bench(), shape.bench(under(PLATE)), shape.bench(under(EASEL))].map((mesh) => {
       const pool = new Pool(mesh, FINISH.bench, 1);
       pool.add(0, 0, -11);
       return pool;
     });
   return {
     benches,
+    easel,
     always,
     bush: shape.bush(),
     dark: shape.dark(),

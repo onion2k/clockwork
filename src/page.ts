@@ -22,6 +22,10 @@ export interface PageState {
   muted: boolean;
   /** Whether the browser offers to install the game. */
   installable: boolean;
+  /** Whether there is an easel to go over to, whether that is where the eye is or is going, and whether it is the most of what is seen. */
+  easel: boolean;
+  away: boolean;
+  over: boolean;
 }
 
 /** A chapter of the levels: its name, and how many of them there are in it. */
@@ -36,6 +40,8 @@ export interface Presses {
   hint(): void;
   undo(): void;
   clear(): void;
+  /** Over to the easel, or back to the plate. */
+  easel(): void;
   next(): void;
   choose(id: string): void;
   mute(): void;
@@ -57,6 +63,9 @@ export class Page {
   private readonly undo = one<HTMLButtonElement>('#undo');
   private readonly clear = one<HTMLButtonElement>('#clear');
   private readonly next = one<HTMLButtonElement>('#next');
+  private readonly easel = one<HTMLButtonElement>('#easel');
+  /** What is on that button: the drawing as it is made, very small. */
+  readonly little = one<HTMLCanvasElement>('#easel canvas');
   private readonly sound = one<HTMLButtonElement>('#sound');
   private readonly install = one<HTMLButtonElement>('#install');
   private readonly dialog = one<HTMLDialogElement>('#levels');
@@ -70,6 +79,7 @@ export class Page {
     this.undo.addEventListener('click', () => presses.undo());
     this.clear.addEventListener('click', () => presses.clear());
     this.next.addEventListener('click', () => presses.next());
+    this.easel.addEventListener('click', () => presses.easel());
     this.sound.addEventListener('click', () => presses.mute());
     this.install.addEventListener('click', () => presses.install());
     one('#close').addEventListener('click', () => this.dialog.close());
@@ -91,6 +101,12 @@ export class Page {
     if (was.won !== state.won) this.line.classList.toggle('won', (was.won = state.won));
     if (was.next !== state.next) this.next.hidden = !(was.next = state.next);
     if (was.muted !== state.muted) this.sound.setAttribute('aria-pressed', String(!(was.muted = state.muted)));
+    if (was.easel !== state.easel) this.easel.hidden = !(was.easel = state.easel);
+    if (was.away !== state.away) {
+      this.ui.classList.toggle('away', (was.away = state.away));
+      this.easel.setAttribute('aria-label', state.away ? 'Back to the plate' : 'Look at the drawing');
+    }
+    if (was.over !== state.over) this.ui.classList.toggle('over', (was.over = state.over));
     if (was.installable !== state.installable) this.install.hidden = !(was.installable = state.installable);
   }
 
@@ -158,20 +174,42 @@ export class Page {
   }
 
   /**
-   * How much of the top and the foot of the screen, in CSS pixels, the plate and the tray must keep out of. On a
-   * screen with room beside the plate the buttons stand there, and nothing need be kept.
+   * How much of the top, the foot and each side of the screen, in CSS pixels, the plate and the tray must keep out of. On a
+   * screen with room beside the plate the buttons stand there, and nothing need be kept but what the level's name takes, if
+   * an easel is to be seen as well; on one with none there is no seeing both.
    */
-  keepClear(): [top: number, bottom: number] {
-    if (matchMedia('(min-aspect-ratio: 4/5)').matches) return [0, 0];
+  keepClear(): [top: number, bottom: number, side: number] {
+    if (matchMedia('(min-aspect-ratio: 4/5)').matches) {
+      const name = one('h1').getBoundingClientRect();
+      return [0, 0, name.right - this.ui.getBoundingClientRect().left + CLEAR];
+    }
     return [
       this.open.getBoundingClientRect().bottom + CLEAR,
       innerHeight - this.undo.getBoundingClientRect().top + CLEAR,
+      innerWidth / 2,
     ];
   }
 
-  /** Where the line of words stands: its middle as a share of the screen's height, and the room it has there. */
-  placeLine(middle: number, room: number) {
-    this.ui.style.setProperty('--line-y', `${middle * 100}%`);
-    this.ui.style.setProperty('--line-gap', `${room}px`);
+  /** The buttons further out to either side, for a plate and its easel to be seen between them. */
+  spread(both: boolean) {
+    this.ui.classList.toggle('both', both);
+  }
+
+  /**
+   * Where the line of words stands: between the plate and the tray, whose shares of the screen are given, and how large that
+   * is in CSS pixels; and while the easel is looked at, under the foot of that.
+   */
+  placeLine(gap: { across: number; middle: number; height: number }, tall: number, wide: number, foot: number) {
+    const { style } = this.ui,
+      room = gap.height * tall;
+    style.setProperty('--line-x', `${(gap.across - 0.5) * wide}px`);
+    style.setProperty('--line-y', `${gap.middle * 100}%`);
+    style.setProperty('--line-gap', `${room}px`);
+    style.setProperty('--foot-y', `calc(${foot * 100}% + ${room / 2 + 4}px)`);
+  }
+
+  /** The button pressed for a key. */
+  press(which: 'easel') {
+    this[which].click();
   }
 }

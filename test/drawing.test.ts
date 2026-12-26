@@ -5,15 +5,20 @@ import {
   bedTurns,
   fineR,
   holdOf,
+  isDrawn,
   loopsOf,
+  onEasel,
   readLevel,
   SLATE as SIZE,
   type Level,
   type RollPlan,
   type SlatePlan,
 } from '../src/level';
+import { LEVELS } from '../src/levels';
 import { Rig } from '../src/rig';
 import { SPRING_SPEED } from '../src/motion';
+import { EASEL } from '../src/view';
+import { inWell } from '../src/well';
 
 const DT = 1 / 60;
 const flower = { chain: [12, 6], arm: [15, 6], toward: 0, out: 14.3, pens: [{ swing: 9.1, dye: 'white' }] };
@@ -169,6 +174,28 @@ describe('the level with a drawing', () => {
     refused({ ...ROLL, along: undefined }, /pinion that is nowhere/);
     refused({ ...ROLL, wide: undefined }, /cloth of no size/);
     refused({ ...ROLL, pinion: undefined }, /pinion with no teeth/);
+  });
+  it('has its place on the easel where it is said to be on one, whatever its plate’s middle is, and on the plate where it is not', () => {
+    const { at, ...nowhere } = SLATE;
+    expect((made(SLATE, [1, 1]).rig as SlatePlan).easel).toBe(false);
+    expect((made(SLATE, [1, 1]).rig as SlatePlan).at).toEqual(at);
+    for (const rig of [
+      { ...nowhere, easel: true },
+      { ...SLATE, easel: true },
+    ]) {
+      const level = made(rig, [1, 1]),
+        plan = level.rig as SlatePlan,
+        [x, y] = inWell(level, plan.at);
+      expect(onEasel(level)).toBe(true);
+      expect(x).toBeCloseTo(EASEL.x, 9);
+      expect(y).toBeCloseTo(EASEL.y, 9);
+      expect(readLevel(level)).toEqual(level);
+    }
+    expect(onEasel(made(SLATE, [1, 1]))).toBe(false);
+    expect(onEasel({ ...made(SLATE, [1, 1]), rig: null })).toBe(false);
+    expect(LEVELS.filter(({ rig }) => rig && !isDrawn(rig)).some(onEasel)).toBe(false);
+    refused({ ...nowhere, easel: false }, /its rig is a drawing that is nowhere/);
+    refused({ ...SLATE, easel: 'yes' }, /neither on an easel nor off one/);
   });
   it('is refused for one crank or one chalk of two that will not do', () => {
     const two = [

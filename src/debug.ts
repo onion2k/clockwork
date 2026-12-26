@@ -154,6 +154,8 @@ export interface GameApi {
   rig(): RigState;
   /** The box the toy or the rig fills on the screen, all of it that is on the plate; null where the level has neither. */
   toyBox(): Box | null;
+  /** What is looked at, where a level's drawing is beside its plate. */
+  gaze(): GazeState;
 
   /** As `Game` has them: the level opened, a wheel placed, lifted or moved, and why not where it was not. */
   open(id: string): boolean;
@@ -185,7 +187,7 @@ export interface GameApi {
   onChain(): { x: number; y: number } | null;
   hand(): HandState;
   /** The boxes the plate and the tray fill on the screen. */
-  extent(): { plate: Box; tray: Box };
+  extent(): { plate: Box; tray: Box; easel: Box | null };
   /** The middle of this size's cell in the tray, or the chain's, in CSS pixels; null where there is none. */
   inTray(kind: Kind): { x: number; y: number } | null;
   /**
@@ -202,6 +204,15 @@ export interface GameApi {
   slow(ms: number): void;
 }
 
+/** How far the eye is over to the easel, from 0 to 1, whether that is where it is going or is, and whether the two are seen together. */
+export interface GazeState {
+  over: number;
+  away: boolean;
+  both: boolean;
+  /** Whether the plate can be taken hold of. */
+  there: boolean;
+}
+
 /** What the page gives the API that is not the game's: time, the screen and the renderer. */
 export interface DebugHost {
   game: Game;
@@ -216,7 +227,7 @@ export interface DebugHost {
   where(target: number | Chain): { x: number; y: number } | null;
   onChain(): { x: number; y: number } | null;
   hand(): Hands;
-  extent(): { plate: Box; tray: Box };
+  extent(): { plate: Box; tray: Box; easel: Box | null };
   inTray(kind: Kind): { x: number; y: number } | null;
   measureFrame(warm?: number): Promise<number>;
   sound(): SoundState;
@@ -227,6 +238,7 @@ export interface DebugHost {
   toy(): Toy;
   rig(): Rig;
   toyBox(): Box | null;
+  gaze(): GazeState;
   rung(): Rung;
   slow(ms: number): void;
   events: string[];
@@ -327,6 +339,7 @@ export function createApi(host: DebugHost): GameApi {
       };
     },
     toyBox: () => host.toyBox(),
+    gaze: () => host.gaze(),
 
     open: (id) => game.open(id),
     place: (part) => game.place(part),
