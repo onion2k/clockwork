@@ -2,7 +2,18 @@
 import { describe, expect, it } from 'vitest';
 import type { PoolIdea } from '../scripts/pool';
 import type { Thing } from '../scripts/alike';
-import { broken, carried, choose, had, TWENTY, type Chosen, type Had } from '../scripts/twenty';
+import {
+  broken,
+  carried,
+  choose,
+  GENTLE_AND_HARD,
+  had,
+  LOOPED,
+  LOOPS,
+  TWENTY,
+  type Chosen,
+  type Had,
+} from '../scripts/twenty';
 import type { MadeLevel } from '../src/trial/content';
 import type { Level, RigPlan } from '../src/level';
 import { STAGES } from '../src/level';
@@ -335,5 +346,139 @@ describe('twenty chosen from a pool', LONG, () => {
     expect(list.filter((b) => b.rule === 'count').map((b) => b.by)).toEqual([20 - levels.length]);
     const none = choose([], [], 1, 2000).broken.filter((b) => b.rule === 'count');
     expect(none.map((b) => b.by)).toEqual([10, 10]);
+  });
+});
+
+// ---- the third set: all with a chain or a belt and nothing rusted on ----
+
+/** Seven of four pieces, seven of five and six of six, in turn, and chains and belts and machines and toys by halves. */
+const PIECES = [4, 5, 6];
+function looped(i: number, more: More & { readonly loop?: 'chain' | 'belt' } = {}): Chosen {
+  const level = at(i, i % 3 ? 'M' : 'H', 0, {
+    machine: i % 4 < 2,
+    pieces: PIECES[i % 3],
+    ...more,
+  });
+  return { ...level, features: { ...level.features, loop: more.loop ?? (i % 2 ? 'belt' : 'chain') } };
+}
+const gold = (changes: Record<number, Parameters<typeof looped>[1]> = {}) =>
+  Array.from({ length: 20 }, (_, i) => looped(i, changes[i]));
+const toldOfLoops = (levels: readonly Chosen[], before = NOTHING) =>
+  broken(levels, before, LOOPS).map((b) => [b.rule, b.by]);
+/** So many of these places changed one way. */
+const each = (places: readonly number[], more: Parameters<typeof looped>[1]) =>
+  Object.fromEntries(places.map((i) => [i, more]));
+
+describe('a rule of the third set that is broken', () => {
+  it('is none of them for twenty that keep them all, whatever their order of grades', () => {
+    expect(toldOfLoops(gold())).toEqual([]);
+    expect(toldOfLoops([...gold()].reverse())).toEqual([]);
+  });
+
+  it('is the count, where there are too few', () => {
+    expect(toldOfLoops(gold().slice(0, 19))).toContainEqual(['count', 1]);
+  });
+
+  it('is chains and belts further from half than one', () => {
+    expect(LOOPED.chains).toBe(10);
+    expect(toldOfLoops(gold(each([1], { loop: 'chain' })))).toEqual([]);
+    expect(toldOfLoops(gold(each([1, 3], { loop: 'chain' })))).toEqual([['loops', 1]]);
+    expect(toldOfLoops(gold(each([0, 2, 4], { loop: 'belt' })))).toEqual([['loops', 2]]);
+  });
+
+  it('is more than a third with six pieces, or fewer than four of a count', () => {
+    // one more of six than there may be, taken from the fives, of which there are still enough
+    expect(toldOfLoops(gold(each([1], { pieces: 6 })))).toEqual([['sixes', 1]]);
+    expect(toldOfLoops(gold(each([0, 3, 6, 9], { pieces: 5 })))).toEqual([['mix', 1]]);
+  });
+
+  it('is other than ten with a machine', () => {
+    expect(toldOfLoops(gold(each([0], { machine: false })))).toEqual([['machines', 1]]);
+  });
+
+  it('is what was had before, a machine or toy twice, two dials, and two that look alike', () => {
+    expect(toldOfLoops(gold(), { ...NOTHING, ideas: new Set(['idea 6']) })).toEqual([['tried idea', 1]]);
+    expect(toldOfLoops(gold(each([7], { kind: 'kind 3' })))).toEqual([['own', 1]]);
+    expect(toldOfLoops(gold(each([4], { dials: 2 })))).toEqual([['one dial', 1]]);
+    expect(toldOfLoops(gold(), { ...NOTHING, trains: [{ kind: 'else', train: bend(5) }] })).toEqual([['alike', 0.5]]);
+  });
+
+  it('is two that look the same however they are turned or mirrored, neighbours or not', () => {
+    expect(LOOPED.alike).toBe(0.5);
+    const mirrored = bend(3).map(({ x, y, is }) => ({ x: -x, y, is }));
+    for (const train of [stood(bend(3)), mirrored])
+      expect(toldOfLoops(gold(each([9], { train })))).toEqual([['alike', 0.5]]);
+    // and against one that was played, whatever machine it had
+    for (const train of [stood(bend(5)), bend(5).map(({ x, y, is }) => ({ x, y: -y, is }))])
+      expect(toldOfLoops(gold(), { ...NOTHING, trains: [{ kind: 'else', train }] })).toEqual([['alike', 0.5]]);
+    // half of what is on the two of them is the same, turned, and no more
+    const half = stood([...bend(3).slice(0, 3), ...[50, 70].map((x) => ({ x, y: 0, is: 'wheel 1' }))]);
+    expect(toldOfLoops(gold(each([9], { train: half })))).toEqual([]);
+  });
+
+  it('names a level that was had by the set it was of, which for the third is the sixty and then the twenty', () => {
+    const before = (n: number) => ({
+      ...NOTHING,
+      trains: Array.from({ length: 80 }, (_, i) => ({ kind: 'else', train: i === n ? bend(5) : bend(100 + i) })),
+    });
+    const said = (n: number) => broken(gold(), before(n), LOOPS)[0].said;
+    expect(said(59)).toContain('level 60 of the sixty');
+    expect(said(60)).toContain('level 1 of the twenty');
+    expect(broken(twenty(), before(2), GENTLE_AND_HARD)[0].said).toContain('level 3 of the sixty');
+  });
+});
+
+/** An idea with a chain or a belt and nothing rusted: its chain from the spring or from further along, and 4 to 6 pieces. */
+function loop(k: number): PoolIdea {
+  const plain = idea(k, true);
+  const [{ level, answers, carriers }] = plain.plates;
+  const belt = k % 2 === 0,
+    pieces = belt ? 5 + (k % 4 === 0 ? 1 : 0) : 4 + (k % 4 === 1 ? 1 : 0);
+  const wheels = answers[0].filter((p) => 'hole' in p);
+  const answer: Piece[] = [
+    ...wheels,
+    ...Array.from({ length: pieces - 1 - wheels.length }, (_, i): Piece => ({ hole: 6 + i, tier: 0, size: 1 })),
+    { tier: 0, from: k % 3 ? 0 : 2, to: 3 },
+  ];
+  const holes = Array.from({ length: 10 }, (_, i) => level.holes[i] ?? [i, (i * i) % 7]);
+  return {
+    ...plain,
+    job: `${belt ? 'belt' : 'chain'} ${pieces}`,
+    plates: [{ level: { ...level, holes, crossed: belt }, answers: [answer], carriers }],
+  };
+}
+
+describe('twenty with loops chosen from a pool', LONG, () => {
+  // those with loops, and some of the others for the choosing to pass over. It is smaller than the pool the other sets
+  // are tried on, and fewer changes are tried, since here every two trains are laid over each other eight ways
+  const pool = [...Array.from({ length: 280 }, (_, k) => loop(k)), ...rich().slice(0, 40)];
+  const FEW = 8_000;
+  /** Enough to show what a choosing goes by, and too few to promise that it keeps every rule. */
+  const SOME = 500;
+  const names = (levels: readonly Chosen[]) => levels.map((c) => `${c.idea} ${c.kind}`);
+
+  it('all have a chain or a belt and nothing rusted on, with no rule broken', () => {
+    const { levels, broken: list } = choose(pool, [], 1, FEW, LOOPS);
+    const counted = (by: (c: Chosen) => unknown, which: unknown) => levels.filter((c) => by(c) === which).length;
+    expect(list).toEqual([]);
+    expect(levels.length).toBe(20);
+    expect(levels.every((c) => c.grade === 'hard' || c.grade === 'middling')).toBe(true);
+    expect(levels.every((c) => c.level.rusted.length === 0 && c.level.chains === 1)).toBe(true);
+    expect(new Set(levels.map((c) => c.kind)).size).toBe(20);
+    expect(counted((c) => c.machine, true)).toBe(10);
+    expect(Math.abs(counted((c) => c.features.loop, 'chain') - 10)).toBeLessThanOrEqual(1);
+    expect(counted((c) => c.answers[0].length, 6)).toBeLessThanOrEqual(6);
+    for (const n of [4, 5, 6]) expect(counted((c) => c.answers[0].length, n)).toBeGreaterThanOrEqual(4);
+  });
+
+  it('are the same from the same seed, and none of those had before', () => {
+    const { levels } = choose(pool, [], 1, SOME, LOOPS);
+    expect(names(choose(pool, [], 1, SOME, LOOPS).levels)).toEqual(names(levels));
+    // the same seed again, so that it is only what was had that can turn it from the same ones
+    const before = levels.map((c) => madeOf(c.level, c.answers));
+    const again = choose(pool, before, 1, SOME, LOOPS).levels;
+    const { ideas } = had(pool, before);
+    expect(again.length).toBe(20);
+    expect(again.filter((c) => ideas.has(c.idea))).toEqual([]);
   });
 });

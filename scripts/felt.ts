@@ -1,7 +1,8 @@
 /**
  * What came back from a trial: the text a player sent, or a recording from the Mac, read into a line to each level, set
- * beside what was expected of it, and the three questions answered. `felt-check.ts` reads the files. There have been two
- * trials: the sixty, which went by the pretend player's rating, and the twenty, which go by the kind of level each is.
+ * beside what was expected of it, and the three questions answered. `felt-check.ts` reads the files. There have been three
+ * trials: the sixty, which went by the pretend player's rating, the twenty, which went by the kind of level each is, and
+ * twenty more, which ask what the gold on the right pieces did (`plans/gold.md`).
  */
 import { seeded } from '../src/random';
 import { FEELS, Tally, type Felt, type Went } from '../src/tally';
@@ -21,6 +22,13 @@ export const LIMITS = { rating: 0.75, again: 3, hard: 0.25 } as const;
  */
 export const GRADED = { kind: 0.7, again: 1, hard: 0.25 } as const;
 
+/**
+ * And of the twenty with the gold, as agreed in `plans/gold.md` before any was played: the seconds over which a level was
+ * slow and the most that may be, the most gold pieces that may be taken off for good, and the most levels that may be
+ * tapped Too easy.
+ */
+export const GOLDEN = { over: 60, slow: 3, lost: 10, easy: 5 } as const;
+
 /** How often ratings are dealt out at random, and from what, so that the figure is the same every time it is asked for. */
 const SHUFFLES = 2000;
 const SEED = 1;
@@ -39,13 +47,21 @@ export interface Known {
   grade: Grade | null;
   roomy: boolean;
 }
+/**
+ * How often a level was at a dead end with its player told which pieces were right, and how many of those were taken off
+ * for good. A tally sent before there was gold has neither.
+ */
+interface Golds {
+  stuck?: number;
+  gold?: number;
+}
 /** How one level went, as a tally has it. */
-export type Line = Went & { id: string };
+export type Line = Omit<Went, keyof Golds> & Golds & { id: string };
 /**
  * How one level went beside what is known of it. The pieces its player took off are `taken` here, since `off` is the
  * rating's name in the file the levels were made into.
  */
-export type Row = Known & Omit<Went, 'off'> & { taken: number };
+export type Row = Known & Omit<Line, 'off' | 'id'> & { taken: number };
 
 export function knownOf({ steps }: TrialFile): Known[] {
   let place = 0;
@@ -78,7 +94,7 @@ export const whose = (text: string, trials: readonly Known[][]): Known[] =>
 
 const HEADER = /^Clockwork trial: (\d+) of \d+ levels opened, (\d+) solved$/;
 const LINE =
-  /^(\d+) (\S+) (solved|open) (\d+)s on (\d+) off (\d+) clears (\d+) undos (\d+) hints (\d+)(?: (easy|good|hard))?( again)?$/;
+  /^(\d+) (\S+) (solved|open) (\d+)s on (\d+) off (\d+) clears (\d+) undos (\d+) hints (\d+)(?: stuck (\d+) gold (\d+))?(?: (easy|good|hard))?( again)?$/;
 
 const refuse = (line: number, why: string): never => {
   throw new Error(`line ${line}: ${why}`);
@@ -98,7 +114,7 @@ function readText(text: string, known: readonly Known[]): Line[] {
       header = { at, opened: +opened, solved: +solved };
       return;
     }
-    const [, n, id, state, time, on, off, clears, undos, hints, felt, again] =
+    const [, n, id, state, time, on, off, clears, undos, hints, stuck, gold, felt, again] =
       LINE.exec(said) ?? refuse(at, `cannot be read: ${said}`);
     const place = places.get(id) ?? refuse(at, `no level ${id}: ${said}`);
     if (+n !== place) refuse(at, `${id} is level ${place}: ${said}`);
@@ -112,6 +128,7 @@ function readText(text: string, known: readonly Known[]): Line[] {
       clears: +clears,
       undos: +undos,
       hints: +hints,
+      ...(stuck ? { stuck: +stuck, gold: +gold } : {}),
       felt: (felt as Felt | undefined) ?? null,
       again: Boolean(again),
     });
@@ -355,6 +372,24 @@ export function climb(rows: readonly Row[], known: readonly Known[]) {
   return { verdict, short, first: first.median, last: last.median, hard };
 }
 
+/**
+ * The three questions of the gold. None is answered before every level is solved, and what was understood cannot be
+ * where a line says nothing of the gold.
+ */
+export function golden(rows: readonly Row[], levels: number) {
+  const done = rows.filter((row) => row.solved).length === levels;
+  const answered = (n: number | null, most: number) => {
+    const verdict: Verdict = !done || n === null ? 'cannot say yet' : n > most ? 'does not hold' : 'holds';
+    return { verdict, n };
+  };
+  const lost = rows.every((row) => row.gold !== undefined) ? rows.reduce((sum, row) => sum + row.gold!, 0) : null;
+  return {
+    slow: answered(rows.filter((row) => row.time > GOLDEN.over).length, GOLDEN.slow),
+    understood: answered(lost, GOLDEN.lost),
+    easy: answered(rows.filter((row) => row.felt === 'easy').length, GOLDEN.easy),
+  };
+}
+
 /** Those that went against their kind: gentle ones slower than the middle hard one, and hard ones quicker than the middle gentle one. */
 function against(rows: readonly Row[], known: readonly Known[]): Row[] {
   const middle = (grade: Known['grade']) =>
@@ -471,6 +506,44 @@ function twenty(rows: readonly Row[], known: readonly Known[]): string[] {
   ];
 }
 
+const goldOf = (row: Row) => (row.stuck === undefined ? '' : `, stuck ${row.stuck}, gold ${row.gold}`);
+
+/** What was asked of the twenty with the gold, answered. */
+function gold(rows: readonly Row[], known: readonly Known[]): string[] {
+  const { slow, understood, easy } = golden(rows, known.length);
+  const long = rows.filter((row) => row.time > GOLDEN.over);
+  const all = rows.every((row) => row.stuck !== undefined);
+  const stuck = rows.filter((row) => row.stuck);
+  const times = stuck.reduce((sum, row) => sum + row.stuck!, 0);
+  return [
+    `Slow ones: ${slow.verdict}. ${slow.n} of the ${known.length} took over ${GOLDEN.over}s; ` +
+      `holds at ${GOLDEN.slow} at most with all solved.`,
+    `Understood: ${understood.verdict}. ` +
+      (understood.n === null
+        ? 'Not every line says how much gold was taken off.'
+        : `${understood.n} gold pieces were taken off for good; holds at ${GOLDEN.lost} at most with all solved.`),
+    `Not easy: ${easy.verdict}. ${easy.n} tapped Too easy; holds at ${GOLDEN.easy} at most with all solved.`,
+    '',
+    'Not judged:',
+    all
+      ? `  Stuck: ${plural(stuck.length, 'level')}, ${plural(times, 'time')} in all`
+      : '  Stuck: not said on every line',
+    `  ${told('All', figured(known, rows))}`,
+    '',
+    `Took over ${GOLDEN.over}s:` + (long.length ? '' : ' none'),
+    ...long.map((row) => `  ${row.place}, ${row.grade}, ${row.has}: ${how(row)}${goldOf(row)}`),
+  ];
+}
+
+/**
+ * Which questions a set of levels was made to answer, by what they were chosen as: the sixty have no kind, the twenty have
+ * gentle ones among them, and the twenty with the gold have none, for nothing on them is rusted.
+ */
+function asked(known: readonly Known[]) {
+  if (known.every(({ grade }) => !grade)) return sixty;
+  return known.some(({ grade }) => grade === 'gentle') ? twenty : gold;
+}
+
 /** All that the command prints, a line to each. */
 export function report(known: readonly Known[], files: readonly (readonly Line[])[], table: boolean): string[] {
   const { rows, shared } = together(files, known);
@@ -483,7 +556,7 @@ export function report(known: readonly Known[], files: readonly (readonly Line[]
       (files.length > 1 ? `; ${plural(shared, 'level')} ${shared === 1 ? 'was' : 'were'} in more than one file` : ''),
     `Opened and not solved: ${open.map((row) => `${row.place} (${row.time}s)`).join(', ') || 'none'}`,
     '',
-    ...(known.some(({ grade }) => grade) ? twenty : sixty)(rows, known),
+    ...asked(known)(rows, known),
     'Seen it before:' + (again.length ? '' : ' none'),
     ...again.map((row) => `  ${row.place} (${row.has})`),
   ];
@@ -496,7 +569,8 @@ export function report(known: readonly Known[], files: readonly (readonly Line[]
       if (!row) return `  ${what(level)}, not opened`;
       return (
         `  ${what(row)}, ${row.solved ? 'solved' : 'open'}, ${how(row)}, ` +
-        `on ${row.on}, clears ${row.clears}, undos ${row.undos}, hints ${row.hints}`
+        `on ${row.on}, clears ${row.clears}, undos ${row.undos}, hints ${row.hints}` +
+        (asked(known) === gold ? goldOf(row) : '')
       );
     }),
   ];

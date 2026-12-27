@@ -74,7 +74,7 @@ no test otherwise, and is counted as one let through.
     npm run check          all of it: check:quick, fuzz, determinism, leaks, levels, bench, mutate, smoke with perf and look (a quarter of an hour: ten minutes of it the mutation gate counting which test runs what, and four the browser; hours with no mutation report yet)
     npm test               unit tests (Vitest, test/)
     npm run fuzz           the game played at random; -- --seed N plays one failure again, and -- --trial plays the levels being tried
-    npm run make           plates that a script makes, best first; -- --level <id> for a level there is, and -- --twenty writes src/trial/levels.json (-- --trial the sixty before them, scripts/trial-first.json)
+    npm run make           plates that a script makes, best first; -- --level <id> for a level there is, and -- --third writes src/trial/levels.json (-- --trial and --twenty those played before it, under scripts/)
     npm run felt           what the trial's tallies say: -- sessions/phone.txt, or a recording, or both in the order they were played; --levels for every level
     npm run determinism | leaks | levels | bench | perf | look | smoke | mutate
                            each gate on its own, as in Gates; check runs leaks:check;
@@ -280,7 +280,7 @@ it.
   `main.ts` asks `trial?.` for each of these, and has the game's own where there is none. The levels gate, the fuzzer (`--trial`)
   and `smoke/trial.spec.ts` hold these levels to what the game's are held to, and to one answer each.
   What a player sends is put in `sessions/` as it came, and `scripts/felt.ts` sets the pretend player's rating beside it and says of
-  each thing `plans/trial.md` asked of the sixty, or `plans/twenty.md` of the twenty that are there now, whether it holds. A text that was cut short is refused, and until all of it is solved there are
+  each thing `plans/trial.md` asked of the sixty, `plans/twenty.md` of the twenty after them, or `plans/gold.md` of the twenty that are there now, whether it holds. A text that was cut short is refused, and until all of it is solved there are
   only the figures so far.
 - The page is an app as well. `src/install.ts` asks for the service worker and keeps
   the browser's offer to install, which _Install_ in the list takes: the game never
@@ -326,8 +326,12 @@ What to copy the shape of, when building something new:
   again. `playing` there is the pretend player, whose `takeBacks` is how hard a level is said to be. `scripts/pool.ts` works
   through ideas on every core, the same from the same seed, `scripts/steps.ts` chooses and orders sixty of them, and says each
   rule it could not keep, `scripts/trial.ts` writes them, and `scripts/felt.ts` reads how they went. What `takeBacks` said of the sixty was
-  not so. A level is now given a kind (`scripts/grade.ts`), from what was slow when they were played: something rusted on is a clue and makes it gentle,
-  and a chain or belt from the spring's own wheel makes it hard. `scripts/twenty.ts` chooses ten of each, to try that, and that was not so either: nothing that can be read off a level has said how long it takes. `scripts/alike.ts` keeps out two that look the same when they are done. None of it is mutated, and Stryker does not run its tests.
+  not so. A level is now given a kind (`scripts/grade.ts`), from what was slow when they were played: something rusted on was thought a clue,
+  and a chain or belt from the spring's own wheel hard. `scripts/twenty.ts` chose ten of each to try that, which did not hold, and then
+  twenty that all have a chain or belt and nothing rusted, to try the gold on (`plans/gold.md`): it is told which set to choose (`Sought`),
+  and for both `scripts/alike.ts` keeps out two that look the same when they are done, and of the last
+  twenty none may nearly be another, or one that was played, however it is turned or mirrored. The sets played are kept as `scripts/trial-first.json`
+  and `trial-second.json`, so that their tallies can still be read. None of it is mutated, and Stryker does not run its tests.
 - **Tools:** the fuzzer (`scripts/fuzzer.ts`), the levels gate
   (`scripts/levels.ts`), the bench (`scripts/bench.ts`, its arithmetic in
   `scripts/benching.ts`) and the mutation gate (`scripts/mutation-check.ts`,

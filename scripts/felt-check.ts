@@ -12,6 +12,7 @@ import type { TrialFile } from '../src/trial/content';
 import made from '../src/trial/levels.json';
 import { knownOf, read, report, whose } from './felt';
 import first from './trial-first.json';
+import second from './trial-second.json';
 
 const USAGE = 'usage: npm run felt -- <tally.txt or session.jsonl> [more, in the order played] [--levels]';
 
@@ -21,8 +22,8 @@ if (!paths.length || paths.some((path) => path.startsWith('--'))) {
   console.error(USAGE);
   process.exitCode = 1;
 } else {
-  const trials = [first, made].map((file) => knownOf(file as unknown as TrialFile));
-  let known = trials[1];
+  const trials = [first, second, made].map((file) => knownOf(file as unknown as TrialFile));
+  let known = trials[2];
   let at = '';
   try {
     const files = paths.map((path, i) => {

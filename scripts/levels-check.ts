@@ -7,7 +7,7 @@
  * A line is printed for each level: how many answers it has, the wheels in the
  * best of them, and how often placing parts at random solves it. The levels
  * being tried (`src/trial`) are worked through after the game's, and held to
- * the one answer each came with: `npm run make -- --twenty` writes those.
+ * the one answer each came with: `npm run make -- --third` writes those.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { format } from 'prettier';

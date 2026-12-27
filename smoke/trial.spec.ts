@@ -60,7 +60,7 @@ test('begins at its own first level for one who played the levels tried before t
   page,
 }) => {
   const problems = watch(page);
-  const [first] = (JSON.parse(readFileSync('scripts/trial-first.json', 'utf8')) as { steps: typeof steps }).steps;
+  const [last] = (JSON.parse(readFileSync('scripts/trial-second.json', 'utf8')) as { steps: typeof steps }).steps;
   await start(page, { paused: true });
   await page.evaluate(
     ([one, two]) => {
@@ -68,7 +68,7 @@ test('begins at its own first level for one who played the levels tried before t
       localStorage.setItem('clockwork-trial-v1', JSON.stringify({ at: two, solved: { [one]: 3, [two]: 4 } }));
       localStorage.setItem('clockwork-trial-tally-v1', JSON.stringify({ [one]: went, [two]: went }));
     },
-    first.levels.map(({ id }) => id),
+    last.levels.map(({ id }) => id),
   );
   await page.goto('/?paused=1&trial');
   await ready(page);
