@@ -501,6 +501,11 @@ export interface Level {
   readonly toy: ToyKind | null;
   /** What its last wheel has to bring into step, in place of a dial that is seen; null where it has a dial and a toy. */
   readonly rig: RigPlan | null;
+  /**
+   * Whether the spring is held until the player lets it go (`plans/waits.md`), so that the way a wheel will turn has to be
+   * looked at and not tried. Only a level with one dial may: there is one wheel to watch.
+   */
+  readonly waits: boolean;
 }
 
 // The room is here rather than with the other rules in train.ts, which hands it on, because the reader needs it and
@@ -912,9 +917,18 @@ function readRig(raw: unknown, dials: readonly Dial[], middle: Point, refuse: Re
   return plan;
 }
 
+/** A level written before there were any says nothing of it, and its spring runs as soon as it is opened. */
+function readWaits(raw: unknown, dials: readonly Dial[], refuse: Refuse): boolean {
+  if (raw === undefined || raw === false) return false;
+  if (raw !== true) refuse('whether its spring waits is neither true nor false');
+  if (dials.length > 1) refuse('its spring waits, and it has more than one dial');
+  return true;
+}
+
 /** A level from data that has not been looked at yet; throws, naming the level, where it will not do. */
 export function readLevel(raw: unknown): Level {
-  const { id, name, holes: rawHoles, dials, rusted, middle, tray, chains, crossed, tells = '', toy, rig } = fields(raw);
+  const from = fields(raw),
+    { id, name, holes: rawHoles, dials, rusted, middle, tray, chains, crossed, tells = '', toy, rig } = from;
   if (typeof id !== 'string' || id === '') throw new Error('a level with no id: it has no id');
   const refuse: Refuse = (why) => {
     throw new Error(`level ${id}: ${why}`);
@@ -948,5 +962,6 @@ export function readLevel(raw: unknown): Level {
     tells,
     toy: readToy(toy, refuse),
     rig: readRig(rig, read, centre, refuse),
+    waits: readWaits(from.waits, read, refuse),
   };
 }

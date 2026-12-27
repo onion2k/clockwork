@@ -63,6 +63,9 @@ export function level(id: string): Level {
   return there;
 }
 
+/** One of the plates, or one made of it with something more, whose spring waits to be let go. */
+export const waitingOn = (id: string, more: object = {}): Level => readLevel({ ...level(id), ...more, waits: true });
+
 /** A place in a gap of the flower that the right rake of the garden rakes, which has five. */
 export const gap = (i: number, out = 17.6): Point => [
   out * Math.cos(((i + 0.5) / 5) * Math.PI * 2),

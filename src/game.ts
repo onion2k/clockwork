@@ -73,6 +73,8 @@ export type Held = HeldWheel | HeldChain;
 /** What happens, for whoever shows it. Every one may be left out. */
 export interface GameEvents {
   opened?(id: string): void;
+  /** The spring of a level that waits has been let go, told before anything that comes of it. */
+  ran?(): void;
   placed?(piece: Piece): void;
   /** `gold` where it was known to be right, and did not go only because its wheel did. */
   lifted?(piece: Piece, gold: boolean): void;
@@ -91,11 +93,16 @@ export const UNDO_LIMIT = 200;
 /** How long why the last thing did not go on is said, and how long after a level is solved the next is offered. */
 export const SAID_FOR = 2.5,
   NEXT_AFTER = 1.2;
+/** How long the spring of a level that waits runs for a plate that is not right, in seconds of game time. */
+export const RUNS_FOR = 3;
 /** A hair of slack, so that a time added up in sixtieths has arrived when it should. */
 const HAIR = 1e-9;
 
 /** How many are gold on a plate that has come to a dead end, as it is said. */
 export type Told = 'none' | 'one' | 'some';
+
+/** What the last time the spring was let go came to, where it did not solve the plate. */
+export type Went = 'wrong' | 'nothing' | 'locked';
 
 /** What the list of levels shows of one. `under` is whether it has been solved under par: null where it has none. */
 export interface Mark {
@@ -145,6 +152,10 @@ export class Game {
   private endAt = 0;
   /** When the plate that is on was solved: long ago, for one opened that way. */
   private solvedAt = -Infinity;
+  /** When the spring was let go on a level that waits, while it runs; null while it is held, and on any other. */
+  private goAt: number | null = null;
+  /** What the last go came to, until the plate changes or something else is pressed. */
+  went: Went | null = null;
   /** What is asked of the wheels on the plate, and the plate it was worked out for. */
   private asks: { readonly placed: readonly Piece[]; readonly wants: Wants } | null = null;
   private readonly history: (readonly Piece[])[] = [];
@@ -184,9 +195,61 @@ export class Game {
     return this.t - this.whyAt < SAID_FOR - HAIR ? this.why : null;
   }
 
-  /** Something else has been pressed: nothing more is said of what was refused, or could be tapped, or is gold. */
+  /**
+   * Something else has been pressed: nothing more is said of what was refused, or could be tapped, or is gold, or came of
+   * the last go, unless the spring is still running it.
+   */
   hush() {
     this.why = this.offer = this.end = null;
+    if (this.goAt === null) this.went = null;
+  }
+
+  /** Whether the spring is held, which it is on a level that waits until it is let go. */
+  get waiting(): boolean {
+    return this.level.waits && this.goAt === null;
+  }
+
+  /**
+   * The spring let go: what is in the hand goes back first. False, and nothing changed, where the level does not wait, where
+   * it is running already, or where the player has put nothing on.
+   */
+  run(): boolean {
+    if (!this.level.waits) return false;
+    this.putBack();
+    this.hush();
+    if (this.goAt !== null || !this.placed.length) return false;
+    this.goAt = this.t;
+    this.motion.held = false;
+    this.locked = this.motion.locked;
+    this.solved = solved(this.level, this.placed);
+    const reading = this.motion.reading(0);
+    this.went = this.locked ? 'locked' : this.solved ? null : reading === 'still' ? 'nothing' : 'wrong';
+    this.events.ran?.();
+    if (this.locked) this.events.locked?.();
+    if (this.solved) {
+      this.solvedAt = this.t;
+      const best = this.record();
+      this.persist();
+      this.events.solved?.(this.level.id, this.spent, best);
+    }
+    return true;
+  }
+
+  /**
+   * The spring stopped because the player has taken hold of something, and what the last go came to is done with. Nothing on
+   * a level that does not wait.
+   */
+  halt() {
+    this.stop();
+    this.went = null;
+  }
+
+  /** The spring held again, with everything left where it is: nothing was freed by it, and it is not said to have been. */
+  private stop() {
+    if (this.goAt === null) return;
+    this.goAt = null;
+    this.motion.held = true;
+    this.solved = this.locked = false;
   }
 
   /** How many are gold, said for as long as anything is, from when they turn; null the rest of the time. */
@@ -283,6 +346,7 @@ export class Game {
   take(size: Kind): Refused | null {
     this.putBack();
     if (!(this.left(size) > 0)) return this.refuse('none left');
+    this.halt();
     this.held = { size, from: null };
     return null;
   }
@@ -309,6 +373,7 @@ export class Game {
   }
 
   private takeUp(there: Piece, held: Held) {
+    this.halt();
     const was = this.locked,
       gold = has(this.gold, there);
     this.before = { placed: this.placed, motion: this.motion.snapshot(), solved: this.solved };
@@ -366,8 +431,8 @@ export class Game {
     const was = this.locked;
     this.lay(before.placed);
     this.motion.restore(before.motion);
-    this.locked = this.motion.locked;
-    this.solved = before.solved;
+    this.locked = !this.waiting && this.motion.locked;
+    this.solved = !this.waiting && before.solved;
     this.gild();
     this.events.placed?.(held.size === 'chain' ? held.from : { ...held.from, size: held.size });
     this.tellTrain(was);
@@ -432,6 +497,7 @@ export class Game {
     const level = this.levels.find((l) => l.id === id);
     if (!level) return false;
     this.putBack();
+    this.halt();
     this.hush();
     if (level !== this.level) {
       this.level = level;
@@ -539,6 +605,8 @@ export class Game {
   /** The next step to show: the first, then the one after for each ask, and round again. Null when solved. */
   hint(): Step | null {
     this.putBack();
+    // a solved plate has nothing to be shown, and is left running
+    if (!this.solved) this.halt();
     this.hush();
     // to an answer that has what is known in it, so that one that is gold is never to come off
     const way = this.solved ? [] : steps(this.level, this.placed, holding(this.found, this.known));
@@ -549,6 +617,8 @@ export class Game {
   step(dt: number) {
     this.t += dt;
     this.motion.step(dt);
+    // a right plate goes on for ever
+    if (this.goAt !== null && !this.solved && this.t - this.goAt >= RUNS_FOR - HAIR) this.stop();
   }
 
   /** Something that could not be done, told and kept to be said. */
@@ -591,6 +661,7 @@ export class Game {
 
   /** The plate becomes `next`: everything that follows from it is worked out, saved and told. */
   private change(next: readonly Piece[], wasSolved = this.solved) {
+    this.halt();
     const was = this.placed,
       wasLocked = this.locked,
       { gold } = this;
@@ -630,8 +701,8 @@ export class Game {
   private table(next: readonly Piece[]) {
     this.lay(next);
     this.motion.set(next);
-    this.locked = this.motion.locked;
-    this.solved = solved(this.level, next);
+    this.locked = !this.waiting && this.motion.locked;
+    this.solved = !this.waiting && solved(this.level, next);
     this.gild();
   }
 
@@ -640,9 +711,12 @@ export class Game {
     this.gold = this.solved ? [] : this.placed.filter((p) => has(this.known, p));
   }
 
-  /** What there is to be learnt from the plate as it stands; false, and nothing changed, where it is no dead end. */
+  /**
+   * What there is to be learnt from the plate as it stands; false, and nothing changed, where it is no dead end. A level
+   * that waits tells of none, and nothing on it is gold: what was wrong is said as the spring stops.
+   */
   private learn(): boolean {
-    if (!deadEnd(this.level, this.placed)) return false;
+    if (this.level.waits || !deadEnd(this.level, this.placed)) return false;
     this.known = learnt(this.placed, this.known, this.found);
     this.gild();
     return true;

@@ -12,6 +12,8 @@ export interface Plate {
   readonly right: number;
   readonly solved: boolean;
   readonly locked: boolean;
+  /** Whether the spring is held, and the machine stands with it. */
+  readonly waiting?: boolean;
 }
 
 /** Where the needle stands with nothing right, with everything, and in the red, from 0 at one end to 1 at the other. */
@@ -74,7 +76,7 @@ export class Works {
   }
 
   /** `spring` is how far round the spring is, which is what the works go by. */
-  step(dt: number, { right, solved, locked }: Plate, spring: number) {
+  step(dt: number, { right, solved, locked, waiting }: Plate, spring: number) {
     const wanted = locked ? NEEDLE.red : NEEDLE.rest + (NEEDLE.right - NEEDLE.rest) * right,
       full = LIQUID.rest + (LIQUID.right - LIQUID.rest) * right,
       on = solved ? 1 : 0;
@@ -91,7 +93,7 @@ export class Works {
     }
     this.turned = spring;
     this.time += dt;
-    this.bubbles += dt * (locked ? 0 : SIMMER + (BOIL - SIMMER) * right);
+    this.bubbles += dt * (locked || waiting ? 0 : SIMMER + (BOIL - SIMMER) * right);
     this.speed += dt * PULL * (wanted - this.at);
     this.speed *= Math.exp(-dt * DRAG);
     const to = this.at + this.speed * dt;

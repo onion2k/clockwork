@@ -5,6 +5,7 @@
  *   npm run fuzz -- --seeds 1-50 --frames 50000
  *   npm run fuzz -- --seed 17            one seed again, with what was done before it went wrong
  *   npm run fuzz -- --trial              the levels being tried (`src/trial`), and not the game's
+ *   npm run fuzz -- --spring             those of them whose spring waits
  *
  * Fails, and says how to play the failure again, if any seed breaks a rule
  * or throws. Says how much of each thing was done and happened, so a monkey
@@ -14,11 +15,15 @@ import { availableParallelism } from 'node:os';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { contentOf, type TrialFile } from '../src/trial/content';
 import tried from '../src/trial/levels.json';
+import spring from '../src/trial/spring.json';
 import { fuzz, type FuzzResult } from './fuzzer';
 
+/** Which levels a seed plays, by the flag that asks for them; the game's where there is none. */
+const SETS: Readonly<Record<string, unknown>> = { trial: tried, spring };
+
 if (!isMainThread) {
-  const { seed, frames, trial } = workerData as { seed: number; frames: number; trial: boolean };
-  parentPort!.postMessage(fuzz(seed, frames, trial ? contentOf(tried as unknown as TrialFile).content : undefined));
+  const { seed, frames, set } = workerData as { seed: number; frames: number; set: string };
+  parentPort!.postMessage(fuzz(seed, frames, set ? contentOf(SETS[set] as TrialFile).content : undefined));
 } else {
   await main();
 }
@@ -33,7 +38,7 @@ async function main() {
   const range = (value('seeds') ?? '1-12').split('-').map(Number);
   const seeds = one !== undefined ? [+one] : Array.from({ length: range[1] - range[0] + 1 }, (_, k) => range[0] + k);
   const frames = +(value('frames') ?? 60_000);
-  const trial = args.includes('--trial');
+  const set = Object.keys(SETS).find((name) => args.includes(`--${name}`)) ?? '';
   const started = performance.now();
   const queue = [...seeds];
   const results: FuzzResult[] = [];
@@ -42,7 +47,7 @@ async function main() {
       for (let seed = queue.shift(); seed !== undefined; seed = queue.shift()) {
         results.push(
           await new Promise<FuzzResult>((resolve, reject) => {
-            const worker = new Worker(new URL(`file://${process.argv[1]}`), { workerData: { seed, frames, trial } });
+            const worker = new Worker(new URL(`file://${process.argv[1]}`), { workerData: { seed, frames, set } });
             worker.once('message', resolve);
             worker.once('error', reject);
           }),
@@ -72,7 +77,7 @@ async function main() {
     for (const p of f.problems) console.error(`  ${p}`);
     console.error('  after:');
     for (const l of f.log) console.error(`    ${l}`);
-    console.error(`  again: npm run fuzz -- --seed ${f.seed} --frames ${frames}${trial ? ' --trial' : ''}`);
+    console.error(`  again: npm run fuzz -- --seed ${f.seed} --frames ${frames}${set ? ` --${set}` : ''}`);
   }
   if (failed.length) process.exitCode = 1;
   else console.log('  no rule broken');

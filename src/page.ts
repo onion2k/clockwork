@@ -17,6 +17,9 @@ export interface PageState {
   canClear: boolean;
   canHint: boolean;
   next: boolean;
+  /** Whether there is a spring to let go, on a level that waits and is not solved, and whether it can be: not on a bare plate, nor while it runs. */
+  run: boolean;
+  canRun: boolean;
   /** Whether it is solved, which the line is gold for. */
   won: boolean;
   muted: boolean;
@@ -49,6 +52,8 @@ export interface Presses {
   /** Over to the easel, or back to the plate. */
   easel(): void;
   next(): void;
+  /** The spring let go, where it waits. */
+  run(): void;
   choose(id: string): void;
   mute(): void;
   install(): void;
@@ -69,6 +74,7 @@ export class Page {
   private readonly undo = one<HTMLButtonElement>('#undo');
   private readonly clear = one<HTMLButtonElement>('#clear');
   private readonly next = one<HTMLButtonElement>('#next');
+  private readonly go = one<HTMLButtonElement>('#run');
   private readonly easel = one<HTMLButtonElement>('#easel');
   /** What is on that button: the drawing as it is made, very small. */
   readonly little = one<HTMLCanvasElement>('#easel canvas');
@@ -86,6 +92,7 @@ export class Page {
     this.undo.addEventListener('click', () => presses.undo());
     this.clear.addEventListener('click', () => presses.clear());
     this.next.addEventListener('click', () => presses.next());
+    this.go.addEventListener('click', () => presses.run());
     this.easel.addEventListener('click', () => presses.easel());
     this.sound.addEventListener('click', () => presses.mute());
     this.install.addEventListener('click', () => presses.install());
@@ -107,6 +114,8 @@ export class Page {
     if (was.canHint !== state.canHint) this.hint.disabled = !(was.canHint = state.canHint);
     if (was.won !== state.won) this.line.classList.toggle('won', (was.won = state.won));
     if (was.next !== state.next) this.next.hidden = !(was.next = state.next);
+    if (was.run !== state.run) this.go.hidden = !(was.run = state.run);
+    if (was.canRun !== state.canRun) this.go.disabled = !(was.canRun = state.canRun);
     if (was.muted !== state.muted) this.sound.setAttribute('aria-pressed', String(!(was.muted = state.muted)));
     if (was.easel !== state.easel) this.easel.hidden = !(was.easel = state.easel);
     if (was.away !== state.away) {

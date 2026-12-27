@@ -15,7 +15,10 @@
  * A failure leaves the picture, what was drawn and the difference in
  * `test-results/`. Look at all three before deciding which is right.
  */
+import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
+import { ways } from '../scripts/ways';
+import { readLevel } from '../src/level';
 import { LEVELS } from '../src/levels';
 import { fromSaved, type SavedPiece } from '../src/progress';
 import type { Piece } from '../src/train';
@@ -40,6 +43,11 @@ const TOLERANCE = { maxDiffPixels: 0, threshold: 0.02 };
  * moved. The other two pages were pictured 324 times and never drifted as far as the threshold.
  */
 const DESKTOP_PAGE = { ...TOLERANCE, maxDiffPixels: 1 };
+
+/** The levels whose spring waits, as they were made. */
+const spring = JSON.parse(readFileSync('src/trial/spring.json', 'utf8')) as {
+  steps: { name: string; levels: object[] }[];
+};
 
 /** The page's own things put out of sight, so that a picture is of the plate alone; they keep their places. */
 const bare = (page: Page) => page.addStyleTag({ content: '#ui { visibility: hidden !important }' });
@@ -679,6 +687,38 @@ test.describe('the page round the plate', () => {
         await expect(page).toHaveScreenshot(`trial-${width}.png`, TOLERANCE);
         expect(problems).toEqual([]);
       });
+    });
+
+  for (const [name, width, use] of [
+    ['the narrowest phone', 270, { viewport: { width: 270, height: 600 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true }], // prettier-ignore
+    ['a desktop', 1280, { viewport: { width: 1280, height: 800 } }],
+  ] as const)
+    test.describe(`a level whose spring waits, on ${name}`, () => {
+      test.use(use);
+
+      for (const how of ['ready', 'wrong', 'right'] as const)
+        test(how, async ({ page }) => {
+          const problems = watch(page);
+          const level = readLevel({ ...spring.steps[0].levels[0], name: spring.steps[0].name });
+          const on = ways(level).find((way) => way.right === (how !== 'wrong'))!.on;
+          await start(page, { paused: true, trial: 'spring' });
+          const said = await page.evaluate(
+            ([pieces, go]) => {
+              const g = window.game!;
+              const refused = pieces.map((p) => g.place(p));
+              // the arrows are as bright however long it waits, and nothing has turned
+              g.step(150);
+              if (go) g.run();
+              g.step(90);
+              return refused.filter(Boolean);
+            },
+            [on as Piece[], how !== 'ready'] as const,
+          );
+          expect(said, 'the way was laid').toEqual([]);
+          await expect(page.locator(how === 'right' ? '#next' : '#run')).toBeVisible();
+          await expect(page).toHaveScreenshot(`spring-${how}-${width}.png`, width === 1280 ? DESKTOP_PAGE : TOLERANCE);
+          expect(problems).toEqual([]);
+        });
     });
 
   test('a desktop, with an easel beside the plate', async ({ page }) => {

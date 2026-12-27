@@ -1,6 +1,6 @@
 # Clockwork: three zen gardens
 
-State: agreed by Chris, 2026-12-27; built, and in the game for Chris to play.
+State: agreed by Chris, 2026-12-27; built, in the game, and played.
 
 ## Context
 
@@ -109,3 +109,9 @@ plant; Snowflake's stones; any change to the five sand levels or the trial.
 - **Which stones have been run over** is what the line and the button go by, and it is counted only while the last wheel turns. A crank that
   stands still while the bed goes round under it goes over stones as well, and nobody has done anything wrong yet.
 - **What the button shows** is every stone run over since the train last changed, in red, and not only the last.
+
+## What play said
+
+- **Chris played all three, 2026-12-27:** "I've played the zen levels and that made me realise I don't look at the pattern at all. I just fit
+  the cogs and chains until they work." A garden with no pattern is no different to play from one that has it, so no more are planned, and
+  the three stay. What it says of the rest of the game is tried in `plans/waits.md`.

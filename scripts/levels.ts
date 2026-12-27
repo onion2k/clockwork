@@ -41,6 +41,7 @@ import {
   type Refusal,
   type Tier,
 } from '../src/train';
+import { ways } from './ways';
 
 /** `src/answers.json`: every answer to every level, by its id. */
 export type Answers = Record<string, Piece[][]>;
@@ -317,6 +318,34 @@ export function missed(level: Level): string[] {
         out.push(`${level.id}: a last wheel at ${said} can go ${clear.toFixed(2)} turns of the bed round every stone`);
     }
   });
+  return out;
+}
+
+/** The fewest ways there may be of reaching the blue wheel where the spring waits, and the most of them that may be right: one in this many. */
+export const WAYS = 5,
+  SHARE = 4;
+
+/**
+ * What is wrong with a level whose spring waits (`plans/waits.md`): nothing is to be had there by trying, and the question is
+ * only which way the blue wheel will turn, so a guess has to be able to fail. Every way of reaching that wheel turns it at the
+ * speed that is wanted, one way or the other; one is right and is the one answer; and of five ways or more a quarter at
+ * most are right.
+ */
+export function unfair(level: Level): string[] {
+  if (!level.waits) return [];
+  const out: string[] = [],
+    fail = (why: string) => out.push(`${level.id}: ${why}`);
+  const [{ want }] = level.dials,
+    all = ways(level),
+    right = all.filter((w) => w.right).length,
+    said = ({ n, d }: Fraction) => `${n}/${d}`;
+  const other = all.find(({ turns }) => Math.abs(turns.n) !== Math.abs(want.n) || turns.d !== want.d);
+  if (other) fail(`a way turns the blue wheel at ${said(other.turns)}, and only ${said(want)} or its backwards may be`);
+  if (right !== 1) fail(`${right} ways turn the blue wheel as it should go, and 1 is to`);
+  const found = answers(level).length;
+  if (found !== 1) fail(`${found} answers, and 1 is to`);
+  if (all.length < WAYS) fail(`${all.length} ways of reaching the blue wheel, and ${WAYS} are the fewest`);
+  if (right * SHARE > all.length) fail(`${right} of its ${all.length} ways are right, and a quarter is the most`);
   return out;
 }
 

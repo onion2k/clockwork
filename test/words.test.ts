@@ -1,6 +1,6 @@
 /** The line under the plate: which words, in which order, and nothing but words. */
 import { describe, expect, it } from 'vitest';
-import type { Refused, Told } from '../src/game';
+import type { Refused, Told, Went } from '../src/game';
 import type { Step } from '../src/hint';
 import { readLevel, type Level, type Tier } from '../src/level';
 import type { Reading } from '../src/motion';
@@ -32,6 +32,8 @@ interface Given {
   going?: Tier | null;
   /** Whether a rake has been up on a stone. */
   over?: boolean;
+  /** What letting the spring go came to. */
+  went?: Went | null;
 }
 const say = ({
   level: l = exact,
@@ -41,6 +43,7 @@ const say = ({
   going = null,
   never = false,
   over = false,
+  went = null,
   ...rest
 }: Given = {}) =>
   words(
@@ -56,6 +59,7 @@ const say = ({
       reading: (i) => readings[i],
       wants: { never },
       told: null,
+      went,
       ...rest,
     } satisfies Telling,
     going,
@@ -428,7 +432,14 @@ describe('a garden with no pattern, asked in other ways', () => {
 
   it('has been over no stone unless it is told that it has', () => {
     const game = { level: stones, said: null, shown: null, solved: false, spent: 0, locked: false, offered: null };
-    const telling: Telling = { ...game, tiered: true, told: null, wants: { never: false }, reading: () => 'slow' };
+    const telling: Telling = {
+      ...game,
+      tiered: true,
+      told: null,
+      wants: { never: false },
+      went: null,
+      reading: () => 'slow',
+    };
     expect(words(telling, null)).toBe('Rake a way round the stones');
   });
   it('says to rake round them while either of two wheels is wrong, and nothing once both are right', () => {

@@ -7,7 +7,7 @@ from [artshape-sound](https://github.com/onion2k/artshape-sound). The README
 says what the game is; this file says how it is made. The house rules in
 `~/.claude/CLAUDE.md` apply too. `plans/clockwork.md` is what is being built,
 part by part, and `plans/chains.md`, `plans/dials.md`, `plans/flourishes.md` and `plans/mechanisms.md` what
-came after. `plans/machines.md`, `plans/more.md`, `plans/under.md`, `plans/carved.md`, `plans/chalk.md`, `plans/drawings.md`, `plans/toys.md`, `plans/trial.md`, `plans/twenty.md`, `plans/gold.md` and `plans/zen.md` are what is being built now. `plans/differentials.md` is what was built, played and taken out.
+came after. `plans/machines.md`, `plans/more.md`, `plans/under.md`, `plans/carved.md`, `plans/chalk.md`, `plans/drawings.md`, `plans/toys.md`, `plans/trial.md`, `plans/twenty.md`, `plans/gold.md`, `plans/zen.md` and `plans/waits.md` are what is being built now. `plans/differentials.md` is what was built, played and taken out.
 
 ## The factory
 
@@ -73,7 +73,7 @@ no test otherwise, and is counted as one let through.
     npm run check:quick    formatting, types, lint, unit tests (the pre-commit hook; ~10 s)
     npm run check          all of it: check:quick, fuzz, determinism, leaks, levels, bench, mutate, smoke with perf and look (a quarter of an hour: ten minutes of it the mutation gate counting which test runs what, and four the browser; hours with no mutation report yet)
     npm test               unit tests (Vitest, test/)
-    npm run fuzz           the game played at random; -- --seed N plays one failure again, and -- --trial plays the levels being tried
+    npm run fuzz           the game played at random; -- --seed N plays one failure again, -- --trial plays the levels being tried, and -- --spring those whose spring waits
     npm run make           plates that a script makes, best first; -- --level <id> for a level there is, and -- --third writes src/trial/levels.json (-- --trial and --twenty those played before it, under scripts/)
     npm run felt           what the trial's tallies say: -- sessions/phone.txt, or a recording, or both in the order they were played; --levels for every level
     npm run determinism | leaks | levels | bench | perf | look | smoke | mutate
@@ -141,9 +141,17 @@ it.
   gate works them through, and refuses one that has no answer, that is solved or
   has a dial turning with nothing on it, that has a hole nothing can go in or one partly under a wheel nobody can lift, or
   whose own wheels do not fit, or that sets nothing working or has too little room for it;
-  with `--update` it writes `src/answers.json`.
+  with `--update` it writes `src/answers.json`. Of a level that waits it asks more (`unfair`): every way there is of reaching the
+  blue wheel (`scripts/ways.ts`) turns it at the wanted speed one way or the other, one is right and is the one answer, there are
+  five or more, and a quarter at most are right.
   The unit tests have plates of their own in `test/plates.ts`, so that a level
   can be changed without them.
+- A level may wait (`Level.waits`, `plans/waits.md`), and only one with a single dial: the spring is held until `Game.run`, which is
+  _Let go_. Held, nothing on the plate or round it turns (`Motion.held`), and nothing is solved, locked or gold. Let go, a plate that
+  is right goes on for ever, and any other stops by itself after `RUNS_FOR`; anything done to the plate or taken hold of stops it at
+  once (`halt`). The save knows none of it, so that a level always opens waiting and a right plate is given away by nothing. Only the
+  spring's wheel and the blue one have arrows, both bright until it is solved, and the line says which way the blue one went and never
+  what to do about it.
 - `src/motion.ts` is how far round everything is: the wheels in their teeth,
   the dials' hands and frames, the shudder. `phase.ts` says where teeth stand,
   and `chain.ts` how a chain lies round two wheels, where each link is, and
@@ -290,6 +298,8 @@ it.
   a press. What an undo, a clear or a hint does to the plate is not the hand's, and a wheel put back where it was is nothing.
   `main.ts` asks `trial?.` for each of these, and has the game's own where there is none. The levels gate, the fuzzer (`--trial`)
   and `smoke/trial.spec.ts` hold these levels to what the game's are held to, and to one answer each.
+  `?trial=spring` is the levels whose spring waits (`src/trial/spring.json`), in the same page with a save and a tally of their own,
+  which counts the goes as well; `fuzz -- --spring` and `smoke/waits.spec.ts` hold them. `plans/rough/waits-search.ts` found them.
   What a player sends is put in `sessions/` as it came, and `scripts/felt.ts` sets the pretend player's rating beside it and says of
   each thing `plans/trial.md` asked of the sixty, `plans/twenty.md` of the twenty after them, or `plans/gold.md` of the twenty that are there now, whether it holds. A text that was cut short is refused, and until all of it is solved there are
   only the figures so far.
@@ -460,6 +470,10 @@ For anything new on the plate, check what it does:
   level opened solved, in step at once and not heard for it; a chain over its ports, and no wheel ever; the biggest wheel there could be beside its window; less motion asked for,
   where it goes, being the game, and nothing flies or puffs; a stage the other way about, with the spring's player on
   the right, whose picture is a mirror's
+- **a spring that waits:** let go bare, right, wrong, jammed and reaching nothing; a wheel or a chain picked up, armed, put back,
+  undone, cleared, moved or hinted while it runs, and after it is solved; _Let go_ with a wheel in the hand; a right plate loaded again
+  before it is let go, and after; another level opened while it runs, one that waits and one that does not; muted or the list opened
+  while it runs; less motion asked for
 - **a garden with no pattern:** a right wheel, and a wrong one before and after it has run over a stone; the train changed,
   locked, or made right after that; a wheel that is lifted, whose crank stands while the bed goes under it; a long bed, whose
   stones come round again; with the arrows and without; a phone, where the button is what marks the stone
@@ -489,7 +503,7 @@ middle of a chain's lane as well. `unchain` and `moveChain` are the chain's own
 gate's; `slow(ms)` tells the ladder of a late, slow frame, and `rung` says where it
 stands. `machine` is what the machine round the puzzle says, `toy` and `rig` what the level's toy or rig is doing and
 `toyBox` the box it fills on the screen, `gaze` how far over to an easel the eye is, `turned` how far round the plate and `turnTo` what puts it there, `clues` how bright the arrows are and what each asks, `gold` what is known to be right and how bright each of it is, and `app` where the worker has got to and
-whether there is an offer to install. `hand`, `inTray`
+whether there is an offer to install. `run` lets the spring of a level that waits go, and `state().waiting` says it is held. `hand`, `inTray`
 and `extent` (the boxes the plate and tray fill on the screen) are for tests
 that press and measure the real page, and `state().shown` is the step a hint is showing. Unit
 tests get a game without a page from `newGame()` in `test/helpers.ts`, and

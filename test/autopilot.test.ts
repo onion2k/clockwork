@@ -4,6 +4,7 @@ import { Autopilot } from '../src/autopilot';
 import { checkInvariants } from '../src/invariants';
 import { seeded } from '../src/random';
 import { DT, newGame } from './helpers';
+import { contentOf, waitingOn } from './plates';
 
 describe('the autopilot', () => {
   for (const seed of [1, 2, 3]) {
@@ -40,5 +41,21 @@ describe('the autopilot', () => {
     const solvedAt = at.find((e) => e.what.startsWith('solved'))!.f;
     const next = moves.find((e) => e.f > solvedAt)!.f;
     expect(next - solvedAt).toBeGreaterThanOrEqual(120);
+  });
+
+  it('lets the spring go once its answer is on, on a level that waits, and watches what it made', () => {
+    const { game, told } = newGame(null, contentOf([waitingOn('turn-back', { chains: 1 }), waitingOn('first-turn')]));
+    const pilot = new Autopilot(game, seeded(2));
+    const at: { f: number; what: string }[] = [];
+    for (let f = 0; f < 60 * 60; f++) {
+      const n = told.length;
+      pilot.step(DT);
+      for (const what of told.slice(n)) at.push({ f, what });
+      if (f % 30 === 0) expect(checkInvariants(game)).toEqual([]);
+    }
+    const solvedAt = at.find((e) => e.what.startsWith('solved'))!.f;
+    expect(at.find((e) => e.f > solvedAt)!.f - solvedAt).toBeGreaterThanOrEqual(120);
+    expect(told.filter((t) => t === 'ran').length).toBeGreaterThan(5);
+    expect(told.filter((t) => t.startsWith('solved')).length).toBeGreaterThan(5);
   });
 });

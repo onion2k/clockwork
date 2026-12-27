@@ -7,15 +7,18 @@
  * A line is printed for each level: how many answers it has, the wheels in the
  * best of them, and how often placing parts at random solves it. The levels
  * being tried (`src/trial`) are worked through after the game's, and held to
- * the one answer each came with: `npm run make -- --third` writes those.
+ * the one answer each came with: `npm run make -- --third` writes those, and
+ * `spring.json` beside them is the levels whose spring waits, held as well to
+ * what `unfair` asks of them.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { format } from 'prettier';
 import { LEVELS } from '../src/levels';
 import { contentOf, type TrialFile } from '../src/trial/content';
 import tried from '../src/trial/levels.json';
+import spring from '../src/trial/spring.json';
 import { wheelsOf } from '../src/train';
-import { changes, faults, idle, percent, work, type Answers, type Randoms } from './levels';
+import { changes, faults, idle, percent, unfair, work, type Answers, type Randoms } from './levels';
 
 const ANSWERS = 'src/answers.json';
 const BASELINE = 'scripts/levels-baseline.json';
@@ -45,18 +48,29 @@ async function main() {
       `${String(i + 1).padStart(2)} ${level.id.padEnd(18)} answers ${String(answers.length).padStart(3)}  best ${best}  random ${percent(random)}`,
     );
   });
-  const { levels: trial, answers: came } = contentOf(tried as unknown as TrialFile).content;
-  const found = trial.map(work);
-  // how often luck finds one is not kept for these, and is held to itself
-  const lucky = Object.fromEntries(trial.map(({ id }, i) => [id, found[i].random]));
-  console.log(`and ${trial.length} being tried`);
+  /** What is wrong with a set of levels being tried, held to the one answer each came with. */
+  const worked = (file: unknown) => {
+    const { levels: trial, answers: came } = contentOf(file as TrialFile).content;
+    const found = trial.map(work);
+    // how often luck finds one is not kept for these, and is held to itself
+    const lucky = Object.fromEntries(trial.map(({ id }, i) => [id, found[i].random]));
+    console.log(`and ${trial.length} being tried`);
+    return [
+      ...faults(trial, found),
+      ...idle(trial),
+      ...trial.flatMap(unfair),
+      ...trial.flatMap(({ id }, i) =>
+        found[i].answers.length > 1 ? [`${id}: ${found[i].answers.length} answers`] : [],
+      ),
+      ...changes(trial, found, came as Answers, lucky),
+    ];
+  };
   const wrong = [
     ...faults(LEVELS, figures),
     ...idle(LEVELS),
-    ...faults(trial, found),
-    ...idle(trial),
-    ...trial.flatMap(({ id }, i) => (found[i].answers.length > 1 ? [`${id}: ${found[i].answers.length} answers`] : [])),
-    ...changes(trial, found, came as Answers, lucky),
+    ...LEVELS.flatMap(unfair),
+    ...worked(tried),
+    ...worked(spring),
   ];
   const moved = changes(LEVELS, figures, read<Answers>(ANSWERS), read<Randoms>(BASELINE));
   console.log(`(${((performance.now() - started) / 1000).toFixed(1)} s)`);

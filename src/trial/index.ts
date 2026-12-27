@@ -2,22 +2,29 @@
  * The trial: levels that a script made and chose, at an address of their own (`?trial`), to see whether hundreds of such
  * would be worth playing (`plans/trial.md`). It is the game with other levels in it, a save of its own, a tally of how each
  * one went and a way to send that. The game fetches it only where it is asked for.
+ *
+ * `?trial=spring` is the levels whose spring waits (`plans/waits.md`), with a save and a tally of their own.
  */
 import type { Game, GameEvents } from '../game';
 import { placing } from '../levels';
 import { browserStore } from '../progress';
-import { Tally, TALLY_KEY, type Pressed } from '../tally';
+import { SPRING_TALLY_KEY, Tally, TALLY_KEY, type Pressed } from '../tally';
 import { Asking } from './asking';
 import { contentOf, type TrialFile } from './content';
 import file from './levels.json';
+import spring from './spring.json';
 
-const KEY = 'clockwork-trial-v1';
+/** What each address opens: its levels, and where its save and its tally are kept. */
+const GOLD = { file, key: 'clockwork-trial-v1', tally: TALLY_KEY },
+  SPRING = { file: spring, key: 'clockwork-trial-spring-v1', tally: SPRING_TALLY_KEY };
 
-export function trial() {
-  const { parts, content } = contentOf(file as unknown as TrialFile),
+/** `which` is what the address gives `?trial`: `spring`, or anything else for the levels that have always been there. */
+export function trial(which: string | null) {
+  const set = which === 'spring' ? SPRING : GOLD;
+  const { parts, content } = contentOf(set.file as unknown as TrialFile),
     tally = new Tally(
       content.levels.map(({ id }) => id),
-      browserStore(TALLY_KEY),
+      browserStore(set.tally),
     ),
     asking = new Asking({
       feel: (felt) => tally.feel(felt),
@@ -32,11 +39,15 @@ export function trial() {
     parts,
     content,
     placeOf: placing(parts),
-    store: browserStore(KEY),
+    store: browserStore(set.key),
     lie: (tray: { top: number; bottom: number }) => asking.lie(tray),
     /** What happens told to the tally as well. */
     heard: (events: GameEvents): GameEvents => ({
       ...events,
+      ran() {
+        tally.ran();
+        events.ran?.();
+      },
       opened(id) {
         tally.opened(id);
         events.opened?.(id);

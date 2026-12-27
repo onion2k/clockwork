@@ -23,6 +23,8 @@ export interface Went {
   /** How often it was told, by what the hand had put on, that the plate could go no further; and how many gold ones it took off. */
   stuck: number;
   gold: number;
+  /** How often the spring of a level that waits was let go, up to and with the one that first solved it. */
+  goes: number;
   solved: boolean;
   felt: Felt | null;
   /** Whether it was like one that had been played before. */
@@ -30,6 +32,8 @@ export interface Went {
 }
 
 export const TALLY_KEY = 'clockwork-trial-tally-v1';
+/** That of the levels whose spring waits, which are tried by themselves. */
+export const SPRING_TALLY_KEY = 'clockwork-trial-spring-tally-v1';
 
 const fields = (raw: unknown) => (typeof raw === 'object' && raw !== null ? raw : {}) as Record<string, unknown>;
 
@@ -46,6 +50,7 @@ function read(raw: unknown): Went {
     hints: count(from.hints),
     stuck: count(from.stuck),
     gold: count(from.gold),
+    goes: count(from.goes),
     solved: from.solved === true,
     felt: FEELS.find((f) => f === from.felt) ?? null,
     again: from.again === true,
@@ -110,6 +115,13 @@ export class Tally {
     this.keep();
   }
 
+  /** The spring of a level that waits has been let go. */
+  ran() {
+    if (this.open.solved) return;
+    this.open.goes++;
+    this.keep();
+  }
+
   solved() {
     this.open.solved = true;
     this.keep();
@@ -149,7 +161,7 @@ export class Tally {
   /** All of it as it is sent: a line first, and then one to each level that was opened. */
   text(): string {
     const lines = this.touched().map(
-      ([id, { time, on, off, clears, undos, hints, stuck, gold, solved, felt, again }]) =>
+      ([id, { time, on, off, clears, undos, hints, stuck, gold, goes, solved, felt, again }]) =>
         [
           this.ids.indexOf(id) + 1,
           id,
@@ -157,6 +169,8 @@ export class Tally {
           `${Math.round(time)}s`,
           `on ${on} off ${off} clears ${clears} undos ${undos} hints ${hints}`,
           `stuck ${stuck} gold ${gold}`,
+          // only where there were any, so that a text of the trials before these reads as it did
+          ...(goes ? [`goes ${goes}`] : []),
           ...(felt ? [felt] : []),
           ...(again ? ['again'] : []),
         ].join(' '),

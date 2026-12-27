@@ -22,7 +22,7 @@ import {
   seenAt,
 } from '../src/view';
 import { chain, newGame, on, play } from './helpers';
-import { contentOf, level, PLATES } from './plates';
+import { contentOf, level, PLATES, waitingOn } from './plates';
 
 const W = 390,
   H = 844;
@@ -523,6 +523,15 @@ describe('a tap', () => {
     tap(hands, cell(game, 3));
     expect(hands.armed).toBe(null);
     expect(hands.rings).toEqual([]);
+  });
+
+  it('in the tray stops the spring of a level that waits, for it takes hold of something', () => {
+    const { game, hands } = rusty(waitingOn('turn-back', { chains: 1 }));
+    game.place(on(2, 0, 1));
+    expect(game.run()).toBe(true);
+    tap(hands, cell(game, 1));
+    expect(hands.armed).toBe(1);
+    expect(game.waiting).toBe(true);
   });
 
   it('that shakes by 6 pixels is still a tap', () => {

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { fuzz } from '../scripts/fuzzer';
 import { contentOf, type TrialFile } from '../src/trial/content';
 import file from '../src/trial/levels.json';
+import { contentOf as platesOf, waitingOn } from './plates';
 
 describe('the fuzzer', () => {
   it('plays a seed through without breaking a rule, and does everything a player can', () => {
@@ -68,6 +69,19 @@ describe('the fuzzer', () => {
     for (const action of ['open', 'answer', 'reload', 'follow']) expect(r.done[action], action).toBeGreaterThan(0);
     expect(r.levels.length).toBeGreaterThan(5);
     expect(content.levels.map(({ id }) => id)).toEqual(expect.arrayContaining(r.levels));
+  });
+
+  it('lets the spring go on levels that wait, and breaks no rule for it', () => {
+    const content = platesOf([waitingOn('turn-back', { chains: 1 }), waitingOn('locked'), waitingOn('first-turn')]);
+    const happened: Record<string, number> = {};
+    for (const seed of [1, 2]) {
+      const r = fuzz(seed, 20_000, content);
+      expect(r.failure, JSON.stringify(r.failure)).toBe(null);
+      expect(r.done['let go']).toBeGreaterThan(0);
+      for (const [event, n] of Object.entries(r.happened)) happened[event] = (happened[event] ?? 0) + n;
+    }
+    // a lock is too rare a thing to be asked of each seed
+    for (const event of ['ran', 'solved', 'locked']) expect(happened[event], event).toBeGreaterThan(0);
   });
 
   it('plays the same way twice from a seed', () => {

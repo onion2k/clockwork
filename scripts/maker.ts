@@ -351,6 +351,7 @@ const bare = (holes: readonly Point[], middle: Point, crossed: boolean): Level =
   tells: '',
   toy: null,
   rig: null,
+  waits: false,
 });
 
 /** A train with its holes found: the spring's hole first, then a hole for each node and dial that has one of its own. */
@@ -511,6 +512,7 @@ export function draft(job: Job, train: Train, laid: Laid, extra: readonly Point[
     tells: keep?.tells ?? '',
     toy: keep ? keep.toy : ANYTHING,
     rig: null,
+    waits: false,
   };
   return { level, answer };
 }

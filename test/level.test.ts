@@ -21,6 +21,7 @@ const raw = (change: Record<string, unknown> = {}) => ({
   tells: '',
   toy: null,
   rig: null,
+  waits: false,
   ...change,
 });
 

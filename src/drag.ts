@@ -464,6 +464,8 @@ export class Hands {
       const again = this.armed === on.size;
       this.disarm();
       if (!again) this.armed = on.size;
+      // taken hold of, which stops the spring of a level that waits
+      game.halt();
       const why = this.armed === 'chain' ? this.nowhere() : null;
       if (why) this.said = game.refuse(why);
       return;

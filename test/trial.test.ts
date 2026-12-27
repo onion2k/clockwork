@@ -3,6 +3,9 @@ import { describe, expect, it } from 'vitest';
 import { LEVELS, PARTS, placing } from '../src/levels';
 import { solved } from '../src/train';
 import file from '../src/trial/levels.json';
+import spring from '../src/trial/spring.json';
+import { faults, idle, unfair, work } from '../scripts/levels';
+import { answers } from '../src/solve';
 import { contentOf, type TrialFile } from '../src/trial/content';
 import { newGame } from './helpers';
 
@@ -69,5 +72,39 @@ describe('where a level is in its own part', () => {
     const placeOf = placing(PARTS);
     expect(placeOf(LEVELS[0])).toEqual({ number: 1, of: 69 });
     expect(placeOf(LEVELS[69])).toEqual({ number: 1, of: 9 });
+  });
+});
+
+describe('the levels whose spring waits', () => {
+  // nothing here is of what is in them, which is still being chosen: only that the reader and the gate take them
+  const { content } = contentOf(spring as unknown as TrialFile);
+
+  it('are read, each waiting, and are none of the others’', () => {
+    expect(content.levels.length).toBeGreaterThan(0);
+    for (const level of content.levels) expect(level.waits, level.id).toBe(true);
+    const others = new Set([...LEVELS, ...contentOf(FILE).content.levels].map(({ id }) => id));
+    expect(content.levels.filter(({ id }) => others.has(id))).toEqual([]);
+  });
+
+  it('are what the levels gate accepts, with the one answer each came with', () => {
+    for (const level of content.levels) {
+      expect(faults([level], [work(level)]), level.id).toEqual([]);
+      expect([...idle([level]), ...unfair(level)], level.id).toEqual([]);
+      expect(content.answers[level.id], level.id).toEqual(answers(level));
+    }
+  });
+
+  it('are solved by hints and then by letting the spring go', () => {
+    for (const level of content.levels) {
+      const { game } = newGame(null, content);
+      game.open(level.id);
+      for (let step = game.hint(); step; step = game.hint()) {
+        expect(step.do, level.id).toBe('add');
+        expect(game.place(step.part), level.id).toBeNull();
+      }
+      expect(game.solved, level.id).toBe(false);
+      expect(game.run(), level.id).toBe(true);
+      expect(game.solved, level.id).toBe(true);
+    }
   });
 });
