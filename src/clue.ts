@@ -51,8 +51,8 @@ export const lightOf = (bright: number, along: number) => Math.max(bright, FAINT
 export const thickOf = (bright: number) => Math.min(1, bright / FAINT);
 
 /** The most wheels of a level that have to come right, and the most holes there are. */
-const MOST_WANTED = 3,
-  MOST_HOLES = 9;
+const MOST_WANTED = 3;
+export const MOST_HOLES = 9;
 
 export class Clues {
   /** How bright each last wheel's arrow is, from nothing to one, by its place in the level; and the spring's. */

@@ -7,7 +7,7 @@ from [artshape-sound](https://github.com/onion2k/artshape-sound). The README
 says what the game is; this file says how it is made. The house rules in
 `~/.claude/CLAUDE.md` apply too. `plans/clockwork.md` is what is being built,
 part by part, and `plans/chains.md`, `plans/dials.md`, `plans/flourishes.md` and `plans/mechanisms.md` what
-came after. `plans/machines.md`, `plans/more.md`, `plans/under.md`, `plans/carved.md`, `plans/chalk.md`, `plans/drawings.md`, `plans/toys.md`, `plans/trial.md` and `plans/twenty.md` are what is being built now. `plans/differentials.md` is what was built, played and taken out.
+came after. `plans/machines.md`, `plans/more.md`, `plans/under.md`, `plans/carved.md`, `plans/chalk.md`, `plans/drawings.md`, `plans/toys.md`, `plans/trial.md`, `plans/twenty.md` and `plans/gold.md` are what is being built now. `plans/differentials.md` is what was built, played and taken out.
 
 ## The factory
 
@@ -74,7 +74,7 @@ no test otherwise, and is counted as one let through.
     npm run check          all of it: check:quick, fuzz, determinism, leaks, levels, bench, mutate, smoke with perf and look (a quarter of an hour: ten minutes of it the mutation gate counting which test runs what, and four the browser; hours with no mutation report yet)
     npm test               unit tests (Vitest, test/)
     npm run fuzz           the game played at random; -- --seed N plays one failure again, and -- --trial plays the levels being tried
-    npm run make           plates that a script makes, best first; -- --level <id> for a level there is, and -- --twenty writes src/trial/levels.json (-- --trial the sixty before them, scripts/trial-first.json)
+    npm run make           plates that a script makes, best first; -- --level <id> for a level there is, and -- --third writes src/trial/levels.json (-- --trial and --twenty those played before it, under scripts/)
     npm run felt           what the trial's tallies say: -- sessions/phone.txt, or a recording, or both in the order they were played; --levels for every level
     npm run determinism | leaks | levels | bench | perf | look | smoke | mutate
                            each gate on its own, as in Gates; check runs leaks:check;
@@ -160,6 +160,13 @@ it.
   left to find is the gap. It is there because on nearly every level nothing that has to come right moves until the last wheel
   goes on. Once the spring turns them they are asked nothing; two dials that ask two things of what joins them, or a ring that
   would lock by itself, ask nothing either, and the line says so.
+- `src/gold.ts` is what is told to a player who has got as far as a plate can go and has it wrong: a dead end (`deadEnd`: a
+  dial going wrong, a lock, what is joined so that it can never come right, or nothing left that would go on anywhere), and
+  what of it is right (`learnt`). It says nothing before one, so that there is still a puzzle. The game keeps what is `known`
+  for as long as the level is open and not in the save, and what of that is on the plate is `gold`: it is always part of one
+  answer, so that nothing is gold and then not, and a hint goes to an answer that has it, so that none is ever to come off.
+  `gilding.ts` is how bright each is: half a second after, so that what is wrong is seen to go wrong first, then bright, and
+  then steady. The line is outside the teeth and heavy, for one on the metal could not be told from brass on a phone.
 - The plate is drawn by `src/picture.ts`, handed a `Picture` of the game each
   frame. `cogs.ts` has the shapes, `finishes.ts` what they are made of,
   `lighting.ts` the lamps, and `teeth.ts` the outline of a wheel and where its
@@ -280,7 +287,7 @@ it.
   `main.ts` asks `trial?.` for each of these, and has the game's own where there is none. The levels gate, the fuzzer (`--trial`)
   and `smoke/trial.spec.ts` hold these levels to what the game's are held to, and to one answer each.
   What a player sends is put in `sessions/` as it came, and `scripts/felt.ts` sets the pretend player's rating beside it and says of
-  each thing `plans/trial.md` asked of the sixty, or `plans/twenty.md` of the twenty that are there now, whether it holds. A text that was cut short is refused, and until all of it is solved there are
+  each thing `plans/trial.md` asked of the sixty, `plans/twenty.md` of the twenty after them, or `plans/gold.md` of the twenty that are there now, whether it holds. A text that was cut short is refused, and until all of it is solved there are
   only the figures so far.
 - The page is an app as well. `src/install.ts` asks for the service worker and keeps
   the browser's offer to install, which _Install_ in the list takes: the game never
@@ -326,8 +333,12 @@ What to copy the shape of, when building something new:
   again. `playing` there is the pretend player, whose `takeBacks` is how hard a level is said to be. `scripts/pool.ts` works
   through ideas on every core, the same from the same seed, `scripts/steps.ts` chooses and orders sixty of them, and says each
   rule it could not keep, `scripts/trial.ts` writes them, and `scripts/felt.ts` reads how they went. What `takeBacks` said of the sixty was
-  not so. A level is now given a kind (`scripts/grade.ts`), from what was slow when they were played: something rusted on is a clue and makes it gentle,
-  and a chain or belt from the spring's own wheel makes it hard. `scripts/twenty.ts` chooses ten of each, to try that, and `scripts/alike.ts` keeps out two that look the same when they are done. None of it is mutated, and Stryker does not run its tests.
+  not so. A level is now given a kind (`scripts/grade.ts`), from what was slow when they were played: something rusted on was thought a clue,
+  and a chain or belt from the spring's own wheel hard. `scripts/twenty.ts` chose ten of each to try that, which did not hold, and then
+  twenty that all have a chain or belt and nothing rusted, to try the gold on (`plans/gold.md`): it is told which set to choose (`Sought`),
+  and for both `scripts/alike.ts` keeps out two that look the same when they are done, and of the last
+  twenty none may nearly be another, or one that was played, however it is turned or mirrored. The sets played are kept as `scripts/trial-first.json`
+  and `trial-second.json`, so that their tallies can still be read. None of it is mutated, and Stryker does not run its tests.
 - **Tools:** the fuzzer (`scripts/fuzzer.ts`), the levels gate
   (`scripts/levels.ts`), the bench (`scripts/bench.ts`, its arithmetic in
   `scripts/benching.ts`) and the mutation gate (`scripts/mutation-check.ts`,
@@ -409,6 +420,10 @@ For anything new on the plate, check what it does:
   arrow comes back faint; a lock, where the spring's stands with it; a wheel put where a faint one lies; another level opened
   while they are bright; those of the wheels joined to one: a stack, a chain, a belt, one that is rusted on and there from the start,
   one lifted while its arrow is there, two dials that agree and two that do not
+- **the gold:** a dead end of each sort, with one, some and none of it right; two dials with one right; a budget at its cap; a
+  level with more answers than one, played on till another is nearer; a gold one lifted, put back, moved, undone, cleared and
+  looked under; a chain that goes with its wheel; a stack with only its lower wheel right, of one size; opened at a dead end,
+  where it is there at once and nothing is said; solved, where there is none
 - **the page:** what the line says of it, and in which order; pressed in the
   middle of a drag; pressed from the keyboard, and not while the list is open;
   nothing under 44 px, off the screen or over the plate or the tray at
@@ -466,7 +481,7 @@ middle of a chain's lane as well. `unchain` and `moveChain` are the chain's own
 (the first gesture) work the sound. `measureFrame` and `bootMs` are the perf
 gate's; `slow(ms)` tells the ladder of a late, slow frame, and `rung` says where it
 stands. `machine` is what the machine round the puzzle says, `toy` and `rig` what the level's toy or rig is doing and
-`toyBox` the box it fills on the screen, `gaze` how far over to an easel the eye is, `turned` how far round the plate and `turnTo` what puts it there, `clues` how bright the arrows are and what each asks, and `app` where the worker has got to and
+`toyBox` the box it fills on the screen, `gaze` how far over to an easel the eye is, `turned` how far round the plate and `turnTo` what puts it there, `clues` how bright the arrows are and what each asks, `gold` what is known to be right and how bright each of it is, and `app` where the worker has got to and
 whether there is an offer to install. `hand`, `inTray`
 and `extent` (the boxes the plate and tray fill on the screen) are for tests
 that press and measure the real page, and `state().shown` is the step a hint is showing. Unit

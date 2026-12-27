@@ -11,6 +11,9 @@
  * as its dials go, and a rig's two trains are never in one another.
  * What is asked of a wheel is what it would do in every answer that has all
  * that is on, and nothing is asked of one that turns.
+ * What is gold is on the plate, and all of it is right together: some one
+ * answer has it. At a dead end that answer has no more on, and something is
+ * left that is wrong. No hint is to take a gold one off.
  * The undo list is within its limit. The save has the plate that is on the
  * table, and no record better than can be.
  *
@@ -19,6 +22,8 @@
  */
 import { followChain } from './chain';
 import { UNDO_LIMIT, type Game } from './game';
+import { deadEnd, holding } from './gold';
+import { has } from './hint';
 import { sameFraction } from './level';
 import { follow, TEETH } from './phase';
 import { asSaved, fromSaved, type SavedPiece } from './progress';
@@ -136,6 +141,21 @@ export function checkInvariants(game: Game): string[] {
         out.push(`hole ${hole} is asked for ${want.n}/${want.d}, and an answer has it otherwise`);
     });
   }
+
+  const { gold } = game,
+    answers = game.answers[level.id] ?? [];
+  for (const p of gold) if (!has(game.placed, p)) out.push(`${name(p)} is gold, and is not on the plate`);
+  if (gold.length && game.solved) out.push('something is gold on a plate that is solved');
+  const agree = holding(answers, gold);
+  if (answers.length && !agree.length) out.push('no one answer has all that is gold');
+  if (agree.length && deadEnd(level, game.placed)) {
+    if (gold.length === game.placed.length) out.push('a dead end is all of it gold');
+    const missed = agree.map((answer) => game.placed.find((p) => has(answer, p) && !has(gold, p)));
+    if (missed.every(Boolean)) out.push(`at a dead end, ${name(missed[0]!)} is right and is not gold`);
+  }
+  const { shown } = game;
+  if (shown?.do === 'lift' && has(gold, shown.part))
+    out.push(`a hint would take off ${name(shown.part)}, which is gold`);
 
   const { offered } = game;
   if (offered) {

@@ -8,9 +8,10 @@
  *   npm run make -- --level tangle --seconds 60 --print 2    a new plate for a level there is
  *   npm run make -- --worst 10                               the toys that play worst
  *   npm run make -- --trial --seed 1 --workers 4             the sixty of the first trial: scripts/trial-first.json
- *   npm run make -- --twenty --seed 1                        the twenty after them: src/trial/levels.json
+ *   npm run make -- --twenty --seed 1                        the twenty after them: scripts/trial-second.json
+ *   npm run make -- --third --seed 1                         the twenty that the page reads: src/trial/levels.json
  *
- * The trials are the two things it writes. Its pool is kept out of git, under node_modules, and is read again where it was
+ * The trials are the three things it writes. Its pool is kept out of git, under node_modules, and is read again where it was
  * made by the same code from the same figures; `--fresh` makes it whatever is there.
  */
 import { createHash } from 'node:crypto';
@@ -29,7 +30,7 @@ import { anyJob, jobFor, make, playing, written, type Figures, type Job, type Li
 import { gather, TRIAL_JOBS, type Pool } from './pool';
 import { choose } from './steps';
 import { trialOf, twentyOf, type Trial } from './trial';
-import { choose as chooseTwenty } from './twenty';
+import { choose as chooseTwenty, GENTLE_AND_HARD, LOOPS, type Sought } from './twenty';
 
 const args = new Map<string, string>();
 // a name with no value after it is a switch, and is on
@@ -97,12 +98,13 @@ const best = (of: ReturnType<typeof searched>) =>
     .map(({ made, figures }) => `${described(made.level, figures, made.answers.length)}\n${written(made.level)}`);
 
 /**
- * Where the pool is kept, which git does not see; where the levels go that the page reads; and where the sixty are kept
- * that were played first, so that their tally can still be read and they are not written over the twenty.
+ * Where the pool is kept, which git does not see; where the levels go that the page reads; and where the sixty and the
+ * twenty are kept that have been played, so that their tallies can still be read and they are not written over.
  */
 const CACHE = 'node_modules/.cache/trial',
   LEVELS_FILE = 'src/trial/levels.json',
-  FIRST_FILE = 'scripts/trial-first.json';
+  FIRST_FILE = 'scripts/trial-first.json',
+  SECOND_FILE = 'scripts/trial-second.json';
 
 /** The pool for this seed: what was kept, where it was made the same way by the same code, and made afresh where not. */
 async function pooled(): Promise<Pool> {
@@ -201,14 +203,17 @@ async function trial(): Promise<void> {
   unkept(broken);
 }
 
-/** The pool made or read, twenty chosen from it that are not the sixty, written and said. */
-async function twenty(): Promise<void> {
+/** The pool made or read, twenty chosen from it that are none of those played before, written and said. */
+async function twenty(sought: Sought, played: readonly string[], path: string, name: string): Promise<void> {
   const pool = await pooled();
   counted(pool);
-  const first = JSON.parse(readFileSync(FIRST_FILE, 'utf8')) as Trial;
-  const before = first.steps.flatMap(({ levels }) => levels.map((entry) => ({ ...entry, name: '', tells: '' })));
-  const { levels, broken } = chooseTwenty(pool.ideas, before, seed);
-  await writtenOut(LEVELS_FILE, twentyOf(levels), (level, _, i) => [levels[i].grade, `free ${freeHoles(level)}`]);
+  const before = played.flatMap((file) =>
+    (JSON.parse(readFileSync(file, 'utf8')) as Trial).steps.flatMap(({ levels }) =>
+      levels.map((entry) => ({ ...entry, name: '', tells: '' })),
+    ),
+  );
+  const { levels, broken } = chooseTwenty(pool.ideas, before, seed, undefined, sought);
+  await writtenOut(path, twentyOf(levels, name), (level, _, i) => [levels[i].grade, `free ${freeHoles(level)}`]);
   unkept(broken);
 }
 
@@ -217,7 +222,9 @@ const toys = () => PARTS[0].chapters.flatMap(({ levels }) => levels);
 if (args.has('trial')) {
   await trial();
 } else if (args.has('twenty')) {
-  await twenty();
+  await twenty(GENTLE_AND_HARD, [FIRST_FILE], SECOND_FILE, 'Twenty more');
+} else if (args.has('third')) {
+  await twenty(LOOPS, [FIRST_FILE, SECOND_FILE], LEVELS_FILE, 'Gold');
 } else if (args.has('worst')) {
   const all = toys().map((level) => ({ level, figures: playing(level, { plays, seed }) }));
   all.sort((a, b) => b.figures.drag - a.figures.drag);

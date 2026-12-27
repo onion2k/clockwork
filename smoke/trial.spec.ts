@@ -60,7 +60,7 @@ test('begins at its own first level for one who played the levels tried before t
   page,
 }) => {
   const problems = watch(page);
-  const [first] = (JSON.parse(readFileSync('scripts/trial-first.json', 'utf8')) as { steps: typeof steps }).steps;
+  const [last] = (JSON.parse(readFileSync('scripts/trial-second.json', 'utf8')) as { steps: typeof steps }).steps;
   await start(page, { paused: true });
   await page.evaluate(
     ([one, two]) => {
@@ -68,7 +68,7 @@ test('begins at its own first level for one who played the levels tried before t
       localStorage.setItem('clockwork-trial-v1', JSON.stringify({ at: two, solved: { [one]: 3, [two]: 4 } }));
       localStorage.setItem('clockwork-trial-tally-v1', JSON.stringify({ [one]: went, [two]: went }));
     },
-    first.levels.map(({ id }) => id),
+    last.levels.map(({ id }) => id),
   );
   await page.goto('/?paused=1&trial');
   await ready(page);
@@ -121,7 +121,9 @@ test('asks how a level felt once it is solved, and has it still when the page is
 /** What the page counts of a level played by its own buttons, in the words it is sent in. */
 const PLAYED = [
   `Clockwork trial: 1 of ${IDS.length} levels opened, 1 solved`,
-  expect.stringMatching(new RegExp(`^1 ${IDS[0]} solved \\d+s on \\d+ off 0 clears 1 undos 1 hints 1 good$`)),
+  expect.stringMatching(
+    new RegExp(`^1 ${IDS[0]} solved \\d+s on \\d+ off 0 clears 1 undos 1 hints 1 stuck 0 gold 0 good$`),
+  ),
 ];
 const played = async (page: Page) => {
   await page.evaluate(() => window.game!.place(window.game!.answers()[0][0]));

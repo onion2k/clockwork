@@ -10,7 +10,8 @@
  * runs in the page and in Node, and what the tests try is what is played.
  */
 import answersFile from './answers.json';
-import { steps, type Step } from './hint';
+import { deadEnd, GOLD_AFTER, holding, learnt } from './gold';
+import { has, steps, type Step } from './hint';
 import type { Level, Size } from './level';
 import { LEVELS } from './levels';
 import { Motion, type Reading, type Snapshot } from './motion';
@@ -73,10 +74,13 @@ export type Held = HeldWheel | HeldChain;
 export interface GameEvents {
   opened?(id: string): void;
   placed?(piece: Piece): void;
-  lifted?(piece: Piece): void;
+  /** `gold` where it was known to be right, and did not go only because its wheel did. */
+  lifted?(piece: Piece, gold: boolean): void;
   refused?(why: Refused): void;
   locked?(): void;
   freed?(): void;
+  /** Something has been put on, and the plate can go no further: with how many on it are right (`gold.ts`). */
+  ended?(right: number): void;
   /** `best` where it is fewer wheels than ever before on the level, the first time among them. */
   solved?(id: string, spent: number, best: boolean): void;
 }
@@ -89,6 +93,9 @@ export const SAID_FOR = 2.5,
   NEXT_AFTER = 1.2;
 /** A hair of slack, so that a time added up in sixtieths has arrived when it should. */
 const HAIR = 1e-9;
+
+/** How many are gold on a plate that has come to a dead end, as it is said. */
+export type Told = 'none' | 'one' | 'some';
 
 /** What the list of levels shows of one. `under` is whether it has been solved under par: null where it has none. */
 export interface Mark {
@@ -129,6 +136,13 @@ export class Game {
   /** The wheel just let go, as a tap would have it on the other tier, and when it was let go. */
   private offer: Part | null = null;
   private offerAt = 0;
+  /** What is known to be right on the level that is open, on the plate or off it: all of it part of one answer. */
+  private known: readonly Piece[] = [];
+  /** Those of them that are on the plate, which are gold; none on one that is solved, where all of it is right. */
+  gold: readonly Piece[] = [];
+  /** What is to be said of the dead end just come to, and when it was. */
+  private end: Told | null = null;
+  private endAt = 0;
   /** When the plate that is on was solved: long ago, for one opened that way. */
   private solvedAt = -Infinity;
   /** What is asked of the wheels on the plate, and the plate it was worked out for. */
@@ -170,9 +184,15 @@ export class Game {
     return this.t - this.whyAt < SAID_FOR - HAIR ? this.why : null;
   }
 
-  /** Something else has been pressed: nothing more is said of what was refused, or of what could be tapped. */
+  /** Something else has been pressed: nothing more is said of what was refused, or could be tapped, or is gold. */
   hush() {
-    this.why = this.offer = null;
+    this.why = this.offer = this.end = null;
+  }
+
+  /** How many are gold, said for as long as anything is, from when they turn; null the rest of the time. */
+  get told(): Told | null {
+    const since = this.t - this.endAt - (this.reduced ? 0 : GOLD_AFTER) + HAIR;
+    return since >= 0 && since < SAID_FOR ? this.end : null;
   }
 
   /** How the wheels joined to a dial would have to turn for it to come right, until the spring turns them. */
@@ -289,11 +309,12 @@ export class Game {
   }
 
   private takeUp(there: Piece, held: Held) {
-    const was = this.locked;
+    const was = this.locked,
+      gold = has(this.gold, there);
     this.before = { placed: this.placed, motion: this.motion.snapshot(), solved: this.solved };
     this.held = held;
     this.table(without(this.placed, there));
-    this.events.lifted?.(there);
+    this.events.lifted?.(there, gold);
     this.tellTrain(was);
   }
 
@@ -347,6 +368,7 @@ export class Game {
     this.motion.restore(before.motion);
     this.locked = this.motion.locked;
     this.solved = before.solved;
+    this.gild();
     this.events.placed?.(held.size === 'chain' ? held.from : { ...held.from, size: held.size });
     this.tellTrain(was);
   }
@@ -509,11 +531,17 @@ export class Game {
     return n / this.level.dials.length;
   }
 
+  /** Every answer to the level that is open. */
+  private get found(): readonly (readonly Piece[])[] {
+    return this.answers[this.level.id] ?? [];
+  }
+
   /** The next step to show: the first, then the one after for each ask, and round again. Null when solved. */
   hint(): Step | null {
     this.putBack();
     this.hush();
-    const way = this.solved ? [] : steps(this.level, this.placed, this.answers[this.level.id] ?? []);
+    // to an answer that has what is known in it, so that one that is gold is never to come off
+    const way = this.solved ? [] : steps(this.level, this.placed, holding(this.found, this.known));
     this.shown = way.length ? way[this.asked++ % way.length] : null;
     return this.shown;
   }
@@ -564,16 +592,26 @@ export class Game {
   /** The plate becomes `next`: everything that follows from it is worked out, saved and told. */
   private change(next: readonly Piece[], wasSolved = this.solved) {
     const was = this.placed,
-      wasLocked = this.locked;
+      wasLocked = this.locked,
+      { gold } = this;
     this.apply(next);
     if (this.solved && !wasSolved) this.solvedAt = this.t;
+    // only something put on can bring a plate to a dead end, or have anything new to tell of one
+    const ended = next.some((p) => !has(was, p)) && this.learn();
+    this.end = !ended ? null : !this.gold.length ? 'none' : this.gold.length > 1 ? 'some' : 'one';
+    this.endAt = this.t;
+    // what would not go on before is no longer what there is to say
+    this.why = null;
     const best = this.solved && this.record();
     this.asked = 0;
     this.shown = null;
     this.persist();
-    for (const p of was) if (!next.some((q) => same(p, q))) this.events.lifted?.(p);
+    const gone = was.filter((p) => !has(next, p));
+    // a chain that goes with anything goes because its wheel does, and was not thrown away, whatever was known of it
+    for (const p of gone) this.events.lifted?.(p, has(gold, p) && !(isChain(p) && gone.length > 1));
     for (const p of next) if (!was.some((q) => same(p, q))) this.events.placed?.(p);
     this.tellTrain(wasLocked);
+    if (ended) this.events.ended?.(this.gold.length);
     if (this.solved && !wasSolved) this.events.solved?.(this.level.id, this.spent, best);
   }
 
@@ -594,6 +632,20 @@ export class Game {
     this.motion.set(next);
     this.locked = this.motion.locked;
     this.solved = solved(this.level, next);
+    this.gild();
+  }
+
+  /** Those on the plate that are known to be right are gold. */
+  private gild() {
+    this.gold = this.solved ? [] : this.placed.filter((p) => has(this.known, p));
+  }
+
+  /** What there is to be learnt from the plate as it stands; false, and nothing changed, where it is no dead end. */
+  private learn(): boolean {
+    if (!deadEnd(this.level, this.placed)) return false;
+    this.known = learnt(this.placed, this.known, this.found);
+    this.gild();
+    return true;
   }
 
   /** The plate set and the save's copy of it, in memory. */
@@ -622,7 +674,10 @@ export class Game {
       const piece = fromSaved(saved);
       if (!this.refusal(plate, piece)) plate.push(piece);
     }
+    this.known = [];
     this.apply(plate);
+    // one left at a dead end has its gold at once, and nothing is said of it
+    this.learn();
     if (this.solved) this.record();
   }
 }

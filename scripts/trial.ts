@@ -51,7 +51,7 @@ export const trialOf = (steps: readonly (readonly Choice[])[]): Trial => ({
   steps: steps.map((levels, i) => ({ name: `Step ${i + 1}`, levels: levels.map(entryOf) })),
 });
 
-/** The twenty in one step, each with the grade it was chosen by. */
-export const twentyOf = (levels: readonly Chosen[]): Trial => ({
-  steps: [{ name: 'Twenty more', levels: levels.map((c) => ({ ...entryOf(c), grade: c.grade })) }],
+/** A set of twenty in one step of that name, each with the grade it was chosen by. */
+export const twentyOf = (levels: readonly Chosen[], name: string): Trial => ({
+  steps: [{ name, levels: levels.map((c) => ({ ...entryOf(c), grade: c.grade })) }],
 });

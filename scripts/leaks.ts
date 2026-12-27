@@ -33,6 +33,8 @@ export const WATCH: Partial<Record<string, { ceiling: number; steady?: boolean }
   wheels: { ceiling: 18 },
   // one to a level that has one
   chains: { ceiling: 1 },
+  // what is known to be right is part of one answer, and is on the plate
+  gold: { ceiling: 19 },
   undo: { ceiling: UNDO_LIMIT },
   // every level's plate full, and its record
   'save bytes': { ceiling: 4_000 },
@@ -47,6 +49,7 @@ export function sizes(game: Game): Record<string, number> {
   return {
     wheels: game.spent,
     chains: game.placed.length - game.spent,
+    gold: game.gold.length,
     undo: game.undoDepth,
     'save bytes': JSON.stringify(game.progress.save).length,
     'heap MB': Math.round(process.memoryUsage().heapUsed / 1e5) / 10,

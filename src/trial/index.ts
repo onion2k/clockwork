@@ -45,9 +45,13 @@ export function trial() {
         tally.placed(piece);
         events.placed?.(piece);
       },
-      lifted(piece) {
-        tally.lifted(piece);
-        events.lifted?.(piece);
+      lifted(piece, gold) {
+        tally.lifted(piece, gold);
+        events.lifted?.(piece, gold);
+      },
+      ended(right) {
+        tally.ended();
+        events.ended?.(right);
       },
       solved(id, spent, best) {
         tally.solved();

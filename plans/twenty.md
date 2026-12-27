@@ -1,6 +1,6 @@
 # Clockwork: twenty more levels, by a rule that came from play
 
-State: agreed by Chris, 2026-12-27.
+State: agreed by Chris, 2026-12-27; built, and played the same day. The rule did not hold: see _What came back_.
 
 ## Context
 
@@ -123,3 +123,27 @@ prove the rule wrong.
 - **Every rule was kept,** the new ones among them, and the pool was not made again.
 - **One who played the 60** finds the 20 begun at their first, with nothing solved. Their browser's tally of the 60 is dropped when the next is kept,
   so it is to be sent before.
+
+## What came back
+
+Chris played all 20 on 2026-12-27, in 18 minutes. There is a tally and no recording.
+
+| Question  | Answer                                                                                                                             |
+| --------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| Kind      | Does not hold: the hard one took longer in 60 of the 100 pairs, and 70 were asked for. Luck alone gives 60 or more 21 times in 100 |
+| Climb     | Does not hold: the last ten took 33.5 seconds by the middle one and the first ten 39. None was tapped Too hard                     |
+| Different | Holds: one was tapped Seen it before, level 18                                                                                     |
+
+19 were tapped Good and one Too easy. **So the rule is dropped,** as was said before it was played.
+
+- **Level 1 is not to blame.** It was gentle, came first and took the longest of all, 136 seconds. Without it the hard one took longer in 60
+  pairs of 90, which is still short.
+- **A rusted wheel is not always a clue.** None of the 12 in the 60 took over 42 seconds. Of the ten here four took 55 or more.
+- **Nothing else that can be read off a level does better.** Seventeen simple things were tried on both sets: how many pieces, holes, holes to
+  spare, stacks and sizes there are, how fast and which way the dial goes, a chain or a belt, and the like. None says which is slow in the one
+  and in the other. A chain was slower than a belt here and quicker in the 60.
+- **What a slow level has is tries.** Seven took over 70 seconds, and six of those were cleared at least once; none of the other 13 was. A
+  move was made every 3.5 seconds, near enough as before. Which way is tried first is partly luck, so one play of a level may never say much
+  about it.
+- **One thing from the 60 was hardly asked here:** wheels alone took 14 seconds by the middle one, and those with a chain or a belt 31. It may
+  be all there is to make steps of. None of the 20 was wheels alone with nothing rusted, so it has not been tried on levels nobody had seen.

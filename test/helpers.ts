@@ -24,7 +24,16 @@ export function newGame(json: string | null = null, content: Content = PLATE_CON
       get:
         (_, name: string) =>
         (...args: unknown[]) =>
-          told.push([name, ...args.map((a) => (typeof a === 'string' ? a : JSON.stringify(a)))].join(' ')),
+          told.push(
+            // whether what came off was gold is said only where it was
+            [
+              name,
+              ...args
+                .filter((a) => typeof a !== 'boolean' || name !== 'lifted')
+                .map((a) => (typeof a === 'string' ? a : JSON.stringify(a))),
+              ...(name === 'lifted' && args[1] ? ['gold'] : []),
+            ].join(' '),
+          ),
     },
   );
   const game = new Game(new Progress(store), events, content);

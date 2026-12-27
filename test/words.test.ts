@@ -1,6 +1,6 @@
 /** The line under the plate: which words, in which order, and nothing but words. */
 import { describe, expect, it } from 'vitest';
-import type { Refused } from '../src/game';
+import type { Refused, Told } from '../src/game';
 import type { Step } from '../src/hint';
 import { readLevel, type Level, type Tier } from '../src/level';
 import type { Reading } from '../src/motion';
@@ -27,6 +27,7 @@ interface Given {
   offered?: Part | null;
   tiered?: boolean;
   never?: boolean;
+  told?: Told | null;
   /** The tier what is in the hand would go to. */
   going?: Tier | null;
 }
@@ -51,6 +52,7 @@ const say = ({
       tiered: true,
       reading: (i) => readings[i],
       wants: { never },
+      told: null,
       ...rest,
     } satisfies Telling,
     going,
@@ -133,6 +135,27 @@ describe('the tier a wheel goes to', () => {
     expect(say({ offered, locked: true })).toBe('Locked');
     expect(say({ offered, solved: true })).toBe('Solved');
     expect(say({ offered, shown: LIFT })).toBe('Take this one off');
+  });
+});
+
+describe('what is gold', () => {
+  it('is said of one and of more, and that there is none', () => {
+    expect(say({ told: 'some', spent: 2 })).toBe('The gold ones are right');
+    expect(say({ told: 'one', spent: 2 })).toBe('The gold one is right');
+    expect(say({ told: 'none', spent: 2 })).toBe('None of these is right yet');
+  });
+
+  it('comes before a lock, the other tier, what can never come right and what is wrong with the dials', () => {
+    const rest = { spent: 1, locked: true, offered: on(1, 1, 2), never: true, readings: ['fast'] as Reading[] };
+    expect(say({ ...rest, told: 'one' })).toBe('The gold one is right');
+    expect(say({ ...rest, told: 'one', level: RIGGED })).toBe('The gold one is right');
+  });
+
+  it('gives way to a refusal, the wheel in the hand, a hint and a solving', () => {
+    expect(say({ told: 'some', said: 'taken' })).toBe('There is a wheel there already');
+    expect(say({ told: 'some', going: 1 })).toBe('Goes on top');
+    expect(say({ told: 'some', shown: LIFT })).toBe('Take this one off');
+    expect(say({ told: 'some', solved: true })).toBe('Solved');
   });
 });
 

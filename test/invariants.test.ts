@@ -112,6 +112,62 @@ describe('what must always hold', () => {
     expect(said(game)).toMatch(/part of an answer, and is said never to come right/);
   });
 
+  it('reports gold that is not on the plate, or not all of one answer, or on a plate that is solved', () => {
+    const { game } = newGame();
+    game.open('nothing-obvious');
+    for (const p of [on(2, 0, 1), on(4, 0, 1), on(4, 1, 3)]) game.place(p);
+    expect(game.gold).toHaveLength(2);
+    expect(checkInvariants(game)).toEqual([]);
+    const { gold } = game;
+    force(game, 'gold', [...gold, on(3, 0, 2)]);
+    expect(said(game)).toContain('a 2 at hole 3 tier 0 is gold, and is not on the plate');
+    force(game, 'gold', [...gold, on(4, 1, 3)]);
+    expect(said(game)).toContain('no one answer has all that is gold');
+    force(game, 'gold', gold.slice(1));
+    expect(said(game)).toContain('at a dead end, a 1 at hole 2 tier 0 is right and is not gold');
+    game.open('first-turn');
+    game.place(on(1, 0, 2));
+    expect(game.solved).toBe(true);
+    force(game, 'gold', [on(1, 0, 2)]);
+    expect(said(game)).toContain('something is gold on a plate that is solved');
+  });
+
+  it('reports a dead end that is all of it gold, and a hint to take a gold one off', () => {
+    const { game } = newGame();
+    game.open('nothing-obvious');
+    for (const p of [on(2, 0, 1), on(4, 0, 1), on(4, 1, 3)]) game.place(p);
+    force(game, 'shown', { do: 'lift', part: on(2, 0, 1) });
+    expect(said(game)).toContain('a hint would take off a 1 at hole 2 tier 0, which is gold');
+    // an answer that has all of a dead end in it is not one
+    const wrong = newGame(null, {
+      levels: [game.level],
+      answers: { [game.level.id]: [[on(2, 0, 1), on(4, 0, 1), on(4, 1, 3)]] },
+    }).game;
+    for (const p of [on(2, 0, 1), on(4, 0, 1), on(4, 1, 3)]) wrong.place(p);
+    expect(said(wrong)).toContain('a dead end is all of it gold');
+  });
+
+  it('asks nothing of the gold on a level that has no answers written, nor of an answer that has more on than the gold one', () => {
+    const { game } = newGame();
+    game.open('nothing-obvious');
+    const { level } = game;
+    const at = (answers: Record<string, Part[][]>) => {
+      const made = newGame(null, { levels: [level], answers }).game;
+      for (const p of [on(2, 0, 1), on(4, 0, 1), on(4, 1, 3)]) made.place(p);
+      return made;
+    };
+    expect(said(at({}))).not.toMatch(/gold/);
+    // one was taken off that only the first of these has, and what is on is nearer the second now, which is no fault
+    const two = at({
+      [level.id]: [
+        [on(4, 0, 1), on(3, 0, 2)],
+        [on(4, 0, 1), on(2, 0, 1), on(1, 0, 2)],
+      ],
+    });
+    force(two, 'gold', [on(4, 0, 1)]);
+    expect(said(two)).not.toMatch(/gold/);
+  });
+
   it('reports a tray overdrawn and a cap passed', () => {
     const game = turning();
     const three = [on(1, 0, 1), on(1, 1, 1), on(2, 0, 1)] as Part[];

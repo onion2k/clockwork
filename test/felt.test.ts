@@ -1,11 +1,13 @@
 /** What the player's tally is read into, and what is said of the three questions of the trial. */
 import { describe, expect, it } from 'vitest';
 import {
+  GOLDEN,
   GRADED,
   LIMITS,
   chance,
   climb,
   different,
+  golden,
   kinds,
   knownOf,
   mostWrong,
@@ -87,6 +89,26 @@ describe('a tally as text', () => {
     ['a line short of what was solved', `${HEADER.replace('1 solved', '2 solved')}\n${FIRST}\n${THIRD}`, /line 1/],
   ])('is refused for %s', (_, text, why) => {
     expect(() => read(text, KNOWN)).toThrow(why);
+  });
+});
+
+describe('a line that counts the gold', () => {
+  const GOLD = '1 t-1 solved 83s on 6 off 2 clears 0 undos 1 hints 0 stuck 2 gold 1 hard again';
+
+  it('is read with how often it was stuck and how much gold was taken off, beside lines that have neither', () => {
+    expect(read([HEADER, GOLD, THIRD].join('\n'), KNOWN)).toStrictEqual([{ ...READ[0], stuck: 2, gold: 1 }, READ[1]]);
+  });
+
+  it('may have neither a tap nor Seen it before', () => {
+    const bare = '1 t-1 solved 83s on 6 off 2 clears 0 undos 1 hints 0 stuck 0 gold 0';
+    expect(read(`Clockwork trial: 1 of 3 levels opened, 1 solved\n${bare}`, KNOWN)).toMatchObject([
+      { stuck: 0, gold: 0, felt: null, again: false },
+    ]);
+  });
+
+  it.each(['stuck 2', 'gold 1', 'gold 1 stuck 2'])('is refused with only %s', (part) => {
+    const text = [HEADER, GOLD.replace('stuck 2 gold 1', part), THIRD].join('\n');
+    expect(() => read(text, KNOWN)).toThrow(/line 2: cannot be read/);
   });
 });
 
@@ -194,7 +216,8 @@ describe('the made levels', () => {
     tally.seenBefore();
     tally.opened(last);
     tally.during('hints', () => true);
-    expect(read(tally.text(), known)).toEqual([
+    // matched and not equalled, since a sender may count more on a line than is asked of here
+    expect(read(tally.text(), known)).toMatchObject([
       { ...line(1), id: first, time: 12, on: 0, felt: 'easy', again: true },
       { ...line(1), id: last, time: 0, on: 0, hints: 1, solved: false },
     ]);
@@ -665,5 +688,100 @@ describe('the report of the twenty', () => {
     expect(said((p) => (p > 1 ? null : {}), true)).toContain('  2, hard, level 2: rated 2, not opened');
     expect(said(() => null)).toContain('Kind: cannot say yet');
     expect(said(() => null)).not.toContain('NaN');
+  });
+});
+
+/** Twenty levels with a chain or a belt and nothing rusted on: none of them gentle, which is how they are known. */
+const THIRD_SET: Known[] = made([20]).map((level, i) => ({ ...level, grade: i % 2 ? 'hard' : 'middling' }));
+type Said = (place: number) => Partial<Line> | null;
+const lines = (more: Said) => THIRD_SET.flatMap(({ place }) => (more(place) ? [line(place, more(place)!)] : []));
+const judgedGold = (more: Said) => golden(together([lines(more)], THIRD_SET).rows, 20);
+const reported = (more: Said, table = false) => report(THIRD_SET, [lines(more)], table).join('\n');
+
+/** A player who gets each question right: three slow, ten gold off and five too easy, which are the limits. */
+const right: Said = (p) => ({
+  time: p <= 3 ? 61 : 60,
+  stuck: p <= 4 ? 2 : 0,
+  gold: p <= 10 ? 1 : 0,
+  felt: p <= 5 ? 'easy' : 'good',
+});
+/** And one who is one over every one of them. */
+const wrong: Said = (p) => ({
+  time: p <= 4 ? 100 : 20,
+  stuck: 1,
+  gold: p <= 11 ? 1 : 0,
+  felt: p <= 6 ? 'easy' : 'good',
+});
+
+describe('the three questions of the gold', () => {
+  it('have the limits that were agreed', () => {
+    expect(GOLDEN).toEqual({ over: 60, slow: 3, lost: 10, easy: 5 });
+  });
+
+  it('all hold for a player at each limit, and a minute to the second is not slow', () => {
+    expect(judgedGold(right)).toMatchObject({
+      slow: { verdict: 'holds', n: 3 },
+      understood: { verdict: 'holds', n: 10 },
+      easy: { verdict: 'holds', n: 5 },
+    });
+  });
+
+  it('all do not hold for a player one over each', () => {
+    expect(judgedGold(wrong)).toMatchObject({
+      slow: { verdict: 'does not hold', n: 4 },
+      understood: { verdict: 'does not hold', n: 11 },
+      easy: { verdict: 'does not hold', n: 6 },
+    });
+  });
+
+  it('cannot be said of yet by one who has not finished, however far over', () => {
+    for (const rest of [null, { solved: false }])
+      expect(judgedGold((p) => (p === 20 ? rest && { ...wrong(p), ...rest } : wrong(p)))).toMatchObject({
+        slow: { verdict: 'cannot say yet', n: 4 },
+        understood: { verdict: 'cannot say yet', n: 11 },
+        easy: { verdict: 'cannot say yet', n: 6 },
+      });
+  });
+
+  it('cannot say what was understood where any line has no figures for it, and answers the other two', () => {
+    const none = judgedGold((p) => ({ time: p }));
+    expect(none).toMatchObject({ slow: { verdict: 'holds' }, understood: { verdict: 'cannot say yet', n: null } });
+    expect(judgedGold((p) => (p === 7 ? {} : right(p))).understood).toMatchObject({ n: null });
+  });
+
+  it('are reported with their limits, and not those of the other trials', () => {
+    const said = reported(right);
+    expect(said).toContain('Slow ones: holds. 3 of the 20 took over 60s; holds at 3 at most with all solved.');
+    expect(said).toContain('Understood: holds. 10 gold pieces were taken off for good; holds at 10 at most');
+    expect(said).toContain('Not easy: holds. 5 tapped Too easy; holds at 5 at most with all solved.');
+    expect(said).not.toMatch(/^(Kind|Climb|Different|Rating|Steps):/m);
+    expect(reported(wrong)).toMatch(
+      /^Slow ones: does not hold.*\nUnderstood: does not hold.*\nNot easy: does not hold/m,
+    );
+  });
+
+  it('show the rest without judging it, with the slow ones named', () => {
+    const said = reported((p) => ({ ...right(p), clears: p === 1 ? 2 : 0, hints: p === 2 ? 1 : 0, again: p === 9 }));
+    expect(said).toContain('Stuck: 4 levels, 8 times in all');
+    expect(said).toContain('All: 20 of 20 solved, median 60s, easy 5, good 15, hard 0, hints 1, clears 2, undos 0');
+    expect(said).toContain('Took over 60s:\n  1, middling, level 1: tapped easy, 61s, took off 0, stuck 2, gold 1');
+    expect(said).not.toMatch(/^ {2}4, hard, level 4:/m);
+    expect(said).toContain('Seen it before:\n  9 (level 9)');
+    expect(reported(() => ({ time: 9 }))).toContain('Took over 60s: none');
+  });
+
+  it('say that the figures are not there, where the lines have none', () => {
+    const said = reported((p) => ({ time: p }));
+    expect(said).toContain('Understood: cannot say yet. Not every line says how much gold was taken off.');
+    expect(said).toContain('Stuck: not said on every line');
+    expect(said).not.toMatch(/gold \d|NaN|undefined/);
+  });
+
+  it('have the table with what was stuck and gold, and are made of nothing opened', () => {
+    expect(reported(right, true)).toMatch(/^ {2}1, middling, level 1: rated 1, solved.*hints 0, stuck 2, gold 1$/m);
+    const empty = reported(() => null);
+    expect(empty).toContain('Slow ones: cannot say yet. 0 of the 20');
+    expect(empty).toContain('Understood: cannot say yet. 0 gold pieces');
+    expect(empty).not.toMatch(/NaN|undefined/);
   });
 });

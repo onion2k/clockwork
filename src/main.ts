@@ -14,6 +14,7 @@ import { Hands } from './drag';
 import { reliefs } from './finishes';
 import { frameCost } from './frame-cost';
 import { Clues } from './clue';
+import { Gilding } from './gilding';
 import { Gaze } from './gaze';
 import { Orbit } from './orbit';
 import { Little } from './little';
@@ -144,6 +145,7 @@ async function main() {
       log('sound lock');
     },
     freed: () => log('freed'),
+    ended: (right) => log(`ended ${right}`),
     solved(id, spent, best) {
       log(`solved ${id} ${spent}${best ? ' best' : ''}`);
       sound.solved();
@@ -158,6 +160,7 @@ async function main() {
     gaze = new Gaze(),
     orbit = new Orbit(),
     clues = new Clues(),
+    gilding = new Gilding(),
     right: boolean[] = [];
   /** The open level laid out: what of it stands still, and what moves, which is another toy's with every level, or a rig's. */
   function laid() {
@@ -168,6 +171,7 @@ async function main() {
     toy.opened(game.level);
     rig.opened(game.level);
     clues.opened(game.level.dials.map((d) => d.hole));
+    gilding.opened(game.gold);
     right.length = game.level.dials.length;
     gaze.opened(onEasel(game.level));
   }
@@ -462,6 +466,8 @@ async function main() {
     held: null,
     links: [],
     heldChain: null,
+    gold: game.gold,
+    gilding,
     rings: [],
     hint: null,
     hintChain: null,
@@ -499,6 +505,7 @@ async function main() {
     picture.hintChain = hint && isChain(hint) ? drawChain(hinted, hint) : null;
     picture.held = hands.held;
     picture.links = hands.links;
+    picture.gold = game.gold;
     const held = hands.heldChain;
     picture.heldChain = held && slack;
     if (held) {
@@ -573,6 +580,7 @@ async function main() {
     works.step(dt, game, game.motion.spring);
     for (let i = 0; i < right.length; i++) right[i] = game.reading(i) === 'right';
     clues.step(dt, right, game.wants);
+    gilding.step(dt, game.gold, game.calm);
     toy.step(game.motion.dials, solvedFor());
     const from = gaze.over;
     // it does not go off by itself with something in the hand, and waits for that to be let go
@@ -699,6 +707,7 @@ async function main() {
       return { left: from.x, top: from.y, right: to.x, bottom: to.y };
     },
     clues: () => clues,
+    gilding: () => gilding,
     turned: () => ({ side: orbit.side, up: orbit.up }),
     turnTo: (side, up) => {
       orbit.put(side, up);

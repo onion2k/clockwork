@@ -1,512 +1,87 @@
 {
   "steps": [
     {
-      "name": "Twenty more",
+      "name": "Gold",
       "levels": [
         {
-          "id": "t-cf19341d",
+          "id": "t-5496c04b",
           "holes": [
-            [2, 5],
-            [0, 4],
-            [5, 2],
-            [5, 5],
-            [2, 2],
-            [0, 2],
-            [2, 0]
-          ],
-          "dials": [{ "hole": 1, "want": { "n": -1, "d": 2 }, "tier": 1, "size": 1 }],
-          "middle": [3, 2],
-          "tray": { "kind": "parts", "sizes": [1, 1, 1, 2] },
-          "chains": 0,
-          "crossed": false,
-          "rusted": [{ "hole": 2, "tier": 1, "size": 2 }],
-          "toy": "pump",
-          "rig": null,
-          "answers": [
-            [
-              { "hole": 3, "tier": 0, "size": 2 },
-              { "hole": 3, "tier": 1, "size": 1 },
-              { "hole": 4, "tier": 1, "size": 1 },
-              { "hole": 5, "tier": 1, "size": 1 }
-            ]
-          ],
-          "off": 2.3,
-          "grade": "gentle"
-        },
-        {
-          "id": "t-7a67a424",
-          "holes": [
-            [6, 6],
-            [6, 0],
-            [4, 6],
-            [2, 6],
-            [2, 4],
-            [6, 4],
-            [6, 2],
-            [0, 6]
-          ],
-          "dials": [{ "hole": 1, "want": { "n": 3, "d": 1 }, "tier": 1, "size": 1 }],
-          "middle": [3, 2],
-          "tray": { "kind": "parts", "sizes": [1, 1, 1, 1, 3] },
-          "chains": 0,
-          "crossed": false,
-          "rusted": [{ "hole": 2, "tier": 0, "size": 1 }],
-          "toy": null,
-          "rig": {
-            "kind": "frog",
-            "scale": 0.94,
-            "at": [2.69, -1.1],
-            "flip": true,
-            "spring": [12, 6],
-            "last": [8, 12],
-            "beats": [1, 1]
-          },
-          "answers": [
-            [
-              { "hole": 3, "tier": 0, "size": 1 },
-              { "hole": 4, "tier": 0, "size": 1 },
-              { "hole": 4, "tier": 1, "size": 3 },
-              { "hole": 5, "tier": 1, "size": 1 },
-              { "hole": 6, "tier": 1, "size": 1 }
-            ]
-          ],
-          "off": 38.7,
-          "grade": "gentle"
-        },
-        {
-          "id": "t-3d76390c",
-          "holes": [
-            [0, 6],
-            [2, 0],
-            [4, 3],
-            [0, 3],
-            [0, 0],
-            [4, 1],
-            [2, 2]
-          ],
-          "dials": [{ "hole": 1, "want": { "n": -2, "d": 1 }, "tier": 1, "size": 1 }],
-          "middle": [2, 2],
-          "tray": { "kind": "parts", "sizes": [1, 1, 2, 2] },
-          "chains": 1,
-          "crossed": false,
-          "rusted": [],
-          "toy": "bell",
-          "rig": null,
-          "answers": [
-            [
-              { "hole": 2, "tier": 0, "size": 1 },
-              { "hole": 2, "tier": 1, "size": 2 },
-              { "hole": 3, "tier": 1, "size": 2 },
-              { "hole": 4, "tier": 1, "size": 1 },
-              { "tier": 0, "from": 0, "to": 2 }
-            ]
-          ],
-          "off": 44.9,
-          "grade": "hard"
-        },
-        {
-          "id": "t-f2ee3e27",
-          "holes": [
-            [4, 0],
-            [6, 4],
-            [0, 4],
-            [4, 2],
             [4, 4],
-            [2, 4],
-            [2, 0]
-          ],
-          "dials": [{ "hole": 1, "want": { "n": 1, "d": 1 }, "tier": 1, "size": 1 }],
-          "middle": [3, 0],
-          "tray": { "kind": "parts", "sizes": [1, 1, 1, 1, 1] },
-          "chains": 1,
-          "crossed": false,
-          "rusted": [{ "hole": 2, "tier": 0, "size": 1 }],
-          "toy": null,
-          "rig": {
-            "kind": "sweets",
-            "scale": 1,
-            "at": [3, -3.9],
-            "flip": false,
-            "spring": [8, 6],
-            "last": [8, 6],
-            "beats": [1, 1]
-          },
-          "answers": [
-            [
-              { "hole": 2, "tier": 1, "size": 1 },
-              { "hole": 3, "tier": 0, "size": 1 },
-              { "hole": 4, "tier": 0, "size": 1 },
-              { "hole": 5, "tier": 0, "size": 1 },
-              { "tier": 1, "from": 1, "to": 2 }
-            ]
-          ],
-          "off": 50.2,
-          "grade": "gentle"
-        },
-        {
-          "id": "t-eb933112",
-          "holes": [
+            [0, 0],
+            [1, 4],
             [4, 0],
-            [5, 3],
-            [0, 3],
-            [3, 3],
-            [1, 0]
+            [6, 4]
           ],
           "dials": [{ "hole": 1, "want": { "n": 2, "d": 1 }, "tier": 1, "size": 1 }],
-          "middle": [2, 0],
-          "tray": { "kind": "parts", "sizes": [1, 1, 2] },
+          "middle": [3, 1],
+          "tray": { "kind": "parts", "sizes": [1, 2, 3, 3] },
           "chains": 1,
           "crossed": false,
           "rusted": [],
-          "toy": null,
-          "rig": {
-            "kind": "seals",
-            "scale": 0.85,
-            "at": [2.04, -4.03],
-            "flip": false,
-            "spring": [12, 8],
-            "last": [12, 8],
-            "beats": [2, 1]
-          },
+          "toy": "fish",
+          "rig": null,
           "answers": [
             [
               { "hole": 2, "tier": 0, "size": 1 },
               { "hole": 2, "tier": 1, "size": 2 },
-              { "hole": 3, "tier": 1, "size": 1 },
-              { "tier": 0, "from": 0, "to": 2 }
-            ]
-          ],
-          "off": 13.1,
-          "grade": "hard"
-        },
-        {
-          "id": "t-36c7e4b1",
-          "holes": [
-            [0, 0],
-            [0, 5],
-            [0, 2],
-            [3, 2],
-            [3, 7],
-            [0, 7],
-            [2, 5]
-          ],
-          "dials": [{ "hole": 1, "want": { "n": 3, "d": 1 }, "tier": 0, "size": 1 }],
-          "middle": [3, 4],
-          "tray": { "kind": "parts", "sizes": [1, 1, 2, 2, 3] },
-          "chains": 1,
-          "crossed": false,
-          "rusted": [{ "hole": 2, "tier": 0, "size": 1 }],
-          "toy": "owl",
-          "rig": null,
-          "answers": [
-            [
-              { "hole": 3, "tier": 0, "size": 2 },
               { "hole": 3, "tier": 1, "size": 3 },
-              { "hole": 4, "tier": 0, "size": 2 },
-              { "hole": 4, "tier": 1, "size": 1 },
-              { "hole": 5, "tier": 0, "size": 1 },
-              { "tier": 1, "from": 3, "to": 4 }
-            ]
-          ],
-          "off": 56,
-          "grade": "gentle"
-        },
-        {
-          "id": "t-84b80ae0",
-          "holes": [
-            [0, 4],
-            [6, 0],
-            [0, 2],
-            [4, 5],
-            [4, 2],
-            [6, 2],
-            [2, 5]
-          ],
-          "dials": [{ "hole": 1, "want": { "n": -2, "d": 1 }, "tier": 0, "size": 1 }],
-          "middle": [3, 2],
-          "tray": { "kind": "parts", "sizes": [1, 1, 1, 1, 2, 2] },
-          "chains": 1,
-          "crossed": true,
-          "rusted": [{ "hole": 2, "tier": 0, "size": 1 }],
-          "toy": null,
-          "rig": {
-            "kind": "mouse",
-            "scale": 0.9,
-            "at": [2.8, -1.9],
-            "flip": false,
-            "spring": [12, 6],
-            "last": [6, 6],
-            "beats": [1, 1]
-          },
-          "answers": [
-            [
-              { "hole": 2, "tier": 1, "size": 1 },
-              { "hole": 3, "tier": 0, "size": 2 },
-              { "hole": 3, "tier": 1, "size": 1 },
-              { "hole": 4, "tier": 0, "size": 1 },
-              { "hole": 5, "tier": 0, "size": 1 },
-              { "tier": 1, "from": 2, "to": 3 }
-            ]
-          ],
-          "off": 30.7,
-          "grade": "gentle"
-        },
-        {
-          "id": "t-63c2e0a8",
-          "holes": [
-            [0, 0],
-            [0, 2],
-            [6, 0],
-            [6, 2],
-            [3, 2]
-          ],
-          "dials": [{ "hole": 1, "want": { "n": -1, "d": 1 }, "tier": 1, "size": 1 }],
-          "middle": [3, -1],
-          "tray": { "kind": "parts", "sizes": [1, 1, 1, 2] },
-          "chains": 1,
-          "crossed": false,
-          "rusted": [],
-          "toy": null,
-          "rig": {
-            "kind": "bears",
-            "scale": 1.1,
-            "at": [3, -3.3],
-            "flip": false,
-            "spring": [8, 6],
-            "last": [8, 6],
-            "beats": [2, 2]
-          },
-          "answers": [
-            [
-              { "hole": 2, "tier": 0, "size": 1 },
-              { "hole": 2, "tier": 1, "size": 1 },
-              { "hole": 3, "tier": 1, "size": 1 },
-              { "hole": 4, "tier": 1, "size": 2 },
               { "tier": 0, "from": 0, "to": 2 }
             ]
           ],
-          "off": 8.7,
+          "off": 20.9,
           "grade": "hard"
         },
         {
-          "id": "t-360a580d",
+          "id": "t-9ab0ca7b",
           "holes": [
-            [2, 0],
-            [4, 6],
-            [2, 2],
-            [0, 2],
-            [0, 6],
+            [4, 3],
             [0, 0],
-            [4, 0]
+            [4, 0],
+            [0, 3],
+            [2, 3]
           ],
-          "dials": [{ "hole": 1, "want": { "n": 1, "d": 1 }, "tier": 0, "size": 2 }],
-          "middle": [2, 3],
-          "tray": { "kind": "parts", "sizes": [1, 1, 2, 2, 2] },
-          "chains": 0,
-          "crossed": false,
-          "rusted": [{ "hole": 2, "tier": 0, "size": 1 }],
-          "toy": "planets",
-          "rig": null,
-          "answers": [
-            [
-              { "hole": 3, "tier": 0, "size": 1 },
-              { "hole": 3, "tier": 1, "size": 2 },
-              { "hole": 4, "tier": 0, "size": 2 },
-              { "hole": 4, "tier": 1, "size": 2 }
-            ]
-          ],
-          "off": 5.9,
-          "grade": "gentle"
-        },
-        {
-          "id": "t-5be11fb6",
-          "holes": [
-            [3, 3],
-            [0, 0],
-            [2, 0],
-            [1, 3],
-            [5, 0],
-            [5, 3]
-          ],
-          "dials": [{ "hole": 1, "want": { "n": 2, "d": 1 }, "tier": 0, "size": 1 }],
-          "middle": [3, -1],
-          "tray": { "kind": "parts", "sizes": [1, 1, 1, 2, 2] },
-          "chains": 1,
-          "crossed": true,
-          "rusted": [{ "hole": 2, "tier": 0, "size": 1 }],
-          "toy": null,
-          "rig": {
-            "kind": "smiths",
-            "scale": 1,
-            "at": [3.05, -4.16],
-            "flip": true,
-            "spring": [12, 8],
-            "last": [12, 8],
-            "beats": [2, 1]
-          },
-          "answers": [
-            [
-              { "hole": 3, "tier": 0, "size": 1 },
-              { "hole": 3, "tier": 1, "size": 1 },
-              { "hole": 4, "tier": 0, "size": 2 },
-              { "hole": 4, "tier": 1, "size": 1 },
-              { "tier": 1, "from": 3, "to": 4 }
-            ]
-          ],
-          "off": 33.3,
-          "grade": "gentle"
-        },
-        {
-          "id": "t-321b3663",
-          "holes": [
-            [0, 2],
-            [2, 6],
-            [5, 2],
-            [5, 6],
-            [0, 0],
-            [5, 4],
-            [2, 2]
-          ],
-          "dials": [{ "hole": 1, "want": { "n": -1, "d": 4 }, "tier": 0, "size": 2 }],
-          "middle": [3, 3],
+          "dials": [{ "hole": 1, "want": { "n": 1, "d": 2 }, "tier": 0, "size": 1 }],
+          "middle": [2, 0],
           "tray": { "kind": "parts", "sizes": [1, 2, 2, 2] },
           "chains": 1,
-          "crossed": true,
+          "crossed": false,
           "rusted": [],
-          "toy": "train",
-          "rig": null,
+          "toy": null,
+          "rig": {
+            "kind": "cuckoo",
+            "scale": 0.85,
+            "at": [0.9, -3.8],
+            "flip": true,
+            "spring": [16, 6],
+            "last": [16, 6],
+            "beats": [1, 2]
+          },
           "answers": [
             [
               { "hole": 2, "tier": 0, "size": 2 },
-              { "hole": 2, "tier": 1, "size": 2 },
-              { "hole": 3, "tier": 0, "size": 1 },
-              { "hole": 3, "tier": 1, "size": 2 },
-              { "tier": 0, "from": 0, "to": 2 }
-            ]
-          ],
-          "off": 11.2,
-          "grade": "hard"
-        },
-        {
-          "id": "t-2269d980",
-          "holes": [
-            [0, 0],
-            [5, 1],
-            [5, 3],
-            [0, 3],
-            [3, 3],
-            [3, 1]
-          ],
-          "dials": [{ "hole": 1, "want": { "n": 1, "d": 2 }, "tier": 0, "size": 1 }],
-          "middle": [2.5, 0],
-          "tray": { "kind": "parts", "sizes": [1, 1, 1, 2] },
-          "chains": 1,
-          "crossed": true,
-          "rusted": [{ "hole": 2, "tier": 0, "size": 1 }],
-          "toy": null,
-          "rig": {
-            "kind": "cakes",
-            "scale": 0.95,
-            "hands": 6,
-            "apart": 3,
-            "sprocket": 8,
-            "long": 7,
-            "belt": [{ "by": "chain", "from": 12, "to": 8, "at": [0.73, -4.9] }],
-            "star": [
-              { "by": "chain", "from": 8, "to": 6, "at": [1.37, -1.2] },
-              { "by": "teeth", "from": 12, "to": 12, "at": [1.66, -2.59] }
-            ]
-          },
-          "answers": [
-            [
-              { "hole": 3, "tier": 0, "size": 1 },
-              { "hole": 3, "tier": 1, "size": 1 },
-              { "hole": 4, "tier": 0, "size": 1 },
-              { "hole": 4, "tier": 1, "size": 2 },
-              { "tier": 0, "from": 0, "to": 3 }
-            ]
-          ],
-          "off": 11.6,
-          "grade": "gentle"
-        },
-        {
-          "id": "t-18f45763",
-          "holes": [
-            [4, 1],
-            [2, 0],
-            [0, 4],
-            [0, 0],
-            [0, 6]
-          ],
-          "dials": [{ "hole": 1, "want": { "n": 3, "d": 1 }, "tier": 1, "size": 1 }],
-          "middle": [1, 2],
-          "tray": { "kind": "parts", "sizes": [1, 1, 2, 3] },
-          "chains": 1,
-          "crossed": false,
-          "rusted": [],
-          "toy": "carousel",
-          "rig": null,
-          "answers": [
-            [
-              { "hole": 2, "tier": 0, "size": 1 },
-              { "hole": 2, "tier": 1, "size": 3 },
-              { "hole": 3, "tier": 1, "size": 1 },
-              { "tier": 0, "from": 0, "to": 2 }
-            ]
-          ],
-          "off": 13.5,
-          "grade": "hard"
-        },
-        {
-          "id": "t-19991d7d",
-          "holes": [
-            [4, 3],
-            [4, 0],
-            [0, 3],
-            [0, 0],
-            [2, 3]
-          ],
-          "dials": [{ "hole": 1, "want": { "n": 1, "d": 2 }, "tier": 1, "size": 2 }],
-          "middle": [2, -1],
-          "tray": { "kind": "parts", "sizes": [1, 1, 2] },
-          "chains": 1,
-          "crossed": false,
-          "rusted": [],
-          "toy": null,
-          "rig": {
-            "kind": "serpent",
-            "scale": 1.05,
-            "at": [1.2, -4.5],
-            "flip": false,
-            "spring": [8, 6],
-            "last": [16, 6],
-            "beats": [1, 1]
-          },
-          "answers": [
-            [
-              { "hole": 2, "tier": 0, "size": 1 },
               { "hole": 2, "tier": 1, "size": 1 },
+              { "hole": 3, "tier": 0, "size": 2 },
               { "hole": 3, "tier": 1, "size": 2 },
-              { "tier": 0, "from": 0, "to": 2 }
+              { "tier": 1, "from": 2, "to": 3 }
             ]
           ],
           "off": 10.4,
-          "grade": "hard"
+          "grade": "middling"
         },
         {
-          "id": "t-e75b325b",
+          "id": "t-a9974e89",
           "holes": [
-            [2, 5],
-            [4, 7],
+            [4, 0],
+            [4, 6],
             [2, 0],
             [0, 0],
-            [0, 3],
-            [0, 7],
-            [3, 3]
+            [0, 6],
+            [4, 2],
+            [0, 8]
           ],
-          "dials": [{ "hole": 1, "want": { "n": -1, "d": 2 }, "tier": 1, "size": 2 }],
-          "middle": [2, 4],
-          "tray": { "kind": "parts", "sizes": [1, 1, 1, 2, 2] },
+          "dials": [{ "hole": 1, "want": { "n": 3, "d": 1 }, "tier": 0, "size": 1 }],
+          "middle": [1, 4],
+          "tray": { "kind": "parts", "sizes": [1, 1, 1, 1, 3, 3] },
           "chains": 1,
           "crossed": true,
           "rusted": [],
@@ -515,72 +90,234 @@
           "answers": [
             [
               { "hole": 2, "tier": 0, "size": 1 },
-              { "hole": 2, "tier": 1, "size": 1 },
+              { "hole": 3, "tier": 0, "size": 1 },
               { "hole": 3, "tier": 1, "size": 1 },
-              { "hole": 4, "tier": 1, "size": 2 },
-              { "hole": 5, "tier": 1, "size": 2 },
-              { "tier": 0, "from": 0, "to": 2 }
+              { "hole": 4, "tier": 0, "size": 3 },
+              { "hole": 4, "tier": 1, "size": 1 },
+              { "tier": 1, "from": 3, "to": 4 }
             ]
           ],
-          "off": 23.3,
-          "grade": "hard"
+          "off": 134.5,
+          "grade": "middling"
         },
         {
-          "id": "t-a0b2d8b5",
+          "id": "t-946307b0",
           "holes": [
+            [1, 6],
+            [0, 4],
+            [3, 6],
             [3, 3],
-            [4, 6],
-            [0, 0],
             [3, 0],
-            [0, 3],
-            [0, 6],
-            [2, 6]
+            [0, 2]
           ],
-          "dials": [{ "hole": 1, "want": { "n": 1, "d": 2 }, "tier": 0, "size": 1 }],
-          "middle": [2, 3],
-          "tray": { "kind": "parts", "sizes": [1, 1, 1, 2, 2, 2] },
+          "dials": [{ "hole": 1, "want": { "n": 3, "d": 1 }, "tier": 1, "size": 1 }],
+          "middle": [2.5, 2],
+          "tray": { "kind": "parts", "sizes": [1, 1, 2, 3] },
           "chains": 1,
-          "crossed": false,
-          "rusted": [{ "hole": 2, "tier": 1, "size": 2 }],
-          "toy": "fan",
+          "crossed": true,
+          "rusted": [],
+          "toy": "pump",
           "rig": null,
           "answers": [
             [
+              { "hole": 2, "tier": 0, "size": 1 },
               { "hole": 3, "tier": 0, "size": 2 },
-              { "hole": 3, "tier": 1, "size": 1 },
-              { "hole": 4, "tier": 1, "size": 1 },
-              { "hole": 5, "tier": 0, "size": 2 },
-              { "hole": 5, "tier": 1, "size": 2 },
-              { "tier": 0, "from": 1, "to": 5 }
+              { "hole": 4, "tier": 0, "size": 1 },
+              { "hole": 4, "tier": 1, "size": 3 },
+              { "tier": 1, "from": 1, "to": 4 }
             ]
           ],
-          "off": 43.8,
-          "grade": "gentle"
+          "off": 30.6,
+          "grade": "middling"
         },
         {
-          "id": "t-62fef61b",
+          "id": "t-641ba83f",
           "holes": [
-            [3, 2],
-            [4, 0],
-            [0, 2],
+            [6, 4],
             [0, 0],
-            [2, 0],
-            [5, 2]
+            [2, 4],
+            [5, 0],
+            [3, 0]
           ],
           "dials": [{ "hole": 1, "want": { "n": 1, "d": 1 }, "tier": 1, "size": 1 }],
-          "middle": [2, -2],
-          "tray": { "kind": "parts", "sizes": [1, 1, 1, 1, 1] },
+          "middle": [3, 3],
+          "tray": { "kind": "parts", "sizes": [2, 2, 3] },
+          "chains": 1,
+          "crossed": false,
+          "rusted": [],
+          "toy": "lighthouse",
+          "rig": null,
+          "answers": [
+            [
+              { "hole": 2, "tier": 0, "size": 3 },
+              { "hole": 3, "tier": 0, "size": 2 },
+              { "hole": 3, "tier": 1, "size": 2 },
+              { "tier": 1, "from": 1, "to": 3 }
+            ]
+          ],
+          "off": 7.1,
+          "grade": "middling"
+        },
+        {
+          "id": "t-4b630d7c",
+          "holes": [
+            [0, 5],
+            [5, 0],
+            [0, 2],
+            [3, 2],
+            [3, 0],
+            [3, 4]
+          ],
+          "dials": [{ "hole": 1, "want": { "n": 2, "d": 1 }, "tier": 1, "size": 1 }],
+          "middle": [2, 1],
+          "tray": { "kind": "parts", "sizes": [1, 1, 1, 1, 2] },
           "chains": 1,
           "crossed": true,
           "rusted": [],
           "toy": null,
           "rig": {
-            "kind": "horse",
-            "scale": 1.2,
-            "at": [2, -5],
+            "kind": "mouse",
+            "scale": 0.9,
+            "at": [2, -3],
+            "flip": false,
+            "spring": [12, 6],
+            "last": [6, 6],
+            "beats": [1, 1]
+          },
+          "answers": [
+            [
+              { "hole": 2, "tier": 0, "size": 1 },
+              { "hole": 2, "tier": 1, "size": 2 },
+              { "hole": 3, "tier": 1, "size": 1 },
+              { "hole": 4, "tier": 1, "size": 1 },
+              { "tier": 0, "from": 0, "to": 2 }
+            ]
+          ],
+          "off": 66.4,
+          "grade": "hard"
+        },
+        {
+          "id": "t-c3c3df00",
+          "holes": [
+            [1, 4],
+            [6, 0],
+            [5, 4],
+            [2, 0],
+            [4, 0],
+            [0, 0],
+            [4, 2]
+          ],
+          "dials": [{ "hole": 1, "want": { "n": 2, "d": 3 }, "tier": 0, "size": 1 }],
+          "middle": [3, 1],
+          "tray": { "kind": "parts", "sizes": [1, 1, 1, 2, 2, 3] },
+          "chains": 1,
+          "crossed": true,
+          "rusted": [],
+          "toy": "bell",
+          "rig": null,
+          "answers": [
+            [
+              { "hole": 2, "tier": 0, "size": 1 },
+              { "hole": 2, "tier": 1, "size": 2 },
+              { "hole": 3, "tier": 0, "size": 1 },
+              { "hole": 3, "tier": 1, "size": 3 },
+              { "hole": 4, "tier": 0, "size": 1 },
+              { "tier": 0, "from": 0, "to": 2 }
+            ]
+          ],
+          "off": 41.1,
+          "grade": "hard"
+        },
+        {
+          "id": "t-d3af3100",
+          "holes": [
+            [2, 0],
+            [3, 7],
+            [0, 0],
+            [0, 7],
+            [2, 3],
+            [0, 4]
+          ],
+          "dials": [{ "hole": 1, "want": { "n": -2, "d": 1 }, "tier": 0, "size": 1 }],
+          "middle": [1.5, 4],
+          "tray": { "kind": "parts", "sizes": [1, 1, 1, 2] },
+          "chains": 1,
+          "crossed": true,
+          "rusted": [],
+          "toy": "butterfly",
+          "rig": null,
+          "answers": [
+            [
+              { "hole": 2, "tier": 0, "size": 1 },
+              { "hole": 2, "tier": 1, "size": 1 },
+              { "hole": 3, "tier": 0, "size": 2 },
+              { "hole": 3, "tier": 1, "size": 1 },
+              { "tier": 1, "from": 2, "to": 3 }
+            ]
+          ],
+          "off": 38.3,
+          "grade": "middling"
+        },
+        {
+          "id": "t-dfb61202",
+          "holes": [
+            [4, 2],
+            [4, 5],
+            [2, 2],
+            [0, 2],
+            [4, 0]
+          ],
+          "dials": [{ "hole": 1, "want": { "n": 3, "d": 1 }, "tier": 1, "size": 1 }],
+          "middle": [1, 1],
+          "tray": { "kind": "parts", "sizes": [1, 1, 3, 3] },
+          "chains": 1,
+          "crossed": false,
+          "rusted": [],
+          "toy": null,
+          "rig": {
+            "kind": "frog",
+            "scale": 0.94,
+            "at": [0.69, -3.1],
             "flip": true,
             "spring": [12, 6],
-            "last": [12, 6],
+            "last": [8, 12],
+            "beats": [1, 1]
+          },
+          "answers": [
+            [
+              { "hole": 2, "tier": 0, "size": 1 },
+              { "hole": 3, "tier": 0, "size": 1 },
+              { "hole": 3, "tier": 1, "size": 3 },
+              { "tier": 1, "from": 1, "to": 3 }
+            ]
+          ],
+          "off": 21.8,
+          "grade": "middling"
+        },
+        {
+          "id": "t-b38b9f9b",
+          "holes": [
+            [0, 1],
+            [2, 0],
+            [4, 4],
+            [4, 2],
+            [2, 2],
+            [0, 3]
+          ],
+          "dials": [{ "hole": 1, "want": { "n": -1, "d": 1 }, "tier": 1, "size": 1 }],
+          "middle": [2, 0],
+          "tray": { "kind": "parts", "sizes": [1, 1, 1, 1, 3] },
+          "chains": 1,
+          "crossed": false,
+          "rusted": [],
+          "toy": null,
+          "rig": {
+            "kind": "boat",
+            "scale": 1.05,
+            "at": [3, -3.5],
+            "flip": false,
+            "spring": [14, 6],
+            "last": [14, 6],
             "beats": [1, 1]
           },
           "answers": [
@@ -592,116 +329,359 @@
               { "tier": 0, "from": 0, "to": 2 }
             ]
           ],
-          "off": 11.2,
+          "off": 14.9,
           "grade": "hard"
         },
         {
-          "id": "t-fbf96b3d",
+          "id": "t-e1135d84",
           "holes": [
-            [0, 3],
-            [2, 0],
-            [5, 0],
-            [0, 6],
-            [3, 6],
-            [3, 4],
-            [5, 4],
-            [5, 2]
-          ],
-          "dials": [{ "hole": 1, "want": { "n": -1, "d": 2 }, "tier": 0, "size": 2 }],
-          "middle": [2, 3],
-          "tray": { "kind": "parts", "sizes": [1, 1, 1, 1, 2, 3] },
-          "chains": 0,
-          "crossed": false,
-          "rusted": [{ "hole": 2, "tier": 0, "size": 1 }],
-          "toy": "lighthouse",
-          "rig": null,
-          "answers": [
-            [
-              { "hole": 3, "tier": 0, "size": 2 },
-              { "hole": 4, "tier": 0, "size": 1 },
-              { "hole": 5, "tier": 0, "size": 1 },
-              { "hole": 6, "tier": 0, "size": 1 },
-              { "hole": 7, "tier": 0, "size": 1 }
-            ]
-          ],
-          "off": 35.7,
-          "grade": "gentle"
-        },
-        {
-          "id": "t-ccc5b59c",
-          "holes": [
-            [0, 3],
-            [5, 3],
-            [2, 5],
-            [2, 0],
-            [5, 0],
-            [2, 3],
             [0, 0],
-            [0, 5]
+            [6, 0],
+            [2, 0],
+            [2, 2],
+            [6, 2],
+            [4, 0]
           ],
-          "dials": [{ "hole": 1, "want": { "n": 2, "d": 3 }, "tier": 0, "size": 1 }],
-          "middle": [3, 2],
-          "tray": { "kind": "parts", "sizes": [1, 1, 2, 2, 3] },
-          "chains": 1,
-          "crossed": true,
-          "rusted": [],
-          "toy": "music box",
-          "rig": null,
-          "answers": [
-            [
-              { "hole": 2, "tier": 0, "size": 1 },
-              { "hole": 2, "tier": 1, "size": 2 },
-              { "hole": 3, "tier": 0, "size": 1 },
-              { "hole": 3, "tier": 1, "size": 3 },
-              { "hole": 4, "tier": 0, "size": 2 },
-              { "tier": 0, "from": 0, "to": 2 }
-            ]
-          ],
-          "off": 101.4,
-          "grade": "hard"
-        },
-        {
-          "id": "t-e09b0a26",
-          "holes": [
-            [3, 2],
-            [5, 0],
-            [0, 2],
-            [0, 4],
-            [2, 4],
-            [5, 4],
-            [0, 6]
-          ],
-          "dials": [{ "hole": 1, "want": { "n": -1, "d": 2 }, "tier": 1, "size": 2 }],
-          "middle": [3, 2],
+          "dials": [{ "hole": 1, "want": { "n": 2, "d": 1 }, "tier": 0, "size": 1 }],
+          "middle": [3, -1],
           "tray": { "kind": "parts", "sizes": [1, 1, 1, 1, 2, 2] },
           "chains": 1,
           "crossed": true,
           "rusted": [],
           "toy": null,
           "rig": {
+            "kind": "bears",
+            "scale": 1.15,
+            "at": [3, -3.4],
+            "flip": true,
+            "spring": [8, 6],
+            "last": [8, 6],
+            "beats": [2, 1]
+          },
+          "answers": [
+            [
+              { "hole": 2, "tier": 0, "size": 1 },
+              { "hole": 3, "tier": 0, "size": 1 },
+              { "hole": 3, "tier": 1, "size": 2 },
+              { "hole": 4, "tier": 0, "size": 1 },
+              { "hole": 4, "tier": 1, "size": 1 },
+              { "tier": 1, "from": 3, "to": 4 }
+            ]
+          ],
+          "off": 26.7,
+          "grade": "middling"
+        },
+        {
+          "id": "t-175601a0",
+          "holes": [
+            [0, 4],
+            [5, 0],
+            [3, 4],
+            [3, 7],
+            [5, 7],
+            [5, 2]
+          ],
+          "dials": [{ "hole": 1, "want": { "n": -2, "d": 1 }, "tier": 1, "size": 1 }],
+          "middle": [3, 4],
+          "tray": { "kind": "parts", "sizes": [1, 1, 2, 2] },
+          "chains": 1,
+          "crossed": false,
+          "rusted": [],
+          "toy": null,
+          "rig": {
             "kind": "trains",
             "scale": 0.9,
             "red": [
-              { "by": "chain", "from": 8, "to": 8, "at": [2.41, -3.52] },
-              { "by": "teeth", "from": 16, "to": 22, "at": [1.8, -1.47] }
+              { "by": "chain", "from": 6, "to": 6, "at": [3.57, -0.07] },
+              { "by": "teeth", "from": 12, "to": 20, "at": [1.87, 0.51] }
             ],
             "blue": [
-              { "by": "chain", "from": 12, "to": 6, "at": [-0.53, 0.77] },
-              { "by": "teeth", "from": 16, "to": 22, "at": [0.53, -1.09] }
+              { "by": "chain", "from": 6, "to": 12, "at": [-1.01, -0.08] },
+              { "by": "teeth", "from": 12, "to": 20, "at": [0.77, 0.23] }
             ]
+          },
+          "answers": [
+            [
+              { "hole": 2, "tier": 0, "size": 2 },
+              { "hole": 3, "tier": 0, "size": 1 },
+              { "hole": 4, "tier": 0, "size": 1 },
+              { "hole": 4, "tier": 1, "size": 2 },
+              { "tier": 1, "from": 1, "to": 4 }
+            ]
+          ],
+          "off": 40,
+          "grade": "middling"
+        },
+        {
+          "id": "t-9a01949c",
+          "holes": [
+            [3, 2],
+            [0, 3],
+            [5, 2],
+            [5, 0],
+            [0, 0],
+            [3, 0]
+          ],
+          "dials": [{ "hole": 1, "want": { "n": 2, "d": 1 }, "tier": 0, "size": 1 }],
+          "middle": [2, -1],
+          "tray": { "kind": "parts", "sizes": [1, 1, 1, 1, 2, 2] },
+          "chains": 1,
+          "crossed": true,
+          "rusted": [],
+          "toy": null,
+          "rig": {
+            "kind": "seals",
+            "scale": 1.05,
+            "at": [2.54, -4.53],
+            "flip": false,
+            "spring": [12, 8],
+            "last": [12, 8],
+            "beats": [2, 1]
+          },
+          "answers": [
+            [
+              { "hole": 2, "tier": 0, "size": 1 },
+              { "hole": 3, "tier": 0, "size": 1 },
+              { "hole": 3, "tier": 1, "size": 1 },
+              { "hole": 4, "tier": 0, "size": 2 },
+              { "hole": 4, "tier": 1, "size": 1 },
+              { "tier": 1, "from": 3, "to": 4 }
+            ]
+          ],
+          "off": 59,
+          "grade": "middling"
+        },
+        {
+          "id": "t-4373ee23",
+          "holes": [
+            [3, 6],
+            [5, 6],
+            [0, 6],
+            [0, 2],
+            [3, 2],
+            [3, 4],
+            [3, 0],
+            [5, 4]
+          ],
+          "dials": [{ "hole": 1, "want": { "n": 2, "d": 1 }, "tier": 1, "size": 1 }],
+          "middle": [2, 4],
+          "tray": { "kind": "parts", "sizes": [1, 2, 2, 2] },
+          "chains": 1,
+          "crossed": true,
+          "rusted": [],
+          "toy": "owl",
+          "rig": null,
+          "answers": [
+            [
+              { "hole": 2, "tier": 0, "size": 2 },
+              { "hole": 3, "tier": 0, "size": 2 },
+              { "hole": 4, "tier": 0, "size": 1 },
+              { "hole": 4, "tier": 1, "size": 2 },
+              { "tier": 1, "from": 1, "to": 4 }
+            ]
+          ],
+          "off": 58.3,
+          "grade": "middling"
+        },
+        {
+          "id": "t-37a7c8e2",
+          "holes": [
+            [0, 0],
+            [2, 2],
+            [0, 7],
+            [0, 4],
+            [2, 4],
+            [3, 7],
+            [2, 0]
+          ],
+          "dials": [{ "hole": 1, "want": { "n": -1, "d": 1 }, "tier": 1, "size": 1 }],
+          "middle": [0.5, 4],
+          "tray": { "kind": "parts", "sizes": [1, 1, 2, 2] },
+          "chains": 1,
+          "crossed": false,
+          "rusted": [],
+          "toy": "planets",
+          "rig": null,
+          "answers": [
+            [
+              { "hole": 2, "tier": 0, "size": 2 },
+              { "hole": 2, "tier": 1, "size": 2 },
+              { "hole": 3, "tier": 1, "size": 1 },
+              { "hole": 4, "tier": 1, "size": 1 },
+              { "tier": 0, "from": 0, "to": 2 }
+            ]
+          ],
+          "off": 34,
+          "grade": "hard"
+        },
+        {
+          "id": "t-0f33905c",
+          "holes": [
+            [5, 0],
+            [0, 7],
+            [0, 0],
+            [0, 4],
+            [2, 7]
+          ],
+          "dials": [{ "hole": 1, "want": { "n": 2, "d": 1 }, "tier": 1, "size": 1 }],
+          "middle": [2, 3],
+          "tray": { "kind": "parts", "sizes": [1, 2, 2] },
+          "chains": 1,
+          "crossed": false,
+          "rusted": [],
+          "toy": "train",
+          "rig": null,
+          "answers": [
+            [
+              { "hole": 2, "tier": 0, "size": 1 },
+              { "hole": 2, "tier": 1, "size": 2 },
+              { "hole": 3, "tier": 1, "size": 2 },
+              { "tier": 0, "from": 0, "to": 2 }
+            ]
+          ],
+          "off": 12.9,
+          "grade": "hard"
+        },
+        {
+          "id": "t-7dfee261",
+          "holes": [
+            [2, 5],
+            [5, 2],
+            [0, 5],
+            [0, 2],
+            [2, 2],
+            [0, 0]
+          ],
+          "dials": [{ "hole": 1, "want": { "n": 1, "d": 2 }, "tier": 0, "size": 2 }],
+          "middle": [3, 1],
+          "tray": { "kind": "parts", "sizes": [1, 1, 1, 1, 1] },
+          "chains": 1,
+          "crossed": true,
+          "rusted": [],
+          "toy": null,
+          "rig": {
+            "kind": "smiths",
+            "scale": 0.95,
+            "at": [3, -3],
+            "flip": false,
+            "spring": [8, 6],
+            "last": [16, 6],
+            "beats": [2, 2]
+          },
+          "answers": [
+            [
+              { "hole": 2, "tier": 0, "size": 1 },
+              { "hole": 2, "tier": 1, "size": 1 },
+              { "hole": 3, "tier": 0, "size": 1 },
+              { "hole": 3, "tier": 1, "size": 1 },
+              { "hole": 4, "tier": 0, "size": 1 },
+              { "tier": 1, "from": 2, "to": 3 }
+            ]
+          ],
+          "off": 20.1,
+          "grade": "middling"
+        },
+        {
+          "id": "t-73bbab39",
+          "holes": [
+            [5, 4],
+            [0, 3],
+            [5, 0],
+            [3, 0],
+            [0, 0]
+          ],
+          "dials": [{ "hole": 1, "want": { "n": 1, "d": 1 }, "tier": 1, "size": 1 }],
+          "middle": [2, 3],
+          "tray": { "kind": "parts", "sizes": [1, 1, 1, 2] },
+          "chains": 1,
+          "crossed": true,
+          "rusted": [],
+          "toy": null,
+          "rig": {
+            "kind": "sweets",
+            "scale": 1,
+            "at": [2, 6.1],
+            "flip": false,
+            "spring": [8, 6],
+            "last": [8, 6],
+            "beats": [1, 1]
           },
           "answers": [
             [
               { "hole": 2, "tier": 0, "size": 1 },
               { "hole": 2, "tier": 1, "size": 1 },
               { "hole": 3, "tier": 1, "size": 1 },
-              { "hole": 4, "tier": 1, "size": 1 },
-              { "hole": 5, "tier": 1, "size": 2 },
+              { "hole": 4, "tier": 1, "size": 2 },
               { "tier": 0, "from": 0, "to": 2 }
             ]
           ],
-          "off": 19.7,
+          "off": 15.9,
           "grade": "hard"
+        },
+        {
+          "id": "t-ef307830",
+          "holes": [
+            [1, 0],
+            [0, 6],
+            [4, 0],
+            [4, 4],
+            [4, 6]
+          ],
+          "dials": [{ "hole": 1, "want": { "n": 1, "d": 2 }, "tier": 1, "size": 2 }],
+          "middle": [2, 3],
+          "tray": { "kind": "parts", "sizes": [2, 2, 2] },
+          "chains": 1,
+          "crossed": false,
+          "rusted": [],
+          "toy": "music box",
+          "rig": null,
+          "answers": [
+            [
+              { "hole": 2, "tier": 0, "size": 2 },
+              { "hole": 3, "tier": 0, "size": 2 },
+              { "hole": 3, "tier": 1, "size": 2 },
+              { "tier": 1, "from": 1, "to": 3 }
+            ]
+          ],
+          "off": 4.7,
+          "grade": "middling"
+        },
+        {
+          "id": "t-109f6720",
+          "holes": [
+            [0, 4],
+            [4, 0],
+            [0, 1],
+            [4, 3],
+            [2, 3]
+          ],
+          "dials": [{ "hole": 1, "want": { "n": 2, "d": 1 }, "tier": 0, "size": 1 }],
+          "middle": [2, 0],
+          "tray": { "kind": "parts", "sizes": [1, 2, 2, 2, 3] },
+          "chains": 1,
+          "crossed": false,
+          "rusted": [],
+          "toy": null,
+          "rig": {
+            "kind": "serpent",
+            "scale": 1.05,
+            "at": [2, -3.3],
+            "flip": true,
+            "spring": [12, 6],
+            "last": [6, 6],
+            "beats": [1, 1]
+          },
+          "answers": [
+            [
+              { "hole": 2, "tier": 0, "size": 2 },
+              { "hole": 2, "tier": 1, "size": 2 },
+              { "hole": 3, "tier": 0, "size": 2 },
+              { "hole": 3, "tier": 1, "size": 1 },
+              { "tier": 1, "from": 2, "to": 3 }
+            ]
+          ],
+          "off": 8.9,
+          "grade": "middling"
         }
       ]
     }

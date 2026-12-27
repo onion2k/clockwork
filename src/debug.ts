@@ -14,6 +14,7 @@
  * that is not here does not compile.
  */
 import type { Clues } from './clue';
+import type { Gilding } from './gilding';
 import type { Hands } from './drag';
 import type { Game, Kind, Place, Refused } from './game';
 import type { Step } from './hint';
@@ -158,6 +159,8 @@ export interface GameApi {
    * hole, how bright each one's is and how fast it is asked to go.
    */
   clues(): { each: number[]; spring: number; joined: Record<number, { bright: number; asked: number }> };
+  /** What is known to be right on the plate, and how brightly each of it is lit, from 0 to 1. */
+  gold(): { piece: Piece; bright: number }[];
   /** What is looked at, where a level's drawing is beside its plate. */
   gaze(): GazeState;
   /** How far round the eye is to the right and down toward the foot of the plate, in radians; and put there, until time goes on. */
@@ -246,6 +249,7 @@ export interface DebugHost {
   rig(): Rig;
   toyBox(): Box | null;
   clues(): Clues;
+  gilding(): Gilding;
   gaze(): GazeState;
   turned(): { side: number; up: number };
   turnTo(side: number, up: number): void;
@@ -359,6 +363,7 @@ export function createApi(host: DebugHost): GameApi {
         ),
       };
     },
+    gold: () => game.gold.map((piece) => ({ piece: copy(piece), bright: host.gilding().of(piece) })),
     gaze: () => host.gaze(),
     turned: () => host.turned(),
     turnTo: (side, up) => host.turnTo(side, up),

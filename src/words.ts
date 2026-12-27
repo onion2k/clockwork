@@ -2,7 +2,8 @@
  * What is said on the line under the plate, and the figures a level is
  * numbered with. There is one line, and the first of these that there is is
  * on it: why the last thing did not go on, which tier the wheel in the hand
- * goes to, what a hint is showing, that it is solved, that it is locked, that
+ * goes to, what a hint is showing, that it is solved, which of what is on is
+ * right, once it can go no further, that it is locked, that
  * the wheel just let go can be tapped to the other tier, what a new player
  * needs told while the plate is bare, that what is on is joined so that it can
  * never come right, and what is wrong with the dials, or with the blue wheel, which a level with a rig has and no dial; of one that
@@ -10,7 +11,7 @@
  *
  * It is asked every frame, so every line it can give is made already.
  */
-import type { Refused } from './game';
+import type { Refused, Told } from './game';
 import type { Step } from './hint';
 import type { Level, Tier } from './level';
 import type { Reading } from './motion';
@@ -24,6 +25,8 @@ export interface Telling {
   readonly solved: boolean;
   readonly spent: number;
   readonly locked: boolean;
+  /** How many have just turned gold, where the plate can go no further. */
+  readonly told: Told | null;
   /** Whether there is anything to say of the two tiers yet; and the wheel just let go, as a tap would have it. */
   readonly tiered: boolean;
   readonly offered: Part | null;
@@ -70,6 +73,13 @@ const WHEEL = { add: 'This one goes here', lift: 'Take this one off' },
 /** What is said of the lower tier and of the upper: of a wheel on its way there, and of one that a tap takes there. */
 const GOES = ['Goes underneath', 'Goes on top'] as const,
   TAPPED = ['Tap it to move it down', 'Tap it to move it up'] as const;
+
+/** What is said of those that are gold, or that there are none, when a plate has come to a dead end. */
+const GOLD: Record<Told, string> = {
+  none: 'None of these is right yet',
+  one: 'The gold one is right',
+  some: 'The gold ones are right',
+};
 
 /** Two dials that ask two things of what joins them, or a ring that would lock as soon as it was turned. */
 const NEVER = 'Joined like this, it can never come right';
@@ -174,6 +184,7 @@ export function words(game: Telling, going: Tier | null): string {
   if (going !== null && game.tiered) return GOES[going];
   if (shown) return (!isChain(shown.part) ? WHEEL : level.crossed ? BELT : CHAIN)[shown.do];
   if (game.solved) return level.tray.kind === 'budget' && game.spent < level.tray.par ? 'Solved, under par' : 'Solved';
+  if (game.told) return GOLD[game.told];
   if (game.locked) return 'Locked';
   if (game.offered) return TAPPED[game.offered.tier];
   if (level.tells && game.spent === 0) return level.tells;

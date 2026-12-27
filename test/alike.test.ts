@@ -40,6 +40,28 @@ describe('how alike two trains are', () => {
   });
 });
 
+describe('how alike two trains are, asked only where they are more than so much alike', () => {
+  /** A few things on a small plate, from a number, so that some pairs have much in common and some nothing. */
+  const train = (n: number): Thing[] =>
+    Array.from({ length: 3 + (n % 5) }, (_, i) => wheel((n * 7 + i * 3) % 5, (n + i * i) % 4, 1 + ((n + i) % 2)));
+  const trains = [L, moved(L, 2), L.slice(0, 2), ...Array.from({ length: 24 }, (_, n) => train(n))];
+
+  it.each([0.2, 0.5, 0.75])('is the same figure where it is over %s, and nothing where it is not', (above) => {
+    let over = 0,
+      under = 0;
+    for (const turned of [false, true])
+      for (const one of trains)
+        for (const other of trains) {
+          const all = alike(one, other, turned);
+          expect(alike(one, other, turned, above)).toBe(all > above ? all : 0);
+          if (all > above) over++;
+          else if (all > 0) under++;
+        }
+    // there is something of each to have been told apart
+    expect(Math.min(over, under)).toBeGreaterThan(0);
+  });
+});
+
 describe('a finished train', () => {
   const level = {
     holes: [

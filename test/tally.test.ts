@@ -55,6 +55,41 @@ describe('what is counted on a level', () => {
     expect(tally.now).toMatchObject({ on: 2, off: 2 });
   });
 
+  it('is each dead end come to by hand, and each piece known to be right that is taken off for good', () => {
+    const tally = begun();
+    tally.placed(wheel(1));
+    tally.ended();
+    tally.lifted(wheel(1), true);
+    expect(tally.now).toMatchObject({ off: 1, stuck: 1, gold: 1 });
+    // put back where it was, it has not been thrown away
+    tally.placed(wheel(1));
+    expect(tally.now).toMatchObject({ off: 0, stuck: 1, gold: 0 });
+    tally.lifted(wheel(1), true);
+    tally.placed(wheel(2));
+    tally.lifted(wheel(2), false);
+    tally.placed(wheel(2));
+    expect(tally.now).toMatchObject({ off: 1, gold: 1 });
+    // two off, one after the other, and the last of them back
+    tally.lifted(wheel(2), true);
+    tally.lifted(wheel(3));
+    tally.placed(wheel(3));
+    expect(tally.now).toMatchObject({ off: 2, gold: 2 });
+  });
+
+  it('is not a dead end that a button came to, nor gold that a button took off, nor either on a level that is solved', () => {
+    const tally = begun();
+    tally.during('undos', () => {
+      tally.ended();
+      tally.lifted(wheel(1), true);
+      return true;
+    });
+    expect(tally.now).toMatchObject({ stuck: 0, gold: 0 });
+    tally.solved();
+    tally.ended();
+    tally.lifted(wheel(1), true);
+    expect(tally.now).toMatchObject({ stuck: 0, gold: 0 });
+  });
+
   it('is a press of a button as one of that, and none of what it does to the plate', () => {
     const tally = begun();
     tally.placed(wheel(1));
@@ -153,6 +188,9 @@ describe('what is kept', () => {
     const tally = begun(store);
     tally.step(3);
     tally.placed(wheel(1));
+    tally.ended();
+    tally.ended();
+    tally.lifted(wheel(1), true);
     tally.during('hints', () => true);
     tally.solved();
     tally.feel('easy');
@@ -165,6 +203,7 @@ describe('what is kept', () => {
   it.each<[string, (tally: Tally) => void]>([
     ['a piece put on', (tally) => tally.placed(wheel(1))],
     ['a piece taken off', (tally) => tally.lifted(wheel(1))],
+    ['a dead end', (tally) => tally.ended()],
     ['a button', (tally) => tally.during('undos', () => true)],
     ['its being solved', (tally) => tally.solved()],
     ['how it felt', (tally) => tally.feel('hard')],
@@ -223,6 +262,8 @@ describe('what is kept', () => {
       clears: 0,
       undos: 0,
       hints: 0,
+      stuck: 0,
+      gold: 0,
       solved: false,
       felt: null,
       again: false,
@@ -246,8 +287,8 @@ describe('what is sent', () => {
     expect(tally.text()).toBe(
       [
         'Clockwork trial: 2 of 3 levels opened, 1 solved',
-        '1 t-1 solved 94s on 3 off 1 clears 1 undos 0 hints 0 good again',
-        '3 t-3 open 0s on 0 off 0 clears 0 undos 1 hints 1',
+        '1 t-1 solved 94s on 3 off 1 clears 1 undos 0 hints 0 stuck 0 gold 0 good again',
+        '3 t-3 open 0s on 0 off 0 clears 0 undos 1 hints 1 stuck 0 gold 0',
       ].join('\n'),
     );
   });
@@ -255,6 +296,6 @@ describe('what is sent', () => {
   it('is only what was tapped of how it felt', () => {
     const tally = begun();
     tally.seenBefore();
-    expect(line(tally)).toBe('1 t-1 open 0s on 0 off 0 clears 0 undos 0 hints 0 again');
+    expect(line(tally)).toBe('1 t-1 open 0s on 0 off 0 clears 0 undos 0 hints 0 stuck 0 gold 0 again');
   });
 });
