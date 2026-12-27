@@ -16,8 +16,10 @@
  */
 import { Autopilot } from '../src/autopilot';
 import { Game, UNDO_LIMIT } from '../src/game';
+import { LEVELS } from '../src/levels';
 import { Progress, memoryStore } from '../src/progress';
 import { seeded } from '../src/random';
+import { Tally } from '../src/tally';
 
 const DT = 1 / 60;
 
@@ -34,6 +36,8 @@ export const WATCH: Partial<Record<string, { ceiling: number; steady?: boolean }
   undo: { ceiling: UNDO_LIMIT },
   // every level's plate full, and its record
   'save bytes': { ceiling: 4_000 },
+  // a line to every level, however long it is played: what a trial keeps
+  'tally bytes': { ceiling: 12_000 },
   // the catch-all for what is leaking and has no name here; noisy, so it is given a lot of room
   'heap MB': { ceiling: 300, steady: true },
 };
@@ -103,11 +107,27 @@ export function leakRun({ seed, minutes }: LeakOptions): LeakRun {
   const started = performance.now();
   const samples: Record<string, number[]> = {};
   try {
-    const game = new Game(new Progress(memoryStore()));
+    // told of all that happens, as a trial is, with the game's own levels for it to have a line to each
+    const kept = memoryStore(),
+      tally = new Tally(
+        LEVELS.map(({ id }) => id),
+        kept,
+      );
+    const game = new Game(new Progress(memoryStore()), {
+      opened: (id) => tally.opened(id),
+      placed: (piece) => tally.placed(piece),
+      lifted: (piece) => tally.lifted(piece),
+      solved: () => tally.solved(),
+    });
+    tally.opened(game.level.id);
     const pilot = new Autopilot(game, seeded(seed));
     for (let minute = 0; minute < minutes; minute++) {
-      for (let f = 0; f < 3600; f++) pilot.step(DT);
-      for (const [key, n] of Object.entries(sizes(game))) (samples[key] ??= []).push(n);
+      for (let f = 0; f < 3600; f++) {
+        pilot.step(DT);
+        tally.step(DT);
+      }
+      const now = { ...sizes(game), 'tally bytes': kept.json?.length ?? 0 };
+      for (const [key, n] of Object.entries(now)) (samples[key] ??= []).push(n);
     }
     return { seed, minutes, samples, problems: trouble(samples), seconds: (performance.now() - started) / 1000 };
   } catch (err) {

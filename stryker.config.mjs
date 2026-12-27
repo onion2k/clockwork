@@ -1,6 +1,6 @@
 // The logic is mutated and not the page: main.ts, page.ts and little.ts are the page, matrix.ts,
 // picture.ts, cogs.ts, toys.ts, rigs.ts, stages.ts and what is in machines and toybox, sheet.ts, carve.ts, craft.ts, finishes.ts and lighting.ts its picture, sw.ts
-// the browser's own events and debug.ts the test API, and of them only the marks on a wheel's metal are held by a unit
+// the browser's own events, debug.ts the test API and trial/index.ts and trial/asking.ts what the trial has on the page, and of them only the marks on a wheel's metal are held by a unit
 // test. The chapters are the levels themselves, which the levels gate holds to their answers, exactly. The rest is
 // stepped headless, frame-cost.ts among them: it is the perf gate's measuring
 // arithmetic, with a clock of the test's own. The survivors are judged by
@@ -32,6 +32,7 @@ export default {
     '!src/finishes.ts',
     '!src/lighting.ts',
     '!src/debug.ts',
+    '!src/trial/{index,asking}.ts',
     '!src/sw.ts',
   ],
   incremental: true,

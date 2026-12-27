@@ -25,7 +25,7 @@
  */
 import { Hands } from '../src/drag';
 import { Orbit } from '../src/orbit';
-import { Game, type GameEvents, type Place } from '../src/game';
+import { Game, type Content, type GameEvents, type Place } from '../src/game';
 import type { Step } from '../src/hint';
 import type { Level, Size } from '../src/level';
 import { checkInvariants, checkMachine, checkRig, checkToy } from '../src/invariants';
@@ -71,6 +71,8 @@ export interface FuzzResult {
   /** How often each thing was done, and each event happened: to see that the monkey got about. */
   done: Record<string, number>;
   happened: Record<string, number>;
+  /** The levels it got to, by their ids. */
+  levels: string[];
 }
 
 /** Follows the hints on a copy of the game, and says what went wrong, if anything. */
@@ -88,11 +90,12 @@ export function follow(game: Game): string | null {
   return null;
 }
 
-/** Play `frames` frames of the game at random from `seed`. */
-export function fuzz(seed: number, frames: number): FuzzResult {
+/** Play `frames` frames of the game at random from `seed`, with other levels than its own where it is given some. */
+export function fuzz(seed: number, frames: number, content?: Content): FuzzResult {
   const random = seeded(seed * 7 + 1);
   const happened: Record<string, number> = {};
   const done: Record<string, number> = {};
+  const been = new Set<string>();
   const count = (into: Record<string, number>, key: string) => (into[key] = (into[key] ?? 0) + 1);
   const events: GameEvents = new Proxy(
     {},
@@ -108,11 +111,12 @@ export function fuzz(seed: number, frames: number): FuzzResult {
     failure: { seed, frame, problems, log: log.slice(-LOG_TAIL) },
     done,
     happened,
+    levels: [...been].sort(),
   });
 
   try {
     let store = memoryStore();
-    let game = new Game(new Progress(store), events);
+    let game = new Game(new Progress(store), events, content);
     let busy = 0;
     // the finger: where each of its pointers is, on which screen, and what is at work under it
     const SCREENS = [
@@ -327,7 +331,7 @@ export function fuzz(seed: number, frames: number): FuzzResult {
           // the page closed in the middle of a drag: what comes back is the plate from before it
           game.persist();
           store = memoryStore(store.json);
-          game = new Game(new Progress(store), events);
+          game = new Game(new Progress(store), events, content);
           hands = new Hands(game);
           onScreen(screen);
           fingers.length = 0;
@@ -480,7 +484,7 @@ export function fuzz(seed: number, frames: number): FuzzResult {
           game.persist();
           const was = JSON.stringify([game.level.id, game.placed, game.progress.save.solved]);
           store = memoryStore(store.json);
-          game = new Game(new Progress(store), events);
+          game = new Game(new Progress(store), events, content);
           hands = new Hands(game);
           onScreen(screen);
           fingers.length = 0;
@@ -494,7 +498,7 @@ export function fuzz(seed: number, frames: number): FuzzResult {
         () => {
           game.persist();
           did('follow');
-          return follow(new Game(new Progress(memoryStore(store.json)))) ?? undefined;
+          return follow(new Game(new Progress(memoryStore(store.json)), {}, content)) ?? undefined;
         },
       ],
     ];
@@ -522,6 +526,7 @@ export function fuzz(seed: number, frames: number): FuzzResult {
       works.step(DT, game, game.motion.spring);
       if (toyOf !== game.level) {
         toy.opened((toyOf = game.level));
+        been.add(toyOf.id);
         rig.opened(game.level);
       }
       toy.step(game.motion.dials, game.solvedFor);
@@ -540,7 +545,7 @@ export function fuzz(seed: number, frames: number): FuzzResult {
         if (problems.length) return fail(problems);
       }
     }
-    return { seed, frames, failure: null, done, happened };
+    return { seed, frames, failure: null, done, happened, levels: [...been].sort() };
   } catch (err) {
     return fail([`threw: ${err instanceof Error ? (err.stack ?? err.message) : String(err)}`]);
   }

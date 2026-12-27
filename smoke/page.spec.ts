@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { CHAPTERS, LEVELS, PARTS } from '../src/levels';
 import type { Part } from '../src/train';
-import { fingers, offer, ready, start, watch, type At } from './game';
+import { dragged, fingers, hinted, offer, ready, start, watch, type At } from './game';
 
 // each has a page of its own, so they are gone through as many at a time as there are workers
 test.describe.configure({ mode: 'parallel' });
@@ -75,24 +75,12 @@ test.describe('on a phone', () => {
         await expect(next(page)).toBeHidden();
         for (let n = 0; !(await state(page)).solved; n++) {
           expect(n, `${level.id}: still not solved`).toBeLessThan(12);
-          await button(page, 'Hint').tap();
-          // the plate is come back to for it, where an easel was looked at
-          await step(page, 45);
-          const { shown } = await state(page);
-          expect(shown?.do, level.id).toBe('add');
-          const { part } = shown!;
+          const { do: what, part } = await hinted(page);
+          expect(what, level.id).toBe('add');
           const chain = 'from' in part;
           const loop = level.crossed ? 'belt' : 'chain';
           await expect(line(page)).toHaveText(chain ? `The ${loop} goes round these` : 'This one goes here');
-          const from = await page.evaluate(
-            (s) => window.game!.inTray(s),
-            'from' in part ? ('chain' as const) : part.size,
-          );
-          const to = await page.evaluate((t) => window.game!.where(t), 'from' in part ? part : part.hole);
-          await touch.drag(from!, to!);
-          await step(page, 2);
-          const now = await state(page);
-          expect([...now.placed, now.chain], `${level.id}: it went where the hint showed`).toContainEqual(part);
+          expect(await dragged(page, touch, part), `${level.id}: it went where the hint showed`).toContainEqual(part);
           await sound(page);
         }
         await expect(line(page)).toHaveText(level.tray.kind === 'budget' ? 'Solved, under par' : 'Solved');

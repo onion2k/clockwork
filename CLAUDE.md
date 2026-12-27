@@ -7,7 +7,7 @@ from [artshape-sound](https://github.com/onion2k/artshape-sound). The README
 says what the game is; this file says how it is made. The house rules in
 `~/.claude/CLAUDE.md` apply too. `plans/clockwork.md` is what is being built,
 part by part, and `plans/chains.md`, `plans/dials.md`, `plans/flourishes.md` and `plans/mechanisms.md` what
-came after. `plans/machines.md`, `plans/more.md`, `plans/under.md`, `plans/carved.md`, `plans/chalk.md`, `plans/drawings.md` and `plans/toys.md` are what is being built now. `plans/differentials.md` is what was built, played and taken out.
+came after. `plans/machines.md`, `plans/more.md`, `plans/under.md`, `plans/carved.md`, `plans/chalk.md`, `plans/drawings.md`, `plans/toys.md` and `plans/trial.md` are what is being built now. `plans/differentials.md` is what was built, played and taken out.
 
 ## The factory
 
@@ -73,7 +73,8 @@ no test otherwise, and is counted as one let through.
     npm run check:quick    formatting, types, lint, unit tests (the pre-commit hook; ~10 s)
     npm run check          all of it: check:quick, fuzz, determinism, leaks, levels, bench, mutate, smoke with perf and look (a quarter of an hour: ten minutes of it the mutation gate counting which test runs what, and four the browser; hours with no mutation report yet)
     npm test               unit tests (Vitest, test/)
-    npm run fuzz           the game played at random; -- --seed N plays one failure again
+    npm run fuzz           the game played at random; -- --seed N plays one failure again, and -- --trial plays the levels being tried
+    npm run make           plates that a script makes, best first; -- --level <id> for a level there is, and -- --trial writes src/trial/levels.json
     npm run determinism | leaks | levels | bench | perf | look | smoke | mutate
                            each gate on its own, as in Gates; check runs leaks:check;
                            mutate:judge -- src/a.ts judges one file
@@ -137,7 +138,7 @@ it.
   `test/levels.test.ts` holds. `src/solve.ts` finds every answer
   to a level, and `src/hint.ts` the way from any plate to one. The levels
   gate works them through, and refuses one that has no answer, that is solved or
-  has a dial turning with nothing on it, that has a hole nothing can go in, or
+  has a dial turning with nothing on it, that has a hole nothing can go in or one partly under a wheel nobody can lift, or
   whose own wheels do not fit, or that sets nothing working or has too little room for it;
   with `--update` it writes `src/answers.json`.
   The unit tests have plates of their own in `test/plates.ts`, so that a level
@@ -269,6 +270,14 @@ it.
   its screen, so neither is believed alone: by the second, the first phone the game
   was seen on went down to a smear. What made nothing quicker is taken back. The
   sharpness is the last thing given up, and never to one pixel a point.
+- What is being tried is at `?trial`, and nothing in the game leads there: other levels, in steps, that a script made and
+  chose, in the game's own page with a save of its own. `src/trial` is loaded by that address alone, though the worker keeps it with the rest: `levels.json` is what
+  was made, `content.ts` reads it into what `Game` and the list are handed, `asking.ts` is the four buttons that say how a
+  level felt and the one in the list that sends it, and `index.ts` puts them together. `src/tally.ts` is how each level went,
+  told by the game's events and the page's buttons: a line to a level, up to the first time it is solved, and sent by nothing but
+  a press. What an undo, a clear or a hint does to the plate is not the hand's, and a wheel put back where it was is nothing.
+  `main.ts` asks `trial?.` for each of these, and has the game's own where there is none. The levels gate, the fuzzer (`--trial`)
+  and `smoke/trial.spec.ts` hold these levels to what the game's are held to, and to one answer each.
 - The page is an app as well. `src/install.ts` asks for the service worker and keeps
   the browser's offer to install, which _Install_ in the list takes: the game never
   asks. `src/offline.ts` is what the worker decides, and `src/sw.ts` the worker, which
@@ -307,6 +316,11 @@ What to copy the shape of, when building something new:
 - **On the plate:** a wheel. Its rules are `train.ts`, `game.ts` places it,
   `motion.ts` turns it, `picture.ts` draws it, `invariants.ts` holds it,
   `debug.ts` reads it, and `smoke/look.spec.ts` pictures it.
+- **Making levels:** `scripts/maker.ts` lists every train a job could have by arithmetic, and lays each _idea_, what is joined
+  to what and which way each step goes, out on a plate once: plates are easily had, and nearly all of them are one puzzle
+  again. `playing` there is the pretend player, whose `takeBacks` is how hard a level is said to be. `scripts/pool.ts` works
+  through ideas on every core, the same from the same seed, `scripts/steps.ts` chooses and orders sixty of them, and says each
+  rule it could not keep, and `scripts/trial.ts` writes them. None of it is mutated, and Stryker does not run its tests.
 - **Tools:** the fuzzer (`scripts/fuzzer.ts`), the levels gate
   (`scripts/levels.ts`), the bench (`scripts/bench.ts`, its arithmetic in
   `scripts/benching.ts`) and the mutation gate (`scripts/mutation-check.ts`,
@@ -425,6 +439,9 @@ For anything new on the plate, check what it does:
   that shows both, and back; a level with none after one with; opened solved, where it stays at the plate; less motion asked for
 - **a bed of sand:** a rake over a stone as the train stops, and as it is made right there; changed to another speed while its crank is still
   coming round; two rakes with one of them right; a lock with the rake up; opened solved, raked already; the small one on the button
+- **the trial:** opened and gone back from, which leaves the game's save as it was; a level solved, changed and solved again; a
+  button that shows how a level felt pressed twice; the tray under those buttons, on a tall screen and a wide one; sent by a
+  sheet, by a copy, and where there is neither; no network
 - **the page as an app:** opened with no network, or with one that has a newer build;
   the worker refused; the offer to install made before the game is ready, while the list is
   open, or never (Safari); installed from the browser's own menu

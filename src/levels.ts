@@ -24,11 +24,17 @@ export interface Chapter {
   readonly levels: readonly Level[];
 }
 
+/** A part of the levels, whose chapters are numbered together. */
+export interface Part {
+  readonly name: string;
+  readonly chapters: readonly Chapter[];
+}
+
 /**
  * The two parts of the game: the levels that set a toy or a machine going, and those that draw, in sand or in chalk, which
  * are a thing apart. Neither is shut, and no chapter of them is: a player who is stuck on one can go on to the next.
  */
-export const PARTS: readonly { readonly name: string; readonly chapters: readonly Chapter[] }[] = [
+export const PARTS: readonly Part[] = [
   {
     name: 'Toys',
     chapters: [
@@ -50,12 +56,14 @@ export interface Place {
   readonly number: number;
   readonly of: number;
 }
-// worked out once, since it is asked for every frame
-const PLACES: ReadonlyMap<string, Place> = new Map(
-  PARTS.flatMap(({ chapters }) =>
-    chapters
-      .flatMap(({ levels }) => levels)
-      .map(({ id }, i, { length }): [string, Place] => [id, { number: i + 1, of: length }]),
-  ),
-);
-export const placeOf = ({ id }: Level): Place => PLACES.get(id)!;
+/** What says where each level of these parts is. It is worked out once, since it is asked for every frame. */
+export function placing(parts: readonly Part[]): (level: Level) => Place {
+  const places: ReadonlyMap<string, Place> = new Map(
+    parts.flatMap(({ chapters }) =>
+      chapters
+        .flatMap(({ levels }) => levels)
+        .map(({ id }, i, { length }): [string, Place] => [id, { number: i + 1, of: length }]),
+    ),
+  );
+  return ({ id }) => places.get(id)!;
+}

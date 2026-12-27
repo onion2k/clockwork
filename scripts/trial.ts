@@ -1,0 +1,48 @@
+/** A chosen level as `src/trial/levels.json` has it, which the page is built to read. */
+import type { Level } from '../src/level';
+import { hashed } from './pool';
+import type { Choice } from './steps';
+
+export interface Entry extends Pick<
+  Level,
+  'id' | 'holes' | 'dials' | 'middle' | 'tray' | 'chains' | 'crossed' | 'rusted' | 'toy' | 'rig'
+> {
+  readonly answers: Choice['answers'];
+  /** Pieces taken off in a play, to one place. */
+  readonly off: number;
+}
+
+export interface Trial {
+  readonly steps: readonly { readonly name: string; readonly levels: readonly Entry[] }[];
+}
+
+/**
+ * An id made from the plate itself, so that a plate that changes is a new level to a save. Everything that makes it the
+ * plate it is goes in, and nothing that is only said of it.
+ */
+export function idOf({ holes, dials, middle, tray, chains, crossed, rusted, toy, rig }: Level): string {
+  const plate = JSON.stringify([holes, dials, middle, tray, chains, crossed, rusted, toy, rig]);
+  return `t-${hashed(plate).toString(16).padStart(8, '0')}`;
+}
+
+export function entryOf({ level, answers, off }: Choice): Entry {
+  const { holes, dials, middle, tray, chains, crossed, rusted, toy, rig } = level;
+  return {
+    id: idOf(level),
+    holes,
+    dials,
+    middle,
+    tray,
+    chains,
+    crossed,
+    rusted,
+    toy,
+    rig,
+    answers,
+    off: Math.round(off * 10) / 10,
+  };
+}
+
+export const trialOf = (steps: readonly (readonly Choice[])[]): Trial => ({
+  steps: steps.map((levels, i) => ({ name: `Step ${i + 1}`, levels: levels.map(entryOf) })),
+});

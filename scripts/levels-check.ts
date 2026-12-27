@@ -5,11 +5,15 @@
  *   npm run levels -- --update  src/answers.json and scripts/levels-baseline.json written again
  *
  * A line is printed for each level: how many answers it has, the wheels in the
- * best of them, and how often placing parts at random solves it.
+ * best of them, and how often placing parts at random solves it. The levels
+ * being tried (`src/trial`) are worked through after the game's, and held to
+ * the one answer each came with: `npm run make -- --trial` writes those.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { format } from 'prettier';
 import { LEVELS } from '../src/levels';
+import { contentOf, type TrialFile } from '../src/trial/content';
+import tried from '../src/trial/levels.json';
 import { wheelsOf } from '../src/train';
 import { changes, faults, idle, percent, work, type Answers, type Randoms } from './levels';
 
@@ -41,7 +45,19 @@ async function main() {
       `${String(i + 1).padStart(2)} ${level.id.padEnd(18)} answers ${String(answers.length).padStart(3)}  best ${best}  random ${percent(random)}`,
     );
   });
-  const wrong = [...faults(LEVELS, figures), ...idle(LEVELS)];
+  const { levels: trial, answers: came } = contentOf(tried as unknown as TrialFile).content;
+  const found = trial.map(work);
+  // how often luck finds one is not kept for these, and is held to itself
+  const lucky = Object.fromEntries(trial.map(({ id }, i) => [id, found[i].random]));
+  console.log(`and ${trial.length} being tried`);
+  const wrong = [
+    ...faults(LEVELS, figures),
+    ...idle(LEVELS),
+    ...faults(trial, found),
+    ...idle(trial),
+    ...trial.flatMap(({ id }, i) => (found[i].answers.length > 1 ? [`${id}: ${found[i].answers.length} answers`] : [])),
+    ...changes(trial, found, came as Answers, lucky),
+  ];
   const moved = changes(LEVELS, figures, read<Answers>(ANSWERS), read<Randoms>(BASELINE));
   console.log(`(${((performance.now() - started) / 1000).toFixed(1)} s)`);
   for (const line of wrong) console.error(line);

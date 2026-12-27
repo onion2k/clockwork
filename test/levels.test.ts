@@ -197,7 +197,7 @@ describe('the levels', LONG, () => {
   });
 
   it('are in two parts, the toys and what is drawn in chalk, each numbered from one by itself', async () => {
-    const { PARTS, CHAPTERS, placeOf } = await import('../src/levels');
+    const { PARTS, CHAPTERS, placing } = await import('../src/levels');
     expect(PARTS.map(({ name, chapters }) => [name, chapters.map((c) => c.name)])).toEqual([
       ['Toys', ['Wheels', 'The chain', 'Rusted on', 'The crossing', 'All together']],
       ['Drawings', ['First drawings']],
@@ -208,7 +208,7 @@ describe('the levels', LONG, () => {
     for (const l of toys) expect(l.toy !== null || (l.rig !== null && !isDrawn(l.rig)), l.id).toBe(true);
     for (const l of chalk) expect(l.rig !== null && isDrawn(l.rig), l.id).toBe(true);
     for (const its of [toys, chalk])
-      expect(its.map(placeOf)).toEqual(its.map((_, i) => ({ number: i + 1, of: its.length })));
+      expect(its.map(placing(PARTS))).toEqual(its.map((_, i) => ({ number: i + 1, of: its.length })));
   });
 
   it("have the table's answers, by wheels, which is what a record counts", async () => {
@@ -388,6 +388,25 @@ describe('the gate', LONG, () => {
     const holes = [...level().holes, [0, -2]] as Level['holes'];
     expect(judge(level({ holes }))).toEqual(['one: nothing the tray has can ever go at 0,-2']);
     expect(judge(level({ holes, tray: { kind: 'parts', sizes: [1, 2] } }))).toEqual([]);
+  });
+
+  it('fails a hole that is partly under a wheel nobody can lift, on either tier, and not one that is only near it', () => {
+    // a dial's wheel on the upper tier, a 2, with a hole as far from its shaft as its rim is, and one that is further out
+    const beside = (hole: [number, number], own: Partial<Level> = {}) =>
+      judge(
+        level({
+          holes: [[0, 0], [3, 0], [3, 3], hole],
+          dials: [{ hole: 2, want: fraction(1, 2), tier: 1, size: 2 }],
+          tray: { kind: 'parts', sizes: [1, 1, 2] },
+          ...own,
+        }),
+      ).filter((f) => f.includes('under the rim'));
+    expect(beside([1, 3])).toEqual(['one: the hole at 1,3 is under the rim of a wheel that is the level’s']);
+    expect(beside([0.5, 3])).toHaveLength(1);
+    expect(beside([0, 3])).toEqual([]);
+    // and the level's own holes are where its own wheels are, over which there is nothing to find
+    expect(beside([1, 3], { rusted: [{ hole: 3, tier: 0, size: 1 }] })).toEqual([]);
+    expect(beside([1, 3], { dials: [], rusted: [{ hole: 2, tier: 1, size: 2 }] })).toHaveLength(1);
   });
 
   it('fails two levels with one id', () => {
