@@ -185,7 +185,9 @@ gates hold, and the edge cases a new thing has to meet. `.claude/settings.json` 
     src/orbit.ts       the eye turned a little way round by a finger on nothing, and back
     src/little.ts      that drawing, very small, on the button that goes over to it
     src/words.ts       what the line says
+    src/trial/         the levels being tried, at ?trial, and the buttons that ask how each felt
+    src/tally.ts       how each of those went, for their player to send
     src/sound.ts       the game's side of artshape-sound, and its sounds
-    scripts/           the gates, each with its baseline beside it, and the session recorder
+    scripts/           the gates, each with its baseline beside it, what makes levels, and the session recorder
     test/              unit tests, and a corpus of every save shape
     smoke/             Playwright: boots, plays through, looks right

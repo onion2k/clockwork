@@ -82,16 +82,33 @@ Each step begins with two easy ones, climbs, and has its hardest near the end. N
 
 - `scripts/felt.ts`, new: takes the text Chris sends, or a recording from the Mac, and sets the rating beside the taps, the time
   and what was taken off. What is sent is kept in `sessions/`, which git leaves out.
+- Built before anything came back, so that how each question is worked out was settled first:
+  - **Rating.** Of two levels tapped differently, the rating is right where it has the one tapped harder above the other. Where it has the
+    two level it is not right. A time alone tells nothing here, and is shown beside it.
+  - **Steps.** The time of a step is its middle level's and not the mean, for a phone left face up on a table runs the clock on.
+  - A level counts once it is solved, since that is when the buttons are there. One that was opened and given up is not among the
+    taps, and is always listed: it is as strong a word as Too hard.
+  - What was not played is not judged, and until all sixty are solved there are only the figures so far. The levels of the first step
+    are rated so near each other that a pretend player who goes by the rating and wavers by a seventh of its range passes nine times
+    in ten over all sixty, and about three times in ten before that. Two answers are known sooner, since playing on cannot undo them:
+    a fourth Seen it before, and more than a quarter of a step Too hard.
+- **The first question was easier than it looked, and is asked twice.** Each step is rated over the one before, so a player who finds each
+  step harder than the last, and cares nothing for the rating within it, had 79 pairs in a hundred the right way round, and would have 91
+  if every tap went by the step. Of pairs within one step the same player had 37, and one who agrees with the rating 82. So the three in
+  four has to be had of the pairs within a step as well, by Chris's word on 2026-12-27, before anything had come back.
+  Of 2,000 pretend players who go by the step alone, every one passed the first question as it was, and one in a hundred passes both. One
+  who goes by the rating and wavers by a fifth of its range passes both six times in ten, so a near miss within a step is not proof
+  that the rating is wrong, and is answered by the twenty more.
 
 ## What will count as working
 
 Said now, so that it is not decided after seeing the answer:
 
-| Question  | It works if                                                                                          |
-| --------- | ---------------------------------------------------------------------------------------------------- |
-| Rating    | of all pairs of levels tapped differently, the rating has at least three in four the right way round |
-| Different | no more than 3 of the 60 are tapped Seen it before                                                   |
-| Steps     | the later steps take longer than the earlier, and no step has more than a quarter tapped Too hard    |
+| Question  | It works if                                                                                                                                |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| Rating    | of all pairs of levels tapped differently, the rating has at least three in four the right way round, and of those within one step as well |
+| Different | no more than 3 of the 60 are tapped Seen it before                                                                                         |
+| Steps     | the later steps take longer than the earlier, and no step has more than a quarter tapped Too hard                                          |
 
 If all three hold, the next plan is for a few hundred. Where one does not, that is put right and tried on 20 more. It is one
 player and 60 taps, so it says whether to go on, and not that the rating is right for everybody.

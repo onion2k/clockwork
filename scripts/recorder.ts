@@ -7,6 +7,7 @@
  * hand, over which hole, and on the plate.
  */
 import type { GameApi } from '../src/debug';
+import { TALLY_KEY } from '../src/tally';
 
 /** How often what has happened is sent, in milliseconds, and the most lines kept while there is nowhere to send them. */
 const EVERY = 1000;
@@ -37,6 +38,16 @@ export class Lines {
     this.lost = 0;
     return all;
   }
+}
+
+/** What is read, where it is not what it was when it was last asked for, and null where it is. */
+export function changed(read: () => string | null): () => string | null {
+  let was: string | null = null;
+  return () => {
+    const now = read();
+    if (now === was) return null;
+    return (was = now);
+  };
 }
 
 /** What is in the hand, and where the last thing done left the plate. */
@@ -102,8 +113,17 @@ function record(game: GameApi) {
   };
   requestAnimationFrame(frame);
 
+  // the trial's own count of how each level went, as it keeps it: `npm run felt` reads the last there is
+  const trial = new URLSearchParams(location.search).has('trial');
+  const kept = changed(() => (trial ? localStorage.getItem(TALLY_KEY) : null));
+  const tally = () => {
+    const now = kept();
+    if (now) lines.add('tally', { kept: now });
+  };
+
   const to = `/__session?id=${id}`;
   const send = () => {
+    tally();
     const body = lines.take();
     if (body) void fetch(to, { method: 'POST', body }).catch(() => console.warn('the recording has nowhere to go'));
   };
@@ -111,7 +131,9 @@ function record(game: GameApi) {
   document.addEventListener('visibilitychange', () => {
     lines.add(document.hidden ? 'hidden' : 'seen', hand(game));
     // a page that is going may not be let finish a request, and a beacon is sent whatever becomes of it
-    if (document.hidden) navigator.sendBeacon(to, lines.take());
+    if (!document.hidden) return;
+    tally();
+    navigator.sendBeacon(to, lines.take());
   });
   send();
 }

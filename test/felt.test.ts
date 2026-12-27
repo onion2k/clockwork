@@ -1,0 +1,520 @@
+/** What the player's tally is read into, and what is said of the three questions of the trial. */
+import { describe, expect, it } from 'vitest';
+import {
+  LIMITS,
+  chance,
+  different,
+  knownOf,
+  mostWrong,
+  rating,
+  read,
+  report,
+  share,
+  steps,
+  together,
+  type Known,
+  type Line,
+  type Row,
+} from '../scripts/felt';
+import { memoryStore } from '../src/progress';
+import { Tally, type Felt } from '../src/tally';
+import type { TrialFile } from '../src/trial/content';
+
+/** Levels made up for a test, so many to each step, each rated its own place unless it is said. */
+const made = (sizes: number[], off: (place: number) => number = (place) => place): Known[] => {
+  let place = 0;
+  return sizes.flatMap((size, step) =>
+    Array.from({ length: size }, () => {
+      place++;
+      return { id: `t-${place}`, place, step, off: off(place), has: `level ${place}` };
+    }),
+  );
+};
+const line = (n: number, more: Partial<Line> = {}): Line => ({
+  id: `t-${n}`,
+  time: n * 10,
+  on: 3,
+  off: 0,
+  clears: 0,
+  undos: 0,
+  hints: 0,
+  solved: true,
+  felt: null,
+  again: false,
+  ...more,
+});
+/** Rows of levels solved, one to each thing said of it, in their order. */
+const rows = (known: Known[], more: (Partial<Line> | null)[]): Row[] =>
+  together([more.flatMap((m, i) => (m ? [line(i + 1, m)] : []))], known).rows;
+const felt = (...feels: (Felt | null)[]) => feels.map((f) => ({ felt: f }));
+
+const HEADER = 'Clockwork trial: 2 of 3 levels opened, 1 solved';
+const FIRST = '1 t-1 solved 83s on 6 off 2 clears 0 undos 1 hints 0 hard again';
+const THIRD = '3 t-3 open 5s on 1 off 0 clears 2 undos 0 hints 4';
+const TEXT = [HEADER, FIRST, THIRD].join('\n');
+const READ: Line[] = [
+  { id: 't-1', solved: true, time: 83, on: 6, off: 2, clears: 0, undos: 1, hints: 0, felt: 'hard', again: true },
+  { id: 't-3', solved: false, time: 5, on: 1, off: 0, clears: 2, undos: 0, hints: 4, felt: null, again: false },
+];
+const KNOWN = made([3]);
+
+describe('a tally as text', () => {
+  it('is a line to each level that was opened', () => {
+    expect(read(TEXT, KNOWN)).toEqual(READ);
+  });
+
+  it('is read as a phone pastes it, with blank lines, spaces and Windows line ends', () => {
+    expect(read(`\r\n  ${HEADER}  \r\n\r\n ${FIRST} \r\n\t${THIRD}\r\n\r\n`, KNOWN)).toEqual(READ);
+  });
+
+  it('may be of nothing opened', () => {
+    expect(read('Clockwork trial: 0 of 3 levels opened, 0 solved\n', KNOWN)).toEqual([]);
+  });
+
+  it.each<[string, string, RegExp]>([
+    ['nothing at all', '', /no first line/],
+    ['another first line', 'hello', /line 1: cannot be read: hello/],
+    ['a line that is not one', `${HEADER}\n${FIRST}\n3 t-3 open`, /line 3: cannot be read: 3 t-3 open/],
+    ['a button that is not one', `${HEADER}\n${FIRST} odd\n${THIRD}`, /line 2: cannot be read/],
+    ['a level that is not there', `${HEADER}\n${FIRST}\n${THIRD.replace('t-3', 't-9')}`, /line 3: no level t-9/],
+    ['a number that is not its place', `${HEADER}\n${FIRST}\n2${THIRD.slice(1)}`, /line 3: t-3 is level 3/],
+    ['a level twice', `${HEADER}\n${FIRST}\n${FIRST}`, /line 3: t-1 is there twice/],
+    ['a line short of what was opened', `${HEADER}\n${FIRST}`, /line 1: says 2 opened.*1 opened/],
+    ['a line short of what was solved', `${HEADER.replace('1 solved', '2 solved')}\n${FIRST}\n${THIRD}`, /line 1/],
+  ])('is refused for %s', (_, text, why) => {
+    expect(() => read(text, KNOWN)).toThrow(why);
+  });
+});
+
+describe('a recording from the Mac', () => {
+  const kept = () => {
+    const store = memoryStore();
+    const tally = new Tally(
+      KNOWN.map(({ id }) => id),
+      store,
+    );
+    tally.opened('t-1');
+    tally.step(83);
+    for (let hole = 0; hole < 6; hole++) tally.placed({ hole, tier: 0, size: 1 });
+    tally.solved();
+    tally.feel('good');
+    return { kept: store.json!, text: tally.text() };
+  };
+  const tallyLine = (json: string) => JSON.stringify({ t: 9, what: 'tally', kept: json });
+
+  it('is read as the text it would have sent, from its last tally line', () => {
+    const { kept: json, text } = kept();
+    const recording = ['{"t":1,"what":"start"}', tallyLine('{}'), tallyLine(json), '{"t":10,"what":"key"}', ''];
+    expect(read(recording.join('\n'), KNOWN)).toEqual(read(text, KNOWN));
+    expect(read(text, KNOWN)).toHaveLength(1);
+  });
+
+  it('passes over a last line that was cut off', () => {
+    const { kept: json, text } = kept();
+    expect(read(`${tallyLine(json)}\r\n{"t":10,"what":"ta`, KNOWN)).toEqual(read(text, KNOWN));
+  });
+
+  it.each<[string, string, RegExp]>([
+    ['no tally line', '{"t":1,"what":"start"}\n', /no tally line/],
+    ['a line in the middle that cannot be read', `{"t":1,\n${tallyLine('{}')}`, /line 1: cannot be read/],
+    ['a tally that is not text', '{"what":"tally","kept":7}', /line 1: cannot be read/],
+    ['a tally that is not a tally', tallyLine('nonsense'), /line 1: cannot be read/],
+    ['a level that is not there', tallyLine('{"t-9":{"on":1}}'), /line 1: no level t-9/],
+  ])('is refused for %s', (_, text, why) => {
+    expect(() => read(text, KNOWN)).toThrow(why);
+  });
+});
+
+describe('the made levels', () => {
+  it('are read by their places and steps, with what is on each', () => {
+    const level = { dials: [{}], chains: 0, crossed: false, rusted: [], toy: null, rig: null, off: 1 };
+    const file = {
+      steps: [
+        { name: 'Step 1', levels: [{ ...level, id: 'a', toy: 'bell' }] },
+        {
+          name: 'Step 2',
+          levels: [
+            { ...level, id: 'b', dials: [{}, {}], chains: 1, rusted: [{}], rig: { kind: 'boat' }, off: 2.5 },
+            { ...level, id: 'c', chains: 1, crossed: true },
+          ],
+        },
+      ],
+    } as unknown as TrialFile;
+    expect(knownOf(file)).toEqual([
+      { id: 'a', place: 1, step: 0, off: 1, has: '1 dial, bell' },
+      { id: 'b', place: 2, step: 1, off: 2.5, has: '2 dials, chain, rusted, boat' },
+      { id: 'c', place: 3, step: 1, off: 1, has: '1 dial, belt' },
+    ]);
+  });
+
+  it('give a tally that comes back through the reader the same', async () => {
+    const file = (await import('../src/trial/levels.json')).default as unknown as TrialFile;
+    const known = knownOf(file);
+    expect(known).toHaveLength(60);
+    const tally = new Tally(
+      known.map(({ id }) => id),
+      memoryStore(),
+    );
+    const [first, last] = [known[0].id, known[59].id];
+    tally.opened(first);
+    tally.step(12);
+    tally.solved();
+    tally.feel('easy');
+    tally.seenBefore();
+    tally.opened(last);
+    tally.during('hints', () => true);
+    expect(read(tally.text(), known)).toEqual([
+      { ...line(1), id: first, time: 12, on: 0, felt: 'easy', again: true },
+      { ...line(1), id: last, time: 0, on: 0, hints: 1, solved: false },
+    ]);
+  });
+});
+
+describe('two files put together', () => {
+  it('count a level once, by the first that has it solved', () => {
+    const { rows: all, shared } = together(
+      [
+        [line(1, { solved: false, time: 900 }), line(2, { time: 5 })],
+        [line(1, { time: 7 }), line(2, { time: 500 }), line(3)],
+        [line(1, { time: 800 })],
+      ],
+      KNOWN,
+    );
+    expect(all.map(({ place, time, solved }) => [place, time, solved])).toEqual([
+      [1, 7, true],
+      [2, 5, true],
+      [3, 30, true],
+    ]);
+    expect(shared).toBe(2);
+  });
+
+  it('count one that none solved by the one with the most time on it', () => {
+    const open = (time: number, hints: number) => [line(1, { solved: false, time, hints })];
+    const { rows: all } = together([open(3, 1), open(9, 2), open(4, 3)], KNOWN);
+    expect(all).toMatchObject([{ hints: 2, time: 9, place: 1, off: 1, step: 0, has: 'level 1' }]);
+    expect(all).toHaveLength(1);
+  });
+
+  it('give the levels in their order', () => {
+    expect(together([[line(3)], [line(1)]], KNOWN).rows.map(({ place }) => place)).toEqual([1, 3]);
+  });
+});
+
+/** Ratings by place, for levels of one step. */
+const rated = (...offs: number[]) => made([offs.length], (place) => offs[place - 1]);
+
+/** The rating judged on rows that are all the levels there are. */
+const judged = (all: Row[]) => rating(all, all.length);
+
+describe('the rating', () => {
+  it('holds at three pairs in four the right way round', () => {
+    // one pair of four is the wrong way round
+    const at = rows(rated(2, 1, 3, 4), felt('easy', 'good', 'hard', 'hard'));
+    expect(judged(at).all).toEqual({ right: 4, pairs: 5, ties: 0 });
+    const just = rows(rated(1, 3, 2, 4, 0), felt('easy', 'easy', 'hard', 'hard'));
+    expect(judged(just)).toMatchObject({ verdict: 'holds', all: { right: 3, pairs: 4 } });
+  });
+
+  it('does not hold under it', () => {
+    const under = rows(rated(1, 3, 2, 0), felt('easy', 'easy', 'hard', 'hard'));
+    expect(judged(under)).toMatchObject({ verdict: 'does not hold', all: { right: 1, pairs: 4 } });
+  });
+
+  it('does not count two rated the same as the right way round, and says how many', () => {
+    const tied = rows(rated(1, 1, 2), felt('easy', 'hard', 'hard'));
+    expect(judged(tied)).toMatchObject({ verdict: 'does not hold', all: { right: 1, pairs: 2, ties: 1 } });
+  });
+
+  it('judges only levels solved and tapped differently', () => {
+    const none = rows(KNOWN, felt('good', 'good', null));
+    expect(judged(none)).toMatchObject({ verdict: 'cannot say yet', all: { pairs: 0 } });
+    const open = rows(KNOWN, [{ felt: 'hard', solved: false }, { felt: 'easy' }]);
+    expect(judged(open).verdict).toBe('cannot say yet');
+    expect(judged(rows(KNOWN, [{ felt: 'easy' }])).verdict).toBe('cannot say yet');
+  });
+
+  it('cannot be said either way while a level is not solved, and has its shares so far', () => {
+    const right = rows(rated(1, 2, 3), felt('easy', 'good', 'hard'));
+    expect(rating(right, 4)).toMatchObject({ verdict: 'cannot say yet', short: [], within: { right: 3, pairs: 3 } });
+    const wrong = rows(rated(3, 2, 1), felt('easy', 'good', 'hard'));
+    expect(rating(wrong, 4)).toMatchObject({ verdict: 'cannot say yet', short: ['all pairs', 'within one step'] });
+  });
+
+  /** Four of one step, two tapped easy and then two hard, and two of the next, both hard: eight pairs, four of a step. */
+  const both = (...offs: number[]) =>
+    judged(
+      rows(
+        made([4, 2], (p) => offs[p - 1]),
+        felt('easy', 'easy', 'hard', 'hard', 'hard', 'hard'),
+      ),
+    );
+
+  it('holds with both at the limit, over all pairs and within a step', () => {
+    expect(both(1, 3, 2, 4, 10, 2.5)).toMatchObject({
+      verdict: 'holds',
+      all: { right: 6, pairs: 8 },
+      within: { right: 3, pairs: 4 },
+    });
+  });
+
+  it('does not hold where all pairs are at the limit and those within a step are one under it', () => {
+    expect(both(1, 4, 2, 3, 10, 11)).toMatchObject({
+      verdict: 'does not hold',
+      all: { right: 6, pairs: 8 },
+      within: { right: 2, pairs: 4 },
+    });
+  });
+
+  it('does not hold where those within a step are at the limit and all pairs are one under it', () => {
+    expect(both(1, 3, 2, 4, 10, 0)).toMatchObject({
+      verdict: 'does not hold',
+      all: { right: 5, pairs: 8 },
+      within: { right: 3, pairs: 4 },
+    });
+  });
+
+  it('cannot be said with no pair within a step, unless all pairs are already under', () => {
+    const apart = (off: (place: number) => number) => judged(rows(made([1, 1, 1], off), felt('easy', 'good', 'hard')));
+    expect(apart((p) => p)).toMatchObject({ verdict: 'cannot say yet', all: { right: 3, pairs: 3 } });
+    expect(apart((p) => -p).verdict).toBe('does not hold');
+  });
+
+  it('is given within a step as well', () => {
+    const at = rows(made([2, 2]), felt('easy', 'good', 'good', 'hard'));
+    expect(share(at, (row) => (row.felt ? ['easy', 'good', 'hard'].indexOf(row.felt) : null), true)).toEqual({
+      right: 2,
+      pairs: 2,
+      ties: 0,
+    });
+    expect(judged(at)).toMatchObject({ all: { pairs: 5 }, within: { right: 2, pairs: 2 } });
+  });
+
+  it('is set beside the times of all that were solved, over all and within a step', () => {
+    const at = rows(made([2, 2]), [{ time: 20 }, { time: 10 }, { time: 30 }, { time: 30 }]);
+    expect(judged(at)).toMatchObject({
+      time: { right: 4, pairs: 5, ties: 0 },
+      timeWithin: { right: 0, pairs: 1, ties: 0 },
+    });
+    const open = rows(made([2]), [{ time: 20 }, { time: 10, solved: false }]);
+    expect(judged(open).time.pairs).toBe(0);
+  });
+
+  it('is set beside what chance would do, the same each time', () => {
+    const at = rows(made([6]), felt('easy', 'easy', 'good', 'good', 'hard', 'hard'));
+    const first = chance(at);
+    expect(chance(at)).toEqual(first);
+    // all the right way round is met only by eight of the 720 orders that six ratings can be dealt in
+    expect(first.all).toBeGreaterThan(0);
+    expect(first.all).toBeLessThan(0.03);
+    // all of one step, so the pairs within a step are all the pairs
+    expect(first.within).toBe(first.all);
+    expect(judged(at).chance).toEqual(first);
+    const wrong = rows(
+      made([6], (p) => -p),
+      felt('easy', 'easy', 'good', 'good', 'hard', 'hard'),
+    );
+    expect(chance(wrong)).toEqual({ all: 1, within: 1 });
+    const apart = rows(made([1, 1]), felt('easy', 'hard'));
+    expect(chance(apart).within).toBeNull();
+    // two of one step the right way round, which half of all deals are, beside two of others that few are
+    const some = rows(made([2, 1, 1]), felt('easy', 'good', 'hard', 'hard'));
+    expect(chance(some).within).toBeGreaterThan(0.4);
+    expect(chance(some).within).toBeLessThan(0.6);
+    expect(chance(some).all).toBeLessThan(0.2);
+  });
+
+  it('is most wrong about those in the most wrong pairs', () => {
+    const at = rows(rated(9, 2, 3, 3), felt('easy', 'good', 'good', 'hard'));
+    // the first is rated over all three that were harder, and the last two, rated alike, make a pair of no order
+    expect(mostWrong(at).map(({ row, wrong }) => [row.place, wrong])).toEqual([
+      [1, 3],
+      [3, 2],
+      [4, 2],
+      [2, 1],
+    ]);
+  });
+
+  it('counts only the wrong pairs within a step', () => {
+    // every pair across the two steps is the wrong way round, and the one pair within the second
+    const at = rows(
+      made([1, 2], (p) => [9, 2, 1][p - 1]),
+      felt('easy', 'good', 'hard'),
+    );
+    expect(mostWrong(at).map(({ row, wrong }) => [row.place, wrong])).toEqual([
+      [2, 1],
+      [3, 1],
+    ]);
+    expect(
+      mostWrong(
+        rows(
+          made([1, 1], (p) => -p),
+          felt('easy', 'hard'),
+        ),
+      ),
+    ).toEqual([]);
+  });
+
+  it('is said of six at most', () => {
+    const at = rows(
+      made([9], (p) => -p),
+      felt('easy', 'easy', 'easy', 'good', 'good', 'good', 'hard', 'hard', 'hard'),
+    );
+    expect(mostWrong(at)).toHaveLength(6);
+  });
+});
+
+/** So many levels solved, the first of them tapped seen before. */
+const seen = (all: number, solved: number, again: number) =>
+  different(
+    rows(
+      made([all]),
+      Array.from({ length: solved }, (_, i) => ({ again: i < again })),
+    ),
+    all,
+  );
+
+describe('whether the levels are different', () => {
+  it('holds with three seen before, once all are solved', () => {
+    expect(LIMITS.again).toBe(3);
+    expect(seen(60, 60, 3)).toEqual({ verdict: 'holds', again: 3, solved: 60 });
+    expect(seen(60, 59, 3)).toEqual({ verdict: 'cannot say yet', again: 3, solved: 59 });
+  });
+
+  it('does not hold with four, however few were played', () => {
+    expect(seen(60, 4, 4).verdict).toBe('does not hold');
+    expect(seen(60, 60, 4).verdict).toBe('does not hold');
+  });
+});
+
+/** Three steps of four, told of by their places. */
+const stepped = (more: (place: number) => Partial<Line> | null) => {
+  const known = made([4, 4, 4]);
+  return steps(
+    rows(
+      known,
+      known.map(({ place }) => more(place)),
+    ),
+    known,
+  );
+};
+const hard =
+  (...places: number[]) =>
+  (place: number) =>
+    places.includes(place) ? { felt: 'hard' as const } : {};
+
+describe('the steps', () => {
+  it('hold where each takes longer than the one before and a quarter at most was too hard', () => {
+    expect(stepped(hard(1, 5, 9))).toMatchObject({ verdict: 'holds', short: [] });
+  });
+
+  it('do not hold where a step’s median is no greater than the one before', () => {
+    const same = stepped((p) => ({ time: p > 8 ? 100 : p > 4 ? 100 : 10 }));
+    expect(same).toMatchObject({ verdict: 'does not hold', short: ['step 3 took no longer than step 2'] });
+  });
+
+  it('go by the median and not the mean, which one phone left lying would move', () => {
+    const left = stepped((p) => ({ time: p === 1 ? 100_000 : p * 10 }));
+    expect(left.verdict).toBe('holds');
+    expect(left.steps.map(({ median }) => median)).toEqual([35, 65, 105]);
+    const odd = stepped((p) => (p === 4 ? null : {}));
+    expect(odd.steps[0].median).toBe(20);
+  });
+
+  it('do not hold as soon as more than a quarter of a step’s whole number was too hard', () => {
+    expect(stepped((p) => (p > 2 ? null : { felt: 'hard' }))).toMatchObject({
+      verdict: 'does not hold',
+      short: ['step 1 has 2 of 4 Too hard'],
+    });
+    // one of one solved is all of them, and yet may still come to no more than a quarter
+    expect(stepped((p) => (p > 1 ? null : { felt: 'hard' })).verdict).toBe('cannot say yet');
+  });
+
+  it('cannot be said of yet while a level is not solved', () => {
+    const one = stepped((p) => (p === 12 ? { solved: false } : {}));
+    expect(one).toMatchObject({ verdict: 'cannot say yet', short: [] });
+    // nor is a step that is quicker so far held against it
+    expect(stepped((p) => (p === 12 ? null : { time: 100 - p }))).toMatchObject({
+      verdict: 'cannot say yet',
+      short: [],
+    });
+    expect(one.steps[2]).toMatchObject({ solved: 3, levels: 4, median: 100 });
+    expect(stepped(() => null).steps[0]).toMatchObject({ solved: 0, median: null });
+  });
+
+  it('are given with their taps, and what was done on them, solved or not', () => {
+    const { steps: all } = stepped((p) =>
+      p === 1
+        ? { felt: 'easy', hints: 1, clears: 2, undos: 3 }
+        : p === 2
+          ? { solved: false, hints: 10, felt: 'hard' }
+          : p === 3
+            ? { felt: 'good' }
+            : {},
+    );
+    expect(all[0]).toMatchObject({ easy: 1, good: 1, hard: 0, hints: 11, clears: 2, undos: 3 });
+  });
+});
+
+describe('the report', () => {
+  const known = made([3, 1]);
+  const played = [
+    [line(1, { felt: 'hard', again: true, off: 2 }), line(2, { solved: false, time: 61 })],
+    [line(3, { felt: 'easy' }), line(1)],
+  ];
+
+  it('says what was opened, solved and tapped, and lists what was given up', () => {
+    const said = report(known, played, false).join('\n');
+    expect(said).toContain('3 of 4 levels opened, 2 solved, 2 tapped');
+    expect(said).toContain('1 level was in more than one file');
+    expect(said).toContain('Opened and not solved: 2 (61s)');
+    expect(said).toMatch(/^Rating: cannot say yet.*Short so far: all pairs and within one step\.$/m);
+    expect(said).toMatch(/^Different: cannot say yet/m);
+    // one of the three in the first step was too hard, which is over a quarter of them
+    expect(said).toMatch(/^Steps: does not hold.*Short: step 1 has 1 of 3 Too hard\.$/m);
+    expect(said).toContain('1 (level 1)');
+    expect(said).toContain('took off 2');
+  });
+
+  it('has the whole table when it is asked for, and not otherwise', () => {
+    const table = report(known, played, true);
+    expect(table.length).toBe(report(known, played, false).length + 5);
+    expect(table.slice(-4).map((l) => l.trim().split(',')[0])).toEqual(['1', '2', '3', '4']);
+    expect(table.at(-1)).toContain('not opened');
+  });
+
+  it('gives the rating both its shares and the limit, and says which fell short', () => {
+    const said = (off: number[]) =>
+      report(
+        made([4, 2], (p) => off[p - 1]),
+        [(['easy', 'easy', 'hard', 'hard', 'hard', 'hard'] as const).map((f, i) => line(i + 1, { felt: f }))],
+        false,
+      );
+    const rated = (off: number[]) => said(off).find((l) => l.startsWith('Rating:'));
+    expect(rated([1, 3, 2, 4, 10, 2.5])).toBe(
+      'Rating: holds. Pairs tapped differently the right way round: all 75% (6 of 8 pairs, 0 rated the same), ' +
+        'within one step 75% (3 of 4 pairs, 0 rated the same); each is to be 75% with all solved.',
+    );
+    expect(rated([1, 4, 2, 3, 10, 11])).toMatch(/each is to be 75% with all solved\. Short: within one step\.$/);
+    expect(rated([1, 3, 2, 4, 10, 0])).toMatch(/Short: all pairs\.$/);
+    expect(rated([4, 3, 2, 1, 0, 0])).toMatch(/Short: all pairs and within one step\.$/);
+    expect(said([1, 3, 2, 4, 10, 2.5]).join('\n')).toMatch(/dealt at random.*all pairs.*% .*within one step.*%/);
+  });
+
+  it('says where nothing within a step was wrong', () => {
+    const played = [[line(1, { felt: 'easy' }), line(4, { felt: 'hard' })]];
+    const said = report(
+      made([3, 1], (p) => -p),
+      played,
+      false,
+    ).join('\n');
+    expect(said).toContain('most wrong about, within a step: none');
+    expect(said).toContain('within one step no pairs yet; each is to be 75% with all solved.');
+  });
+
+  it('is made of nothing opened', () => {
+    const said = report(known, [[]], false).join('\n');
+    expect(said).toContain('0 of 4 levels opened, 0 solved, 0 tapped');
+    expect(said).toContain('Rating: cannot say yet');
+    expect(said).not.toContain('NaN');
+  });
+});

@@ -16,7 +16,7 @@ export default defineConfig({
     // through every rule there is thousands of times over, and would be run again for each change to any of them.
     exclude: [
       ...configDefaults.exclude,
-      ...(process.env.STRYKER_MUTATOR_WORKER ? ['test/{maker,pool,steps,made}.test.ts'] : []),
+      ...(process.env.STRYKER_MUTATOR_WORKER ? ['test/{maker,pool,steps,made,felt}.test.ts'] : []),
     ],
     environment: 'node',
     sequence: { sequencer: LoadsFirst },
