@@ -130,7 +130,8 @@ An answer counts only if every part in it is needed.
       level's own. The dial's gold frame moves at the wanted speed from wherever
       the hand is, so a wrong hand drifts away from it; when the speed comes
       right it eases back round the hand. Beating par earns a mark. Sounds: a
-      click to place, a tick while running, a clunk when locked. _Check:_ a smoke
+      click to place, a tick while running (taken out on 2026-12-27: it never
+      stopped), a clunk when locked. _Check:_ a smoke
       test plays all ten from the answers.
 - [ ] **8. Where the phone gets it.** WebGPU needs https, so the dev server
       over Wi-Fi will not do. Settled on 2026-12-24: GitHub Pages, public, at

@@ -1,8 +1,9 @@
 /**
  * The sound is a package of its own, artshape-sound, which knows nothing of
  * gears or plates: a patch is a handful of numbers, and what the game hears is
- * whichever it asks for by name. This is the game's side of it: the game's six
- * sounds and one for each kind of toy, and when each is made. There is no music. Everything in the game
+ * whichever it asks for by name. This is the game's side of it: the game's five
+ * sounds and one for each kind of toy, and when each is made. There is no music, and the
+ * spring turns in silence: a tick to each of its teeth never stopped. Everything in the game
  * that makes a noise goes through here, so the package stays behind one door,
  * and a change it needs goes in its own repo with a version bump here. It
  * knows nothing of the page: the context, the first gesture and the key are
@@ -18,7 +19,6 @@ import { Audio } from 'artshape-sound/audio';
 import { DEFAULT_PATCH, type Patch } from 'artshape-sound/patch';
 import { bank } from 'artshape-sound/patches';
 import type { RigPlan, ToyKind } from './level';
-import { TEETH } from './phase';
 
 /** A small dry metal click: a wheel put on. */
 const place: Patch = {
@@ -341,19 +341,6 @@ export const PATCHES = {
   place,
   // the same, a little higher and softer: a wheel taken off
   lift: { ...place, frequency: 2700, punch: 0.3, volume: 0.2, noise: 0.2 },
-  // a tooth of the spring going by: very quiet, since it is heard for as long as the game is
-  tick: {
-    ...DEFAULT_PATCH,
-    wave: 'sine',
-    frequency: 3200,
-    slide: -20000,
-    attack: 0,
-    sustain: 0.002,
-    release: 0.014,
-    punch: 0.3,
-    volume: 0.06,
-    noise: 0.2,
-  },
   // a low dull clunk: the train jammed
   locked: {
     ...DEFAULT_PATCH,
@@ -387,12 +374,6 @@ export const PATCHES = {
 
 type Name = keyof typeof PATCHES;
 
-/** How far the spring turns, in radians, for one of its teeth to go by. */
-export const TOOTH = (Math.PI * 2) / TEETH;
-
-/** The two pitches the tick takes by turns. */
-const TICKS = [{ pitch: 1 }, { pitch: 0.84 }] as const;
-
 export interface SoundOptions {
   /** The page's own AudioContext, so that which one the browser has is the page's to say. */
   context: BaseAudioContext;
@@ -404,10 +385,6 @@ export interface SoundOptions {
 
 export class GameSound {
   private readonly audio: Audio;
-  /** Which of the spring's teeth was last by; null until it has been told of. */
-  private tooth: number | null = null;
-  /** How many ticks there have been. */
-  ticks = 0;
   /** Which sounds have been made since the last frame, a bit each. */
   private made = 0;
 
@@ -451,15 +428,9 @@ export class GameSound {
     this.audio.play(kind);
   }
 
-  /**
-   * The spring stands at this angle, told once a frame: a tick as each tooth goes by. It goes clockwise, so its
-   * teeth go down one at a time; a spring that stands makes none, and nor does a leap, which is more than one.
-   */
-  turn(spring: number) {
+  /** A frame has gone by, so each sound may be made again. It makes none itself. */
+  frame() {
     this.made = 0;
-    const tooth = Math.ceil(spring / TOOTH);
-    if (this.tooth !== null && this.tooth - tooth === 1) this.audio.play('tick', TICKS[this.ticks++ % 2]);
-    this.tooth = tooth;
   }
 
   /** One of each to a frame: a plate cleared is one sound, not seven on top of one another. */
@@ -556,8 +527,8 @@ export class LazySound {
     this.sound?.rig(kind);
   }
 
-  turn(spring: number) {
-    this.sound?.turn(spring);
+  frame() {
+    this.sound?.frame();
   }
 
   mute(on: boolean) {
@@ -575,9 +546,5 @@ export class LazySound {
 
   get voices() {
     return this.sound?.voices ?? 0;
-  }
-
-  get ticks() {
-    return this.sound?.ticks ?? 0;
   }
 }

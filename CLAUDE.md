@@ -304,7 +304,8 @@ it.
   then it keeps the save's mute and volume and is silent. The page makes the
   `AudioContext` when it wakes it, and works the mute (`m` and the list's
   button). The sounds are the game's own patches, held in level to each other
-  by `test/sound.test.ts`; there is no music.
+  by `test/sound.test.ts`; there is no music, and the spring turns in silence: it ticked,
+  and the user had it taken out.
 
 ## Skills
 
@@ -424,7 +425,7 @@ For anything new on the plate, check what it does:
 - **the save:** a level half done, a level that has gone or changed, a field
   missing or of the wrong kind, no storage at all
 - **sound:** before the first gesture (no context made; what is told is
-  silent, nothing queued; a mute made then is kept), paused (no tick), muted
+  silent, nothing queued; a mute made then is kept), a plate left alone (silent until it is solved), muted
   (`m`, the list's button or `mute()`, kept in the save); many at once (one of
   each sound to a frame)
 - **motion:** reduced motion asked for (no shudder, no easing, the light

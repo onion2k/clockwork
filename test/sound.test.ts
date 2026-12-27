@@ -43,7 +43,7 @@ vi.mock('artshape-sound/audio', () => ({
   },
 }));
 
-const { GameSound, LazySound, PATCHES, TOOTH } = await import('../src/sound');
+const { GameSound, LazySound, PATCHES } = await import('../src/sound');
 const context = {} as BaseAudioContext;
 const played = () => asked.calls.filter((c) => c[0] === 'play').map((c) => c.slice(1));
 const made = () => {
@@ -57,7 +57,7 @@ beforeEach(() => {
 });
 
 describe('the game sound', () => {
-  it('loads its own six sounds, one for each kind of toy and of rig, and no music', () => {
+  it('loads its own five sounds, one for each kind of toy and of rig, and no music', () => {
     new GameSound({ context });
     expect(asked.calls.filter((c) => c[0] === 'load').map((c) => c[1])).toEqual([
       ...TOYS,
@@ -69,7 +69,6 @@ describe('the game sound', () => {
       'draughtsman',
       'place',
       'lift',
-      'tick',
       'locked',
       'refused',
       'solved',
@@ -101,7 +100,7 @@ describe('the game sound', () => {
     sound.placed();
     sound.lifted();
     expect(played()).toEqual([['lift'], ['place']]);
-    sound.turn(0);
+    sound.frame();
     sound.lifted();
     expect(played()).toEqual([['lift'], ['place'], ['lift']]);
   });
@@ -143,57 +142,14 @@ describe('the game sound', () => {
   });
 });
 
-describe('the tick of the spring', () => {
-  // the spring turns clockwise, so its angle goes down
-  const turned = (sound: InstanceType<typeof GameSound>, teeth: number) => sound.turn(-teeth * TOOTH);
-
-  it('comes once as each tooth goes by, at two pitches by turns', () => {
+describe('a spring that turns', () => {
+  it('is silent, however long it is left to: only what is done makes a sound', () => {
     const sound = made();
-    for (let f = 0; f < 400; f++) turned(sound, f / 100);
-    const ticks = played();
-    expect(ticks).toHaveLength(3);
-    expect(ticks.map((t) => t[0])).toEqual(['tick', 'tick', 'tick']);
-    expect(ticks[0][1]).not.toBe(ticks[1][1]);
-    expect(ticks[2][1]).toBe(ticks[0][1]);
-    expect(sound.ticks).toBe(3);
-  });
-
-  it('comes about 2.3 times a second at the spring’s speed', () => {
-    const sound = made();
-    for (let f = 0; f <= 600; f++) sound.turn((-0.9 * f) / 60);
-    expect(sound.ticks).toBe(Math.floor((0.9 * 10) / TOOTH));
-  });
-
-  it('is not heard when the spring stands, as it does in a locked train', () => {
-    const sound = made();
-    turned(sound, 0.5);
-    for (let f = 0; f < 100; f++) turned(sound, 0.5);
+    for (let f = 0; f < 600; f++) sound.frame();
     expect(played()).toEqual([]);
-  });
-
-  it('takes a tooth to be a sixteenth of a turn', () => {
-    expect(TOOTH).toBeCloseTo(Math.PI / 8, 12);
-  });
-
-  it('is not heard the first time it is told, however far round the spring is', () => {
-    const sound = made();
-    turned(sound, 1.5);
-    expect(played()).toEqual([]);
-  });
-
-  it('is not heard the first time it is told, nor where time has leapt', () => {
-    const sound = made();
-    turned(sound, 7.5);
-    expect(played()).toEqual([]);
-    turned(sound, 12.5);
-    turned(sound, 0);
-    turned(sound, -1.5);
-    expect(played()).toEqual([]);
-    // and goes on from where it has got to
-    turned(sound, -2.5);
-    expect(played(), 'going back').toEqual([]);
-    turned(sound, -1.5);
-    expect(played()).toHaveLength(1);
+    sound.placed();
+    for (let f = 0; f < 600; f++) sound.frame();
+    expect(played()).toEqual([['place']]);
   });
 });
 
@@ -215,16 +171,14 @@ describe('how loud the sounds are', () => {
     );
   });
 
-  it('are quiet beside each other: the tick much the quietest, the chime the loudest', () => {
-    const { tick, place, lift, locked, refused, solved } = readings();
-    for (const other of [place, lift, locked, refused, solved]) expect(tick.peak).toBeLessThan(other.peak / 2);
+  it('are held to each other: the chime the loudest', () => {
+    const { place, lift, locked, refused, solved } = readings();
     for (const other of [place, lift, locked, refused]) expect(other.peak).toBeLessThan(solved.peak);
     expect(lift.peak, 'a lift is softer than a place').toBeLessThan(place.peak);
   });
 
   it('are short, but for the clunk and the chime', () => {
     const read = readings();
-    expect(read.tick.seconds).toBeLessThan(0.03);
     for (const name of ['place', 'lift', 'refused']) expect(read[name].seconds, name).toBeLessThan(0.15);
   });
 
@@ -263,8 +217,7 @@ describe('the sound made on the first gesture', () => {
     sound.refused();
     sound.toy('fan', 0);
     sound.rig('cakes');
-    sound.turn(0);
-    sound.turn(-TOOTH);
+    sound.frame();
   };
 
   it('makes nothing until it is woken, and says so', () => {
@@ -274,12 +227,11 @@ describe('the sound made on the first gesture', () => {
     expect(asked.calls).toEqual([]);
   });
 
-  it('is silent, and plays and ticks nothing, before it is woken', () => {
+  it('is silent, and plays nothing, before it is woken', () => {
     const { sound } = lazy();
     everything(sound);
     expect(asked.calls).toEqual([]);
     expect(sound.voices).toBe(0);
-    expect(sound.ticks).toBe(0);
   });
 
   it('answers the save before it is woken, and a mute made meanwhile', () => {
@@ -315,7 +267,17 @@ describe('the sound made on the first gesture', () => {
     expect(asked.calls.filter((c) => c[0] === 'resume')).toHaveLength(1);
   });
 
-  it('plays, ticks and mutes through the sound once it is woken', () => {
+  it('passes on that a frame has gone by, so that a sound may be made again', () => {
+    const { sound } = lazy();
+    sound.wake();
+    sound.placed();
+    sound.placed();
+    sound.frame();
+    sound.placed();
+    expect(played()).toEqual([['place'], ['place']]);
+  });
+
+  it('plays and mutes through the sound once it is woken', () => {
     const { sound } = lazy();
     sound.wake();
     asked.calls.length = 0;
@@ -329,11 +291,9 @@ describe('the sound made on the first gesture', () => {
       ['play', 'refused'],
       ['play', 'fan'],
       ['play', 'cakes'],
-      ['play', 'tick'],
       ['mute', true],
     ]);
     expect(sound.muted).toBe(true);
     expect(sound.voices).toBe(3);
-    expect(sound.ticks).toBe(1);
   });
 });

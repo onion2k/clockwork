@@ -1,7 +1,6 @@
 /**
  * The sound as a player gets it, in a real browser with a real AudioContext:
- * a wheel placed and a level solved are told of and heard, the spring ticks with the game's own time and
- * stops with it, the mute is kept in the save and the `m` key works it, and
+ * a wheel placed and a level solved are told of and heard, a spring that only turns is not, the mute is kept in the save and the `m` key works it, and
  * a bank before the first gesture is silent and breaks nothing. What is
  * heard is the package's and a person's ear; what is held here is that the
  * game asks for it at the right moments, and that a console error from the
@@ -32,19 +31,6 @@ function solves(page: Page, times: number, frames: number) {
       return voices;
     },
     [times, frames],
-  );
-}
-
-/** The browser's own next frames, with the game paused, so that nothing the game does can be mistaken for a clock. */
-function frames(page: Page, n: number) {
-  return page.evaluate(
-    (count) =>
-      new Promise<void>((resolve) => {
-        let left = count;
-        const tick = () => (--left > 0 ? requestAnimationFrame(tick) : resolve());
-        requestAnimationFrame(tick);
-      }),
-    n,
   );
 }
 
@@ -103,42 +89,45 @@ test('never more voices than the pool holds, over 300 frames of solving', async 
   expect(problems).toEqual([]);
 });
 
-test('the spring ticks with the game’s time, a tooth at a time, and not while paused or locked', async ({ page }) => {
+test('the spring makes no noise as it turns, with a bare plate, a train that turns or one that is locked', async ({
+  page,
+}) => {
   const problems = watch(page);
   await start(page, { paused: true });
-  const ticks = () => page.evaluate(() => window.game!.sound().ticks);
-  expect(await ticks()).toBe(0);
+  // ten seconds of the game, with the voices counted at every frame, before the audio clock can end any
+  const most = () =>
+    page.evaluate(() => {
+      const g = window.game!;
+      let voices = 0;
+      for (let f = 0; f < 600; f++) {
+        g.step(1);
+        voices = Math.max(voices, g.sound().voices);
+      }
+      return voices;
+    });
+  /** What has been put on is heard, and is over before the spring is listened to. */
+  const quiet = () => expect.poll(() => page.evaluate(() => window.game!.sound().voices)).toBe(0);
   await page.evaluate(() => {
     window.game!.wake();
-    window.game!.step(600);
+    window.game!.open('odd-and-even');
   });
-  // ten seconds of a spring at 0.9 radians a second, past a tooth of sixteen
-  const ticked = await ticks();
-  expect(ticked).toBe(22);
-  await frames(page, 5);
-  expect(await ticks(), 'paused, with frames drawn').toBe(ticked);
+  await quiet();
+  expect(await most(), 'a bare plate').toBe(0);
+  await page.evaluate(() => {
+    window.game!.place({ hole: 2, tier: 0, size: 1 });
+    window.game!.step(1);
+  });
+  await quiet();
+  expect(await most(), 'one wheel going round').toBe(0);
   await page.evaluate(() => {
     const g = window.game!;
-    g.open('odd-and-even');
-    g.place({ hole: 2, tier: 0, size: 1 });
     g.place({ hole: 4, tier: 0, size: 1 });
     g.place({ hole: 3, tier: 0, size: 2 });
     g.step(1);
   });
   expect((await page.evaluate(() => window.game!.state())).locked).toBe(true);
-  const jammed = await ticks();
-  await page.evaluate(() => window.game!.step(300));
-  expect(await ticks(), 'locked').toBe(jammed);
-  // let it run by itself for a moment, then stop it again and see it stop
-  await page.evaluate(() => {
-    window.game!.restart();
-    window.game!.resume();
-  });
-  await expect.poll(ticks).toBeGreaterThan(jammed);
-  await page.evaluate(() => window.game!.pause());
-  const stopped = await ticks();
-  await frames(page, 5);
-  expect(await ticks(), 'paused again').toBe(stopped);
+  await quiet();
+  expect(await most(), 'locked').toBe(0);
   expect(problems).toEqual([]);
 });
 
@@ -164,7 +153,6 @@ test('wake stands in for the first gesture, makes the context once, and the save
     voices: 0,
     muted: true,
     volume: 0.4,
-    ticks: 0,
   });
   await page.evaluate(() => window.game!.wake());
   await page.evaluate(() => window.game!.wake());
@@ -269,15 +257,20 @@ test('a wheel placed before any gesture is told of, silent, and breaks nothing; 
   const events = await page.evaluate(() => window.game!.events());
   expect(events, 'told of').toContain('sound solve');
   expect(Math.max(...voices), 'silent, and not queued').toBe(0);
-  expect(await page.evaluate(() => window.game!.sound().ticks), 'no tick either').toBe(0);
   expect(await page.evaluate(() => window.game!.sound().awake), 'still no context').toBe(false);
   await page.keyboard.press('x');
   expect(await page.evaluate(() => window.game!.sound().awake), 'made by the key').toBe(true);
+  // a wheel put on again, and counted at once, before the audio clock can end it
   await expect
-    .poll(async () => {
-      await page.evaluate(() => window.game!.step(10));
-      return page.evaluate(() => window.game!.sound().voices);
-    })
+    .poll(() =>
+      page.evaluate(() => {
+        const g = window.game!;
+        g.restart();
+        g.place(g.answers()[0][0]);
+        g.step(1);
+        return g.sound().voices;
+      }),
+    )
     .toBeGreaterThanOrEqual(1);
   expect(problems).toEqual([]);
 });
