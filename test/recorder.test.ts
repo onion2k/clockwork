@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { Lines, MOST_LINES } from '../scripts/recorder';
+import { Lines, MOST_LINES, changed } from '../scripts/recorder';
 import { MOST, keep, sessions } from '../scripts/sessions';
 
 describe('the lines not yet sent', () => {
@@ -26,6 +26,18 @@ describe('the lines not yet sent', () => {
     expect(JSON.parse(all[1])).toMatchObject({ i: 3 });
     lines.add('up');
     expect(lines.take()).toBe('{"t":0,"what":"up"}\n');
+  });
+});
+
+describe('what the trial keeps of how its levels went', () => {
+  it('is written down as it is found, and again only where it has changed', () => {
+    let kept: string | null = null;
+    const tally = changed(() => kept);
+    expect(tally()).toBe(null);
+    kept = '{"a":1}';
+    expect([tally(), tally()]).toEqual(['{"a":1}', null]);
+    kept = '{"a":2}';
+    expect([tally(), tally()]).toEqual(['{"a":2}', null]);
   });
 });
 

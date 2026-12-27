@@ -75,6 +75,7 @@ no test otherwise, and is counted as one let through.
     npm test               unit tests (Vitest, test/)
     npm run fuzz           the game played at random; -- --seed N plays one failure again, and -- --trial plays the levels being tried
     npm run make           plates that a script makes, best first; -- --level <id> for a level there is, and -- --trial writes src/trial/levels.json
+    npm run felt           what the trial's tallies say: -- sessions/phone.txt, or a recording, or both in the order they were played; --levels for every level
     npm run determinism | leaks | levels | bench | perf | look | smoke | mutate
                            each gate on its own, as in Gates; check runs leaks:check;
                            mutate:judge -- src/a.ts judges one file
@@ -278,6 +279,9 @@ it.
   a press. What an undo, a clear or a hint does to the plate is not the hand's, and a wheel put back where it was is nothing.
   `main.ts` asks `trial?.` for each of these, and has the game's own where there is none. The levels gate, the fuzzer (`--trial`)
   and `smoke/trial.spec.ts` hold these levels to what the game's are held to, and to one answer each.
+  What a player sends is put in `sessions/` as it came, and `scripts/felt.ts` sets the pretend player's rating beside it and says of
+  each thing `plans/trial.md` asked whether it holds. A text that was cut short is refused, and until all of it is solved there are
+  only the figures so far.
 - The page is an app as well. `src/install.ts` asks for the service worker and keeps
   the browser's offer to install, which _Install_ in the list takes: the game never
   asks. `src/offline.ts` is what the worker decides, and `src/sw.ts` the worker, which
@@ -320,7 +324,7 @@ What to copy the shape of, when building something new:
   to what and which way each step goes, out on a plate once: plates are easily had, and nearly all of them are one puzzle
   again. `playing` there is the pretend player, whose `takeBacks` is how hard a level is said to be. `scripts/pool.ts` works
   through ideas on every core, the same from the same seed, `scripts/steps.ts` chooses and orders sixty of them, and says each
-  rule it could not keep, and `scripts/trial.ts` writes them. None of it is mutated, and Stryker does not run its tests.
+  rule it could not keep, `scripts/trial.ts` writes them, and `scripts/felt.ts` reads how they went. None of it is mutated, and Stryker does not run its tests.
 - **Tools:** the fuzzer (`scripts/fuzzer.ts`), the levels gate
   (`scripts/levels.ts`), the bench (`scripts/bench.ts`, its arithmetic in
   `scripts/benching.ts`) and the mutation gate (`scripts/mutation-check.ts`,
@@ -473,7 +477,7 @@ this API, and `scripts/sessions.ts` writes what it sends to
 `sessions/<when>.jsonl`: each pointer event, key and press, the focus and the
 frames that came late, with what was in the hand, over which hole, and on the
 plate. It stays on this machine: git leaves it out, and the page that is built
-has none of it.
+has none of it. One made at `?trial` has the trial's tally in it as well, whenever that has changed.
 
 Seen or measured, it is in headless Playwright (`start()` in
 `smoke/game.ts`), never the in-app pane, which pauses when hidden. Time is
