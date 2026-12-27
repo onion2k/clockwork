@@ -41,7 +41,7 @@
   "src/solve.ts": 7,
   "src/sound.ts": 1,
   "src/stage.ts": 10,
-  "src/stand.ts": 21,
+  "src/stand.ts": 20,
   "src/steam.ts": 28,
   "src/teeth.ts": 2,
   "src/toy.ts": 15,
@@ -49,7 +49,7 @@
   "src/tray.ts": 2,
   "src/view.ts": 2,
   "src/well.ts": 0,
-  "src/window.ts": 27,
+  "src/window.ts": 26,
   "src/words.ts": 5,
   "src/works.ts": 2
 }

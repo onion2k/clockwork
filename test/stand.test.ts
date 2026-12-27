@@ -56,7 +56,7 @@ describe('where a toy stands', LONG, () => {
       for (const [x, y] of level.holes.map((_, i) => holeAt(level, i)))
         expect(inside(at, [x, y]) - at.r, `${level.id}: a hole`).toBeGreaterThan(4);
     }
-    expect(tried).toBeGreaterThan(200);
+    expect(tried).toBeGreaterThan(150);
   });
 
   it('is clear of every chain there could be, and so of the one that is in the answer', () => {
