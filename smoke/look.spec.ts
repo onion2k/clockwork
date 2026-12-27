@@ -231,7 +231,7 @@ test.describe('on a phone', () => {
   });
 
   // a crank that stands draws only the ring or the line that what is under it goes by in, a cam that stands a line across,
-  // and a wrong one what is not painted
+  // and a wrong one what is not painted; a rake that is wrong goes over the stones, and leaves nothing round them
   for (const [how, id, on] of [
     ['still', 'first-flower', []],
     ['still', 'garland', []],
@@ -244,6 +244,15 @@ test.describe('on a phone', () => {
         { hole: 2, tier: 0, size: 1 },
         { hole: 2, tier: 1, size: 1 },
         { tier: 1, from: 1, to: 2 },
+      ],
+    ],
+    [
+      'wrong',
+      'full-bloom',
+      [
+        { hole: 4, tier: 0, size: 3 },
+        { hole: 4, tier: 1, size: 1 },
+        { tier: 1, from: 1, to: 4 },
       ],
     ],
     [
@@ -264,7 +273,7 @@ test.describe('on a phone', () => {
       ],
     ],
   ] as [string, string, Piece[]][])
-    test(`the chalk of ${id}, ${how}`, async ({ page }) => {
+    test(`the drawing of ${id}, ${how}`, async ({ page }) => {
       const problems = watch(page);
       await start(page, { paused: true });
       await bare(page);
@@ -285,7 +294,7 @@ test.describe('on a phone', () => {
       expect(refused).toEqual(on.map(() => null));
       expect([done, lifted]).toEqual([0, 0]);
       const clip = { x: box.left, y: box.top, width: box.right - box.left, height: box.bottom - box.top };
-      await expect(page).toHaveScreenshot(`chalk-${id}-${how}.png`, { ...TOLERANCE, clip });
+      await expect(page).toHaveScreenshot(`drawing-${id}-${how}.png`, { ...TOLERANCE, clip });
       expect(problems).toEqual([]);
     });
 

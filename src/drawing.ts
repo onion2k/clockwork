@@ -9,6 +9,11 @@
  * A sponge goes over the slate until the plate is right. Then it is lifted,
  * the slate is drawn on afresh, and the drawing is left as it is.
  *
+ * What is drawn on may be a bed of sand, and the chalk a rake. What the right speed
+ * rakes is pressed there, and stones stand where it leaves room, so none of that
+ * can be moved for the rake: it is lifted, and its crank comes round, to where it
+ * is to begin. A wrong one comes to a stone in the end, and is lifted over it.
+ *
  * Lengths are in the rig's own measure. The picture of it is in `machines`.
  */
 import {
@@ -20,6 +25,7 @@ import {
   pinionR,
   type Crank,
   type CrankedPlan,
+  type Garden,
   type Level,
   type Pen,
   type Point,
@@ -41,6 +47,12 @@ export const SMUDGED = 1.1,
 /** How fast what is painted comes round to where the chalk is, and the sponge comes down or goes up. */
 const LAID = 9,
   LIFTS = 4;
+/** How near a crank has to have come round to where its rake begins for that to be let down, as an angle. */
+const ROUND = 0.004;
+/** How far onto a stone a rake has to be to be all the way up. */
+const CLIMBS = 1.4;
+/** How far a rake goes in coming most of the way round to point where it is drawn. */
+const TRAILS = 0.7;
 /** How much longer than the right one a drawing can be and all of it be kept: what is longer loses its oldest. */
 const SPARE = 1.2,
   MOST = 2400;
@@ -63,6 +75,10 @@ export class Marks {
   readonly pen: Uint8Array;
   readonly line: Int32Array;
   private next = 0;
+  /** The oldest of them, which the rest come after in their order. */
+  get oldest(): number {
+    return this.next;
+  }
   constructor(readonly most: number) {
     [this.x, this.y, this.along, this.long] = [0, 1, 2, 3].map(() => new Float64Array(most));
     this.ends = new Float64Array(most).fill(-Infinity);
@@ -82,6 +98,8 @@ export class Marks {
   }
 }
 
+const NO_GARDEN: Pick<Garden, 'stones'> = { stones: [] };
+
 /** One crank, its chalks, and the lines they have drawn. */
 export class Swung {
   /** How far round it is. */
@@ -94,12 +112,16 @@ export class Swung {
   since = Infinity;
   /** How fast its last wheel went for the spring. */
   speed = NaN;
+  /** How much further it has to come round for its rake to be where it begins, as an angle: it is off the sand until then. */
+  slip = 0;
   readonly marks: Marks;
   /** The crank's axle, and the way its arm comes in as an angle. */
   readonly axle: Point;
   readonly toward: number;
   /** Where each of its pens last left off. */
   readonly tips: { x: number; y: number; at: number }[];
+  /** Which way a rake at each points, as an angle where the machine stands: it hangs by a pin, and is drawn round after that. */
+  readonly ways: number[];
 
   constructor(
     readonly plan: Crank,
@@ -113,6 +135,7 @@ export class Swung {
     this.axle = armOf(bed.plan, plan)[0];
     this.toward = (plan.toward * Math.PI) / 180;
     this.tips = plan.pens.map(() => ({ x: NaN, y: NaN, at: 0 }));
+    this.ways = plan.pens.map(() => 0);
     let all = 0;
     for (const pen of plan.pens)
       for (let i = 0, was = this.painted(pen, 0); i < 720; i++) {
@@ -155,6 +178,11 @@ export class Swung {
     return TURN / Math.abs(this.loops);
   }
 
+  /** After how much of a long bed its stones are the same again: every other loop, so that no two running are alike. */
+  get stones(): number {
+    return 2 * this.again;
+  }
+
   /** Where the painting has to lie to be under the chalk now. */
   private under(gone: number): number {
     if (this.bed.round) return gone + this.toward + (this.angle - this.toward) / this.loops;
@@ -171,17 +199,53 @@ export class Swung {
   begin(gone: number, atOnce: boolean) {
     this.line++;
     this.since = 0;
-    this.to = this.under(gone);
-    this.laid = atOnce ? this.to : this.to + near(this.laid - this.to, this.again);
-    this.plan.pens.forEach((pen, i) => {
-      const [x, y] = this.tip(pen, gone, this.angle);
-      Object.assign(this.tips[i], { x, y, at: this.angle });
-    });
+    if (this.bed.plan.garden) {
+      // what is pressed in the sand stays where the stones are, and it is the crank that comes round to it, if anything turns that
+      this.slip = this.speed ? near(-this.under(gone), this.again) * this.loops : 0;
+      if (atOnce) this.come(gone, Infinity);
+    } else {
+      this.to = this.under(gone);
+      this.laid = atOnce ? this.to : this.to + near(this.laid - this.to, this.again);
+    }
+    this.rest(gone);
+  }
+  /** Its pens are put down where they are now. */
+  private rest(gone: number) {
+    for (let i = 0; i < this.tips.length; i++) {
+      const tip = this.tips[i];
+      [tip.x, tip.y] = this.tip(this.plan.pens[i], gone, this.angle);
+      tip.at = this.angle;
+    }
+  }
+  /** Round toward where its rake begins, for so long. */
+  come(gone: number, dt: number) {
+    if (!this.slip) return;
+    const by = Math.abs(this.slip) < ROUND ? this.slip : this.slip * (1 - Math.exp(-LAID * dt));
+    this.angle += by;
+    this.slip -= by;
+    this.rest(gone);
+  }
+
+  /** How far a rake is lifted, from 0 on the sand to 1: all the way as its crank comes round, and over a stone. */
+  up(pen: Pen, gone: number): number {
+    return Math.max(Math.min(1, 3 * Math.abs(this.slip)), this.onto(pen, ...this.tip(pen, gone, this.angle)));
+  }
+  /** How far onto a stone a rake is that is here on what is drawn on, from 0 where it is on none to 1. */
+  private onto({ wide }: Pen, x: number, y: number): number {
+    const { stones } = this.bed.plan.garden ?? NO_GARDEN;
+    let onto = 0;
+    for (const stone of stones) {
+      // a bed that goes by has the same stones in it again and again
+      const along = this.bed.round ? x - stone.x : near(x - stone.x, this.stones);
+      onto = Math.max(onto, (stone.r + wide / 2 - Math.hypot(along, y - stone.y)) / CLIMBS);
+    }
+    return Math.min(1, onto);
   }
 
   /** So much further on, of what is drawn on and of the crank, with a line drawn all the way. */
-  go(gone: number, by: number, turn: number, drawn: boolean) {
-    const from = this.angle,
+  go(gone: number, by: number, turn: number, drawing: boolean) {
+    const drawn = drawing && !this.slip,
+      from = this.angle,
       { out, pens } = this.plan;
     for (let i = 0; i < pens.length; i++) {
       const pen = pens[i],
@@ -193,7 +257,10 @@ export class Swung {
           now = gone + (by * k) / n,
           [x, y] = this.tip(pen, now, at);
         if (Math.hypot(x - tip.x, y - tip.y) < LONG / 2 && Math.abs(at - tip.at) < BEND / 2) continue;
-        this.marks.add(tip.x, tip.y, x, y, this.bed.ends(x, y, now), i, this.line);
+        const way = Math.atan2(y - tip.y, x - tip.x) - (this.bed.round ? now : 0);
+        this.ways[i] += near(way - this.ways[i], TURN) * (1 - Math.exp(-Math.hypot(x - tip.x, y - tip.y) / TRAILS));
+        // a rake that is on a stone is on no sand
+        if (!this.onto(pen, x, y)) this.marks.add(tip.x, tip.y, x, y, this.bed.ends(x, y, now), i, this.line);
         tip.x = x;
         tip.y = y;
         tip.at = at;
@@ -291,6 +358,7 @@ export class Drawing implements Bed {
         crank.begin(this.at, atOnce);
       }
       crank.since += dt;
+      crank.come(this.at, dt);
       crank.laid += (crank.to - crank.laid) * (1 - Math.exp(-LAID * dt));
     }
     this.lifted += ((right && this.round ? 1 : 0) - this.lifted) * (atOnce ? 1 : 1 - Math.exp(-LIFTS * dt));
@@ -314,7 +382,10 @@ export class Drawing implements Bed {
         crank.go(this.at, by * this.way, -spring * crank.speed * this.rates[i], !this.round || this.done < 1);
       });
     this.gone += by;
-    if (!Number.isNaN(this.from)) this.done = Math.min(1, (this.gone - this.from) / this.seen);
+    if (Number.isNaN(this.from)) return;
+    // nothing is made of a drawing that is to stay until every rake is down to make it
+    for (let i = 0; i < this.cranks.length; i++) if (this.cranks[i].slip) this.from = this.gone;
+    this.done = Math.min(1, (this.gone - this.from) / this.seen);
   }
 }
 

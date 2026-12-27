@@ -18,6 +18,7 @@ import type { Make, Put, Write } from './machines/boards';
 import { drawCakes } from './machines/cakes';
 import { drawDraughtsman } from './machines/draughtsman';
 import { drawDrawing } from './machines/drawing';
+import { drawSand } from './machines/sand';
 import { HALF } from './machines/halves';
 import { lay, runOf, type Run } from './machines/links';
 import { drawTrains } from './machines/trains';
@@ -223,7 +224,7 @@ export class Rigs {
         : isStage(plan)
           ? drawStage(level, plan, put, pool)
           : isCranked(plan)
-            ? drawDrawing(at.middles[0], level, plan, put, pool)
+            ? (plan.garden ? drawSand : drawDrawing)(at.middles[0], level, plan, put, pool)
             : plan.kind === 'draughtsman'
               ? drawDraughtsman(at.middles[0], level, plan, put, pool)
               : drawTrains(at, plan.red.at(-1)!.to, put, pool);

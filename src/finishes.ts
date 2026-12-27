@@ -22,7 +22,9 @@ export interface Finish {
 /** The layers of relief, counted from one as the renderer does. The wheels' come after these, one to a size. */
 const BRUSHED = 1,
   FAN = 2,
-  CAST = 3;
+  CAST = 3,
+  /** After those of the wheels, which are one to a size. */
+  RAKED = CAST + SIZES.length + 1;
 /** The plate's own marks are one tile over the whole of it, so that no scratch is on it twice. */
 export const PLATE_TILE = 128;
 /** One tile of the dial's engine turning is a whole dial, with its middle at the tile's corner, which is where the dial's own middle is. */
@@ -305,5 +307,37 @@ export function reliefs(random: Random): Relief[] {
     reliefOf(SIDE, fan, 0.012),
     reliefOf(SIDE, cast, 0.004),
     ...SIZES.map((size) => lathe(size, random)),
+    furrows(cast),
   ];
 }
+
+/** How many teeth a rake has, and so how many furrows there are across what it leaves. */
+export const TINES = 5;
+/** What a rake leaves in sand, straight along x and a rake wide: a furrow to each tooth, with the grains of the sand on it. */
+function furrows(cast: Float32Array): Relief {
+  const height = new Float32Array(SIDE * SIDE);
+  for (let y = 0; y < SIDE; y++) {
+    // a tile's corner is the middle of what lies on it
+    const v = (y / SIDE + 0.5) % 1,
+      // level with the sand at either edge
+      edge = Math.min(1, 1.6 * TINES * Math.min(v, 1 - v)),
+      // it is heaped up round between the teeth, and is sharp where one went
+      heaped = (0.5 + 0.5 * Math.cos(2 * Math.PI * v * TINES)) ** 0.75;
+    for (let x = 0; x < SIDE; x++)
+      height[y * SIDE + x] =
+        0.5 + edge * (0.62 * heaped - 0.36) + 0.1 * (cast[((y * 2) % SIDE) * SIDE + (x >> 1)] - 0.5);
+  }
+  return reliefOf(SIDE, height, 0.078);
+}
+/** Sand where it is level, and where it has been raked, the furrows so deep: they fill in, and it is level again. */
+export const LEVELLED: Finish = {
+  albedo: [0.5, 0.5, 0.5],
+  roughness: 0.95,
+  surface: { relief: CAST, scale: 1 / 9, slope: 0.35, cavity: 0.35, space: 'local' },
+  solid: true,
+};
+export const raked = (deep: number): Finish => ({
+  albedo: [1, 1, 1],
+  roughness: 0.95,
+  surface: { relief: RAKED, scale: 1, slope: 1.5 * deep, cavity: 0.8 * deep, space: 'local' },
+});

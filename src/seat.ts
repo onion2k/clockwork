@@ -16,6 +16,7 @@
  */
 import { LINK } from './chain';
 import { CAM_TOP, camOf } from './draughtsman';
+import { Drawing } from './drawing';
 import {
   bedTurns,
   BOARD,
@@ -30,6 +31,7 @@ import {
   reachOf,
   SLATE,
   type Level,
+  type CrankedPlan,
   type DraughtsmanPlan,
   type Point,
   type RigPlan,
@@ -437,6 +439,7 @@ export function amiss(level: Level, room: Bare = bareOf(level)): string[] {
     if (cranks.some(({ toward }) => ((((toward - sponge) * way) % 360) + 360) % 360 < SEEN))
       out.push('the sponge wipes the slate too soon after the chalk');
   }
+  if (level.rig && isCranked(level.rig)) out.push(...inTheWay(level.rig, level));
   if (level.rig?.kind === 'draughtsman') out.push(...jammed(level.rig, at, sheet, room));
   if (at.cakes) {
     // a hand at its lowest has its cherry just where the top of a cake is
@@ -451,6 +454,40 @@ export function amiss(level: Level, room: Bare = bareOf(level)): string[] {
   }
   at.ports.forEach((port, i) => {
     if (!port) out.push(`the chain from the ${['spring', 'last wheel', 'other last wheel'][i]} is seen nowhere`);
+  });
+  return out;
+}
+
+/** How far the right rake goes by a stone at the least. */
+const BY = 0.3;
+/** What of a garden is where it cannot be: every stone is in the sand, clear of the others, and the right rake goes round it. */
+export function inTheWay(plan: CrankedPlan, level: Level): string[] {
+  const { garden } = plan,
+    out: string[] = [];
+  if (!garden) return out;
+  const drawing = new Drawing(plan, level),
+    round = plan.kind === 'slate',
+    stones = [...garden.stones, ...(garden.middle === 'none' ? [] : [{ x: 0, y: 0, r: garden.reach }])];
+  stones.forEach(({ x, y, r }, i) => {
+    const name = i < garden.stones.length ? `stone ${i}` : `the ${garden.middle}`;
+    if (round ? Math.hypot(x, y) + r > SLATE.r - 0.8 : Math.abs(y) + r > plan.tall / 2 - 1.5)
+      out.push(`${name} is over the edge of the sand`);
+    for (const crank of drawing.cranks) {
+      const turn = round ? Math.PI * 2 : crank.stones;
+      let least = Infinity;
+      for (const pen of crank.plan.pens)
+        for (let k = 0; k < 1440; k++) {
+          const [u, v] = crank.painted(pen, (k / 1440) * turn),
+            along = round ? u - x : u - x - Math.round((u - x) / turn) * turn;
+          least = Math.min(least, Math.hypot(along, v - y) - r - pen.wide / 2);
+        }
+      if (least < BY) out.push(`the right rake is ${(BY - least).toFixed(1)} short of clearing ${name}`);
+    }
+    stones.slice(0, i).forEach((other, j) => {
+      const far = other.x - x,
+        along = round ? far : far - Math.round(far / drawing.cranks[0].stones) * drawing.cranks[0].stones;
+      if (Math.hypot(along, other.y - y) < other.r + r) out.push(`${name} runs into stone ${j}`);
+    });
   });
   return out;
 }

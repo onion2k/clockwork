@@ -1,6 +1,6 @@
 # Clockwork: one night's work
 
-State: agreed by Chris, 2026-12-26. Being built.
+State: agreed by Chris, 2026-12-26. Built that night; what is left is Chris's to say, and is at the end.
 
 ## Context
 
@@ -21,12 +21,12 @@ every check passes; one chalk level is taken to a finished sand garden, and the 
 
 Most useful first, so that a night cut short still leaves something whole. Each part is a branch of its own from `main`.
 
-| #   | Part                                                                | Goes live                                      |
-| --- | ------------------------------------------------------------------- | ---------------------------------------------- |
-| 1   | Arrows that work back from the blue wheel                           | done, 2026-12-26 (`4d06ec6`)                   |
-| 2   | A camera that turns a little                                        | done, 2026-12-26                               |
-| 3   | A better way to make puzzles, and up to ten levels replaced with it | when every check passes                        |
-| 4   | First flower as a raked sand garden, then the other five            | when every check passes, and it looks finished |
+| #   | Part                                                                | Goes live                              |
+| --- | ------------------------------------------------------------------- | -------------------------------------- |
+| 1   | Arrows that work back from the blue wheel                           | done, 2026-12-26 (`4d06ec6`)           |
+| 2   | A camera that turns a little                                        | done, 2026-12-26                       |
+| 3   | A better way to make puzzles, and up to ten levels replaced with it | no: on `build/maker`, nothing replaced |
+| 4   | First flower as a raked sand garden, then the other five            | done, 2026-12-26, five of the six      |
 
 **What agreeing this allows, tonight and for these four parts only:** merging each part into `main` and pushing it, which
 publishes it. Before each: `npm run check` green, fuzz seeds 1-24 clean, no private details in what is pushed. After each: the
@@ -124,3 +124,18 @@ swing back or stay where it is put, and whether sand beats chalk.
 For every part: `npm run check` green, `npm run fuzz -- --seeds 1-24` clean, the mutation gate over the files touched, new
 pictures looked at, boot, frame and download given before and after, and the levels it changes played on the live site at
 270x600 by script. Nobody will have tried it on a real phone, and the report will say so.
+
+## What came of it
+
+- **3, the puzzle maker.** Set beside the old search on six jobs for the same time. With three wheels to find, the old one
+  found more plates on every job; with four, the new one did, by a little on one and by twice or more on two. So it is not
+  clearly better, and by what was agreed no level was replaced. What it does have is the pretend player. That names the
+  levels where the most work is thrown away, Last of all and Tight line first, and found a plate that plays better for six
+  of the ten worst. They are on `build/maker` with it, for Chris to look at.
+- **4, the sand.** Five of the six are raked. Curiosity was tried with a rake of two widths, and its cat could not be
+  made out with either, so it is chalk still. First flower has a lantern in the middle and Widdershins a small pine; the
+  bridge was not made. What is raked is a little darker than the sand, or it could not be read from a phone at arm's length.
+- **Decided alone:** that nothing was replaced; that the second part of the list is called
+  Drawings, since five of the six are not chalk.
+- **For Chris, from play:** whether the arrows stop the resetting or give too much away; whether the plate should stay where it
+  is turned; whether sand beats chalk; whether any of the six new plates is wanted.

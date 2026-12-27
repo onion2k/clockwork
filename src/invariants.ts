@@ -233,6 +233,11 @@ export function checkRig(rig: Rig, { level, solved }: Game): string[] {
       const off = crank.off(at);
       if (!Number.isFinite(off)) out.push(`chalk ${i} is nowhere`);
       else if (done > 0 && off > 0.01) out.push(`the drawing is right, and chalk ${i} is ${off} off what is painted`);
+      for (const pen of crank.plan.pens) {
+        const up = crank.up(pen, at);
+        if (!(up >= 0 && up <= 1)) out.push(`rake ${i} is ${up} of the way up`);
+        else if (done > 0 && up > 0) out.push(`the drawing is right, and rake ${i} is ${up} of the way up off it`);
+      }
     });
   }
   if (rig.draughtsman) {

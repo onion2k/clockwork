@@ -1227,7 +1227,7 @@ describe('what must always be so of a rig', () => {
     const said = (more: Partial<Drawing>, off?: number) => {
       const { game, rig } = played('first-flower', false, 1);
       Object.assign(rig.drawing!, more);
-      if (off !== undefined) rig.drawing!.cranks[0].off = () => off;
+      if (off !== undefined) Object.assign(rig.drawing!.cranks[0], { off: () => off, up: () => 0 });
       return checkRig(rig, game);
     };
     expect(said({ gone: NaN }, 0)).toEqual(['what is drawn on is nowhere']);
@@ -1242,6 +1242,22 @@ describe('what must always be so of a rig', () => {
     expect(said({ done: 0 }, 0.5)).toEqual([]);
     expect(said({ done: 0.2 }, 0.01)).toEqual([]);
     expect(said({ done: 0.2 }, 0.5)).toEqual(['the drawing is right, and chalk 0 is 0.5 off what is painted']);
+  });
+
+  it('is broken by a rake that is up off a drawing that is right, or that is no share of the way up', () => {
+    const said = (up: number, done: number) => {
+      const { rig, game } = played('first-flower', false, 2),
+        { drawing } = rig;
+      expect(checkRig(rig, game)).toEqual([]);
+      drawing!.done = done;
+      drawing!.cranks[0].off = () => 0;
+      drawing!.cranks[0].up = () => up;
+      return checkRig(rig, game);
+    };
+    expect(said(1, 0)).toEqual([]);
+    expect(said(0, 1)).toEqual([]);
+    expect(said(0.1, 0.1)).toEqual(['the drawing is right, and rake 0 is 0.1 of the way up off it']);
+    for (const up of [1.1, -0.1, NaN]) expect(said(up, 0)).toEqual([`rake 0 is ${up} of the way up`]);
   });
 
   it('is broken by a draughtsman whose cam is nowhere, or whose chalk is off a picture that is right', () => {
