@@ -152,3 +152,27 @@ levels. That is the next thing to settle if this works.
 - **The buttons** lie on the tray once a level is solved, and beside the plate on a wide screen. With room of their own they made the
   plate a fifth smaller at 270 wide.
 - **The download:** the game's own grew by 743 bytes, gzipped, and the trial is another 6,393 that only its address waits for.
+
+## What came back
+
+Chris played all 60 on 2026-12-27, on the Mac, in 36 minutes. Every move is in a recording as well as the tally.
+
+| Question  | Answer                                                                                                      |
+| --------- | ----------------------------------------------------------------------------------------------------------- |
+| Rating    | Does not hold: 60% of the pairs tapped differently were the right way round, and 28% of those within a step |
+| Different | Holds, at its limit: 3 tapped Seen it before                                                                |
+| Steps     | Does not hold: step 3 was quicker than step 2. The middle levels took 14, 43.5 and 28 seconds.              |
+
+46 of the 57 taps were Good, 10 Too easy and 1 Too hard. What was behind it:
+
+- **A rusted wheel is a clue,** and the rating had it as the hardest thing there is. All 14 levels that took 50 seconds or more had a chain
+  or a belt and nothing rusted. None of the 12 with something rusted took over 42.
+- **Trying is quicker than thinking.** A move was made about every 3 seconds on every step, and a hard level was one with more tries in
+  it. Two in five of the pieces taken off had been right.
+- **Repeats are the machine with its speed and its tray.** Levels 4 and 16 were tapped, and were alike in all three. The other tapped, level 40, was
+  the second with the mouse.
+- **Three in four within a step was too much to ask.** One play of a level is partly luck, and were the rating perfect one play of each would
+  have only about 66% of those pairs the right way round. It had 28 by the taps and 45 by time, so the answer is the same.
+- Time says how a level felt: where one was tapped harder than another it had taken longer 87 times in 100.
+
+What was put right, and tried on twenty more, is `plans/twenty.md`.

@@ -10,7 +10,8 @@
 import { readFileSync } from 'node:fs';
 import type { TrialFile } from '../src/trial/content';
 import made from '../src/trial/levels.json';
-import { knownOf, read, report } from './felt';
+import { knownOf, read, report, whose } from './felt';
+import first from './trial-first.json';
 
 const USAGE = 'usage: npm run felt -- <tally.txt or session.jsonl> [more, in the order played] [--levels]';
 
@@ -20,12 +21,17 @@ if (!paths.length || paths.some((path) => path.startsWith('--'))) {
   console.error(USAGE);
   process.exitCode = 1;
 } else {
-  const known = knownOf(made as unknown as TrialFile);
+  const trials = [first, made].map((file) => knownOf(file as unknown as TrialFile));
+  let known = trials[1];
   let at = '';
   try {
-    const files = paths.map((path) => {
+    const files = paths.map((path, i) => {
       at = path;
-      return read(readFileSync(path, 'utf8'), known);
+      const text = readFileSync(path, 'utf8'),
+        its = whose(text, trials);
+      if (i && its !== known) throw new Error('this is of another trial than the one before it');
+      known = its;
+      return read(text, known);
     });
     console.log(report(known, files, args.includes('--levels')).join('\n'));
   } catch (error) {

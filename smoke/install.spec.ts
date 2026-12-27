@@ -7,6 +7,7 @@
  * being a private one that nothing can be installed from; what is pressed is
  * an offer of the test's.
  */
+import { readFileSync } from 'node:fs';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -94,7 +95,8 @@ test.describe('as it is built', () => {
     await context.setOffline(true);
     await page.goto(`${home}?paused=1&trial`);
     await ready(page);
-    await expect(page.locator('h1')).toHaveText('IStep 1');
+    const { steps } = JSON.parse(readFileSync('src/trial/levels.json', 'utf8')) as { steps: { name: string }[] };
+    await expect(page.locator('h1')).toHaveText(`I${steps[0].name}`);
     await expect(page.locator('#send')).toHaveCount(1);
     await context.setOffline(false);
     expect(problems).toEqual([]);

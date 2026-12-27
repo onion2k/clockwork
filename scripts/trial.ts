@@ -1,7 +1,9 @@
 /** A chosen level as `src/trial/levels.json` has it, which the page is built to read. */
 import type { Level } from '../src/level';
+import type { Grade } from '../src/trial/content';
 import { hashed } from './pool';
 import type { Choice } from './steps';
+import type { Chosen } from './twenty';
 
 export interface Entry extends Pick<
   Level,
@@ -10,6 +12,8 @@ export interface Entry extends Pick<
   readonly answers: Choice['answers'];
   /** Pieces taken off in a play, to one place. */
   readonly off: number;
+  /** On a level chosen by its grade: what was expected of it, written before it is played. */
+  readonly grade?: Grade;
 }
 
 export interface Trial {
@@ -45,4 +49,9 @@ export function entryOf({ level, answers, off }: Choice): Entry {
 
 export const trialOf = (steps: readonly (readonly Choice[])[]): Trial => ({
   steps: steps.map((levels, i) => ({ name: `Step ${i + 1}`, levels: levels.map(entryOf) })),
+});
+
+/** The twenty in one step, each with the grade it was chosen by. */
+export const twentyOf = (levels: readonly Chosen[]): Trial => ({
+  steps: [{ name: 'Twenty more', levels: levels.map((c) => ({ ...entryOf(c), grade: c.grade })) }],
 });

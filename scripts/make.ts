@@ -7,9 +7,10 @@
  *   npm run make -- --wheels 3 --goals 2 --want 1/1,-1/2 --rusted 1
  *   npm run make -- --level tangle --seconds 60 --print 2    a new plate for a level there is
  *   npm run make -- --worst 10                               the toys that play worst
- *   npm run make -- --trial --seed 1 --workers 4             the sixty of the trial: src/trial/levels.json
+ *   npm run make -- --trial --seed 1 --workers 4             the sixty of the first trial: scripts/trial-first.json
+ *   npm run make -- --twenty --seed 1                        the twenty after them: src/trial/levels.json
  *
- * The trial is the one thing it writes. Its pool is kept out of git, under node_modules, and is read again where it was
+ * The trials are the two things it writes. Its pool is kept out of git, under node_modules, and is read again where it was
  * made by the same code from the same figures; `--fresh` makes it whatever is there.
  */
 import { createHash } from 'node:crypto';
@@ -22,11 +23,13 @@ import { CHAPTERS, LEVELS, PARTS } from '../src/levels';
 import { seeded } from '../src/random';
 import { stand } from '../src/stand';
 import { chainsOf, wheelsOf } from '../src/train';
+import { freeHoles } from './grade';
 import { luck, percent } from './levels';
 import { anyJob, jobFor, make, playing, written, type Figures, type Job, type Link, type Made } from './maker';
 import { gather, TRIAL_JOBS, type Pool } from './pool';
 import { choose } from './steps';
-import { trialOf, type Trial } from './trial';
+import { trialOf, twentyOf, type Trial } from './trial';
+import { choose as chooseTwenty } from './twenty';
 
 const args = new Map<string, string>();
 // a name with no value after it is a switch, and is on
@@ -93,9 +96,13 @@ const best = (of: ReturnType<typeof searched>) =>
     .slice(0, print)
     .map(({ made, figures }) => `${described(made.level, figures, made.answers.length)}\n${written(made.level)}`);
 
-/** Where the pool is kept, which git does not see; and where the sixty go, which the page reads. */
+/**
+ * Where the pool is kept, which git does not see; where the levels go that the page reads; and where the sixty are kept
+ * that were played first, so that their tally can still be read and they are not written over the twenty.
+ */
 const CACHE = 'node_modules/.cache/trial',
-  LEVELS_FILE = 'src/trial/levels.json';
+  LEVELS_FILE = 'src/trial/levels.json',
+  FIRST_FILE = 'scripts/trial-first.json';
 
 /** The pool for this seed: what was kept, where it was made the same way by the same code, and made afresh where not. */
 async function pooled(): Promise<Pool> {
@@ -154,17 +161,12 @@ function counted({ ideas, tried }: Pool): void {
   }
 }
 
-/** The pool made or read, sixty chosen from it, written and said. */
-async function trial(): Promise<void> {
-  const pool = await pooled();
-  counted(pool);
-  const { steps, broken } = choose(pool.ideas, seed);
-  const out: Trial = trialOf(steps);
-  mkdirSync('src/trial', { recursive: true });
-  writeFileSync(LEVELS_FILE, await format(JSON.stringify(out), { parser: 'json', printWidth: 120 }));
-  out.steps.forEach(({ levels }, s) =>
+/** The levels written to their file, and a line said of each, with whatever more is to be said of it at its end. */
+async function writtenOut(path: string, out: Trial, more: (level: Level, step: number, i: number) => string[]) {
+  writeFileSync(path, await format(JSON.stringify(out), { parser: 'json', printWidth: 120 }));
+  out.steps.forEach(({ name, levels }, s) =>
     levels.forEach((entry, i) => {
-      const level = readLevel({ ...entry, name: `Step ${s + 1}`, tells: '' }),
+      const level = readLevel({ ...entry, name, tells: '' }),
         [answer] = entry.answers;
       console.log(
         [
@@ -178,18 +180,44 @@ async function trial(): Promise<void> {
           `dials ${entry.dials.length}`,
           `off ${entry.off.toFixed(1).padStart(4)}`,
           `luck ${percent(luck(level))}`,
+          ...more(level, s, i),
         ].join('  '),
       );
     }),
   );
+}
+
+const unkept = (broken: readonly { rule: string; by: number; said: string }[]) => {
   if (!broken.length) console.log('every rule kept');
   for (const { rule, by, said } of broken) console.log(`NOT KEPT ${rule}, by ${Math.round(by * 100) / 100}: ${said}`);
+};
+
+/** The pool made or read, sixty chosen from it, written and said. */
+async function trial(): Promise<void> {
+  const pool = await pooled();
+  counted(pool);
+  const { steps, broken } = choose(pool.ideas, seed);
+  await writtenOut(FIRST_FILE, trialOf(steps), () => []);
+  unkept(broken);
+}
+
+/** The pool made or read, twenty chosen from it that are not the sixty, written and said. */
+async function twenty(): Promise<void> {
+  const pool = await pooled();
+  counted(pool);
+  const first = JSON.parse(readFileSync(FIRST_FILE, 'utf8')) as Trial;
+  const before = first.steps.flatMap(({ levels }) => levels.map((entry) => ({ ...entry, name: '', tells: '' })));
+  const { levels, broken } = chooseTwenty(pool.ideas, before, seed);
+  await writtenOut(LEVELS_FILE, twentyOf(levels), (level, _, i) => [levels[i].grade, `free ${freeHoles(level)}`]);
+  unkept(broken);
 }
 
 const toys = () => PARTS[0].chapters.flatMap(({ levels }) => levels);
 
 if (args.has('trial')) {
   await trial();
+} else if (args.has('twenty')) {
+  await twenty();
 } else if (args.has('worst')) {
   const all = toys().map((level) => ({ level, figures: playing(level, { plays, seed }) }));
   all.sort((a, b) => b.figures.drag - a.figures.drag);

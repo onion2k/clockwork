@@ -1,10 +1,12 @@
 /**
  * What came back from a trial: the text a player sent, or a recording from the Mac, read into a line to each level, set
- * beside the pretend player's rating of it, and the three questions answered. `felt-check.ts` reads the files.
+ * beside what was expected of it, and the three questions answered. `felt-check.ts` reads the files. There have been two
+ * trials: the sixty, which went by the pretend player's rating, and the twenty, which go by the kind of level each is.
  */
 import { seeded } from '../src/random';
 import { FEELS, Tally, type Felt, type Went } from '../src/tally';
 import type { TrialFile } from '../src/trial/content';
+import { freeHoles, ROOMY, type Grade } from './grade';
 
 /**
  * What it takes to hold, as agreed in `plans/trial.md` before anything was played: the least share of pairs tapped
@@ -12,19 +14,30 @@ import type { TrialFile } from '../src/trial/content';
  * that may be tapped Seen it before; and the most of a step that may be tapped Too hard.
  */
 export const LIMITS = { rating: 0.75, again: 3, hard: 0.25 } as const;
+/**
+ * And of the twenty, as agreed in `plans/twenty.md` before any was played: the least share of pairs of a gentle level and a
+ * hard one where the hard one takes longer, and the same two of Seen it before and Too hard. It goes by time and not by taps,
+ * since nearly every one of the sixty was tapped Good, and the few that were not had gone by time.
+ */
+export const GRADED = { kind: 0.7, again: 1, hard: 0.25 } as const;
 
 /** How often ratings are dealt out at random, and from what, so that the figure is the same every time it is asked for. */
 const SHUFFLES = 2000;
 const SEED = 1;
 
 export type Verdict = 'holds' | 'does not hold' | 'cannot say yet';
-/** A level of the trial: its number, its step from none, its rating, and what it has on it in words. */
+/**
+ * A level of the trial: its number, its step from none, its rating, what it has on it in words, and the kind it was made as,
+ * where it was made as one.
+ */
 export interface Known {
   id: string;
   place: number;
   step: number;
   off: number;
   has: string;
+  grade: Grade | null;
+  roomy: boolean;
 }
 /** How one level went, as a tally has it. */
 export type Line = Went & { id: string };
@@ -37,22 +50,31 @@ export type Row = Known & Omit<Went, 'off'> & { taken: number };
 export function knownOf({ steps }: TrialFile): Known[] {
   let place = 0;
   return steps.flatMap(({ levels }, step) =>
-    levels.map(({ id, off, dials, chains, crossed, rusted, rig, toy }) => ({
-      id,
-      place: ++place,
-      step,
-      off,
-      has: [
-        `${dials.length} dial${dials.length === 1 ? '' : 's'}`,
-        chains ? (crossed ? 'belt' : 'chain') : null,
-        rusted.length ? 'rusted' : null,
-        rig?.kind ?? toy,
-      ]
-        .filter(Boolean)
-        .join(', '),
-    })),
+    levels.map((level) => {
+      const { id, off, dials, chains, crossed, rusted, rig, toy, grade = null } = level;
+      return {
+        id,
+        place: ++place,
+        step,
+        off,
+        grade,
+        roomy: grade !== null && freeHoles(level) >= ROOMY,
+        has: [
+          `${dials.length} dial${dials.length === 1 ? '' : 's'}`,
+          chains ? (crossed ? 'belt' : 'chain') : null,
+          rusted.length ? 'rusted' : null,
+          rig?.kind ?? toy,
+        ]
+          .filter(Boolean)
+          .join(', '),
+      };
+    }),
   );
 }
+
+/** Which of the trials there have been a file is of, the first to the last, by the levels it names. */
+export const whose = (text: string, trials: readonly Known[][]): Known[] =>
+  trials.find((known) => known.some(({ id }) => text.includes(id))) ?? trials.at(-1)!;
 
 const HEADER = /^Clockwork trial: (\d+) of \d+ levels opened, (\d+) solved$/;
 const LINE =
@@ -247,12 +269,11 @@ export function rating(rows: readonly Row[], levels: number) {
   };
 }
 
-/** Whether the levels felt different, out of so many there are to play. */
-export function different(rows: readonly Row[], levels: number) {
+/** Whether the levels felt different, out of so many there are to play, with so many at the most seen before. */
+export function different(rows: readonly Row[], levels: number, most: number = LIMITS.again) {
   const solved = rows.filter((row) => row.solved);
   const again = solved.filter((row) => row.again).length;
-  const verdict: Verdict =
-    again > LIMITS.again ? 'does not hold' : solved.length === levels ? 'holds' : 'cannot say yet';
+  const verdict: Verdict = again > most ? 'does not hold' : solved.length === levels ? 'holds' : 'cannot say yet';
   return { verdict, again, solved: solved.length };
 }
 
@@ -264,25 +285,34 @@ function median(values: number[]): number | null {
   return sorted.length % 2 ? sorted[half] : (sorted[half - 1] + sorted[half]) / 2;
 }
 
+/** How some of the levels went between them. */
+function figured(levels: readonly Known[], rows: readonly Row[]) {
+  const opened = rows.filter((row) => levels.some(({ id }) => id === row.id));
+  const solved = opened.filter((row) => row.solved);
+  const felt = (which: Felt) => solved.filter((row) => row.felt === which).length;
+  const sum = (what: 'hints' | 'clears' | 'undos') => opened.reduce((n, row) => n + row[what], 0);
+  return {
+    levels: levels.length,
+    solved: solved.length,
+    median: median(solved.map(time)),
+    taken: median(solved.map((row) => row.taken)),
+    easy: felt('easy'),
+    good: felt('good'),
+    hard: felt('hard'),
+    hints: sum('hints'),
+    clears: sum('clears'),
+    undos: sum('undos'),
+  };
+}
+
 export function steps(rows: readonly Row[], known: readonly Known[]) {
-  const figures = [...new Set(known.map(({ step }) => step))].map((step) => {
-    const opened = rows.filter((row) => row.step === step);
-    const solved = opened.filter((row) => row.solved);
-    const felt = (which: Felt) => solved.filter((row) => row.felt === which).length;
-    const sum = (what: 'hints' | 'clears' | 'undos') => opened.reduce((n, row) => n + row[what], 0);
-    return {
-      step,
-      levels: known.filter((level) => level.step === step).length,
-      solved: solved.length,
-      median: median(solved.map(time)),
-      easy: felt('easy'),
-      good: felt('good'),
-      hard: felt('hard'),
-      hints: sum('hints'),
-      clears: sum('clears'),
-      undos: sum('undos'),
-    };
-  });
+  const figures = [...new Set(known.map(({ step }) => step))].map((step) => ({
+    step,
+    ...figured(
+      known.filter((level) => level.step === step),
+      rows,
+    ),
+  }));
   const all = figures.every((f) => f.solved === f.levels);
   // too hard of the whole step cannot be made good by playing the rest of it, so it is said at once, and a time is not
   const short = figures.flatMap((f, i) => [
@@ -293,6 +323,48 @@ export function steps(rows: readonly Row[], known: readonly Known[]) {
   ]);
   const verdict: Verdict = short.length ? 'does not hold' : all ? 'holds' : 'cannot say yet';
   return { verdict, short, steps: figures };
+}
+
+/** Of every pair of a gentle level and a hard one, both solved, how many had the hard one take longer. */
+export function kinds(rows: readonly Row[], levels: number): Share & { verdict: Verdict } {
+  const solved = rows.filter((row) => row.solved);
+  const found = { right: 0, pairs: 0, ties: 0 };
+  for (const hard of solved.filter((row) => row.grade === 'hard'))
+    for (const gentle of solved.filter((row) => row.grade === 'gentle')) {
+      found.pairs++;
+      if (hard.time > gentle.time) found.right++;
+      else if (hard.time === gentle.time) found.ties++;
+    }
+  const verdict: Verdict =
+    solved.length < levels ? 'cannot say yet' : found.right < GRADED.kind * found.pairs ? 'does not hold' : 'holds';
+  return { verdict, ...found };
+}
+
+/** Whether the second half of them took longer than the first, by the middle one of each, and few were too hard. */
+export function climb(rows: readonly Row[], known: readonly Known[]) {
+  const half = known.length / 2;
+  const first = figured(known.slice(0, half), rows),
+    last = figured(known.slice(half), rows);
+  const all = first.solved + last.solved === known.length,
+    hard = first.hard + last.hard;
+  const short = [
+    ...(hard > GRADED.hard * known.length ? [`${hard} of ${known.length} were Too hard`] : []),
+    ...(all && last.median! <= first.median! ? [`the last ten took no longer`] : []),
+  ];
+  const verdict: Verdict = short.length ? 'does not hold' : all ? 'holds' : 'cannot say yet';
+  return { verdict, short, first: first.median, last: last.median, hard };
+}
+
+/** Those that went against their kind: gentle ones slower than the middle hard one, and hard ones quicker than the middle gentle one. */
+function against(rows: readonly Row[], known: readonly Known[]): Row[] {
+  const middle = (grade: Known['grade']) =>
+    figured(
+      known.filter((level) => level.grade === grade),
+      rows,
+    ).median;
+  const [gentle, hard] = [middle('gentle'), middle('hard')];
+  if (gentle === null || hard === null) return [];
+  return rows.filter((row) => row.solved && (row.grade === 'hard' ? row.time < gentle : row.time > hard));
 }
 
 /**
@@ -322,31 +394,26 @@ const short = (found: { verdict: Verdict; short: readonly string[] }) =>
     : '';
 const plural = (n: number, what: string) => `${n} ${what}${n === 1 ? '' : 's'}`;
 
-/** All that the command prints, a line to each. */
-export function report(known: readonly Known[], files: readonly (readonly Line[])[], table: boolean): string[] {
-  const { rows, shared } = together(files, known);
-  const solved = rows.filter((row) => row.solved);
-  const open = rows.filter((row) => !row.solved);
-  const rate = rating(rows, known.length);
-  const same = different(rows, known.length);
-  const by = steps(rows, known);
-  const again = solved.filter((row) => row.again);
-  const wrong = mostWrong(rows);
-  const what = (row: Known) => `${row.place}, step ${row.step + 1}, ${row.has}: rated ${row.off}`;
-  const how = (row: Row) =>
-    `tapped ${[row.felt, row.again ? 'again' : null].filter(Boolean).join(' ') || 'nothing'}, ${row.time}s, ` +
-    `took off ${row.taken}`;
+const seconds = (n: number | null) => (n === null ? 'none' : `${n}s`);
+const told = (name: string, f: ReturnType<typeof figured>) =>
+  `${name}: ${f.solved} of ${f.levels} solved, median ${seconds(f.median)}, ` +
+  `easy ${f.easy}, good ${f.good}, hard ${f.hard}, hints ${f.hints}, clears ${f.clears}, undos ${f.undos}`;
+const what = (row: Known) => `${row.place}, ${row.grade ?? `step ${row.step + 1}`}, ${row.has}: rated ${row.off}`;
+const how = (row: Row) =>
+  `tapped ${[row.felt, row.again ? 'again' : null].filter(Boolean).join(' ') || 'nothing'}, ${row.time}s, ` +
+  `took off ${row.taken}`;
+const seen = ({ verdict, again, solved }: ReturnType<typeof different>, of: number, most: number) =>
+  `Different: ${verdict}. ${again} tapped Seen it before, ${solved} of ${of} solved; holds at ${most} at most with all solved.`;
 
-  const said = [
-    `${rows.length} of ${known.length} levels opened, ${solved.length} solved, ` +
-      `${solved.filter((row) => row.felt).length} tapped` +
-      (files.length > 1 ? `; ${plural(shared, 'level')} ${shared === 1 ? 'was' : 'were'} in more than one file` : ''),
-    `Opened and not solved: ${open.map((row) => `${row.place} (${row.time}s)`).join(', ') || 'none'}`,
-    '',
+/** What was asked of the sixty, answered. */
+function sixty(rows: readonly Row[], known: readonly Known[]): string[] {
+  const rate = rating(rows, known.length);
+  const by = steps(rows, known);
+  const wrong = mostWrong(rows);
+  return [
     `Rating: ${rate.verdict}. Pairs tapped differently the right way round: all ${shown(rate.all)}, ` +
       `within one step ${shown(rate.within)}; each is to be ${percent(LIMITS.rating)} with all solved.${short(rate)}`,
-    `Different: ${same.verdict}. ${same.again} tapped Seen it before, ${same.solved} of ${known.length} solved; ` +
-      `holds at ${LIMITS.again} at most with all solved.`,
+    seen(different(rows, known.length), known.length, LIMITS.again),
     `Steps: ${by.verdict}. Each is to take longer than the one before, and at most ${percent(LIMITS.hard)} of each ` +
       `be tapped Too hard.${short(by)}`,
     '',
@@ -356,14 +423,67 @@ export function report(known: readonly Known[], files: readonly (readonly Line[]
     `  a rating dealt at random does as well over all pairs ${often(rate.chance.all)}, ` +
       `within one step ${often(rate.chance.within)}`,
     '',
-    ...by.steps.map(
-      (f) =>
-        `Step ${f.step + 1}: ${f.solved} of ${f.levels} solved, median ${f.median === null ? 'none' : `${f.median}s`}, ` +
-        `easy ${f.easy}, good ${f.good}, hard ${f.hard}, hints ${f.hints}, clears ${f.clears}, undos ${f.undos}`,
-    ),
+    ...by.steps.map((f) => told(`Step ${f.step + 1}`, f)),
     '',
     'The rating was most wrong about, within a step:' + (wrong.length ? '' : ' none'),
     ...wrong.map(({ row, wrong: n }) => `  ${what(row)}, ${how(row)}, in ${plural(n, 'wrong pair')}`),
+  ];
+}
+
+/** What was asked of the twenty, answered. */
+function twenty(rows: readonly Row[], known: readonly Known[]): string[] {
+  const kind = kinds(rows, known.length);
+  const up = climb(rows, known);
+  const odd = against(rows, known);
+  const of = (which: (level: Known) => boolean) => figured(known.filter(which), rows);
+  const hard = (name: string, f: ReturnType<typeof figured>) =>
+    `  ${name}: ${f.solved} of ${f.levels} solved, median ${seconds(f.median)}, took off ${f.taken ?? 'none'} by the middle one`;
+  return [
+    `Kind: ${kind.verdict}. The hard one took longer in ${kind.right} of ${kind.pairs} pairs, ${kind.ties} took as long; ` +
+      `holds at ${Math.round(100 * GRADED.kind)} in 100 with all solved.`,
+    `Climb: ${up.verdict}. The first ten took ${seconds(up.first)} by the middle one and the last ten ${seconds(up.last)}, ` +
+      `${up.hard} were tapped Too hard; the last are to take longer, and at most ${GRADED.hard * known.length} be too hard.` +
+      short(up),
+    seen(different(rows, known.length, GRADED.again), known.length, GRADED.again),
+    '',
+    'Not judged:',
+    hard(
+      'roomy hard ones',
+      of((level) => level.grade === 'hard' && level.roomy),
+    ),
+    hard(
+      'other hard ones',
+      of((level) => level.grade === 'hard' && !level.roomy),
+    ),
+    `  the old rating, by time, all pairs: ${shown(share(rows, time))}`,
+    '',
+    told(
+      'Gentle',
+      of((level) => level.grade === 'gentle'),
+    ),
+    told(
+      'Hard',
+      of((level) => level.grade === 'hard'),
+    ),
+    '',
+    'Went against their kind:' + (odd.length ? '' : ' none'),
+    ...odd.map((row) => `  ${what(row)}, ${how(row)}`),
+  ];
+}
+
+/** All that the command prints, a line to each. */
+export function report(known: readonly Known[], files: readonly (readonly Line[])[], table: boolean): string[] {
+  const { rows, shared } = together(files, known);
+  const solved = rows.filter((row) => row.solved);
+  const open = rows.filter((row) => !row.solved);
+  const again = solved.filter((row) => row.again);
+  const said = [
+    `${rows.length} of ${known.length} levels opened, ${solved.length} solved, ` +
+      `${solved.filter((row) => row.felt).length} tapped` +
+      (files.length > 1 ? `; ${plural(shared, 'level')} ${shared === 1 ? 'was' : 'were'} in more than one file` : ''),
+    `Opened and not solved: ${open.map((row) => `${row.place} (${row.time}s)`).join(', ') || 'none'}`,
+    '',
+    ...(known.some(({ grade }) => grade) ? twenty : sixty)(rows, known),
     'Seen it before:' + (again.length ? '' : ' none'),
     ...again.map((row) => `  ${row.place} (${row.has})`),
   ];

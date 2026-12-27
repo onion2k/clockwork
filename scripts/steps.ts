@@ -52,7 +52,7 @@ export interface Features {
   readonly shape: string;
 }
 
-const KEYS = ['speed', 'stacks', 'dials', 'loop', 'rusted', 'shape'] as const;
+export const KEYS = ['speed', 'stacks', 'dials', 'loop', 'rusted', 'shape'] as const;
 
 /**
  * A plate's shape, by what is seen at a glance: whether its holes reach further across than up, further up than across
@@ -232,10 +232,10 @@ export function broken(
 }
 
 /** A plate that may be chosen: a machine of one kind on it, or whichever toy the choosing likes. */
-type Option = Omit<Choice, 'kind'> & { readonly kind: string | null };
+export type Option = Omit<Choice, 'kind'> & { readonly kind: string | null };
 
 /** Every plate of the pool with each thing it can carry, by step, the easiest first. */
-function options(pool: readonly PoolIdea[]): Option[][] {
+export function options(pool: readonly PoolIdea[]): Option[][] {
   const out: Option[][] = [[], [], []];
   for (const { idea, job, step, plates } of pool)
     for (const { level, answers, carriers } of plates) {
@@ -260,7 +260,7 @@ function options(pool: readonly PoolIdea[]): Option[][] {
 const pick = <T>(of: readonly T[], random: Random): T => of[Math.floor(random() * of.length)];
 
 /** An option with its toy named, where it is a toy. */
-const named = (option: Option, toy: string): Choice =>
+export const named = (option: Option, toy: string): Choice =>
   option.kind === null
     ? { ...option, kind: toy, level: { ...option.level, toy: toy as Level['toy'] } }
     : (option as Choice);

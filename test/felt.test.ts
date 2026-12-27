@@ -1,9 +1,12 @@
 /** What the player's tally is read into, and what is said of the three questions of the trial. */
 import { describe, expect, it } from 'vitest';
 import {
+  GRADED,
   LIMITS,
   chance,
+  climb,
   different,
+  kinds,
   knownOf,
   mostWrong,
   rating,
@@ -12,6 +15,7 @@ import {
   share,
   steps,
   together,
+  whose,
   type Known,
   type Line,
   type Row,
@@ -26,7 +30,7 @@ const made = (sizes: number[], off: (place: number) => number = (place) => place
   return sizes.flatMap((size, step) =>
     Array.from({ length: size }, () => {
       place++;
-      return { id: `t-${place}`, place, step, off: off(place), has: `level ${place}` };
+      return { id: `t-${place}`, place, step, off: off(place), has: `level ${place}`, grade: null, roomy: false };
     }),
   );
 };
@@ -141,21 +145,48 @@ describe('the made levels', () => {
       ],
     } as unknown as TrialFile;
     expect(knownOf(file)).toEqual([
-      { id: 'a', place: 1, step: 0, off: 1, has: '1 dial, bell' },
-      { id: 'b', place: 2, step: 1, off: 2.5, has: '2 dials, chain, rusted, boat' },
-      { id: 'c', place: 3, step: 1, off: 1, has: '1 dial, belt' },
+      { id: 'a', place: 1, step: 0, off: 1, has: '1 dial, bell', grade: null, roomy: false },
+      { id: 'b', place: 2, step: 1, off: 2.5, has: '2 dials, chain, rusted, boat', grade: null, roomy: false },
+      { id: 'c', place: 3, step: 1, off: 1, has: '1 dial, belt', grade: null, roomy: false },
+    ]);
+  });
+
+  it('are of the kind they were made as, and roomy by the holes that are free', () => {
+    const level = {
+      dials: [{ hole: 1, tier: 0, size: 1 }],
+      chains: 1,
+      crossed: false,
+      rusted: [],
+      toy: 'bell',
+      rig: null,
+    };
+    const holes = (n: number) => Array.from({ length: n }, (_, i) => [i * 2, 0]);
+    const file = {
+      steps: [
+        {
+          name: 'Twenty more',
+          levels: [
+            // the spring's hole and the dial's are not free
+            { ...level, id: 'a', off: 1, grade: 'gentle', holes: holes(6) },
+            { ...level, id: 'b', off: 1, grade: 'hard', holes: holes(7) },
+          ],
+        },
+      ],
+    } as unknown as TrialFile;
+    expect(knownOf(file)).toMatchObject([
+      { grade: 'gentle', roomy: false },
+      { grade: 'hard', roomy: true },
     ]);
   });
 
   it('give a tally that comes back through the reader the same', async () => {
     const file = (await import('../src/trial/levels.json')).default as unknown as TrialFile;
     const known = knownOf(file);
-    expect(known).toHaveLength(60);
     const tally = new Tally(
       known.map(({ id }) => id),
       memoryStore(),
     );
-    const [first, last] = [known[0].id, known[59].id];
+    const [first, last] = [known[0].id, known.at(-1)!.id];
     tally.opened(first);
     tally.step(12);
     tally.solved();
@@ -167,6 +198,15 @@ describe('the made levels', () => {
       { ...line(1), id: first, time: 12, on: 0, felt: 'easy', again: true },
       { ...line(1), id: last, time: 0, on: 0, hints: 1, solved: false },
     ]);
+  });
+
+  it('are found by the levels that a file names, of the trials there have been', () => {
+    const trials = [made([2]), made([2]).map((level) => ({ ...level, id: `u-${level.place}` }))];
+    expect(whose('1 t-1 solved', trials)).toBe(trials[0]);
+    expect(whose('2 u-2 open', trials)).toBe(trials[1]);
+    // one of neither, or of none, is read by the last, which says what is wrong with it
+    expect(whose('1 v-1 solved', trials)).toBe(trials[1]);
+    expect(whose('', trials)).toBe(trials[1]);
   });
 });
 
@@ -516,5 +556,114 @@ describe('the report', () => {
     expect(said).toContain('0 of 4 levels opened, 0 solved, 0 tapped');
     expect(said).toContain('Rating: cannot say yet');
     expect(said).not.toContain('NaN');
+  });
+});
+
+/** Ten gentle levels and ten hard ones, in turn, the last two of the hard ones roomy. */
+const TWENTY: Known[] = made([20]).map((level, i) => ({
+  ...level,
+  grade: i % 2 ? 'hard' : 'gentle',
+  roomy: i > 16 && i % 2 === 1,
+}));
+const twenty = (more: (place: number) => Partial<Line> | null) =>
+  rows(
+    TWENTY,
+    TWENTY.map(({ place }) => more(place)),
+  );
+const isHard = (place: number) => place % 2 === 0;
+
+describe('the kinds of the twenty', () => {
+  /** Every gentle one takes 50 s, and so many of the hard ones longer: ten pairs to each. */
+  const longer = (n: number, not = 50) => twenty((p) => ({ time: isHard(p) ? (p <= 2 * n ? 60 : not) : 50 }));
+
+  it('hold where the hard one took longer in seventy pairs of a hundred', () => {
+    expect(GRADED.kind).toBe(0.7);
+    expect(kinds(longer(7, 40), 20)).toEqual({ verdict: 'holds', right: 70, pairs: 100, ties: 0 });
+  });
+
+  it('do not hold with one pair fewer', () => {
+    const under = twenty((p) => ({ time: isHard(p) ? (p <= 14 ? 60 : 40) : p === 1 ? 60 : 50 }));
+    expect(kinds(under, 20)).toMatchObject({ verdict: 'does not hold', right: 63, pairs: 100 });
+    const one = twenty((p) => ({ time: p === 2 ? 55 : isHard(p) ? (p <= 14 ? 60 : 40) : p === 1 ? 57 : 50 }));
+    expect(kinds(one, 20)).toMatchObject({ verdict: 'does not hold', right: 69 });
+  });
+
+  it('do not count one that took as long as the other', () => {
+    expect(kinds(longer(6), 20)).toEqual({ verdict: 'does not hold', right: 60, pairs: 100, ties: 40 });
+  });
+
+  it('cannot be said before all are solved, and have their pairs so far', () => {
+    const open = twenty((p) => ({ time: isHard(p) ? 60 : 50, solved: p !== 20 }));
+    expect(kinds(open, 20)).toEqual({ verdict: 'cannot say yet', right: 90, pairs: 90, ties: 0 });
+  });
+});
+
+describe('the climb of the twenty', () => {
+  it('holds where the last ten took longer by the middle one, and five at most were too hard', () => {
+    const five = twenty((p) => ({ time: p === 1 ? 9000 : p * 10, felt: p > 15 ? 'hard' : 'good' }));
+    expect(climb(five, TWENTY)).toEqual({ verdict: 'holds', short: [], first: 65, last: 155, hard: 5 });
+  });
+
+  it('does not hold where they took no longer', () => {
+    const same = twenty(() => ({ time: 50 }));
+    expect(climb(same, TWENTY)).toMatchObject({ verdict: 'does not hold', short: ['the last ten took no longer'] });
+  });
+
+  it('does not hold as soon as six were too hard, and cannot be said otherwise until all are solved', () => {
+    const six = twenty((p) => (p > 6 ? null : { felt: 'hard' }));
+    expect(climb(six, TWENTY)).toMatchObject({ verdict: 'does not hold', short: ['6 of 20 were Too hard'] });
+    expect(
+      climb(
+        twenty((p) => (p > 5 ? null : { felt: 'hard' })),
+        TWENTY,
+      ),
+    ).toMatchObject({
+      verdict: 'cannot say yet',
+      short: [],
+      last: null,
+    });
+  });
+});
+
+describe('the report of the twenty', () => {
+  const said = (more: (place: number) => Partial<Line> | null, table = false) =>
+    report(TWENTY, [TWENTY.flatMap(({ place }) => (more(place) ? [line(place, more(place)!)] : []))], table).join('\n');
+
+  it('answers its own three questions, and not those of the sixty', () => {
+    const all = said((p) => ({ time: p * 10 + (isHard(p) ? 100 : 0), again: p === 3, off: isHard(p) ? 4 : 1 }));
+    expect(all).toContain(
+      'Kind: holds. The hard one took longer in 90 of 100 pairs, 0 took as long; holds at 70 in 100',
+    );
+    expect(all).toMatch(
+      /^Climb: holds\. The first ten took 1\d\ds by the middle one and the last ten 2\d\ds, 0 were tapped/m,
+    );
+    expect(all).toContain('Different: holds. 1 tapped Seen it before, 20 of 20 solved; holds at 1 at most');
+    expect(all).not.toMatch(/^(Rating|Steps|Step 1):?/m);
+    expect(all).toMatch(/^Gentle: 10 of 10 solved, median 100s/m);
+    expect(all).toMatch(/^Hard: 10 of 10 solved, median 210s/m);
+    expect(all).toContain('roomy hard ones: 2 of 2 solved, median 290s, took off 4 by the middle one');
+    expect(all).toContain('other hard ones: 8 of 8 solved, median 190s, took off 4 by the middle one');
+    expect(all).toContain('the old rating, by time, all pairs:');
+    expect(all).toContain('  3 (level 3)');
+  });
+
+  it('does not hold with two seen before', () => {
+    expect(said((p) => ({ again: p < 3 }))).toMatch(/^Different: does not hold/m);
+  });
+
+  it('names those that went against their kind: a gentle one slower than the middle hard one, or the other way', () => {
+    const all = said((p) => ({ time: p === 1 ? 500 : p === 3 ? 40 : p === 20 ? 5 : isHard(p) ? 100 : 20 }));
+    expect(all).toContain('Went against their kind:\n  1, gentle, level 1');
+    expect(all).toMatch(/^ {2}20, hard, level 20.*5s/m);
+    expect(all).not.toMatch(/^ {2}2, hard/m);
+    // slower than most of its kind, and yet quicker than the hard ones
+    expect(all).not.toMatch(/^ {2}3, gentle/m);
+    expect(said((p) => ({ time: isHard(p) ? 100 : 20 }))).toContain('Went against their kind: none');
+  });
+
+  it('has the table with the kind of each, and is made of nothing opened', () => {
+    expect(said((p) => (p > 1 ? null : {}), true)).toContain('  2, hard, level 2: rated 2, not opened');
+    expect(said(() => null)).toContain('Kind: cannot say yet');
+    expect(said(() => null)).not.toContain('NaN');
   });
 });
