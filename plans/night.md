@@ -21,12 +21,12 @@ every check passes; one chalk level is taken to a finished sand garden, and the 
 
 Most useful first, so that a night cut short still leaves something whole. Each part is a branch of its own from `main`.
 
-| #   | Part                                                                | Goes live                              |
-| --- | ------------------------------------------------------------------- | -------------------------------------- |
-| 1   | Arrows that work back from the blue wheel                           | done, 2026-12-26 (`4d06ec6`)           |
-| 2   | A camera that turns a little                                        | done, 2026-12-26                       |
-| 3   | A better way to make puzzles, and up to ten levels replaced with it | no: on `build/maker`, nothing replaced |
-| 4   | First flower as a raked sand garden, then the other five            | done, 2026-12-26, five of the six      |
+| #   | Part                                                                | Goes live                                        |
+| --- | ------------------------------------------------------------------- | ------------------------------------------------ |
+| 1   | Arrows that work back from the blue wheel                           | done, 2026-12-26 (`4d06ec6`)                     |
+| 2   | A camera that turns a little                                        | done, 2026-12-26                                 |
+| 3   | A better way to make puzzles, and up to ten levels replaced with it | the maker no; six plates it found, the day after |
+| 4   | First flower as a raked sand garden, then the other five            | done, 2026-12-26, five of the six                |
 
 **What agreeing this allows, tonight and for these four parts only:** merging each part into `main` and pushing it, which
 publishes it. Before each: `npm run check` green, fuzz seeds 1-24 clean, no private details in what is pushed. After each: the
@@ -127,15 +127,17 @@ pictures looked at, boot, frame and download given before and after, and the lev
 
 ## What came of it
 
-- **3, the puzzle maker.** Set beside the old search on six jobs for the same time. With three wheels to find, the old one
-  found more plates on every job; with four, the new one did, by a little on one and by twice or more on two. So it is not
-  clearly better, and by what was agreed no level was replaced. What it does have is the pretend player. That names the
-  levels where the most work is thrown away, Last of all and Tight line first, and found a plate that plays better for six
-  of the ten worst. They are on `build/maker` with it, for Chris to look at.
+- **3, the puzzle maker.** Set beside the old search on four jobs, three times each, for thirty seconds: the old one found more
+  plates in seven of the twelve and the new one in five. The new one was ahead every time with a belt and a rusted wheel, behind
+  every time with three plain wheels, and there was little in it with a chain. So it is not clearly better, and by what was
+  agreed no level was replaced. What it does have is the pretend player. That names the levels where the most work is thrown
+  away, Last of all and Tight line first, and found a plate that plays better for six of the ten worst. Chris had those six put
+  in on 2026-12-27: Last of all, The long way, Night shift, Change of heart, Odd job and Fair wind. The maker itself is still on
+  `build/maker`, and is not in the game.
 - **4, the sand.** Five of the six are raked. Curiosity was tried with a rake of two widths, and its cat could not be
   made out with either, so it is chalk still. First flower has a lantern in the middle and Widdershins a small pine; the
   bridge was not made. What is raked is a little darker than the sand, or it could not be read from a phone at arm's length.
-- **Decided alone:** that nothing was replaced; that the second part of the list is called
+- **Decided alone:** that nothing was replaced that night; that the second part of the list is called
   Drawings, since five of the six are not chalk.
 - **For Chris, from play:** whether the arrows stop the resetting or give too much away; whether the plate should stay where it
-  is turned; whether sand beats chalk; whether any of the six new plates is wanted.
+  is turned; whether sand beats chalk.

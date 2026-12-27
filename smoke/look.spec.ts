@@ -417,7 +417,7 @@ test.describe('on a phone', () => {
   });
 
   for (const [loop, id, on, picture] of [
-    ['chain', 'night-shift', { tier: 1, from: 1, to: 3 }, 'held-chain-phone.png'],
+    ['chain', 'night-shift', { tier: 1, from: 1, to: 4 }, 'held-chain-phone.png'],
     ['belt', 'crossed-over', { tier: 0, from: 0, to: 1 }, 'held-belt-phone.png'],
   ] as const)
     test(`a ${loop} in the hand, round the two wheels it would go on`, async ({ page }) => {
@@ -453,10 +453,10 @@ test.describe('on a phone', () => {
       const g = window.game!;
       g.open('fair-wind');
       g.restart();
-      g.place({ hole: 4, tier: 0, size: 2 });
-      g.place({ hole: 6, tier: 0, size: 1 });
+      g.place({ hole: 2, tier: 0, size: 1 });
+      g.place({ hole: 3, tier: 0, size: 1 });
       g.step(90);
-      return { from: g.inTray(1)!, to: g.where(3)! };
+      return { from: g.inTray(1)!, to: g.where(4)! };
     });
     const touch = await page.context().newCDPSession(page);
     const send = (type: 'touchStart' | 'touchMove', at: { x: number; y: number }) =>
@@ -468,7 +468,7 @@ test.describe('on a phone', () => {
       return window.game!.hand();
     });
     expect(hand.held?.size).toBe(1);
-    expect(hand.rings).toContain(3);
+    expect(hand.rings).toContain(4);
     await expect(page.locator('#view')).toHaveScreenshot('held-phone.png', TOLERANCE);
     expect(problems).toEqual([]);
   });
