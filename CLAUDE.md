@@ -160,6 +160,13 @@ it.
   left to find is the gap. It is there because on nearly every level nothing that has to come right moves until the last wheel
   goes on. Once the spring turns them they are asked nothing; two dials that ask two things of what joins them, or a ring that
   would lock by itself, ask nothing either, and the line says so.
+- `src/gold.ts` is what is told to a player who has got as far as a plate can go and has it wrong: a dead end (`deadEnd`: a
+  dial going wrong, a lock, what is joined so that it can never come right, or nothing left that would go on anywhere), and
+  what of it is right (`learnt`). It says nothing before one, so that there is still a puzzle. The game keeps what is `known`
+  for as long as the level is open and not in the save, and what of that is on the plate is `gold`: it is always part of one
+  answer, so that nothing is gold and then not, and a hint goes to an answer that has it, so that none is ever to come off.
+  `gilding.ts` is how bright each is: half a second after, so that what is wrong is seen to go wrong first, then bright, and
+  then steady. The line is outside the teeth and heavy, for one on the metal could not be told from brass on a phone.
 - The plate is drawn by `src/picture.ts`, handed a `Picture` of the game each
   frame. `cogs.ts` has the shapes, `finishes.ts` what they are made of,
   `lighting.ts` the lamps, and `teeth.ts` the outline of a wheel and where its
@@ -413,6 +420,10 @@ For anything new on the plate, check what it does:
   arrow comes back faint; a lock, where the spring's stands with it; a wheel put where a faint one lies; another level opened
   while they are bright; those of the wheels joined to one: a stack, a chain, a belt, one that is rusted on and there from the start,
   one lifted while its arrow is there, two dials that agree and two that do not
+- **the gold:** a dead end of each sort, with one, some and none of it right; two dials with one right; a budget at its cap; a
+  level with more answers than one, played on till another is nearer; a gold one lifted, put back, moved, undone, cleared and
+  looked under; a chain that goes with its wheel; a stack with only its lower wheel right, of one size; opened at a dead end,
+  where it is there at once and nothing is said; solved, where there is none
 - **the page:** what the line says of it, and in which order; pressed in the
   middle of a drag; pressed from the keyboard, and not while the list is open;
   nothing under 44 px, off the screen or over the plate or the tray at
@@ -470,7 +481,7 @@ middle of a chain's lane as well. `unchain` and `moveChain` are the chain's own
 (the first gesture) work the sound. `measureFrame` and `bootMs` are the perf
 gate's; `slow(ms)` tells the ladder of a late, slow frame, and `rung` says where it
 stands. `machine` is what the machine round the puzzle says, `toy` and `rig` what the level's toy or rig is doing and
-`toyBox` the box it fills on the screen, `gaze` how far over to an easel the eye is, `turned` how far round the plate and `turnTo` what puts it there, `clues` how bright the arrows are and what each asks, and `app` where the worker has got to and
+`toyBox` the box it fills on the screen, `gaze` how far over to an easel the eye is, `turned` how far round the plate and `turnTo` what puts it there, `clues` how bright the arrows are and what each asks, `gold` what is known to be right and how bright each of it is, and `app` where the worker has got to and
 whether there is an offer to install. `hand`, `inTray`
 and `extent` (the boxes the plate and tray fill on the screen) are for tests
 that press and measure the real page, and `state().shown` is the step a hint is showing. Unit

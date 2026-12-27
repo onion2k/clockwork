@@ -67,6 +67,9 @@ with `npm run dev`:
   levels in each are solved; in the one that is open, a gold mark for a level solved, a ruby for one solved with
   fewer wheels than its par, the sound, on or off, and _Install_ where the
   browser offers it.
+- **Gold:** when the plate can go no further as it is, with a wheel going wrong, or all of it
+  locked, or nothing left that will go on, a gold line lights round each thing that is
+  right. It stays till that is taken off.
 - **Keys:** Ctrl or Cmd and Z undoes, `h` asks for a hint, `m` mutes, Escape
   puts back what is being dragged. Every button can be reached and pressed
   from the keyboard; wheels are moved by touch or mouse only.

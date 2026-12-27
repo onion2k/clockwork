@@ -25,6 +25,7 @@
  */
 import { Hands } from '../src/drag';
 import { Orbit } from '../src/orbit';
+import { deadEnd } from '../src/gold';
 import { Game, type Content, type GameEvents, type Place } from '../src/game';
 import type { Step } from '../src/hint';
 import type { Level, Size } from '../src/level';
@@ -100,9 +101,14 @@ export function fuzz(seed: number, frames: number, content?: Content): FuzzResul
   const events: GameEvents = new Proxy(
     {},
     {
-      get: (_, name: string) => () => count(happened, name),
+      get: (_, name: string) => () => {
+        count(happened, name);
+        if (name === 'ended') told = true;
+      },
     },
   );
+  /** Whether the level that is open has been at a dead end, without which nothing on it may be gold. */
+  let told = false;
   const log: string[] = [];
   let frame = 0;
   const fail = (problems: string[]): FuzzResult => ({
@@ -528,6 +534,12 @@ export function fuzz(seed: number, frames: number, content?: Content): FuzzResul
         toy.opened((toyOf = game.level));
         been.add(toyOf.id);
         rig.opened(game.level);
+        // one opened as it was left may be at one already
+        told = deadEnd(game.level, game.placed);
+      }
+      if (game.gold.length) {
+        count(happened, 'gold');
+        if (!told) return fail(['something is gold on a level that has been at no dead end']);
       }
       toy.step(game.motion.dials, game.solvedFor);
       rig.step(DT, game.motion.spring, game.motion.turning(0), game.solvedFor, game.motion.turning(1));

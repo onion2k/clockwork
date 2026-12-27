@@ -116,3 +116,23 @@ larger plates; hundreds of levels, or any order for them.
 - The download will grow a little. Its figure is written again through `/gate-moved`, with by how much. Boot and frame should not move.
 - All 20 solved by touch at 270x600. After the push, the live game and the live 20 are played by script: a dead end made on purpose turns the
   right pieces gold, and no others. Nobody will have seen it on a real phone until you do.
+
+## What building it settled
+
+- **The line is outside the teeth, and heavy.** The light that runs through a train come right was tried first. On brass at 270 wide it
+  could not be told from the wheel once it was steady, and on a belt it could not be seen at all. Lighting the whole wheel was tried as
+  well: everything went one yellow, and which wheel was over which was lost.
+- **A chain and a belt have the same light along both edges,** so that a chain is still seen to be a chain.
+- **Two wheels of one size on an axle** are told apart by where the line is: right round the steel one where that is right, and showing from
+  under it where only the brass one is.
+- **It is steady at three fifths of its brightest,** and grows out of the teeth over a third of a second.
+- **Whether a piece was gold is told with it when it comes off,** which is how the tally counts those that are thrown away. One put back
+  where it was is not counted.
+- **The hardest to read** is a chain that is right round two wheels where one of them is not, over a lower wheel of its size that is: the
+  teeth inside the chain are lit on the one and dark on the other. The chain is gold all the same, since dark it would be taken to be in
+  the wrong place. It comes off when that wheel does, and is not counted as thrown away.
+- **What would not go on is not said once something has.** It stayed for its two and a half seconds whatever was done next, and hid this
+  line from anyone quick.
+- **What the fuzzer does not hold:** that gold is never taken back, and that no hint is to take it off, matter only on the four levels with
+  more answers than one, and random play did not come to it in 24 seeds with either broken on purpose. `test/gold.test.ts` plays those four
+  until it does.

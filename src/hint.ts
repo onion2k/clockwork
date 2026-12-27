@@ -11,10 +11,10 @@ export interface Step {
   readonly part: Piece;
 }
 
-const has = (parts: readonly Piece[], part: Piece) => parts.some((p) => same(p, part));
+export const has = (parts: readonly Piece[], part: Piece) => parts.some((p) => same(p, part));
 
 /** Whether the tray, or the cap, has one more of this to give. */
-function room({ tray, chains }: Level, placed: readonly Piece[], part: Piece): boolean {
+export function room({ tray, chains }: Level, placed: readonly Piece[], part: Piece): boolean {
   if (isChain(part)) return chainsOf(placed).length < chains;
   const wheels = wheelsOf(placed);
   if (tray.kind === 'budget') return wheels.length < tray.cap;
@@ -39,7 +39,7 @@ function clash(level: Level, now: readonly Piece[], on: Piece, off: Piece): bool
 }
 
 /** The answer with the most parts already on the plate; then the fewest left to add; then the first. */
-function nearest(placed: readonly Piece[], answers: readonly (readonly Piece[])[]): readonly Piece[] {
+export function nearest(placed: readonly Piece[], answers: readonly (readonly Piece[])[]): readonly Piece[] {
   let best: readonly Piece[] = [],
     most = -1,
     least = Infinity;

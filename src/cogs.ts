@@ -144,6 +144,9 @@ export function wheel(size: Size): Mesh {
 /** A wheel drawn as a line round its teeth: what a hint shows, and what is left where a wheel is lifted aside. */
 export const wheelLine = (size: Size): Mesh => finished(wire(toothOutline(size), 0.3, 0, 6), 1, 1, 1);
 
+/** The same, heavy enough to be a light round the wheel and not a mark on it: a phone draws the other a hair wide. */
+export const wheelLight = (size: Size): Mesh => finished(wire(toothOutline(size), 0.55, 0, 6), 1, 1, 1);
+
 // ---- the chain ----
 
 /** How far out a link's plate goes round its joint, how narrow it is between, and how thick it is. */
@@ -224,6 +227,13 @@ export const pins = (): Mesh =>
 /** A link drawn as a line of light, for a hint. */
 export const linkLine = (): Mesh =>
   finished(extrude({ outline: roundRect(LINK * 0.72, 0.7, 0.34, 4), thickness: 0.3 }), 1, 1, 1);
+
+/** The light along both edges of a link, whether of a chain or of a belt: it lies under it, over the wheel, and is wider. */
+export const linkLight = (): Mesh => {
+  const mesh = finished(extrude({ outline: strip(LINK / 2, 2.1), thickness: 0.2 }), 1, 1, 1);
+  for (let i = 2; i < mesh.positions.length; i += 3) mesh.positions[i] += THICK / 2 + 0.11;
+  return mesh;
+};
 
 /** An axle standing up through the plate to `z`. */
 export const axle = (z: number, r = 1.7): Mesh =>

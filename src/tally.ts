@@ -20,6 +20,9 @@ export interface Went {
   clears: number;
   undos: number;
   hints: number;
+  /** How often it was told, by what the hand had put on, that the plate could go no further; and how many gold ones it took off. */
+  stuck: number;
+  gold: number;
   solved: boolean;
   felt: Felt | null;
   /** Whether it was like one that had been played before. */
@@ -41,6 +44,8 @@ function read(raw: unknown): Went {
     clears: count(from.clears),
     undos: count(from.undos),
     hints: count(from.hints),
+    stuck: count(from.stuck),
+    gold: count(from.gold),
     solved: from.solved === true,
     felt: FEELS.find((f) => f === from.felt) ?? null,
     again: from.again === true,
@@ -51,7 +56,7 @@ export class Tally {
   private readonly went = new Map<string, Went>();
   private open = read(null);
   /** What was just taken off, which is only being looked under if it goes back where it was. */
-  private up: Piece | null = null;
+  private up: { piece: Piece; gold: boolean } | null = null;
   private byHand = true;
 
   constructor(
@@ -79,18 +84,29 @@ export class Tally {
   }
 
   placed(piece: Piece) {
-    const back = this.up && same(this.up, piece);
+    const back = this.up && same(this.up.piece, piece) ? this.up : null;
     this.up = null;
     if (!this.counting) return;
-    if (back) this.open.off--;
-    else this.open.on++;
+    if (back) {
+      this.open.off--;
+      if (back.gold) this.open.gold--;
+    } else this.open.on++;
     this.keep();
   }
 
-  lifted(piece: Piece) {
+  /** `gold` where it was known to be right. */
+  lifted(piece: Piece, gold = false) {
     if (!this.counting) return;
-    this.up = piece;
+    this.up = { piece, gold };
     this.open.off++;
+    if (gold) this.open.gold++;
+    this.keep();
+  }
+
+  /** The plate can go no further, and it has been said. */
+  ended() {
+    if (!this.counting) return;
+    this.open.stuck++;
     this.keep();
   }
 
@@ -132,16 +148,18 @@ export class Tally {
 
   /** All of it as it is sent: a line first, and then one to each level that was opened. */
   text(): string {
-    const lines = this.touched().map(([id, { time, on, off, clears, undos, hints, solved, felt, again }]) =>
-      [
-        this.ids.indexOf(id) + 1,
-        id,
-        solved ? 'solved' : 'open',
-        `${Math.round(time)}s`,
-        `on ${on} off ${off} clears ${clears} undos ${undos} hints ${hints}`,
-        ...(felt ? [felt] : []),
-        ...(again ? ['again'] : []),
-      ].join(' '),
+    const lines = this.touched().map(
+      ([id, { time, on, off, clears, undos, hints, stuck, gold, solved, felt, again }]) =>
+        [
+          this.ids.indexOf(id) + 1,
+          id,
+          solved ? 'solved' : 'open',
+          `${Math.round(time)}s`,
+          `on ${on} off ${off} clears ${clears} undos ${undos} hints ${hints}`,
+          `stuck ${stuck} gold ${gold}`,
+          ...(felt ? [felt] : []),
+          ...(again ? ['again'] : []),
+        ].join(' '),
     );
     const done = this.touched().filter(([, { solved }]) => solved).length;
     return [`Clockwork trial: ${lines.length} of ${this.ids.length} levels opened, ${done} solved`, ...lines].join(

@@ -1046,6 +1046,18 @@ describe('why the last thing did not go on', () => {
     expect(game.said).toBe(null);
   });
 
+  it('is not said once something has gone on after it, or come off', () => {
+    const { game } = newGame();
+    game.open('turn-back');
+    game.place(on(0, 0, 1));
+    game.place(on(1, 0, 1));
+    expect(game.said).toBe(null);
+    game.place(on(0, 0, 1));
+    expect(game.said).toBe('the spring');
+    game.lift(1, 0);
+    expect(game.said).toBe(null);
+  });
+
   it('is kept as long for a refusal made late in the game', () => {
     const { game } = newGame();
     play(game, 600);

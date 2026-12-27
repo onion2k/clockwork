@@ -17,6 +17,7 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 import { LEVELS } from '../src/levels';
+import { fromSaved, type SavedPiece } from '../src/progress';
 import type { Piece } from '../src/train';
 import { start, watch } from './game';
 
@@ -167,6 +168,35 @@ test.describe('on a phone', () => {
     await expect(page.locator('#view')).toHaveScreenshot('clue-bright-phone.png', TOLERANCE);
     expect(problems).toEqual([]);
   });
+
+  for (const [picture, id, frames, pieces] of [
+    // three that are right, the last of them under a wheel as large as it is that is not, as they come
+    ['gold-stack-phone', 'which-on-which', 70, [[2, 1, 1], [3, 0, 1], [4, 0, 2], [4, 1, 2]]], // prettier-ignore
+    // a chain and a wheel of each tier, beside the arrow of the blue one, once they are steady
+    ['gold-chain-phone', 'quick-step', 250, [[2, 0, 1], [3, 1, 2], ['chain', 0, 0, 2], [3, 0, 2]]], // prettier-ignore
+    ['gold-belt-phone', 'figure-of-eight', 250, [[3, 0, 1], ['chain', 0, 0, 3], [2, 1, 1]]], // prettier-ignore
+  ] as [string, string, number, SavedPiece[]][])
+    test(`what is right gone gold, at a dead end: ${picture}`, async ({ page }) => {
+      const problems = watch(page);
+      await page.setViewportSize({ width: 270, height: 600 });
+      await start(page, { paused: true });
+      await bare(page);
+      const rightly = await page.evaluate(
+        ([level, on, n]) => {
+          const g = window.game!;
+          g.open(level);
+          g.restart();
+          g.step(300);
+          const refused = on.map((piece) => g.place(piece));
+          g.step(n);
+          return refused.every((why) => !why) && g.gold().length;
+        },
+        [id, pieces.map(fromSaved), frames] as const,
+      );
+      expect(rightly).toBe(pieces.length - 1);
+      await expect(page.locator('#view')).toHaveScreenshot(`${picture}.png`, TOLERANCE);
+      expect(problems).toEqual([]);
+    });
 
   test('a train built from the blue wheel: an arrow round each wheel of it, the last one put on the brightest', async ({
     page,

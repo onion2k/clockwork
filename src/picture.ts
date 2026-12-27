@@ -14,8 +14,9 @@ import * as shape from './cogs';
 import { FINISH, turned, type Finish } from './finishes';
 import { onEasel, SIZES, type Level, type Point, type Size } from './level';
 import { Dressing } from './dressing';
+import { STEADY, type Gilding } from './gilding';
 import { Pool, type Colour } from './pool';
-import type { Part, Tier } from './train';
+import { isChain, type Part, type Piece, type Tier } from './train';
 import type { Rig } from './rig';
 import type { Toy } from './toy';
 import { roundRect } from './window';
@@ -69,6 +70,9 @@ export interface Picture {
   readonly links: readonly Part[];
   /** The chain in the hand: where it is on the plate, and the two wheels it would go round if let go. */
   readonly heldChain: { readonly x: number; readonly y: number; readonly on: DrawnChain | null } | null;
+  /** What is known to be right, and how brightly each of it is lit. */
+  readonly gold: readonly Piece[];
+  readonly gilding: Gilding;
   /** The holes what is in the hand would go in. */
   readonly rings: readonly number[];
   readonly hint: Part | null;
@@ -103,6 +107,12 @@ const MOST_CUPS = 16;
 const BED_Z = -4.4;
 /** How far outside its teeth the light round a wheel stands, where a size is `UNIT` of the same. */
 const MEETS_OUT = 0.5;
+/** The light on what is known to be right, which is the gold that goes through a train come right, at its brightest. */
+const GILT = [1, 0.46, 0.08] as const,
+  GILT_LIGHT = 1.35;
+/** How far outside a wheel's teeth it stands, for brass is as gold as it is; and how far down in them it comes out from. */
+const GILT_OUT = 0.7,
+  GILT_FROM = 1.2;
 /** How much bigger the wheel that has been tapped in the tray is drawn, and how much nearer the eye. */
 const ARMED_SCALE = 1.2,
   ARMED_NEAR = 6;
@@ -147,6 +157,9 @@ export class PlateScene {
   private readonly lines = this.outlines.map((m) => new Pool(m, FINISH.faint, 2));
   /** The light on a wheel as it goes through a train that has come right. */
   private readonly gleams = this.outlines.map((m) => new Pool(m, FINISH.lit, MOST_HOLES + 1));
+  /** The light on what is known to be right, which has a brightness of its own. */
+  private readonly gilt = SIZES.map((size) => new Pool(shape.wheelLight(size), FINISH.clue, MOST_HOLES, true));
+  private readonly giltLinks = new Pool(shape.linkLight(), FINISH.clue, MOST_LINKS, true);
   /** The light round a wheel that the one in the hand would meet. */
   private readonly meets = this.outlines.map((m) => new Pool(m, FINISH.pale, MOST_HOLES));
   private readonly lowAxles = new Pool(shape.axle(TIER_Z[0] + THICK / 2 + 1.6), FINISH.axle, MOST_HOLES);
@@ -182,6 +195,8 @@ export class PlateScene {
     this.nuts,
     ...this.lines,
     ...this.gleams,
+    ...this.gilt,
+    this.giltLinks,
     ...this.meets,
     this.lowAxles,
     this.highAxles,
@@ -212,9 +227,22 @@ export class PlateScene {
   }
 
   // where the links being laid go: written before each loop, since nothing is made in a frame, a function included
-  private readonly laying = { x: 0, y: 0, z: 0, scale: 1, top: 0, ex: 0, ey: 0, ez: 1, lines: false, belt: false };
+  private readonly laying = {
+    x: 0,
+    y: 0,
+    z: 0,
+    scale: 1,
+    top: 0,
+    ex: 0,
+    ey: 0,
+    ez: 1,
+    lines: false,
+    belt: false,
+    gold: 0,
+    wide: 1,
+  };
   private readonly link = (lx: number, ly: number, along: number, inner: boolean, over: number) => {
-    const { x, y, z, scale, top, ex, ey, ez, lines, belt } = this.laying;
+    const { x, y, z, scale, top, ex, ey, ez, lines, belt, gold, wide } = this.laying;
     // as `inFront` has it, for a loop that is to be seen over everything
     const k = (top - z) / (ez - z),
       px = x + lx * scale,
@@ -222,7 +250,9 @@ export class PlateScene {
     const sx = px + (ex - px) * k,
       sy = py + (ey - py) * k,
       size = scale * (1 - k);
-    if (lines) this.linkLines.add(sx, sy, top, along, size);
+    if (gold)
+      this.giltLinks.dab(sx, sy, top + (belt ? over * CROSSING * size : 0), along, size, size * wide, GILT, gold);
+    else if (lines) this.linkLines.add(sx, sy, top, along, size);
     else if (belt) {
       const lifted = top + over * CROSSING * size;
       this.straps.add(sx, sy, lifted, along, size);
@@ -407,6 +437,7 @@ export class PlateScene {
       }
     }
 
+    for (const piece of picture.gold) this.gild(picture, piece, eye, aside);
     if (picture.solvedFor >= 0) this.arrive(picture);
     for (const { hole, tier, size } of picture.links) {
       const [x, y] = holeAt(level, hole);
@@ -483,6 +514,30 @@ export class PlateScene {
     );
   }
 
+  /** The light on a piece that is known to be right: round a wheel's teeth, or along both edges of a chain. */
+  private gild({ level, wheels, chain, gilding, shake, peek }: Picture, piece: Piece, eye: Eye, aside: boolean) {
+    const bright = gilding.of(piece);
+    if (!bright) return;
+    // it is a thing and is not seen through: coming, it has the light it will keep, and grows out of what it is round
+    const light = Math.max(bright, STEADY) * GILT_LIGHT,
+      out = Math.min(1, bright / STEADY);
+    if (isChain(piece)) {
+      if (!chain || aside) return;
+      this.laying.wide = out;
+      this.chain(level, chain, eye, shake, false, TIER_Z[chain.tier], light);
+      return;
+    }
+    const { hole, tier, size } = piece;
+    // one lifted aside to be looked under is not where its light would be
+    if (tier === 1 && peek?.hole === hole && peek.amount > 0) return;
+    let turned = 0;
+    for (const w of wheels) if (w.hole === hole && w.tier === tier) turned = w.angle;
+    const [x, y] = holeAt(level, hole),
+      z = TIER_Z[tier] + THICK / 2 - GILT_FROM * (1 - out),
+      scale = 1 + (GILT_OUT - 2 * GILT_FROM * (1 - out)) / (size * UNIT);
+    this.gilt[size - 1].tint(x, y, z, turned + shake / size, scale, GILT, light);
+  }
+
   /** The light through a train that has come right: on each wheel as it goes by, and round a dial once it is there. */
   private arrive({ level, wheels, spring, solvedFor, arrivals }: Picture) {
     const on = (hole: number, tier: Tier, size: Size, angle: number) => {
@@ -509,6 +564,7 @@ export class PlateScene {
     shake: number,
     lines = false,
     top: number = TIER_Z[chain.tier],
+    gold = 0,
   ) {
     const { laying } = this;
     laying.x = laying.y = 0;
@@ -516,6 +572,7 @@ export class PlateScene {
     laying.top = top;
     laying.scale = 1;
     laying.lines = lines;
+    laying.gold = gold;
     laying.belt = level.crossed;
     [laying.ex, laying.ey, laying.ez] = eye.position;
     layLinks(
@@ -539,6 +596,7 @@ export class PlateScene {
     laying.z = laying.top = z;
     laying.scale = scale;
     laying.lines = false;
+    laying.gold = 0;
     laying.belt = belt;
     layLinks(belt ? SLACK_BELT : SLACK, this.link);
   }

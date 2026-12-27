@@ -121,7 +121,9 @@ test('asks how a level felt once it is solved, and has it still when the page is
 /** What the page counts of a level played by its own buttons, in the words it is sent in. */
 const PLAYED = [
   `Clockwork trial: 1 of ${IDS.length} levels opened, 1 solved`,
-  expect.stringMatching(new RegExp(`^1 ${IDS[0]} solved \\d+s on \\d+ off 0 clears 1 undos 1 hints 1 good$`)),
+  expect.stringMatching(
+    new RegExp(`^1 ${IDS[0]} solved \\d+s on \\d+ off 0 clears 1 undos 1 hints 1 stuck 0 gold 0 good$`),
+  ),
 ];
 const played = async (page: Page) => {
   await page.evaluate(() => window.game!.place(window.game!.answers()[0][0]));
