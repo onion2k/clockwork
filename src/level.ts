@@ -152,11 +152,33 @@ export interface StagePlan extends Scaled {
 export const CHALKS = ['white', 'rose', 'lemon', 'sky'] as const;
 export type ChalkDye = (typeof CHALKS)[number];
 
-/** A stick of chalk in a crank: how far out it is from the crank's axle, and whether it is on the side across from the first. */
+/**
+ * A stick of chalk in a crank: how far out it is from the crank's axle, and whether it is on the side across from the first.
+ * Where what is drawn on is sand it is a rake, and `wide`; a stick of chalk is as wide as none.
+ */
 export interface Pen {
   readonly swing: number;
   readonly dye: ChalkDye;
   readonly across: boolean;
+  readonly wide: number;
+}
+
+/** A stone in a bed of sand: where it stands there, and how far it reaches. */
+export interface Stone {
+  readonly x: number;
+  readonly y: number;
+  readonly r: number;
+}
+/** What is drawn on, and with: a slate or a cloth and chalk, or a bed of sand and a rake. */
+export const MADE = ['chalk', 'sand'] as const;
+export const MIDDLES = ['lantern', 'tree', 'none'] as const;
+/** How far what is in the middle of a bed reaches, where it is not said. */
+export const MIDDLE_R = 3.1;
+/** What stands in a bed of sand: stones where the right rake leaves room for them, and one thing in the middle of a round one, that reaches so far. */
+export interface Garden {
+  readonly stones: readonly Stone[];
+  readonly middle: (typeof MIDDLES)[number];
+  readonly reach: number;
 }
 
 /**
@@ -191,6 +213,9 @@ export interface SlatePlan extends Scaled, Drawn {
   readonly rim: Hold;
   readonly sponge: number;
   readonly cranks: readonly Crank[];
+  /** Whether it is chalked on, or is a bed of sand and is raked; and what stands in that, or null for a slate. */
+  readonly made: (typeof MADE)[number];
+  readonly garden: Garden | null;
 }
 
 /**
@@ -206,6 +231,8 @@ export interface RollPlan extends Scaled, Drawn {
   readonly along: number;
   readonly pinion: number;
   readonly cranks: readonly Crank[];
+  readonly made: (typeof MADE)[number];
+  readonly garden: Garden | null;
 }
 export type CrankedPlan = SlatePlan | RollPlan;
 
@@ -687,6 +714,23 @@ function readPlace({ at, easel = false, up }: Record<string, unknown>, middle: P
   return { easel, at: [x as number, y as number] };
 }
 
+/** What stands in a bed of sand. That none of it is in the way of the right rake is the levels gate's to ask. */
+function readGarden(raw: unknown, refuse: Refuse): Garden {
+  const { stones, middle = 'none', reach = MIDDLE_R } = fields(raw);
+  if (typeof reach !== 'number' || !(reach > 0)) refuse('its rig has a garden with something of no size in the middle');
+  return {
+    stones: list(stones).map((stone): Stone => {
+      const { x, y, r } = fields(stone);
+      if (![x, y, r].every(Number.isFinite) || !((r as number) > 0))
+        refuse('its rig has a stone that is nowhere, or of no size');
+      return { x: x as number, y: y as number, r: r as number };
+    }),
+    middle:
+      MIDDLES.find((m) => m === middle) ?? refuse('its rig has a garden with nothing there is in the middle of it'),
+    reach,
+  };
+}
+
 /** Something that is drawn on: it wants no speed of its own, for what is painted on it is what the level's own speeds draw. */
 function readDrawn(
   scale: number,
@@ -695,7 +739,9 @@ function readDrawn(
   place: Drawn,
   refuse: Refuse,
 ): CrankedPlan {
-  const { kind, spring, rim, sponge, wide, tall, along, pinion, cranks: rawCranks } = raw;
+  const { kind, spring, rim, sponge, wide, tall, along, pinion, cranks: rawCranks, made: of = 'chalk' } = raw;
+  const made = MADE.find((m) => m === of) ?? refuse('its rig is drawn on neither a slate nor sand'),
+    garden = made === 'sand' ? readGarden(raw.garden, refuse) : null;
   const number = (v: unknown, what: string): number => (Number.isFinite(v) ? (v as number) : refuse(what));
   const teeth = (of: unknown): readonly [number, number] => {
     const [a, b] = list(of);
@@ -704,24 +750,34 @@ function readDrawn(
     return [a, b];
   };
   const cranks = list(rawCranks).map((of): Crank => {
-    const { chain, arm, toward, out, pens } = fields(of);
-    if (list(pens).length === 0) refuse('its rig has a crank with no chalk in it');
+    const { chain, arm, toward, out, pens, rakes } = fields(of),
+      // what was read before has its rakes where the chalk was
+      held = garden ? (rakes ?? pens) : pens;
+    if (list(held).length === 0) refuse(`its rig has a crank with no ${garden ? 'rake on' : 'chalk in'} it`);
     return {
       chain: teeth(chain),
       arm: teeth(arm),
       toward: number(toward, 'its rig has an arm that comes from nowhere'),
       out: number(out, 'its rig has a crank that is nowhere'),
-      pens: list(pens).map((pen): Pen => {
-        const { swing, dye, across = false } = fields(pen);
+      pens: list(held).map((pen): Pen => {
+        const { swing, dye, across = false, wide: reach = 0 } = fields(pen);
         if (typeof swing !== 'number' || !(swing > 0)) refuse('its rig has chalk at the middle of its crank');
-        const known = CHALKS.find((d) => d === dye) ?? refuse('its rig has chalk of no colour there is');
-        return { swing, dye: known, across: across === true };
+        if (typeof reach !== 'number' || !(garden ? reach >= 1 : reach === 0))
+          refuse('its rig has a rake of no width, or chalk with one');
+        // sand is all of one colour
+        const known = CHALKS.find((d) => d === (garden ? 'white' : dye));
+        return {
+          swing,
+          dye: known ?? refuse('its rig has chalk of no colour there is'),
+          across: across === true,
+          wide: reach,
+        };
       }),
     };
   });
   if (cranks.length !== dials.length)
     refuse(`its rig has ${cranks.length} cranks, and the level ${dials.length} last wheels`);
-  const same = { scale, ...place, spring: teeth(spring), cranks };
+  const same = { scale, ...place, spring: teeth(spring), made, cranks, garden };
   if (kind === 'roll') {
     const plan: RollPlan = {
       ...same,
@@ -731,7 +787,7 @@ function readDrawn(
       along: number(along, 'its rig has a pinion that is nowhere'),
       pinion: number(pinion, 'its rig has a pinion with no teeth'),
     };
-    if (cranks.some(({ pens }) => pens.some(({ swing }) => swing > plan.tall / 2 - 1)))
+    if (cranks.some(({ pens }) => pens.some(({ swing, wide }) => swing + wide / 2 > plan.tall / 2 - 1)))
       refuse('its rig has chalk that goes off the cloth');
     return plan;
   }
@@ -755,7 +811,7 @@ function readDrawn(
   cranks.forEach((crank, i) => {
     const { n, d } = loopsOf(plan, crank, dials[i].want);
     if (d !== 1 || Math.abs(n) < 2) refuse(`its rig has a drawing of ${n}/${d} loops, which does not join up`);
-    if (crank.pens.some(({ swing }) => crank.out + swing > SLATE.r - 0.8))
+    if (crank.pens.some((pen) => crank.out + pen.swing + pen.wide / 2 > SLATE.r - 0.8))
       refuse('its rig has chalk that goes off the slate');
   });
   return plan;

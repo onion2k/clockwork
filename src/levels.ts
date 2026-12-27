@@ -1,5 +1,5 @@
 /**
- * The levels, in the order they are played: the toys and then the chalk, a chapter to each thing that is brought in,
+ * The levels, in the order they are played: the toys and then the drawings, a chapter to each thing that is brought in,
  * and each chapter easy again where it begins. They were found by search, and plans/dials.md and plans/more.md say what was looked for. Every one
  * goes through the reader, so that a level that will not do stops the game, and the tests, by name.
  *
@@ -25,8 +25,8 @@ export interface Chapter {
 }
 
 /**
- * The two parts of the game: the levels that set a toy or a machine going, and those that draw in chalk, which are a
- * thing apart. Neither is shut, and no chapter of them is: a player who is stuck on one can go on to the next.
+ * The two parts of the game: the levels that set a toy or a machine going, and those that draw, in sand or in chalk, which
+ * are a thing apart. Neither is shut, and no chapter of them is: a player who is stuck on one can go on to the next.
  */
 export const PARTS: readonly { readonly name: string; readonly chapters: readonly Chapter[] }[] = [
   {
@@ -39,7 +39,7 @@ export const PARTS: readonly { readonly name: string; readonly chapters: readonl
       { name: 'All together', levels: together },
     ],
   },
-  { name: 'Chalk', chapters: [{ name: 'First drawings', levels: chalk }] },
+  { name: 'Drawings', chapters: [{ name: 'First drawings', levels: chalk }] },
 ];
 
 export const CHAPTERS: readonly Chapter[] = PARTS.flatMap(({ chapters }) => chapters);

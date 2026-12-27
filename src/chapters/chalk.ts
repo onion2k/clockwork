@@ -21,6 +21,15 @@ export const chalk: readonly Level[] = [
       spring: [36, 10],
       rim: { teeth: 18, toward: 275, by: 0 },
       sponge: 160,
+      made: 'sand',
+      garden: {
+        stones: [
+          { x: 14.6, y: 10.6, r: 3.9 },
+          { x: -17.4, y: 0, r: 3.3 },
+          { x: -5.4, y: -16.6, r: 3.1 },
+        ],
+        middle: 'lantern',
+      },
       cranks: [
         {
           chain: [36, 8],
@@ -31,10 +40,11 @@ export const chalk: readonly Level[] = [
             { swing: 9.1, dye: 'white', across: false },
             { swing: 6.2, dye: 'white', across: false },
           ],
+          rakes: [{ swing: 7.6, wide: 4.6 }],
         },
       ],
     },
-    { tells: 'Make the chalk follow the painted flower' },
+    { tells: 'Make the rake follow the flower in the sand' },
   ),
   level(
     'Widdershins',
@@ -55,6 +65,16 @@ export const chalk: readonly Level[] = [
       spring: [36, 10],
       rim: { teeth: 18, toward: 275, by: 0 },
       sponge: 160,
+      made: 'sand',
+      garden: {
+        stones: [
+          { x: 16, y: 0, r: 2.8 },
+          { x: -8, y: 14, r: 2.8 },
+          { x: -8, y: -14, r: 2.6 },
+        ],
+        middle: 'tree',
+        reach: 5.4,
+      },
       cranks: [
         {
           chain: [36, 10],
@@ -65,6 +85,7 @@ export const chalk: readonly Level[] = [
             { swing: 7.3, dye: 'rose', across: false },
             { swing: 4.5, dye: 'rose', across: true },
           ],
+          rakes: [{ swing: 5.8, wide: 4.2 }],
         },
       ],
     },
@@ -90,6 +111,14 @@ export const chalk: readonly Level[] = [
       spring: [36, 8],
       rim: { teeth: 16, toward: 235, by: 320 },
       sponge: 165,
+      made: 'sand',
+      garden: {
+        stones: [
+          { x: 17.9, y: 0, r: 2.7 },
+          { x: -4, y: 17.4, r: 2.7 },
+          { x: -16.1, y: -7.8, r: 2.7 },
+        ],
+      },
       cranks: [
         {
           chain: [36, 8],
@@ -100,6 +129,7 @@ export const chalk: readonly Level[] = [
             { swing: 12.4, dye: 'lemon', across: false },
             { swing: 9.4, dye: 'lemon', across: false },
           ],
+          rakes: [{ swing: 10.4, wide: 4 }],
         },
       ],
     },
@@ -127,6 +157,15 @@ export const chalk: readonly Level[] = [
       spring: [28, 8],
       rim: { teeth: 20, toward: 235, by: null },
       sponge: 5,
+      made: 'sand',
+      garden: {
+        stones: [
+          { x: 16.5, y: 0, r: 3.6 },
+          { x: -8.4, y: 14.4, r: 3.8 },
+          { x: -8.4, y: -14.4, r: 3.2 },
+          { x: -7.5, y: 0, r: 3 },
+        ],
+      },
       cranks: [
         {
           chain: [14, 6],
@@ -137,11 +176,19 @@ export const chalk: readonly Level[] = [
             { swing: 7.4, dye: 'sky', across: false },
             { swing: 4.4, dye: 'sky', across: false },
           ],
+          rakes: [{ swing: 5.6, wide: 3 }],
         },
-        { chain: [14, 18], arm: [15, 8], toward: 65, out: 6, pens: [{ swing: 5, dye: 'lemon', across: false }] },
+        {
+          chain: [14, 18],
+          arm: [15, 8],
+          toward: 65,
+          out: 6,
+          pens: [{ swing: 5, dye: 'lemon', across: false }],
+          rakes: [{ swing: 4.6, wide: 2.8 }],
+        },
       ],
     },
-    { ...BELT, tells: 'Two wheels, and a chalk to each' },
+    { ...BELT, tells: 'Two wheels, and a rake to each' },
   ),
   level(
     'Curiosity',
@@ -188,6 +235,13 @@ export const chalk: readonly Level[] = [
       tall: 32,
       along: -1,
       pinion: 10,
+      made: 'sand',
+      garden: {
+        stones: [
+          { x: 3, y: 0, r: 3.4 },
+          { x: 15.5, y: -0.5, r: 2.4 },
+        ],
+      },
       cranks: [
         {
           chain: [20, 10],
@@ -198,6 +252,7 @@ export const chalk: readonly Level[] = [
             { swing: 12, dye: 'white', across: false },
             { swing: 5, dye: 'rose', across: true },
           ],
+          rakes: [{ swing: 9.5, wide: 4 }],
         },
       ],
     },

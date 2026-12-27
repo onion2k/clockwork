@@ -196,36 +196,36 @@ test.describe('on a phone', () => {
     expect(problems).toEqual([]);
   });
 
-  test('the list is in two parts, the toys and the chalk: the one being played is shown, each numbered from one', async ({
+  test('the list is in two parts, the toys and the drawings: the one being played is shown, each numbered from one', async ({
     page,
   }) => {
     const problems = watch(page);
-    const [toys, chalk] = PARTS.map(({ chapters }) => chapters.flatMap(({ levels }) => levels));
+    const [toys, drawings] = PARTS.map(({ chapters }) => chapters.flatMap(({ levels }) => levels));
     const first = toys.slice(0, PARTS[0].chapters[0].levels.length);
     await start(page, { save: { at: 'the-gap', solved: Object.fromEntries(first.map(({ id }) => [id, best(id)])) } });
     await button(page, 'Levels').tap();
     await expect(shown(page)).toHaveText('Toys');
     await expect(list(page).locator('#parts .of')).toHaveText([
       `${first.length} of ${toys.length}`,
-      `0 of ${chalk.length}`,
+      `0 of ${drawings.length}`,
     ]);
     await expect(opened(page)).toHaveText(['Wheels']);
     // the other is gone over to and come back from, and neither forgets which chapter was open
-    await part(page, 'Chalk').tap();
-    await expect(shown(page)).toHaveText('Chalk');
+    await part(page, 'Drawings').tap();
+    await expect(shown(page)).toHaveText('Drawings');
     await expect(opened(page)).toHaveText(['First drawings']);
     await expect(row(page, 'The gap')).toBeHidden();
     await expect(row(page, 'First flower')).toHaveText('IFirst flower');
     await part(page, 'Toys').tap();
     await expect(opened(page)).toHaveText(['Wheels']);
     await expect(row(page, 'The gap')).toBeVisible();
-    await part(page, 'Chalk').tap();
+    await part(page, 'Drawings').tap();
     await row(page, 'Widdershins').tap();
     await expect(list(page)).toBeHidden();
     await expect(page.locator('h1')).toHaveText('IIWiddershins');
-    // from there it is the chalk that is shown, and the toys are open where there is something left to do
+    // from there it is the drawings that are shown, and the toys are open where there is something left to do
     await button(page, 'Levels').tap();
-    await expect(shown(page)).toHaveText('Chalk');
+    await expect(shown(page)).toHaveText('Drawings');
     await expect(row(page, 'Widdershins')).toBeFocused();
     await part(page, 'Toys').tap();
     await expect(opened(page)).toHaveText(['The chain']);

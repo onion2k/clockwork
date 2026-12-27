@@ -219,6 +219,43 @@ export function ball(rx: number, ry = rx, rz = rx, around = 20): Mesh {
   return sized(finished(turned(profile, around)), rx, ry, rz);
 }
 
+/**
+ * Something round hewn out of stone: every face of it flat, and its corners knocked in and out by where they are, from
+ * `least` of how far out they were to `by` more. Another `seed` is another stone.
+ */
+export function hewn({ positions: p, indices }: Mesh, seed: number, least = 0.8, by = 0.34): Mesh {
+  const positions = new Float32Array(indices.length * 3),
+    normals = new Float32Array(indices.length * 3);
+  const knock = (i: number) => {
+    const [a, b, c] = [p[i * 3], p[i * 3 + 1], p[i * 3 + 2]].map((v) => Math.round(v * 50) / 50),
+      n = Math.sin(a * 12.9 + b * 78.2 + c * 37.7 + seed) * 43758.5;
+    return least + by * (n - Math.floor(n));
+  };
+  for (let t = 0; t < indices.length; t += 3) {
+    const q = [0, 1, 2].map((k): Vec3 => {
+        const i = indices[t + k],
+          m = knock(i);
+        return [p[i * 3] * m, p[i * 3 + 1] * m, p[i * 3 + 2] * m];
+      }),
+      [u, v] = [1, 2].map((k) => q[k].map((w, j) => w - q[0][j])),
+      n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]],
+      long = Math.hypot(...n) || 1,
+      out = n[0] * q[0][0] + n[1] * q[0][1] + n[2] * q[0][2] < 0 ? -1 : 1;
+    q.forEach((at, k) => {
+      positions.set(at, (t + k) * 3);
+      normals.set(
+        n.map((w) => (w / long) * out),
+        (t + k) * 3,
+      );
+    });
+  }
+  return finished({
+    positions,
+    normals,
+    uvs: new Float32Array(indices.length * 2),
+    indices: Uint32Array.from(indices, (_, i) => i),
+  });
+}
 /** Turned on a lathe from [how far out, how far along], and stood along `axis` from nought: a barrel, a post, a bottle, a wheel's rim. */
 export function lathed(profile: Vec2[], axis: 0 | 1 | 2 = 2, around = 24): Mesh {
   const mesh = finished(turned(profile, around));

@@ -18,6 +18,7 @@ import { LEVELS } from '../src/levels';
 import { Rig } from '../src/rig';
 import { SPRING_SPEED } from '../src/motion';
 import { fromLine } from '../src/room';
+import { inTheWay } from '../src/seat';
 import { EASEL } from '../src/view';
 import { inWell } from '../src/well';
 
@@ -49,6 +50,31 @@ const ROLL = {
       ],
     },
   ],
+};
+/** A bed of sand, with a stone in two of the gaps between the petals that the right rake makes. */
+const gap = (i: number, out = 17.6): [number, number] => [
+  out * Math.cos(((i + 0.5) / 5) * Math.PI * 2),
+  out * Math.sin(((i + 0.5) / 5) * Math.PI * 2),
+];
+/** Stones as they are written here: where, and how far they reach. */
+const stood = (...stones: number[][]) => stones.map(([x, y, r]) => ({ x, y, r }));
+const RAKES = [{ ...flower, rakes: [{ swing: 7.6, wide: 4.6 }] }];
+const SAND = {
+  ...SLATE,
+  made: 'sand',
+  cranks: RAKES,
+  garden: {
+    stones: stood([...gap(0), 2.6], [...gap(2), 2.2]),
+    middle: 'lantern',
+  },
+};
+/** The same for a bed that goes by. */
+const LONG_BED = {
+  ...ROLL,
+  tall: 30,
+  made: 'sand',
+  cranks: [{ ...ROLL.cranks[0], rakes: [{ swing: 9, wide: 4 }] }],
+  garden: { stones: stood() },
 };
 /** A plate of the test's own, with one last wheel or two, and this for its rig. */
 function made(rig: object, ...wants: [number, number][]): Level {
@@ -132,7 +158,7 @@ describe('the level with a drawing', () => {
   it('is read, and joins up in as many loops as the gearing gives', () => {
     const { rig } = made(SLATE, [1, 1]);
     expect(loopsOf(rig as SlatePlan, (rig as SlatePlan).cranks[0], { n: 1, d: 1 })).toEqual({ n: 5, d: 1 });
-    expect((rig as SlatePlan).cranks[0].pens).toEqual([{ swing: 9.1, dye: 'white', across: false }]);
+    expect((rig as SlatePlan).cranks[0].pens).toEqual([{ swing: 9.1, dye: 'white', across: false, wide: 0 }]);
     const { rig: roll } = made(ROLL, [-1, 2]);
     expect(readLevel(made(ROLL, [-1, 2])).rig).toEqual(roll);
     expect((roll as RollPlan).cranks[0].pens.map((pen) => pen.across)).toEqual([false, true]);
@@ -249,6 +275,274 @@ describe('what turns a slate', () => {
     against.go(1, 1);
     expect(as.drawing.at).toBeCloseTo(Math.abs(as.drawing.gone), 9);
     expect(against.drawing.at).toBeCloseTo(-against.drawing.gone, 9);
+  });
+});
+
+describe('a bed of sand', () => {
+  const [stone] = SAND.garden.stones;
+
+  it('is read with its rakes for its chalks, and its stones, and is a slate again by a word', () => {
+    const sand = made(SAND, [1, 1]).rig as SlatePlan;
+    expect(sand.cranks[0].pens).toEqual([{ swing: 7.6, dye: 'white', across: false, wide: 4.6 }]);
+    expect(sand.garden!.middle).toBe('lantern');
+    expect(sand.garden!.stones[1]).toEqual({ x: gap(2)[0], y: gap(2)[1], r: 2.2 });
+    // and what was read can be read again
+    expect(made(sand, [1, 1]).rig).toEqual(sand);
+    const slate = made({ ...SAND, made: 'chalk' }, [1, 1]).rig as SlatePlan;
+    expect(slate.garden).toBe(null);
+    expect(slate.cranks[0].pens).toEqual([{ swing: 9.1, dye: 'white', across: false, wide: 0 }]);
+    expect((made({ ...SAND, garden: {} }, [1, 1]).rig as SlatePlan).garden).toEqual({
+      stones: [],
+      middle: 'none',
+      reach: 3.1,
+    });
+  });
+
+  it('is refused by name where it is no garden there could be', () => {
+    const rakes = (...rakes: object[]) => ({ ...SAND, cranks: [{ ...flower, rakes }] }),
+      garden = (garden: object) => ({ ...SAND, garden });
+    refused({ ...SAND, made: 'mud' }, /neither a slate nor sand/);
+    refused(rakes(), /no rake on it/);
+    refused(rakes({ swing: 7, wide: 0.5 }), /a rake of no width/);
+    refused(rakes({ swing: 7 }), /a rake of no width/);
+    refused({ ...SLATE, cranks: [{ ...flower, pens: [{ swing: 9, dye: 'white', wide: 2 }] }] }, /chalk with one/);
+    // it is the whole of the rake that is to be on the sand, and not the middle of it
+    refused(rakes({ swing: 9.1, wide: 4.6 }), /goes off the slate/);
+    refused({ ...LONG_BED, cranks: [{ ...ROLL.cranks[0], rakes: [{ swing: 13, wide: 4 }] }] }, /goes off the cloth/);
+    refused(garden({ stones: stood([1, 2]) }), /a stone that is nowhere/);
+    refused(garden({ stones: stood([1, NaN, 2]) }), /a stone that is nowhere/);
+    refused(garden({ stones: stood([1, 2, 0]) }), /a stone that is nowhere/);
+    refused(garden({ stones: [], middle: 'tree', reach: 0 }), /something of no size/);
+    refused(garden({ stones: [], middle: 'tree', reach: '3' }), /something of no size/);
+    refused(garden({ stones: [], middle: 'gnome' }), /nothing there is in the middle/);
+  });
+
+  it('keeps what is pressed in it where the stones are, and brings the rake round to that', () => {
+    for (const before of [0.4, 1.7, 3.1]) {
+      const { drawing, go } = run(made(SAND, [1, 1])),
+        [crank] = drawing.cranks,
+        [rake] = crank.plan.pens;
+      go(before, 2.5);
+      go(DT, 1);
+      // it is lifted for as long as that takes, and leaves nothing
+      const line = crank.line;
+      expect(crank.up(rake, drawing.at)).toBeGreaterThan(0.9);
+      let took = 0;
+      for (; crank.slip && took < 5; took += DT) {
+        expect(seen(drawing).some((i) => crank.marks.line[i] === line)).toBe(false);
+        const left = crank.slip;
+        go(DT, 1);
+        // straight there, and never past it and back
+        expect(crank.slip / left).toBeGreaterThanOrEqual(0);
+        expect(crank.slip / left).toBeLessThan(1);
+      }
+      expect(took).toBeGreaterThan(0.2);
+      expect(took).toBeLessThan(1);
+      go(6, 1);
+      expect([crank.laid, crank.to]).toEqual([0, 0]);
+      expect(crank.off(drawing.at)).toBeLessThan(1e-6);
+      expect(crank.up(rake, drawing.at)).toBe(0);
+      const off = offs(drawing, crank);
+      expect(off.length).toBeGreaterThan(80);
+      expect(Math.max(...off)).toBeLessThan(0.35);
+    }
+  });
+
+  it('has a rake that nothing turns stand where it is', () => {
+    const { drawing, go } = run(made(SAND, [1, 1])),
+      [crank] = drawing.cranks;
+    go(1.3, 1);
+    const at = crank.angle;
+    go(2, 0);
+    expect([crank.angle, crank.slip]).toEqual([at, 0]);
+    expect(seen(drawing).length).toBeGreaterThan(10);
+  });
+
+  it('has a wrong rake lifted over a stone, which leaves nothing under it, and the right one never', () => {
+    for (const [speed, met] of [
+      [1, false],
+      [0, true],
+      [2, true],
+      [-1, true],
+    ] as const) {
+      const { drawing, go } = run(made(SAND, [1, 1])),
+        [crank] = drawing.cranks,
+        [rake] = crank.plan.pens;
+      let most = 0;
+      go(1.5, speed);
+      for (let t = 0; t < 9; t += DT) {
+        go(DT, speed);
+        most = Math.max(most, crank.up(rake, drawing.at));
+      }
+      expect(most, `${speed}`).toBeLessThanOrEqual(1);
+      expect(most === 0, `${speed}`).toBe(!met);
+      const { x, y, r } = stone;
+      const nearest = Math.min(
+        ...seen(drawing).map((i) => Math.hypot(crank.marks.x[i] - x, crank.marks.y[i] - y) - r - rake.wide / 2),
+      );
+      // half a mark is over the edge of where it was lifted
+      expect(nearest, `${speed}`).toBeGreaterThan(-0.6);
+      // and it was near enough for that to say something
+      if (met) expect(nearest, `${speed}`).toBeLessThan(1);
+    }
+  });
+
+  it('has every mark of a drawing that is to stay, however long its rake was coming round', () => {
+    for (const before of [0.4, 1.1, 2.9]) {
+      const { drawing, go } = run(made(SAND, [1, 1]));
+      go(before, -2.5);
+      go(DT, 1, { right: true });
+      expect(drawing.cranks[0].slip).not.toBe(0);
+      for (; drawing.cranks[0].slip; go(DT, 1, { right: true })) expect(drawing.done).toBe(0);
+      expect(go(12, 1, { right: true })).toBe(1);
+      expect([drawing.done, drawing.lifted > 0.99]).toEqual([1, true]);
+      const [crank] = drawing.cranks,
+        [rake] = crank.plan.pens,
+        { marks } = crank,
+        at = seen(drawing);
+      for (let i = 0; i < 200; i++) {
+        const [x, y] = crank.painted(rake, (i / 200) * Math.PI * 2);
+        expect(Math.min(...at.map((j) => Math.hypot(marks.x[j] - x, marks.y[j] - y)))).toBeLessThan(1);
+      }
+    }
+  });
+
+  it('is raked already where the plate is found right, wherever its arm comes in from', () => {
+    for (const toward of [0, 60, 200]) {
+      const { drawing, go } = run(made({ ...SAND, cranks: [{ ...RAKES[0], toward }] }, [1, 1]));
+      go(DT, 1, { right: true, found: true });
+      expect([drawing.done, drawing.cranks[0].slip], `${toward}`).toEqual([1, 0]);
+      expect(Math.max(...offs(drawing, drawing.cranks[0])), `${toward}`).toBeLessThan(0.35);
+    }
+  });
+
+  it('has a rake point the way it goes over the sand, whichever way that is', () => {
+    for (const [bed, speed] of [
+      [SAND, 1],
+      [SAND, -1],
+      [LONG_BED, 1],
+      [LONG_BED, -2],
+    ] as const) {
+      const { drawing, go } = run(made(bed, [1, 1])),
+        [crank] = drawing.cranks,
+        [rake] = crank.plan.pens;
+      go(2, speed);
+      let [all, of, before] = [0, 0, NaN];
+      const round = (a: number) => a - Math.round(a / (Math.PI * 2)) * Math.PI * 2;
+      for (let t = 0; t < 8; t += DT) {
+        const [x0, y0] = crank.tip(rake, drawing.at, crank.angle);
+        go(DT, speed);
+        const [x1, y1] = crank.tip(rake, drawing.at, crank.angle),
+          // the way it is drawn there, seen from where the machine stands
+          way = Math.atan2(y1 - y0, x1 - x0) - (drawing.round ? drawing.at : 0),
+          by = round(crank.ways[0] - way),
+          turned = round(way - before);
+        all += Math.abs(by);
+        of++;
+        // it is behind as that turns, and never swings on past it
+        if (Math.abs(turned) > 0.02) expect(by * Math.sign(turned), `${bed === SAND} ${speed}`).toBeLessThan(0.03);
+        before = way;
+      }
+      // it hangs by a pin, and so comes round a little after, and more than that only where a loop is as small as it is
+      expect(all / of, `${bed === SAND} ${speed}`).toBeLessThan(0.25);
+    }
+  });
+
+  it('may go by, with the same stones in it again and again', () => {
+    const level = made({ ...LONG_BED, garden: { stones: stood([4, 0, 1]) } }, [1, 1]),
+      { drawing, go } = run(level),
+      [crank] = drawing.cranks,
+      [rake] = crank.plan.pens;
+    const met = () => {
+      let times = 0,
+        was = 0;
+      for (let t = 0; t < 26; t += DT) {
+        go(DT, 0);
+        const up = crank.up(rake, drawing.at);
+        if (up > 0 && was === 0) times++;
+        was = up;
+      }
+      return times;
+    };
+    // put across the middle of the bed, where a stone goes under it
+    crank.angle = 0;
+    expect(met()).toBeGreaterThan(1);
+    // and it is lifted for the stones where they are, a little at a time as it comes to one
+    let half = 0;
+    for (let t = 0; t < 26; t += DT) {
+      go(DT, 0);
+      const [x, y] = crank.tip(rake, drawing.at, crank.angle),
+        off = x - 4 - Math.round((x - 4) / crank.stones) * crank.stones,
+        // how far the edge of the one is over the edge of the other
+        over = 1 + rake.wide / 2 - Math.hypot(off, y),
+        up = crank.up(rake, drawing.at);
+      if (over <= 0) expect(up).toBe(0);
+      if (over > 1.4) expect(up).toBe(1);
+      if (Math.abs(over - 0.7) < 0.15) {
+        half++;
+        expect(Math.abs(up - 0.5)).toBeLessThan(0.15);
+      }
+    }
+    expect(half).toBeGreaterThan(1);
+  });
+
+  it('is told of by name where a stone is in the way of the right rake, over the edge, or in another', () => {
+    const wrong = (stones: number[][], middle = 'none') => {
+      const level = made({ ...SAND, garden: { stones: stood(...stones), middle } }, [1, 1]);
+      return inTheWay(level.rig as SlatePlan, level);
+    };
+    const sand = made(SAND, [1, 1]);
+    expect(inTheWay(sand.rig as SlatePlan, sand)).toEqual([]);
+    const petal = [20, 0, 1],
+      where = [...gap(0), 2.6];
+    expect(wrong([where, petal])).toEqual([expect.stringMatching(/short of clearing stone 1/)]);
+    // it is the edge of the rake that has to go by, and not its middle
+    expect(wrong([[...gap(0), 5.3]])).toEqual([
+      expect.stringMatching(/^the right rake is \d\.\d short of clearing stone 0/),
+    ]);
+    expect(wrong([[...gap(0, 23), 2.6]])).toEqual(['stone 0 is over the edge of the sand']);
+    expect(wrong([where, [where[0] - 1, where[1], 1]])).toEqual(['stone 1 runs into stone 0']);
+    const large = made({ ...SAND, garden: { stones: [], middle: 'tree', reach: 4.6 } }, [1, 1]);
+    expect(inTheWay(large.rig as SlatePlan, large)).toEqual([expect.stringMatching(/short of clearing the tree/)]);
+    // round a long bed they come again, and may be in each other from one time to the next
+    const { stones: again } = new Drawing(made(LONG_BED, [1, 1]).rig as RollPlan, made(LONG_BED, [1, 1])).cranks[0],
+      twice = made({ ...LONG_BED, garden: { stones: stood([0, -11, 1], [again - 1, -11, 1]) } }, [1, 1]); // prettier-ignore
+    expect(inTheWay(twice.rig as RollPlan, twice)).toContain('stone 1 runs into stone 0');
+    expect(wrong([[2, 0, 1]], 'lantern')).toEqual(['the lantern runs into stone 0']);
+    const long = made({ ...LONG_BED, garden: { stones: stood([0, 14, 1]) } }, [1, 1]);
+    expect(inTheWay(long.rig as RollPlan, long)).toContain('stone 0 is over the edge of the sand');
+    const slate = made(SLATE, [1, 1]);
+    expect(inTheWay(slate.rig as SlatePlan, slate)).toEqual([]);
+  });
+
+  it('is told of all the way round, by how much a stone is in the way', () => {
+    // in the middle of where the rake goes, it is short by all of the stone and half of the rake, and what there is to be between
+    const sand = made(SAND, [1, 1]),
+      [crank] = new Drawing(sand.rig as SlatePlan, sand).cranks;
+    for (const at of [0.7, 2.4, 4.5, 6]) {
+      const [x, y] = crank.painted(crank.plan.pens[0], at),
+        level = made({ ...SAND, garden: { stones: stood([x, y, 1]) } }, [1, 1]);
+      expect(inTheWay(level.rig as SlatePlan, level)).toContainEqual(
+        expect.stringMatching(/^the right rake is 3\.[56] short of clearing stone 0$/),
+      );
+    }
+  });
+
+  it('is told of along a long bed however far off a stone is put, for it comes round again', () => {
+    const bare = made(LONG_BED, [1, 1]),
+      [crank] = new Drawing(bare.rig as RollPlan, bare).cranks,
+      told = (x: number, y: number) => {
+        const level = made({ ...LONG_BED, garden: { stones: stood([x, y, 1]) } }, [1, 1]);
+        return inTheWay(level.rig as RollPlan, level);
+      },
+      quarter = crank.again / 4;
+    for (const round of [0, 1, -1, 2, -3]) {
+      const on = round * crank.stones;
+      expect(told(on - quarter, 9)).toEqual([]);
+      expect(told(on + quarter, 9)).toEqual(['the right rake is 3.3 short of clearing stone 0']);
+      expect(told(on - quarter, -9)).toEqual(['the right rake is 3.3 short of clearing stone 0']);
+      expect(told(on + quarter, -9)).toEqual([]);
+    }
   });
 });
 

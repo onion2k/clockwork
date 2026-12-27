@@ -131,7 +131,7 @@ it.
   and never counted. The player's may go over one on its shaft, and never under it. A level's one loop is a chain, or a
   belt that crosses itself (`Level.crossed`), and never both, so that there is one thing to call it in the tray, the hand
   and the save. A belt is a `Chain` to everything: only what may lie between its wheels, and which way it turns them, differ.
-- `src/levels.ts` is the levels by the two parts the list shows (`PARTS`), the toys and the chalk, each numbered from one by
+- `src/levels.ts` is the levels by the two parts the list shows (`PARTS`), the toys and the drawings, each numbered from one by
   itself (`placeOf`), and by their chapters, each a file of data in `src/chapters`, written in the
   words of `making.ts`. A chapter brings in one thing, is easy where it begins and is not where it ends, which
   `test/levels.test.ts` holds. `src/solve.ts` finds every answer
@@ -180,7 +180,7 @@ it.
   and what is not lies lower than the lowest wheel. No gem is red and no gauge is blue.
   A clear coat on a thing this small is never as fine as the ruby's: the lamp in it is
   one pixel, and the bloom smears that. `plans/rough/sparks.mjs` looks for them.
-- A level has a rig (`Level.rig`) or a toy (`Level.toy`), and never both. What draws is in the chalk part and nowhere else, and
+- A level has a rig (`Level.rig`) or a toy (`Level.toy`), and never both. What draws is in the drawings and nowhere else, and
   always on an easel; a toy or a machine is in the other. The toys go as the rigs come: `plans/machines.md`.
 - A toy is what a level's dials set working: a bell, a train, an
   owl. It goes just as they go, slow or backwards or not at all, and its lamps are lit and it is heard
@@ -225,11 +225,18 @@ it.
 - A rig that draws (`isDrawn`) is one of two sorts. One that is cranked (`isCranked`) is a slate or a cloth that the spring
   takes along under a crank for each last wheel, so it is the one rig that can have two. `drawing.ts` is what it is doing: what the right speed would draw is painted there, laid
   under the chalk again whenever the train changes, so that a right wheel keeps to it from wherever it began and a wrong one
-  leaves it. The marks are a ring of so many, and never more. `machines/drawing.ts` draws it. A slate is turned by
+  leaves it. The marks are a ring of so many, and never more. `machines/drawing.ts` draws it, over what `machines/cranked.ts` has for both. A slate is turned by
   the teeth round its rim, by one wheel or by that and another out of sight (`Hold`), so that it goes either way: what is
   said of it by `gone` is how far, and by `at` how far clockwise. No speed there is to be had on a level's plate may make more
   than 70% of its drawing (`likeness`), or a wheel that is wrong looks right: the levels gate asks the solver which there are.
   The chalk is as fine as a hair and the paint hardly there, by the user's word: neither is made bolder to be sure it is seen.
+- What is cranked may be a bed of sand and not a slate, by one word in its plan (`made: 'sand'`), and is then raked: every level that is
+  has its chalks written too (`pens`, beside `rakes`), so that it goes back by the same word. `machines/sand.ts` draws it. Stones stand in
+  it (`garden`) where the right rake leaves room, and the levels gate refuses one that it would touch (`inTheWay` in `seat.ts`), so that a
+  pattern that is right goes round every stone and a wrong one is lifted over them (`up`) and leaves nothing there. What is pressed in the
+  sand cannot be brought round to the rake, for the stones stand in it: the rake is lifted, and its crank comes round to that (`slip`). A rake
+  is `wide`, hangs by a pin, and is drawn round after it (`ways`); a newer pass covers an older one, so the marks go down in their order. The
+  stones of a long bed come round again every other loop. The one that draws a picture is chalk: a cat was tried in sand, and could not be made out.
 - The other that draws is the draughtsman: a chalk where two rods cross, the red one put across by the spring's cam and the
   blue one up and down by the last wheel's, so that it draws a picture, a cat, in one turn of the two. `pictures.ts` is
   the lines, as places the chalk goes through, and the pace it goes at, which is what makes a wheel that turns backwards
@@ -416,6 +423,8 @@ For anything new on the plate, check what it does:
 - **an easel:** gone over to with nothing on the plate, with a wheel in the hand, and as the plate comes right; pressed, dragged on
   and tapped while it is looked at; Next, a hint, undo and clear from it; Next pressed on the way over; the screen turned to one
   that shows both, and back; a level with none after one with; opened solved, where it stays at the plate; less motion asked for
+- **a bed of sand:** a rake over a stone as the train stops, and as it is made right there; changed to another speed while its crank is still
+  coming round; two rakes with one of them right; a lock with the rake up; opened solved, raked already; the small one on the button
 - **the page as an app:** opened with no network, or with one that has a newer build;
   the worker refused; the offer to install made before the game is ready, while the list is
   open, or never (Safari); installed from the browser's own menu

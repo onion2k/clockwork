@@ -27,13 +27,13 @@ const solve = (page: Page) =>
     for (const p of g.answers()[0]) g.place(p);
     g.step(1);
   });
-/** How much of the button's little slate has chalk on it. */
-const chalked = (page: Page) =>
+/** How much of the button's little bed of sand is darker than that is: the furrows, and the stones. */
+const raked = (page: Page) =>
   page.evaluate(() => {
     const canvas = document.querySelector<HTMLCanvasElement>('#easel canvas')!,
       { data } = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height);
     let n = 0;
-    for (let i = 3; i < data.length; i += 4) if (data[i] > 100) n++;
+    for (let i = 0; i < data.length; i += 4) if (data[i] < 165) n++;
     return n / (data.length / 4);
   });
 
@@ -129,12 +129,12 @@ test.describe('on a phone', () => {
     const problems = watch(page);
     await start(page, { paused: true });
     await open(page, 'widdershins');
-    await expect.poll(() => chalked(page)).toBeGreaterThan(0.005);
-    const bare = await chalked(page);
+    await expect.poll(() => raked(page)).toBeGreaterThan(0.005);
+    const bare = await raked(page);
     await solve(page);
     // long enough for more to be drawn, and not for it to be gone over to
     await step(page, 60);
-    await expect.poll(() => chalked(page)).not.toBe(bare);
+    await expect.poll(() => raked(page)).not.toBe(bare);
     await page.evaluate(() => window.game!.open('low-and-high'));
     await expect(page.locator('#easel')).toBeHidden();
     expect(await gaze(page)).toEqual({ over: 0, away: false, both: false, there: true });

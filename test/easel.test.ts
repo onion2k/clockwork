@@ -103,5 +103,11 @@ describe('a drawing on an easel', () => {
     expect(amiss(made({ ...SLATE, rim: { teeth: 18, toward: 270, by: 180 } }))).toEqual([]);
     expect(amiss(made({ ...SLATE, scale: (40.5 + 0.5) / SIZE.hoop })).join()).toMatch(/short of room/);
     expect(amiss(made({ ...PICTURE, across: { ...PICTURE.across, short: 26 } }))).not.toEqual([]);
+    const sand = (stones: object[]) =>
+      made({ ...SLATE, made: 'sand', cranks: [{ ...flower, rakes: [{ swing: 7.6, wide: 4.6 }] }], garden: { stones } });
+    expect(amiss(sand([]))).toEqual([]);
+    expect(amiss(sand([{ x: 19, y: 0, r: 2 }]))).toEqual([
+      expect.stringMatching(/^the right rake is \d\.\d short of clearing stone 0$/),
+    ]);
   });
 });

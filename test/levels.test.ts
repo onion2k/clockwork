@@ -200,7 +200,7 @@ describe('the levels', LONG, () => {
     const { PARTS, CHAPTERS, placeOf } = await import('../src/levels');
     expect(PARTS.map(({ name, chapters }) => [name, chapters.map((c) => c.name)])).toEqual([
       ['Toys', ['Wheels', 'The chain', 'Rusted on', 'The crossing', 'All together']],
-      ['Chalk', ['First drawings']],
+      ['Drawings', ['First drawings']],
     ]);
     expect(PARTS.flatMap(({ chapters }) => chapters)).toEqual(CHAPTERS);
     const [toys, chalk] = PARTS.map(({ chapters }) => chapters.flatMap(({ levels }) => levels));
@@ -558,12 +558,10 @@ describe('what the levels set working', LONG, () => {
       { rig } = bloom;
     if (rig?.kind !== 'slate') throw new Error('no slate');
     expect(misdrawn(bloom)).toEqual([]);
-    // twice the loops, and with the one pen of its two
+    // twice the loops, and in chalk, which no stone is in the way of
     const [crank] = rig.cranks,
-      thick = {
-        ...bloom,
-        rig: { ...rig, cranks: [{ ...crank, arm: [28, 6] as const, pens: crank.pens.slice(0, 1) }] },
-      },
+      pens = [{ ...crank.pens[0], swing: 12.4, wide: 0 }],
+      thick: Level = { ...bloom, rig: { ...rig, made: 'chalk', cranks: [{ ...crank, arm: [28, 6], pens }] } },
       wrong = misdrawn(readLevel(thick));
     expect(wrong.length).toBeGreaterThan(1);
     for (const line of wrong)

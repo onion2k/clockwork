@@ -14,6 +14,7 @@
 import type { Vec2, Vec3 } from 'artshape-render/geom/types';
 import { mergeMeshes, SURFACE_VERTEX, type Mesh } from 'artshape-render/mesh/types';
 import {
+  hewn,
   ball,
   blocked,
   carved,
@@ -399,39 +400,7 @@ const halo = (): Mesh =>
 
 /** Hewn: every face of it flat, and its corners knocked in and out by where they are. */
 function boulder(x: number, y: number, z: number, rx: number, ry: number, rz: number, around = 9): Mesh {
-  const whole = ball(rx, ry, rz, around),
-    { positions: p, indices } = whole,
-    positions = new Float32Array(indices.length * 3),
-    normals = new Float32Array(indices.length * 3);
-  const knock = (i: number) => {
-    const [a, b, c] = [p[i * 3], p[i * 3 + 1], p[i * 3 + 2]].map((v) => Math.round(v * 50) / 50),
-      n = Math.sin(a * 12.9 + b * 78.2 + c * 37.7 + x * 5.1) * 43758.5;
-    return 0.8 + 0.34 * (n - Math.floor(n));
-  };
-  for (let t = 0; t < indices.length; t += 3) {
-    const q = [0, 1, 2].map((k): Vec3 => {
-        const i = indices[t + k],
-          m = knock(i);
-        return [p[i * 3] * m, p[i * 3 + 1] * m, p[i * 3 + 2] * m];
-      }),
-      [u, v] = [1, 2].map((k) => q[k].map((w, j) => w - q[0][j])),
-      n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]],
-      long = Math.hypot(...n) || 1,
-      out = n[0] * q[0][0] + n[1] * q[0][1] + n[2] * q[0][2] < 0 ? -1 : 1;
-    q.forEach((at, k) => {
-      positions.set([at[0] + x, at[1] + y, at[2] + z], (t + k) * 3);
-      normals.set(
-        n.map((w) => (w / long) * out),
-        (t + k) * 3,
-      );
-    });
-  }
-  const mesh = finished({
-    positions,
-    normals,
-    uvs: new Float32Array(indices.length * 2),
-    indices: Uint32Array.from(indices, (_, i) => i),
-  });
+  const mesh = shifted(hewn(ball(rx, ry, rz, around), x * 5.1), x, y, z);
   return painted(mesh, ([, at], [, up, front]) =>
     mixed(
       mixed(darker(DYE.stone, 0.55), [0.42, 0.38, 0.33], rise(-0.3, 0.9, up * 0.8 + front * 0.35)),

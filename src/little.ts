@@ -2,17 +2,29 @@
  * A level's drawing as it stands, very small, on the page's button that goes
  * over to it: so that from the plate it is seen that a wheel draws something,
  * and whether it is coming out as a drawing or as a mess. It is the same marks
- * as are on the slate, and nothing here knows how they come to be made.
+ * as are on the slate or in the sand, and nothing here knows how they come to be made.
  *
  * It is drawn a few times a second and not every frame: it is no bigger than a
  * thumbnail, and nobody sees the difference but the machine.
  */
-import type { Marks } from './drawing';
-import { BOARD, CASE, SLATE, type ChalkDye } from './level';
+import type { Drawing, Marks } from './drawing';
+import { BOARD, CASE, SLATE, type ChalkDye, type Garden } from './level';
 import type { Rig } from './rig';
 
 /** What each stick draws, as the page says a colour. */
 const INK: Readonly<Record<ChalkDye, string>> = { white: '#f3e6cb', rose: '#f08494', lemon: '#f2c85c', sky: '#8fcbf5' };
+/** A bed of sand, what a rake leaves there, and a stone. */
+const BED = '#c3ad85',
+  FURROW = '#8a744f',
+  STONE = '#5d5a57';
+/** How much of the room round a stone is the stone. */
+const STANDS = 0.75;
+/** What is left by one rake, as so much of its width each over the last: two furrows and the ridge between, which is all there is the room for. */
+const RAKED = [
+  [1, FURROW],
+  [0.55, BED],
+  [0.16, FURROW],
+] as const;
 /** How wide a line is, in points of the screen: much thicker for its size than on the slate, or it would not be seen. */
 const WIDE = 1.15;
 /** How long between one and the next, in seconds. */
@@ -52,28 +64,63 @@ export class Little {
       to.lineWidth = (WIDE * devicePixelRatio) / k;
     };
     if (drawing) {
-      const { plan, at } = drawing;
-      scaled(plan.kind === 'slate' ? SLATE.r : plan.wide / 2 - CASE);
-      if (plan.kind === 'slate') to.rotate(-at);
+      const { plan, at } = drawing,
+        round = plan.kind === 'slate';
+      if (plan.garden) {
+        to.fillStyle = BED;
+        to.fillRect(0, 0, side, side);
+      }
+      scaled(round ? SLATE.r : plan.wide / 2 - CASE);
+      if (round) to.rotate(-at);
       for (const crank of drawing.cranks)
-        for (let pen = 0; pen < crank.plan.pens.length; pen++)
-          this.lines(crank.marks, pen, crank.plan.pens[pen].dye, plan.kind === 'slate' ? 0 : at, (i) =>
-            drawing.bright(crank, i),
-          );
+        for (let pen = 0; pen < crank.plan.pens.length; pen++) {
+          const { dye, wide } = crank.plan.pens[pen];
+          this.lines(crank.marks, pen, round ? 0 : at, (i) => drawing.bright(crank, i));
+          if (!plan.garden) this.stroke(INK[dye]);
+          else
+            for (const [of, colour] of RAKED) {
+              to.lineWidth = wide * of;
+              this.stroke(colour);
+            }
+        }
+      if (plan.garden) this.stones(plan.garden, drawing);
     } else if (draughtsman) {
       scaled(BOARD.w / 2);
-      this.lines(draughtsman.marks, 0, draughtsman.plan.dye, 0, (i) => draughtsman.bright(i));
+      this.lines(draughtsman.marks, 0, 0, (i) => draughtsman.bright(i));
+      this.stroke(INK[draughtsman.plan.dye]);
     }
   }
 
-  /** All that one pen drew that has not gone, the whole of it at one stroke. */
-  private lines(
-    { x, y, along, long, pen, most }: Marks,
-    which: number,
-    dye: ChalkDye,
-    by: number,
-    bright: (i: number) => number,
-  ) {
+  private stroke(colour: string) {
+    this.to.strokeStyle = colour;
+    this.to.stroke();
+  }
+
+  /** What stands in a bed of sand: round a long one it is the same again and again. */
+  private stones({ stones, middle, reach }: Garden, { plan, at, cranks }: Drawing) {
+    const { to } = this;
+    to.fillStyle = STONE;
+    to.beginPath();
+    for (const { x, y, r } of stones) {
+      if (plan.kind === 'slate') {
+        this.dot(x, y, r * STANDS);
+        continue;
+      }
+      const again = cranks[0].stones,
+        half = plan.wide / 2;
+      // from off the one side of the button to off the other
+      for (let u = ((x + at + half) % again) - half - again; u < half + again; u += again) this.dot(u, y, r * STANDS);
+    }
+    if (middle !== 'none') this.dot(0, 0, reach * STANDS);
+    to.fill();
+  }
+  private dot(x: number, y: number, r: number) {
+    this.to.moveTo(x + r, y);
+    this.to.arc(x, y, r, 0, 2 * Math.PI);
+  }
+
+  /** The way all goes that one pen drew and that has not gone, for the whole of it to be drawn at one stroke. */
+  private lines({ x, y, along, long, pen, most }: Marks, which: number, by: number, bright: (i: number) => number) {
     const { to } = this;
     to.beginPath();
     for (let i = 0; i < most; i++) {
@@ -83,7 +130,5 @@ export class Little {
       to.moveTo(x[i] + by - c, y[i] - s);
       to.lineTo(x[i] + by + c, y[i] + s);
     }
-    to.strokeStyle = INK[dye];
-    to.stroke();
   }
 }
