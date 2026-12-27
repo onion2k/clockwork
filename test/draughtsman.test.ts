@@ -18,6 +18,7 @@ import {
 import { SPRING_SPEED } from '../src/motion';
 import { lineOf } from '../src/pictures';
 import { Rig } from '../src/rig';
+import { LONG } from './helpers';
 
 const DT = 1 / 60,
   TURN = Math.PI * 2;
@@ -301,6 +302,7 @@ describe('a cam', () => {
 
 describe.each(PICTURES.flatMap((p) => [[p, 1] as const, [p, -1] as const]))(
   'the %s, by a wheel wanted at %i',
+  LONG,
   (picture, want) => {
     const level = () => made({ ...PLAN, picture }, [want, 1]);
     it('is drawn by a right wheel, all of it and nothing else, whenever that is put on', () => {
@@ -551,7 +553,7 @@ describe('the chalk', () => {
   });
 });
 
-describe('how like the picture what another speed draws is', () => {
+describe('how like the picture what another speed draws is', LONG, () => {
   // a test to each picture: with every line of it counted, as the mutation gate does first, all four together take a minute
   it.each(PICTURES)(
     'is all of a %s for the right speed, and no more than most of it for any other, from the worst moment there is',
