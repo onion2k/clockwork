@@ -51,6 +51,7 @@ interface Gardened {
     readonly stones: readonly Stone[];
     readonly middle?: Garden['middle'];
     readonly reach?: number;
+    readonly guide?: Garden['guide'];
   };
 }
 

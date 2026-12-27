@@ -8,7 +8,8 @@
  * number, and on a plate that is not locked every two wheels that mesh are in
  * each other's teeth, and every two on a chain in its links, turning or not.
  * The machine round the puzzle never says what is not so, a level's toy goes
- * as its dials go, and a rig's two trains are never in one another.
+ * as its dials go, and a rig's two trains are never in one another. A stone is marked as run over only by a wheel that
+ * turns and is wrong, and a garden with nothing but its stones has no arrow lit.
  * What is asked of a wheel is what it would do in every answer that has all
  * that is on, and nothing is asked of one that turns.
  * What is gold is on the plate, and all of it is right together: some one
@@ -24,7 +25,8 @@ import { followChain } from './chain';
 import { UNDO_LIMIT, type Game } from './game';
 import { deadEnd, holding } from './gold';
 import { has } from './hint';
-import { sameFraction } from './level';
+import type { Clues } from './clue';
+import { guideOf, sameFraction, type Level } from './level';
 import { follow, TEETH } from './phase';
 import { asSaved, fromSaved, type SavedPiece } from './progress';
 import {
@@ -223,6 +225,13 @@ export function checkToy(toy: Toy, { level, motion, solved }: Game): string[] {
   return out;
 }
 
+/** What must always be so of the arrows: that a garden with nothing but its stones to go by has none of them lit. */
+export function checkClues(clues: Clues, level: Level): string[] {
+  if (guideOf(level) !== 'stones') return [];
+  const lit = [clues.spring, ...clues.each, ...clues.joined].some((bright) => bright > 0);
+  return lit ? ['an arrow is lit, in a garden that has nothing but its stones to go by'] : [];
+}
+
 /**
  * What must always be so of the level's rig: that it is the level's, that its lamps are lit on a solved plate and no
  * other, that no two trains are ever in one another, and that no more of it is about than there is.
@@ -249,6 +258,11 @@ export function checkRig(rig: Rig, { level, solved }: Game): string[] {
     const { gone, at, cranks, done, lifted } = rig.drawing;
     if (!Number.isFinite(gone + lifted)) out.push('what is drawn on is nowhere');
     if (!(done >= 0 && done <= 1)) out.push(`${done} of the drawing is made`);
+    if (rig.drawing.over.includes(true)) {
+      if (rig.drawing.right) out.push('a stone is marked as run over, and the plate is right');
+      if (!cranks.some((crank) => crank.speed))
+        out.push('a stone is marked as run over, and no last wheel turns a rake');
+    }
     cranks.forEach((crank, i) => {
       const off = crank.off(at);
       if (!Number.isFinite(off)) out.push(`chalk ${i} is nowhere`);

@@ -2,7 +2,8 @@
  * A level's drawing as it stands, very small, on the page's button that goes
  * over to it: so that from the plate it is seen that a wheel draws something,
  * and whether it is coming out as a drawing or as a mess. It is the same marks
- * as are on the slate or in the sand, and nothing here knows how they come to be made.
+ * as are on the slate or in the sand, and nothing here knows how they come to be made. In a garden with no pattern a stone
+ * that a rake has run over is marked, so that it is seen from the plate on a phone.
  *
  * It is drawn a few times a second and not every frame: it is no bigger than a
  * thumbnail, and nobody sees the difference but the machine.
@@ -16,7 +17,8 @@ const INK: Readonly<Record<ChalkDye, string>> = { white: '#f3e6cb', rose: '#f084
 /** A bed of sand, what a rake leaves there, and a stone. */
 const BED = '#c3ad85',
   FURROW = '#8a744f',
-  STONE = '#5d5a57';
+  STONE = '#5d5a57',
+  RUN_OVER = '#e2461c';
 /** How much of the room round a stone is the stone. */
 const STANDS = 0.75;
 /** What is left by one rake, as so much of its width each over the last: two furrows and the ridge between, which is all there is the room for. */
@@ -96,12 +98,21 @@ export class Little {
     this.to.stroke();
   }
 
-  /** What stands in a bed of sand: round a long one it is the same again and again. */
-  private stones({ stones, middle, reach }: Garden, { plan, at, cranks }: Drawing) {
-    const { to } = this;
-    to.fillStyle = STONE;
+  /** What stands in a bed of sand, and over that the stones a rake has run over, where there is no pattern to say so. */
+  private stones(garden: Garden, drawing: Drawing) {
+    this.stand(STONE, garden, drawing, false);
+    if (garden.guide !== 'pressed') this.stand(RUN_OVER, garden, drawing, true);
+  }
+
+  /** Those that have been run over, or the rest: round a long bed each is the same again and again. */
+  private stand(colour: string, { stones, middle, reach, guide }: Garden, drawing: Drawing, run: boolean) {
+    const { to } = this,
+      { plan, at, cranks, over } = drawing;
+    to.fillStyle = colour;
     to.beginPath();
-    for (const { x, y, r } of stones) {
+    for (let i = 0; i < stones.length; i++) {
+      const { x, y, r } = stones[i];
+      if ((guide !== 'pressed' && over[i]) !== run) continue;
       if (plan.kind === 'slate') {
         this.dot(x, y, r * STANDS);
         continue;
@@ -111,7 +122,7 @@ export class Little {
       // from off the one side of the button to off the other
       for (let u = ((x + at + half) % again) - half - again; u < half + again; u += again) this.dot(u, y, r * STANDS);
     }
-    if (middle !== 'none') this.dot(0, 0, reach * STANDS);
+    if (!run && middle !== 'none') this.dot(0, 0, reach * STANDS);
     to.fill();
   }
   private dot(x: number, y: number, r: number) {

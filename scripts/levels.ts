@@ -8,8 +8,19 @@
  * time, so both are held exactly.
  */
 import { resembles } from '../src/draughtsman';
-import { likeness } from '../src/drawing';
-import { isDrawn, sameFraction, type Fraction, type Level, type Size } from '../src/level';
+import { Drawing, likeness } from '../src/drawing';
+import {
+  bedTurns,
+  crankTurns,
+  guideOf,
+  isDrawn,
+  pinionR,
+  sameFraction,
+  type CrankedPlan,
+  type Fraction,
+  type Level,
+  type Size,
+} from '../src/level';
 import { linesUp } from '../src/phase';
 import { seeded, type Random } from '../src/random';
 import { amiss } from '../src/seat';
@@ -191,11 +202,12 @@ export function faults(levels: readonly Level[], figures: readonly Figures[], go
 
 /**
  * What is wrong with what the levels set working: a level that has nothing for its dials to drive, or none of the room
- * for it, or a rig that is over something, or whose chains are not seen, or whose drawing a wrong wheel makes too. Slid along its plate, or turned on it, a level is the same puzzle, and often has the room it had not.
+ * for it, or a rig that is over something, or whose chains are not seen, or whose drawing a wrong wheel makes too, or whose
+ * garden has no pattern and lets a wrong wheel by. Slid along its plate, or turned on it, a level is the same puzzle, and often has the room it had not.
  */
 export function idle(levels: readonly Level[]): string[] {
   return levels.flatMap((level) => {
-    if (level.rig) return [...amiss(level).map((why) => `${level.id}: ${why}`), ...misdrawn(level)];
+    if (level.rig) return [...amiss(level).map((why) => `${level.id}: ${why}`), ...misdrawn(level), ...missed(level)];
     if (!level.toy) return [`${level.id}: its dials set nothing working`];
     const at = stand(level);
     if (!at) return [`${level.id}: there is no place for the ${level.toy}`];
@@ -208,9 +220,8 @@ export function idle(levels: readonly Level[]): string[] {
 /** How like the right drawing one that another speed makes may be, from 0 to 1: more than this, and a wheel that is wrong looks right. */
 export const ALIKE = 0.7;
 
-/** What is wrong with what a level's wheels draw: a speed that can be come to on its plate, and is not the one that is wanted, and makes a drawing that could be taken for the right one. */
-export function misdrawn(level: Level): string[] {
-  if (!level.rig || !isDrawn(level.rig)) return [];
+/** Every speed that each of a level's last wheels can be made to go at on its plate, nought among them, by how it is said. */
+function speedsOn(level: Level): Map<string, Fraction>[] {
   const made = level.dials.map(() => new Map<string, Fraction>());
   answers(level, undefined, (turning) => {
     level.dials.forEach(({ hole }, i) => {
@@ -218,6 +229,13 @@ export function misdrawn(level: Level): string[] {
       made[i].set(`${at.n}/${at.d}`, at);
     });
   });
+  return made;
+}
+
+/** What is wrong with what a level's wheels draw: a speed that can be come to on its plate, and is not the one that is wanted, and makes a drawing that could be taken for the right one. */
+export function misdrawn(level: Level): string[] {
+  if (!level.rig || !isDrawn(level.rig)) return [];
+  const made = speedsOn(level);
   return level.dials.flatMap(({ want }, i) =>
     [...made[i]].flatMap(([said, at]) => {
       if (sameFraction(at, want)) return [];
@@ -227,6 +245,79 @@ export function misdrawn(level: Level): string[] {
         : [];
     }),
   );
+}
+
+/**
+ * The most speeds a last wheel may be able to go at that are wrong, in a garden with no pattern: there is nothing but the
+ * stones to say which is right, and with more ways than this to be wrong that is guesswork.
+ */
+export const WRONGS = 3;
+/**
+ * From how many places, evenly round its crank, a wrong rake is begun. What goes round every stone may do it from a very few
+ * of them: at 24 a garden was passed that one wrong wheel in fifty got by in.
+ */
+const BEGINS = 720;
+/**
+ * At how many places in each turn of the bed it is asked whether it is up on a stone. It need not be many, for a stone is
+ * wide: with six times as many it is clear for as long, to a hundredth. Asked less often it can only seem clear for longer,
+ * which is the strict way to be wrong.
+ */
+const LOOKED = 120;
+
+/**
+ * The longest that a last wheel at this speed can go with its rake up on no stone, in turns of the bed. A wrong wheel may go
+ * on at any moment, with its crank anywhere on its round and the bed anywhere on its own, so each way round the crank is
+ * followed for two turns, and the longest that it is clear for in them is from the worst moment there is to begin.
+ */
+function clearFor(drawing: Drawing, i: number, speed: number): number {
+  const plan = drawing.plan,
+    crank = drawing.cranks[i],
+    way = Math.sign(bedTurns(plan)),
+    bed = Math.abs(bedTurns(plan)) * (plan.kind === 'slate' ? 1 : pinionR(plan)),
+    // a long bed is the same again once its stones are
+    turn = drawing.round ? 2 * Math.PI : crank.stones,
+    turns = (speed * crankTurns(plan.cranks[i])) / bed;
+  let longest = 0;
+  for (let from = 0; from < BEGINS; from++) {
+    let last = 0;
+    for (let k = 0; k <= 2 * LOOKED; k++) {
+      const gone = (k / LOOKED) * turn,
+        angle = (from / BEGINS) * 2 * Math.PI - gone * turns;
+      const up = plan.cranks[i].pens.some((pen) => crank.mounted(pen, ...crank.tip(pen, gone * way, angle)));
+      if (!up && k < 2 * LOOKED) continue;
+      longest = Math.max(longest, k - last);
+      last = k;
+    }
+  }
+  return longest / LOOKED;
+}
+
+/**
+ * What is wrong with a garden that has no pattern, where only the stones say that a wheel is wrong: a wrong speed that can
+ * be come to on its plate and does not lift its rake onto one within a turn of the bed, more wrong speeds than would leave
+ * anything but guesswork, or something in the middle, which a wrong rake is not lifted over.
+ */
+export function missed(level: Level): string[] {
+  if (guideOf(level) === 'pressed') return [];
+  const plan = level.rig as CrankedPlan,
+    { middle } = plan.garden!,
+    drawing = new Drawing(plan, level),
+    made = speedsOn(level);
+  const out =
+    middle === 'none' ? [] : [`${level.id}: a wrong rake is not lifted over the ${middle} in the middle of its garden`];
+  level.dials.forEach(({ want }, i) => {
+    const wrong = [...made[i]].filter(([, at]) => at.n !== 0 && !sameFraction(at, want));
+    if (wrong.length > WRONGS)
+      out.push(
+        `${level.id}: a last wheel can go at ${wrong.length} wrong speeds, ${wrong.map(([said]) => said).join(', ')}, and ${WRONGS} is the most`,
+      );
+    for (const [said, at] of wrong) {
+      const clear = clearFor(drawing, i, at.n / at.d);
+      if (clear >= 1)
+        out.push(`${level.id}: a last wheel at ${said} can go ${clear.toFixed(2)} turns of the bed round every stone`);
+    }
+  });
+  return out;
 }
 
 export const percent = (share: number | undefined) =>

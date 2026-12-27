@@ -5,7 +5,7 @@
  * what the solver finds for its answers, worked out when it is first asked for.
  */
 import type { Answers, Content } from '../src/game';
-import { readLevel, type Level, type Point, type Size, type Tier, type Tray } from '../src/level';
+import { readLevel, type Guide, type Level, type Point, type Size, type Tier, type Tray } from '../src/level';
 import { answers } from '../src/solve';
 
 /** A dial's hole, the speed wanted of it, and the tier and size of its wheel. */
@@ -62,3 +62,41 @@ export function level(id: string): Level {
   if (!there) throw new Error(`no plate is called ${id}`);
   return there;
 }
+
+/** A place in a gap of the flower that the right rake of the garden rakes, which has five. */
+export const gap = (i: number, out = 17.6): Point => [
+  out * Math.cos(((i + 0.5) / 5) * Math.PI * 2),
+  out * Math.sin(((i + 0.5) / 5) * Math.PI * 2),
+];
+
+/**
+ * A plate with a bed of sand on an easel and two stones in it, which the right rake goes between and a wrong one is lifted
+ * over: guided by what is said, or by nothing that is. It is solved by its one wheel.
+ */
+export const garden = (guide?: Guide): Level =>
+  readLevel({
+    id: 'a-garden',
+    name: 'A garden',
+    holes: [
+      [0, 0],
+      [3, 0],
+      [3, 3],
+    ],
+    dials: [{ hole: 2, want: { n: 1, d: 1 }, tier: 0, size: 1 }],
+    middle: [1.5, 0],
+    tray: parts(2),
+    rig: {
+      kind: 'slate',
+      scale: 1,
+      easel: true,
+      spring: [24, 8],
+      rim: { teeth: 24, toward: 180, by: 90 },
+      sponge: 60,
+      made: 'sand',
+      cranks: [{ chain: [12, 6], arm: [15, 6], toward: 0, out: 14.3, rakes: [{ swing: 7.6, wide: 4.6 }] }],
+      garden: {
+        guide,
+        stones: [gap(0), gap(2)].map(([x, y]) => ({ x, y, r: 3.5 })),
+      },
+    },
+  });

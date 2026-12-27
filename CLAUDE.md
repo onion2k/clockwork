@@ -7,7 +7,7 @@ from [artshape-sound](https://github.com/onion2k/artshape-sound). The README
 says what the game is; this file says how it is made. The house rules in
 `~/.claude/CLAUDE.md` apply too. `plans/clockwork.md` is what is being built,
 part by part, and `plans/chains.md`, `plans/dials.md`, `plans/flourishes.md` and `plans/mechanisms.md` what
-came after. `plans/machines.md`, `plans/more.md`, `plans/under.md`, `plans/carved.md`, `plans/chalk.md`, `plans/drawings.md`, `plans/toys.md`, `plans/trial.md`, `plans/twenty.md` and `plans/gold.md` are what is being built now. `plans/differentials.md` is what was built, played and taken out.
+came after. `plans/machines.md`, `plans/more.md`, `plans/under.md`, `plans/carved.md`, `plans/chalk.md`, `plans/drawings.md`, `plans/toys.md`, `plans/trial.md`, `plans/twenty.md`, `plans/gold.md` and `plans/zen.md` are what is being built now. `plans/differentials.md` is what was built, played and taken out.
 
 ## The factory
 
@@ -245,7 +245,11 @@ it.
   pattern that is right goes round every stone and a wrong one is lifted over them (`up`) and leaves nothing there. What is pressed in the
   sand cannot be brought round to the rake, for the stones stand in it: the rake is lifted, and its crank comes round to that (`slip`). A rake
   is `wide`, hangs by a pin, and is drawn round after it (`ways`); a newer pass covers an older one, so the marks go down in their order. The
-  stones of a long bed come round again every other loop. The one that draws a picture is chalk: a cat was tried in sand, and could not be made out.
+  stones of a long bed come round again every other loop. The one that draws a picture is chalk: a cat was tried in sand, and could not be made out. A garden
+  says what its player has to go by (`guide`): `pressed`, its pattern with the arrows and the words, as it is where nothing is
+  written; `arrows`, those and no pattern; or `stones`, and nothing else at all. The stones that a wrong rake has been all the way up
+  on since the train changed are marked, for the line and the button. The levels gate refuses a garden with no pattern that has
+  something in its middle, more than three wrong speeds, or one that can go a whole turn of the bed round every stone (`missed`).
 - The other that draws is the draughtsman: a chalk where two rods cross, the red one put across by the spring's cam and the
   blue one up and down by the last wheel's, so that it draws a picture, a cat, in one turn of the two. `pictures.ts` is
   the lines, as places the chalk goes through, and the pace it goes at, which is what makes a wheel that turns backwards
@@ -456,6 +460,9 @@ For anything new on the plate, check what it does:
   level opened solved, in step at once and not heard for it; a chain over its ports, and no wheel ever; the biggest wheel there could be beside its window; less motion asked for,
   where it goes, being the game, and nothing flies or puffs; a stage the other way about, with the spring's player on
   the right, whose picture is a mirror's
+- **a garden with no pattern:** a right wheel, and a wrong one before and after it has run over a stone; the train changed,
+  locked, or made right after that; a wheel that is lifted, whose crank stands while the bed goes under it; a long bed, whose
+  stones come round again; with the arrows and without; a phone, where the button is what marks the stone
 - **an easel:** gone over to with nothing on the plate, with a wheel in the hand, and as the plate comes right; pressed, dragged on
   and tapped while it is looked at; Next, a hint, undo and clear from it; Next pressed on the way over; the screen turned to one
   that shows both, and back; a level with none after one with; opened solved, where it stays at the plate; less motion asked for

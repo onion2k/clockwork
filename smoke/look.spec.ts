@@ -302,6 +302,18 @@ test.describe('on a phone', () => {
         { tier: 0, from: 0, to: 2 },
       ],
     ],
+    // a garden with nothing pressed in it, whose stones are all there is to go by
+    ['still', 'stepping-stones', []],
+    [
+      'wrong',
+      'still-water',
+      [
+        { hole: 2, tier: 0, size: 2 },
+        { hole: 2, tier: 1, size: 1 },
+        { hole: 3, tier: 0, size: 2 },
+        { tier: 1, from: 1, to: 2 },
+      ],
+    ],
   ] as [string, string, Piece[]][])
     test(`the drawing of ${id}, ${how}`, async ({ page }) => {
       const problems = watch(page);
@@ -602,6 +614,37 @@ test.describe('the page round the plate', () => {
       await page.getByRole('button', { name: 'Back to the plate' }).tap();
       await page.evaluate(() => window.game!.step(60));
       await expect(page).toHaveScreenshot('easel-plate-phone.png', TOLERANCE);
+      expect(problems).toEqual([]);
+    });
+
+    test('a garden with only its stones to go by, raked wrong and seen from the plate, and then raked right', async ({
+      page,
+    }) => {
+      const problems = watch(page);
+      await start(page, { paused: true });
+      await page.evaluate(() => {
+        const g = window.game!;
+        g.open('stepping-stones');
+        g.restart();
+        g.step(240);
+        for (const p of [
+          { hole: 3, tier: 0, size: 3 },
+          { hole: 3, tier: 1, size: 1 },
+          { tier: 1, from: 1, to: 3 },
+        ] as Piece[])
+          g.place(p);
+        g.step(500);
+      });
+      await expect(page.locator('#line')).toHaveText('The rake runs over a stone');
+      await expect(page).toHaveScreenshot('garden-wrong-phone.png', TOLERANCE);
+      await page.evaluate(() => {
+        const g = window.game!;
+        g.restart();
+        for (const p of g.answers()[0]) g.place(p);
+        g.step(900);
+      });
+      await expect(page.locator('#line')).toHaveText('Solved');
+      await expect(page).toHaveScreenshot('garden-right-phone.png', TOLERANCE);
       expect(problems).toEqual([]);
     });
 
