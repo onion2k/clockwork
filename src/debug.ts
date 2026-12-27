@@ -81,8 +81,6 @@ export interface SoundState {
   voices: number;
   muted: boolean;
   volume: number;
-  /** How many ticks of the spring there have been: they come with the game's time and stop when it does. */
-  ticks: number;
 }
 
 /** The page as an app: see `install.ts`. */

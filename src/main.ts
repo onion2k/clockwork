@@ -582,8 +582,7 @@ async function main() {
     orbit.step(dt, hands.turn);
     if (gaze.over !== from || round) aim();
     rig.step(dt, game.motion.spring, game.motion.turning(0), solvedFor(), game.motion.turning(1));
-    // after the game, so that a game that is not stepping has no tick
-    sound.turn(game.motion.spring);
+    sound.frame();
     for (let i = 0; i < toy.rang.length; i++)
       if (toy.rang[i] && toy.kind) {
         sound.toy(toy.kind, toy.note(i));
@@ -677,7 +676,6 @@ async function main() {
       voices: sound.voices,
       muted: sound.muted,
       volume: sound.volume,
-      ticks: sound.ticks,
     }),
     mute: setMuted,
     app: () => ({ worker, offered: offer.offered }),
