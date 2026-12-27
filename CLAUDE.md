@@ -7,7 +7,7 @@ from [artshape-sound](https://github.com/onion2k/artshape-sound). The README
 says what the game is; this file says how it is made. The house rules in
 `~/.claude/CLAUDE.md` apply too. `plans/clockwork.md` is what is being built,
 part by part, and `plans/chains.md`, `plans/dials.md`, `plans/flourishes.md` and `plans/mechanisms.md` what
-came after. `plans/machines.md`, `plans/more.md`, `plans/under.md`, `plans/carved.md`, `plans/chalk.md`, `plans/drawings.md`, `plans/toys.md`, `plans/trial.md` and `plans/twenty.md` are what is being built now. `plans/differentials.md` is what was built, played and taken out.
+came after. `plans/machines.md`, `plans/more.md`, `plans/under.md`, `plans/carved.md`, `plans/chalk.md`, `plans/drawings.md`, `plans/toys.md`, `plans/trial.md`, `plans/twenty.md` and `plans/gold.md` are what is being built now. `plans/differentials.md` is what was built, played and taken out.
 
 ## The factory
 
@@ -327,7 +327,7 @@ What to copy the shape of, when building something new:
   through ideas on every core, the same from the same seed, `scripts/steps.ts` chooses and orders sixty of them, and says each
   rule it could not keep, `scripts/trial.ts` writes them, and `scripts/felt.ts` reads how they went. What `takeBacks` said of the sixty was
   not so. A level is now given a kind (`scripts/grade.ts`), from what was slow when they were played: something rusted on is a clue and makes it gentle,
-  and a chain or belt from the spring's own wheel makes it hard. `scripts/twenty.ts` chooses ten of each, to try that, and `scripts/alike.ts` keeps out two that look the same when they are done. None of it is mutated, and Stryker does not run its tests.
+  and a chain or belt from the spring's own wheel makes it hard. `scripts/twenty.ts` chooses ten of each, to try that, and that was not so either: nothing that can be read off a level has said how long it takes. `scripts/alike.ts` keeps out two that look the same when they are done. None of it is mutated, and Stryker does not run its tests.
 - **Tools:** the fuzzer (`scripts/fuzzer.ts`), the levels gate
   (`scripts/levels.ts`), the bench (`scripts/bench.ts`, its arithmetic in
   `scripts/benching.ts`) and the mutation gate (`scripts/mutation-check.ts`,
