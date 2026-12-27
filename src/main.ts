@@ -19,7 +19,7 @@ import { Orbit } from './orbit';
 import { Little } from './little';
 import { Game, type GameEvents } from './game';
 import { InstallOffer, registerWorker, type WorkerState } from './install';
-import { PARTS, placeOf } from './levels';
+import { PARTS, placing } from './levels';
 import { onEasel, type Size } from './level';
 import { light } from './lighting';
 import { Page, type PageState } from './page';
@@ -51,6 +51,7 @@ import {
   type Eye,
   type Eyes,
 } from './view';
+import type { Pressed } from './tally';
 import { Toy } from './toy';
 import { words } from './words';
 import { Works } from './works';
@@ -94,7 +95,11 @@ async function main() {
 
   // ---- the game, and what it says has happened ----
 
-  const progress = new Progress();
+  // levels that are being tried, which are not the game's and are not fetched with it: only this address asks for them
+  const trial = new URLSearchParams(location.search).has('trial') ? (await import('./trial')).trial() : null,
+    parts = trial?.parts ?? PARTS,
+    placeOf = trial?.placeOf ?? placing(PARTS);
+  const progress = new Progress(trial?.store);
   /** What has happened, a line each, for the test API. */
   const eventLog: string[] = [];
   const log = (line: string) => {
@@ -145,7 +150,8 @@ async function main() {
       log('sound solve');
     },
   };
-  const game = new Game(progress, events);
+  const game = new Game(progress, trial?.heard(events) ?? events, trial?.content);
+  trial?.begin(game);
   const works = new Works(),
     toy = new Toy(),
     rig = new Rig(),
@@ -207,7 +213,7 @@ async function main() {
     game.hush();
     page.list(
       game.marks(),
-      PARTS.map(({ name, chapters }) => ({
+      parts.map(({ name, chapters }) => ({
         name,
         chapters: chapters.map((c) => ({ name: c.name, levels: c.levels.length })),
       })),
@@ -221,13 +227,19 @@ async function main() {
       gaze.back();
       does();
     };
-  const hint = toPlate(() => game.hint()),
-    undo = toPlate(() => game.undo());
+  /** What a button does to the plate, which a trial counts. */
+  const button = (what: Pressed, does: () => boolean) =>
+    toPlate(() => {
+      if (trial) trial.during(what, does);
+      else does();
+    });
+  const hint = button('hints', () => !!game.hint()),
+    undo = button('undos', () => game.undo());
   const page = new Page({
     levels: openList,
     hint,
     undo,
-    clear: toPlate(() => game.restart()),
+    clear: button('clears', () => game.restart()),
     easel: () => {
       // nothing is carried over to it
       cancel();
@@ -274,6 +286,7 @@ async function main() {
     round.away = gaze.away;
     round.over = gaze.over > 0.5;
     page.show(round);
+    trial?.show(game);
   };
   present();
 
@@ -322,6 +335,7 @@ async function main() {
     page.spread(eyes.both);
     const gap = between(eyes.plate);
     page.placeLine(gap, tall, canvas.clientWidth, across(eyes.easel, EASEL).bottom);
+    trial?.lie(across(eyes.plate, TRAY));
     aim();
   };
   /** The eye where it is now, on its way from the plate to the easel, and as far round as a finger has turned it. */
@@ -554,6 +568,7 @@ async function main() {
   function simulate(dt: number) {
     frames++;
     game.step(dt);
+    if (!page.listing) trial?.step(dt);
     hands.step(dt);
     works.step(dt, game, game.motion.spring);
     for (let i = 0; i < right.length; i++) right[i] = game.reading(i) === 'right';

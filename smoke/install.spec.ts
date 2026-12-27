@@ -62,6 +62,7 @@ test.describe('as it is built', () => {
     }, names[1]);
     expect(files).toEqual([
       expect.stringMatching(/^\/clockwork\/assets\/index-.*\.js$/),
+      expect.stringMatching(/^\/clockwork\/assets\/index-.*\.js$/),
       '/clockwork/index.html',
       '/clockwork/manifest.webmanifest',
     ]);
@@ -82,6 +83,20 @@ test.describe('as it is built', () => {
     const back = await page.evaluate(() => window.game!.state());
     expect([back.level, back.placed]).toEqual(['round-about', left]);
     expect(await page.evaluate(() => window.game!.invariants())).toEqual([]);
+    expect(problems).toEqual([]);
+  });
+
+  test('the levels being tried are kept with it, and open with no network', async ({ page, context }) => {
+    const problems = watch(page);
+    await page.goto(`${home}?paused=1`);
+    await ready(page);
+    await keeping(page);
+    await context.setOffline(true);
+    await page.goto(`${home}?paused=1&trial`);
+    await ready(page);
+    await expect(page.locator('h1')).toHaveText('IStep 1');
+    await expect(page.locator('#send')).toHaveCount(1);
+    await context.setOffline(false);
     expect(problems).toEqual([]);
   });
 

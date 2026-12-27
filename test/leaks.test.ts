@@ -29,6 +29,8 @@ describe('what must stay bounded', () => {
     const run = leakRun({ seed: 1, minutes: 3 });
     expect(run.problems).toEqual([]);
     expect(Math.max(...run.samples['save bytes'])).toBeGreaterThan(50);
+    expect(Math.max(...run.samples['tally bytes'])).toBeGreaterThan(50);
+    for (const key of Object.keys(run.samples)) expect(Object.keys(WATCH), `a ceiling for ${key}`).toContain(key);
   });
 
   it('knows a size that grows from one that wanders', () => {

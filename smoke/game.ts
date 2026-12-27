@@ -7,6 +7,7 @@
 import { expect, type CDPSession, type Page } from '@playwright/test';
 import type { GameApi } from '../src/debug';
 import type { Save } from '../src/progress';
+import type { Piece } from '../src/train';
 
 declare global {
   interface Window {
@@ -29,17 +30,18 @@ export function watch(page: Page): string[] {
  * The game in the page, from a save if given (written before the page's own
  * scripts run, and only on the first load, so a reload keeps what was
  * played), and ready. `paused` stops it before a frame of its own has run,
- * so everything after is the test's own stepping.
+ * so everything after is the test's own stepping. `trial` opens the levels that are being tried, and not the game's.
  */
-export async function start(page: Page, options: { save?: Partial<Save>; paused?: boolean } = {}) {
-  const { save, paused } = options;
+export async function start(page: Page, options: { save?: Partial<Save>; paused?: boolean; trial?: boolean } = {}) {
+  const { save, paused, trial } = options;
   if (save)
     await page.addInitScript((s) => {
       if (sessionStorage.getItem('game-test-seeded')) return;
       localStorage.setItem('clockwork-save-v1', JSON.stringify(s));
       sessionStorage.setItem('game-test-seeded', '1');
     }, save);
-  await page.goto(paused ? '/?paused=1' : '/');
+  const asked = [...(paused ? ['paused=1'] : []), ...(trial ? ['trial'] : [])].join('&');
+  await page.goto(asked ? `/?${asked}` : '/');
   await ready(page);
 }
 
@@ -90,4 +92,22 @@ export async function fingers(page: Page) {
       await send('touchEnd');
     },
   };
+}
+
+/** Hint pressed, and what it then shows. */
+export async function hinted(page: Page) {
+  await page.getByRole('button', { name: 'Hint', exact: true }).tap();
+  // the plate is come back to for it, where an easel was looked at
+  await page.evaluate(() => window.game!.step(45));
+  return (await page.evaluate(() => window.game!.state().shown))!;
+}
+
+/** A wheel or the chain taken from the tray by a finger and let go where it is to be, and what is then on the plate. */
+export async function dragged(page: Page, touch: Awaited<ReturnType<typeof fingers>>, piece: Piece) {
+  const from = await page.evaluate((s) => window.game!.inTray(s), 'from' in piece ? ('chain' as const) : piece.size);
+  const to = await page.evaluate((t) => window.game!.where(t), 'from' in piece ? piece : piece.hole);
+  await touch.drag(from!, to!);
+  await page.evaluate(() => window.game!.step(2));
+  const { placed, chain } = await page.evaluate(() => window.game!.state());
+  return [...placed, chain];
 }

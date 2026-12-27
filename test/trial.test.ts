@@ -1,0 +1,73 @@
+/** The trial's levels as they are read from their file, and that the page can list, number and play them. */
+import { describe, expect, it } from 'vitest';
+import { LEVELS, PARTS, placing } from '../src/levels';
+import { solved } from '../src/train';
+import file from '../src/trial/levels.json';
+import { contentOf, type TrialFile } from '../src/trial/content';
+import { newGame } from './helpers';
+
+const FILE = file as unknown as TrialFile;
+const plate = (id: string) => ({ ...FILE.steps[0].levels[0], id });
+
+describe('the levels of the trial', () => {
+  it('are listed by their steps, in one part, and numbered through from one', () => {
+    const { parts, content } = contentOf({
+      steps: [
+        { name: 'Step 1', levels: [plate('t-a'), plate('t-b')] },
+        { name: 'Step 2', levels: [plate('t-c')] },
+      ],
+    });
+    expect(parts.map(({ name }) => name)).toEqual(['Trial']);
+    expect(parts.map(({ chapters }) => chapters.map((c) => [c.name, c.levels.length]))).toEqual([
+      [
+        ['Step 1', 2],
+        ['Step 2', 1],
+      ],
+    ]);
+    expect(content.levels.map(({ id, name }) => [id, name])).toEqual([
+      ['t-a', 'Step 1'],
+      ['t-b', 'Step 1'],
+      ['t-c', 'Step 2'],
+    ]);
+    const placeOf = placing(parts);
+    expect(content.levels.map((l) => placeOf(l))).toEqual([1, 2, 3].map((number) => ({ number, of: 3 })));
+  });
+
+  it('are refused by name where one will not do', () => {
+    const wrong = { ...plate('t-bad'), holes: [] };
+    expect(() => contentOf({ steps: [{ name: 'Step 1', levels: [wrong] }] })).toThrow('t-bad');
+  });
+
+  it('are each another level, and none of them the game’s', () => {
+    const { levels } = contentOf(FILE).content;
+    expect(new Set(levels.map(({ id }) => id)).size).toBe(levels.length);
+    const ours = new Set(LEVELS.map(({ id }) => id));
+    expect(levels.filter(({ id }) => ours.has(id))).toEqual([]);
+  });
+
+  it('are solved by the answers they come with, and by hints alone', () => {
+    const { content } = contentOf(FILE);
+    for (const level of content.levels) {
+      const answers = content.answers[level.id] ?? [];
+      expect(answers.length, level.id).toBeGreaterThan(0);
+      for (const answer of answers) expect(solved(level, answer), level.id).toBe(true);
+      const { game } = newGame(null, content);
+      game.open(level.id);
+      expect(game.solved, level.id).toBe(false);
+      for (let i = 0; i < 20 && !game.solved; i++) {
+        const { do: what, part } = game.hint()!;
+        expect(what, level.id).toBe('add');
+        expect(game.place(part), level.id).toBeNull();
+      }
+      expect(game.solved, level.id).toBe(true);
+    }
+  });
+});
+
+describe('where a level is in its own part', () => {
+  it('is as the game has always had it', () => {
+    const placeOf = placing(PARTS);
+    expect(placeOf(LEVELS[0])).toEqual({ number: 1, of: 69 });
+    expect(placeOf(LEVELS[69])).toEqual({ number: 1, of: 6 });
+  });
+});

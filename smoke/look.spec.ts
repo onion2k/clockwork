@@ -586,6 +586,28 @@ test.describe('the page round the plate', () => {
     });
   });
 
+  for (const [name, width, height] of [
+    ['a phone', 390, 844],
+    ['the narrowest phone', 270, 600],
+  ] as const)
+    test.describe(`what a trial asks on ${name}`, () => {
+      test.use({ viewport: { width, height }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
+
+      test('how a level felt, once it is solved', async ({ page }) => {
+        const problems = watch(page);
+        await start(page, { paused: true, trial: true });
+        await page.evaluate(() => {
+          const g = window.game!;
+          for (const p of g.answers()[0]) g.place(p);
+          g.step(90);
+        });
+        await page.getByRole('button', { name: 'Good' }).tap();
+        await page.evaluate(() => window.game!.step(1));
+        await expect(page).toHaveScreenshot(`trial-${width}.png`, TOLERANCE);
+        expect(problems).toEqual([]);
+      });
+    });
+
   test('a desktop, with an easel beside the plate', async ({ page }) => {
     const problems = watch(page);
     await start(page, { paused: true });

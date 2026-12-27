@@ -1,6 +1,8 @@
 /** The monkey itself: it gets about, and a clean seed is clean. `npm run fuzz` is the long form. */
 import { describe, expect, it } from 'vitest';
 import { fuzz } from '../scripts/fuzzer';
+import { contentOf, type TrialFile } from '../src/trial/content';
+import file from '../src/trial/levels.json';
 
 describe('the fuzzer', () => {
   it('plays a seed through without breaking a rule, and does everything a player can', () => {
@@ -57,6 +59,15 @@ describe('the fuzzer', () => {
       expect(r.happened[came], came).toBeGreaterThan(0);
     for (const came of ['chain taken', 'chain dropped', 'chain armed', 'let go round two wheels'])
       expect(r.happened[came], came).toBeGreaterThan(0);
+  });
+
+  it('plays other levels than the game’s, where it is given some, and reloads into them', () => {
+    const { content } = contentOf(file as unknown as TrialFile);
+    const r = fuzz(3, 12_000, content);
+    expect(r.failure, JSON.stringify(r.failure)).toBe(null);
+    for (const action of ['open', 'answer', 'reload', 'follow']) expect(r.done[action], action).toBeGreaterThan(0);
+    expect(r.levels.length).toBeGreaterThan(5);
+    expect(content.levels.map(({ id }) => id)).toEqual(expect.arrayContaining(r.levels));
   });
 
   it('plays the same way twice from a seed', () => {

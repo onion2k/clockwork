@@ -197,7 +197,7 @@ describe('the levels', LONG, () => {
   });
 
   it('are in two parts, the toys and what is drawn in chalk, each numbered from one by itself', async () => {
-    const { PARTS, CHAPTERS, placeOf } = await import('../src/levels');
+    const { PARTS, CHAPTERS, placing } = await import('../src/levels');
     expect(PARTS.map(({ name, chapters }) => [name, chapters.map((c) => c.name)])).toEqual([
       ['Toys', ['Wheels', 'The chain', 'Rusted on', 'The crossing', 'All together']],
       ['Drawings', ['First drawings']],
@@ -208,7 +208,7 @@ describe('the levels', LONG, () => {
     for (const l of toys) expect(l.toy !== null || (l.rig !== null && !isDrawn(l.rig)), l.id).toBe(true);
     for (const l of chalk) expect(l.rig !== null && isDrawn(l.rig), l.id).toBe(true);
     for (const its of [toys, chalk])
-      expect(its.map(placeOf)).toEqual(its.map((_, i) => ({ number: i + 1, of: its.length })));
+      expect(its.map(placing(PARTS))).toEqual(its.map((_, i) => ({ number: i + 1, of: its.length })));
   });
 
   it("have the table's answers, by wheels, which is what a record counts", async () => {
