@@ -41,7 +41,7 @@ test('has levels of its own, by their steps, and leaves the game and its save as
   await page.goto('/?paused=1&trial');
   await ready(page);
   expect((await page.evaluate(() => window.game!.levels())).map(({ id }) => id)).toEqual(IDS);
-  await expect(page.locator('h1')).toHaveText('IStep 1');
+  await expect(page.locator('h1')).toHaveText(`I${steps[0].name}`);
   expect(await play(page, IDS[0])).toEqual({ solved: true, broken: [] });
   await page.getByRole('button', { name: 'Levels' }).click();
   await expect(page.locator('summary .name')).toHaveText(steps.map(({ name }) => name));
@@ -53,6 +53,31 @@ test('has levels of its own, by their steps, and leaves the game and its save as
   await ready(page);
   expect(await page.evaluate(() => window.game!.state().level)).toBe('round-about');
   expect(await page.evaluate(() => window.game!.state().placed.length)).toBe(1);
+  expect(problems).toEqual([]);
+});
+
+test('begins at its own first level for one who played the levels tried before these, and counts none of those', async ({
+  page,
+}) => {
+  const problems = watch(page);
+  const [first] = (JSON.parse(readFileSync('scripts/trial-first.json', 'utf8')) as { steps: typeof steps }).steps;
+  await start(page, { paused: true });
+  await page.evaluate(
+    ([one, two]) => {
+      const went = { time: 20, on: 4, off: 1, clears: 0, undos: 0, hints: 0, solved: true, felt: 'good', again: false };
+      localStorage.setItem('clockwork-trial-v1', JSON.stringify({ at: two, solved: { [one]: 3, [two]: 4 } }));
+      localStorage.setItem('clockwork-trial-tally-v1', JSON.stringify({ [one]: went, [two]: went }));
+    },
+    first.levels.map(({ id }) => id),
+  );
+  await page.goto('/?paused=1&trial');
+  await ready(page);
+  expect(await page.evaluate(() => [window.game!.state().level, window.game!.state().solved])).toEqual([IDS[0], false]);
+  expect((await page.evaluate(() => window.game!.levels())).filter(({ best }) => best !== null)).toEqual([]);
+  await play(page, IDS[0]);
+  await page.evaluate(() => window.game!.save());
+  const kept = JSON.parse((await saved(page, 'clockwork-trial-tally-v1'))!) as object;
+  expect(Object.keys(kept)).toEqual([IDS[0]]);
   expect(problems).toEqual([]);
 });
 
