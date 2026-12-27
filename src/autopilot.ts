@@ -1,8 +1,8 @@
 /**
  * The game played by itself, for measuring it without a person at it: it
  * opens a level, puts a wrong wheel or two on where one fits, takes them off,
- * plays an answer a part each half second, watches it run for two seconds,
- * clears the plate and goes to another.
+ * plays an answer a part each half second, lets the spring go where it waits,
+ * watches it run for two seconds, clears the plate and goes to another.
  *
  * Everything that holds the game to a figure — the determinism check and the
  * leak watch — plays through this, so it is a measuring instrument first: it
@@ -68,6 +68,10 @@ export class Autopilot {
       this.plan.push(() => {
         game.place(part);
         if (game.solved) this.wait = WATCH;
+      });
+    if (game.level.waits)
+      this.plan.push(() => {
+        if (game.run()) this.wait = WATCH;
       });
     this.plan.push(() => {
       game.restart();

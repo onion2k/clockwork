@@ -7,6 +7,7 @@ import {
   chance,
   climb,
   different,
+  firstGo,
   golden,
   kinds,
   knownOf,
@@ -783,5 +784,87 @@ describe('the three questions of the gold', () => {
     expect(empty).toContain('Slow ones: cannot say yet. 0 of the 20');
     expect(empty).toContain('Understood: cannot say yet. 0 gold pieces');
     expect(empty).not.toMatch(/NaN|undefined/);
+  });
+});
+
+/** Five levels whose spring waits, which is what tells them from the other trials. */
+const SPRING: Known[] = made([5]).map((level) => ({ ...level, waits: true }));
+/** A tally of them, each right at the first go unless it is said otherwise. */
+const goes = (more: (place: number) => Partial<Line> | null = () => ({})) =>
+  rows(
+    SPRING,
+    SPRING.map(({ place }) => {
+      const its = more(place);
+      return its && { goes: 1, ...its };
+    }),
+  );
+
+describe('the first go', () => {
+  it('holds where four of the five were right the first time the spring was let go, with no hint', () => {
+    expect(
+      firstGo(
+        goes((p) => (p === 5 ? { goes: 3 } : {})),
+        5,
+      ),
+    ).toEqual({ verdict: 'holds', n: 4 });
+    expect(
+      firstGo(
+        goes((p) => (p > 3 ? { goes: 2 } : {})),
+        5,
+      ),
+    ).toEqual({ verdict: 'does not hold', n: 3 });
+    expect(
+      firstGo(
+        goes((p) => (p > 3 ? { hints: 1 } : {})),
+        5,
+      ),
+    ).toEqual({ verdict: 'does not hold', n: 3 });
+  });
+
+  it('is not said before all are solved', () => {
+    expect(
+      firstGo(
+        goes((p) => (p === 5 ? { solved: false } : {})),
+        5,
+      ),
+    ).toEqual({ verdict: 'cannot say yet', n: 4 });
+    expect(
+      firstGo(
+        goes((p) => (p === 5 ? null : {})),
+        5,
+      ).verdict,
+    ).toBe('cannot say yet');
+  });
+
+  it('is all that the report asks of them', () => {
+    const lines = SPRING.map(({ place }) => line(place, { goes: 1 }));
+    const said = report(SPRING, [lines], true).join('\n');
+    expect(said).toContain(
+      'First go: holds. 5 of the 5 were right the first time the spring was let go, with no hint; holds at 4 at least with all solved.',
+    );
+    expect(said).not.toMatch(/Rating|Kind:|Slow ones|Steps:/);
+    expect(said).toContain('goes 1');
+  });
+
+  it('is read from a line that counts the goes, and from one that does not', () => {
+    const text = ['Clockwork trial: 2 of 5 levels opened, 1 solved'];
+    text.push('1 t-1 solved 8s on 2 off 0 clears 0 undos 0 hints 0 stuck 0 gold 0 goes 2 good again');
+    text.push('2 t-2 open 5s on 1 off 0 clears 0 undos 0 hints 0 stuck 0 gold 0');
+    const [a, b] = read(text.join('\n'), SPRING);
+    expect([a.goes, a.felt, a.again, b.goes]).toEqual([2, 'good', true, undefined]);
+  });
+
+  it('knows the levels of the spring by their waiting, and a tally of them comes back the same', async () => {
+    const file = (await import('../src/trial/spring.json')).default as unknown as TrialFile;
+    const known = knownOf(file);
+    expect(known.every(({ waits }) => waits)).toBe(true);
+    const tally = new Tally(
+      known.map(({ id }) => id),
+      memoryStore(),
+    );
+    tally.opened(known[0].id);
+    tally.ran();
+    tally.solved();
+    expect(read(tally.text(), known)).toMatchObject([{ id: known[0].id, goes: 1 }]);
   });
 });

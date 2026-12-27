@@ -74,13 +74,16 @@ export class Clues {
   private since = 0;
   /** Whether the level that is open is to have none. */
   private none?: boolean;
+  /** Whether its spring waits, so that only the spring's and the last wheel's say anything, and stay bright. */
+  private waits?: boolean;
 
   /**
    * Another level is open, with its last wheels in these holes, and guided by this: whatever was said of the last one is not
    * said of this.
    */
-  opened(holes: readonly number[], guide?: Guide) {
+  opened(holes: readonly number[], guide?: Guide, waits = false) {
     this.none = guide === 'stones';
+    this.waits = waits;
     this.since = this.spring = 0;
     this.each.fill(0);
     this.joined.fill(0);
@@ -97,10 +100,13 @@ export class Clues {
     const by = dt / CHANGES_OVER;
     this.spring = 0;
     for (let i = 0; i < right.length; i++) {
-      this.each[i] = toward(this.each[i], right[i] ? 0 : brightness(this.since), by);
+      // where the spring waits there is nothing to watch but these, and they are not dimmed
+      this.each[i] = toward(this.each[i], right[i] ? 0 : this.waits ? 1 : brightness(this.since), by);
       // the spring's is there to be told by, and so for as long as there is one to tell
       this.spring = Math.max(this.spring, this.each[i]);
     }
+    // what a joined wheel would be asked would do the working out for the player
+    if (this.waits) return;
     for (let hole = 0; hole < wants.speeds.length; hole++) {
       const want = this.own[hole] ? null : wants.speeds[hole];
       if (want) {

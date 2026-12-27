@@ -1,6 +1,6 @@
 # Clockwork: five levels where the spring waits
 
-State: agreed by Chris, 2026-12-27; being built.
+State: agreed by Chris, 2026-12-27; built, and at `?trial=spring`, and waiting to be played.
 
 ## Context
 
@@ -108,3 +108,28 @@ drawn on the plate; new sounds; new machines; any change to the zen gardens.
 - The download will grow a little, and is written again through `/gate-moved` with by how much. Boot and frame should not move.
 - All five solved by touch at 270x600, a wrong go first, and again by script on the live site. Nobody will have played them on a real phone
   until you do.
+
+## What building it settled
+
+- **The five as they are.** "Luck" is how often fitting pieces at random, until something reaches the blue wheel, has it right the first
+  time. By luck alone four of the five come right less than once in a thousand plays, where the plan reckoned on two in a hundred.
+
+| #   | Machine    | Loop         | The way there                             | Ways | Pieces | Luck      |
+| --- | ---------- | ------------ | ----------------------------------------- | ---- | ------ | --------- |
+| 1   | the trains | chain        | teeth, then up its shaft, then the chain  | 11   | 3      | 7 in 100  |
+| 2   | the cakes  | crossed belt | teeth all the way, and the belt left over | 6    | 3      | 16 in 100 |
+| 3   | the smiths | chain        | teeth twice, up the shaft, the chain      | 12   | 4      | 3 in 100  |
+| 4   | the sweets | crossed belt | the belt, up its shaft, then teeth        | 5    | 3      | 39 in 100 |
+| 5   | the boat   | crossed belt | the belt, up its shaft, then teeth twice  | 6    | 4      | 6 in 100  |
+
+- **The fourth is the one luck is good at,** because there the shortest way is the right one, which is what it is there for. There
+  is one with the smiths that luck has 22 times in 100, and to use it the third would have had to be a worse one.
+- **The blue wheel is on the upper tier but for the second,** for the reason that was measured: on the lower one the loop straight to it is
+  always wrong. The second gets by with its belt left in the tray.
+- **The search is `plans/rough/waits-search.ts`,** and not `npm run make -- --spring` as was planned. It goes by the clock and not only by a
+  seed, and it is for five levels that may yet be taken out. If they stay, and more are wanted, it is to be made part of `make`.
+- **What does not stop the spring:** something that is refused, the list opened, and the mute. What does is anything that is taken hold of,
+  in the tray too, for that is a player who has seen enough.
+- **The arrows stand still while the spring waits.** Elsewhere they are always going round, and here nothing is to.
+- **One lying the wrong way is offered the other tier, as anywhere,** by _Tap it to move it up_, whether or not the plate is right: it is
+  said of what would fit, and gives nothing away.

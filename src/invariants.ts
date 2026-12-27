@@ -15,6 +15,8 @@
  * What is gold is on the plate, and all of it is right together: some one
  * answer has it. At a dead end that answer has no more on, and something is
  * left that is wrong. No hint is to take a gold one off.
+ * While the spring of a level that waits is held, nothing on it turns or shudders, and it is not solved, locked or gold;
+ * what the plate says of those is true only while it runs.
  * The undo list is within its limit. The save has the plate that is on the
  * table, and no record better than can be.
  *
@@ -103,9 +105,19 @@ export function checkInvariants(game: Game): string[] {
   if (from && !isChain(from) && placed.some((p) => p.hole === from.hole && p.tier === from.tier))
     out.push(`the wheel from hole ${from.hole} tier ${from.tier} is in the hand and on the plate`);
 
-  const turning = speeds(level, game.placed);
-  if (game.locked !== (turning === 'locked')) out.push(`locked is ${game.locked}, and the plate says otherwise`);
-  if (game.solved !== solved(level, game.placed)) out.push(`solved is ${game.solved}, and the plate says otherwise`);
+  const turning = speeds(level, game.placed),
+    { waiting } = game;
+  if (game.locked !== (!waiting && turning === 'locked'))
+    out.push(`locked is ${game.locked}, and the plate says otherwise`);
+  if (game.solved !== (!waiting && solved(level, game.placed)))
+    out.push(`solved is ${game.solved}, and the plate says otherwise`);
+  if (waiting) {
+    if (motion.shake) out.push('the plate shudders while the spring waits');
+    level.dials.forEach((_, i) => {
+      if (motion.turning(i) || game.reading(i) !== 'still') out.push(`dial ${i} goes while the spring waits`);
+    });
+  }
+  if (level.waits && game.gold.length) out.push('something is gold on a level that waits');
 
   const angle = (p: Part) => (p.hole === SPRING.hole ? motion.spring : motion.angle(p.hole, p.tier));
   const wheels = allWheels(level, game.placed);
@@ -150,7 +162,8 @@ export function checkInvariants(game: Game): string[] {
   if (gold.length && game.solved) out.push('something is gold on a plate that is solved');
   const agree = holding(answers, gold);
   if (answers.length && !agree.length) out.push('no one answer has all that is gold');
-  if (agree.length && deadEnd(level, game.placed)) {
+  // one that waits tells of no dead end
+  if (!level.waits && agree.length && deadEnd(level, game.placed)) {
     if (gold.length === game.placed.length) out.push('a dead end is all of it gold');
     const missed = agree.map((answer) => game.placed.find((p) => has(answer, p) && !has(gold, p)));
     if (missed.every(Boolean)) out.push(`at a dead end, ${name(missed[0]!)} is right and is not gold`);
@@ -192,6 +205,19 @@ export function checkInvariants(game: Game): string[] {
 }
 
 /**
+ * How far round everything that turns is: the spring, each wheel on the plate and each dial's hand and frame. While the
+ * spring of a level that waits is held, none of it moves between one frame and the next.
+ */
+export function turns(game: Game): number[] {
+  const { motion, level } = game;
+  return [
+    motion.spring,
+    ...allWheels(level, game.placed).map((p) => motion.angle(p.hole, p.tier)),
+    ...motion.dials.flatMap((d) => [d.hand, d.frame]),
+  ];
+}
+
+/**
  * What the machine round the puzzle must always say: everything it has is somewhere from nought to one, and its needle
  * goes to the red for a train that is locked and for nothing else.
  */
@@ -225,8 +251,13 @@ export function checkToy(toy: Toy, { level, motion, solved }: Game): string[] {
   return out;
 }
 
-/** What must always be so of the arrows: that a garden with nothing but its stones to go by has none of them lit. */
+/**
+ * What must always be so of the arrows: that a garden with nothing but its stones to go by has none of them lit, and a level
+ * whose spring waits none but the spring's and the last wheel's.
+ */
 export function checkClues(clues: Clues, level: Level): string[] {
+  if (level.waits && (clues.joined.some((b) => b > 0) || clues.each.slice(level.dials.length).some((b) => b > 0)))
+    return ['an arrow is lit that is not the spring’s or the last wheel’s, where the spring waits'];
   if (guideOf(level) !== 'stones') return [];
   const lit = [clues.spring, ...clues.each, ...clues.joined].some((bright) => bright > 0);
   return lit ? ['an arrow is lit, in a garden that has nothing but its stones to go by'] : [];

@@ -1,7 +1,7 @@
 /** How each level of the trial went: what is counted, what is not, and what is sent. */
 import { describe, expect, it } from 'vitest';
 import { memoryStore } from '../src/progress';
-import { TALLY_KEY, Tally } from '../src/tally';
+import { SPRING_TALLY_KEY, TALLY_KEY, Tally } from '../src/tally';
 import type { Part } from '../src/train';
 
 const wheel = (hole: number, size: Part['size'] = 1): Part => ({ hole, tier: 0, size });
@@ -221,6 +221,11 @@ describe('what is kept', () => {
     expect(TALLY_KEY).toMatch(/^clockwork-trial-/);
   });
 
+  it('is apart from that of the levels whose spring waits, where a player’s is already kept', () => {
+    expect(SPRING_TALLY_KEY).toBe('clockwork-trial-spring-tally-v1');
+    expect(SPRING_TALLY_KEY).not.toBe(TALLY_KEY);
+  });
+
   it('is the time as well, when it is told to be', () => {
     const store = memoryStore();
     const tally = begun(store);
@@ -264,6 +269,7 @@ describe('what is kept', () => {
       hints: 0,
       stuck: 0,
       gold: 0,
+      goes: 0,
       solved: false,
       felt: null,
       again: false,

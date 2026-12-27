@@ -72,6 +72,8 @@ export class Motion {
   /** With reduced motion asked for there is no shudder and no easing: the train still turns, since that is the game. */
   calm = false;
   locked = false;
+  /** The spring is held, on a level that waits to be let go: nothing turns, and nothing is read off it. */
+  held: boolean;
   readonly dials: DialMotion[];
   private lockedFor = 0;
   // to each dial, and written with the first plate
@@ -95,6 +97,7 @@ export class Motion {
     this.speed = Array<number>(places).fill(0);
     this.inTrain = Array<boolean>(places).fill(false);
     this.dials = level.dials.map(({ hole }) => ({ hole, hand: 0, frame: 0 }));
+    this.held = level.waits;
     // the level's own wheels are there before anything is put on
     this.set([]);
   }
@@ -138,16 +141,16 @@ export class Motion {
 
   /** How fast a dial's axle goes for the spring's one: nothing where it is still, or all is locked. */
   turning(dial: number): number {
-    return this.handSpeed[dial];
+    return this.held ? 0 : this.handSpeed[dial];
   }
 
   reading(dial: number): Reading {
-    return this.readings[dial];
+    return this.held ? 'still' : this.readings[dial];
   }
 
   /** How far a locked train is off where it stopped, as an angle of the spring's. */
   get shake(): number {
-    if (!this.locked || this.calm) return 0;
+    if (!this.locked || this.calm || this.held) return 0;
     const t = this.lockedFor;
     if (t < SHUDDER) return SHAKE * Math.sin(t * TURN * SHUDDER_HZ) * (1 - (0.5 * t) / SHUDDER);
     const into = (t - SHUDDER) % TWITCH_EVERY;
@@ -212,6 +215,7 @@ export class Motion {
 
   /** `dt` seconds on. A locked train stands, spring and all; the frames go round regardless. */
   step(dt: number): void {
+    if (this.held) return;
     if (this.locked) this.lockedFor += dt;
     else this.spring += SPRING_SPEED * dt;
     for (let i = 0; i < this.dials.length; i++) {

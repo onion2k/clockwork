@@ -30,9 +30,13 @@ export function watch(page: Page): string[] {
  * The game in the page, from a save if given (written before the page's own
  * scripts run, and only on the first load, so a reload keeps what was
  * played), and ready. `paused` stops it before a frame of its own has run,
- * so everything after is the test's own stepping. `trial` opens the levels that are being tried, and not the game's.
+ * so everything after is the test's own stepping. `trial` opens the levels that are being tried, and not the game's: with a
+ * word, the set of them that the word names.
  */
-export async function start(page: Page, options: { save?: Partial<Save>; paused?: boolean; trial?: boolean } = {}) {
+export async function start(
+  page: Page,
+  options: { save?: Partial<Save>; paused?: boolean; trial?: boolean | 'spring' } = {},
+) {
   const { save, paused, trial } = options;
   if (save)
     await page.addInitScript((s) => {
@@ -40,7 +44,9 @@ export async function start(page: Page, options: { save?: Partial<Save>; paused?
       localStorage.setItem('clockwork-save-v1', JSON.stringify(s));
       sessionStorage.setItem('game-test-seeded', '1');
     }, save);
-  const asked = [...(paused ? ['paused=1'] : []), ...(trial ? ['trial'] : [])].join('&');
+  const asked = [...(paused ? ['paused=1'] : []), ...(trial ? [trial === true ? 'trial' : `trial=${trial}`] : [])].join(
+    '&',
+  );
   await page.goto(asked ? `/?${asked}` : '/');
   await ready(page);
 }

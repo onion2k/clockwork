@@ -49,6 +49,8 @@ export interface GameState {
   spent: number;
   locked: boolean;
   solved: boolean;
+  /** Whether the spring is held, on a level that waits to be let go. */
+  waiting: boolean;
   /** What each dial reads, in the level's order. */
   readings: Reading[];
   spring: number;
@@ -179,6 +181,8 @@ export interface GameApi {
   undo(): boolean;
   restart(): boolean;
   hint(): Step | null;
+  /** The spring of a level that waits let go; false where it could not be. */
+  run(): boolean;
 
   /** The save written now, and what it is. */
   save(): string;
@@ -295,6 +299,7 @@ export function createApi(host: DebugHost): GameApi {
         spent: game.spent,
         locked: game.locked,
         solved: game.solved,
+        waiting: game.waiting,
         readings: game.level.dials.map((_, i) => game.reading(i)),
         spring: motion.spring,
         wheels: placed.map((p) => ({ ...wheel(p), angle: motion.angle(p.hole, p.tier) })),
@@ -380,6 +385,7 @@ export function createApi(host: DebugHost): GameApi {
     undo: () => game.undo(),
     restart: () => game.restart(),
     hint: () => game.hint(),
+    run: () => game.run(),
 
     save() {
       game.persist();

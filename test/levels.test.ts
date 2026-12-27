@@ -317,6 +317,7 @@ const level = (change: Partial<Level> = {}): Level => ({
   tells: '',
   toy: null,
   rig: null,
+  waits: false,
   ...change,
 });
 

@@ -8,11 +8,13 @@
  * needs told while the plate is bare, that what is on is joined so that it can
  * never come right, and what is wrong with the dials, or with the blue wheel, which a level with a rig has and no dial; of one that
  * stands still, how it should go, which the arrows show. No figures. A garden that has nothing but its stones to go by
- * says to rake round them, and then that the rake runs over one, and never how fast or which way.
+ * says to rake round them, and then that the rake runs over one, and never how fast or which way. Where the spring waits to
+ * be let go there is no goal nor any gold to tell of: it says which way to turn the blue wheel, and then what came of letting
+ * go.
  *
  * It is asked every frame, so every line it can give is made already.
  */
-import type { Refused, Told } from './game';
+import type { Refused, Told, Went } from './game';
 import type { Step } from './hint';
 import { guideOf, type Level, type Tier } from './level';
 import type { Reading } from './motion';
@@ -33,6 +35,8 @@ export interface Telling {
   readonly offered: Part | null;
   /** Whether some of what is on is joined so that it can never come right. */
   readonly wants: { readonly never: boolean };
+  /** What letting the spring go last came to, on a level that waits. */
+  readonly went: Went | null;
   reading(dial: number): Reading;
 }
 
@@ -88,6 +92,13 @@ const NEVER = 'Joined like this, it can never come right';
 /** What is said of the wheel of a garden that has nothing but its stones, before a rake has been up on one and after. */
 const RAKE = 'Rake a way round the stones',
   RUNS = 'The rake runs over a stone';
+
+/** What is said of a level that waits: before the spring is let go, and of one that did not solve it. */
+const AIM = 'Turn the blue wheel the way its arrow points';
+const CAME: Partial<Record<Went, string>> = {
+  wrong: 'The blue wheel turned the wrong way',
+  nothing: 'Nothing turned the blue wheel',
+};
 
 /** A dial that is not as it should be; one that is right, or locked with all the rest, has nothing said of it. */
 const WRONG: Record<Reading, string> = {
@@ -197,9 +208,10 @@ export function words(game: Telling, going: Tier | null, over = false): string {
   if (shown) return (!isChain(shown.part) ? WHEEL : level.crossed ? BELT : CHAIN)[shown.do];
   if (game.solved) return level.tray.kind === 'budget' && game.spent < level.tray.par ? 'Solved, under par' : 'Solved';
   if (game.told) return GOLD[game.told];
-  if (game.locked) return 'Locked';
+  if (game.locked || game.went === 'locked') return 'Locked';
   if (game.offered) return TAPPED[game.offered.tier];
   if (level.tells && game.spent === 0) return level.tells;
+  if (level.waits) return (game.went && CAME[game.went]) ?? AIM;
   if (game.wants.never) return NEVER;
   return dials(game, over);
 }

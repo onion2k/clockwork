@@ -7,7 +7,7 @@
  * hand, over which hole, and on the plate.
  */
 import type { GameApi } from '../src/debug';
-import { TALLY_KEY } from '../src/tally';
+import { SPRING_TALLY_KEY, TALLY_KEY } from '../src/tally';
 
 /** How often what has happened is sent, in milliseconds, and the most lines kept while there is nowhere to send them. */
 const EVERY = 1000;
@@ -114,8 +114,9 @@ function record(game: GameApi) {
   requestAnimationFrame(frame);
 
   // the trial's own count of how each level went, as it keeps it: `npm run felt` reads the last there is
-  const trial = new URLSearchParams(location.search).has('trial');
-  const kept = changed(() => (trial ? localStorage.getItem(TALLY_KEY) : null));
+  const trial = new URLSearchParams(location.search).get('trial');
+  const key = trial === 'spring' ? SPRING_TALLY_KEY : TALLY_KEY;
+  const kept = changed(() => (trial === null ? null : localStorage.getItem(key)));
   const tally = () => {
     const now = kept();
     if (now) lines.add('tally', { kept: now });

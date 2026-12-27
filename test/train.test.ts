@@ -36,6 +36,7 @@ const plate = (holes: Point[], dials: Dial[] = [], middle: Point = [2, 2]): Leve
   tells: '',
   toy: null,
   rig: null,
+  waits: false,
 });
 
 /** A dial on a 1 on the lower tier, unless a test says otherwise. */

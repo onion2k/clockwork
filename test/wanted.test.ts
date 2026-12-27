@@ -20,6 +20,7 @@ const plate = (holes: Point[], dials: Dial[], more: Partial<Level> = {}): Level 
   tells: '',
   toy: null,
   rig: null,
+  waits: false,
   ...more,
 });
 const dial = (hole: number, n: number, d: number, tier: 0 | 1 = 0, size: Dial['size'] = 1): Dial => ({

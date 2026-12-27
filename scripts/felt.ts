@@ -2,7 +2,8 @@
  * What came back from a trial: the text a player sent, or a recording from the Mac, read into a line to each level, set
  * beside what was expected of it, and the three questions answered. `felt-check.ts` reads the files. There have been three
  * trials: the sixty, which went by the pretend player's rating, the twenty, which went by the kind of level each is, and
- * twenty more, which ask what the gold on the right pieces did (`plans/gold.md`).
+ * twenty more, which ask what the gold on the right pieces did (`plans/gold.md`). Beside them are a handful whose spring
+ * waits, which ask one thing: whether the way was right the first time it was let go (`plans/waits.md`).
  */
 import { seeded } from '../src/random';
 import { FEELS, Tally, type Felt, type Went } from '../src/tally';
@@ -29,6 +30,12 @@ export const GRADED = { kind: 0.7, again: 1, hard: 0.25 } as const;
  */
 export const GOLDEN = { over: 60, slow: 3, lost: 10, easy: 5 } as const;
 
+/**
+ * And of the levels whose spring waits, as agreed in `plans/waits.md` before any was played: the fewest that are to be right
+ * the first time the spring is let go, with no hint.
+ */
+export const FIRST_GO = 4;
+
 /** How often ratings are dealt out at random, and from what, so that the figure is the same every time it is asked for. */
 const SHUFFLES = 2000;
 const SEED = 1;
@@ -46,6 +53,8 @@ export interface Known {
   has: string;
   grade: Grade | null;
   roomy: boolean;
+  /** Written where its spring waits, which is what tells a trial of those from the rest. */
+  waits?: true;
 }
 /**
  * How often a level was at a dead end with its player told which pieces were right, and how many of those were taken off
@@ -55,8 +64,8 @@ interface Golds {
   stuck?: number;
   gold?: number;
 }
-/** How one level went, as a tally has it. */
-export type Line = Omit<Went, keyof Golds> & Golds & { id: string };
+/** How one level went, as a tally has it: one sent before there were goes, or from a level with none, says nothing of them. */
+export type Line = Omit<Went, keyof Golds | 'goes'> & Golds & { goes?: number; id: string };
 /**
  * How one level went beside what is known of it. The pieces its player took off are `taken` here, since `off` is the
  * rating's name in the file the levels were made into.
@@ -67,8 +76,9 @@ export function knownOf({ steps }: TrialFile): Known[] {
   let place = 0;
   return steps.flatMap(({ levels }, step) =>
     levels.map((level) => {
-      const { id, off, dials, chains, crossed, rusted, rig, toy, grade = null } = level;
+      const { id, off, dials, chains, crossed, rusted, rig, toy, grade = null, waits } = level;
       return {
+        ...(waits ? { waits: true as const } : {}),
         id,
         place: ++place,
         step,
@@ -94,7 +104,7 @@ export const whose = (text: string, trials: readonly Known[][]): Known[] =>
 
 const HEADER = /^Clockwork trial: (\d+) of \d+ levels opened, (\d+) solved$/;
 const LINE =
-  /^(\d+) (\S+) (solved|open) (\d+)s on (\d+) off (\d+) clears (\d+) undos (\d+) hints (\d+)(?: stuck (\d+) gold (\d+))?(?: (easy|good|hard))?( again)?$/;
+  /^(\d+) (\S+) (solved|open) (\d+)s on (\d+) off (\d+) clears (\d+) undos (\d+) hints (\d+)(?: stuck (\d+) gold (\d+))?(?: goes (\d+))?(?: (easy|good|hard))?( again)?$/;
 
 const refuse = (line: number, why: string): never => {
   throw new Error(`line ${line}: ${why}`);
@@ -114,7 +124,7 @@ function readText(text: string, known: readonly Known[]): Line[] {
       header = { at, opened: +opened, solved: +solved };
       return;
     }
-    const [, n, id, state, time, on, off, clears, undos, hints, stuck, gold, felt, again] =
+    const [, n, id, state, time, on, off, clears, undos, hints, stuck, gold, goes, felt, again] =
       LINE.exec(said) ?? refuse(at, `cannot be read: ${said}`);
     const place = places.get(id) ?? refuse(at, `no level ${id}: ${said}`);
     if (+n !== place) refuse(at, `${id} is level ${place}: ${said}`);
@@ -129,6 +139,7 @@ function readText(text: string, known: readonly Known[]): Line[] {
       undos: +undos,
       hints: +hints,
       ...(stuck ? { stuck: +stuck, gold: +gold } : {}),
+      ...(goes ? { goes: +goes } : {}),
       felt: (felt as Felt | undefined) ?? null,
       again: Boolean(again),
     });
@@ -390,6 +401,16 @@ export function golden(rows: readonly Row[], levels: number) {
   };
 }
 
+/**
+ * Whether the way was looked at and not tried: how many of so many levels were right the first time the spring was let go,
+ * with no hint. Nothing is said of it before they are all solved.
+ */
+export function firstGo(rows: readonly Row[], levels: number): { verdict: Verdict; n: number } {
+  const n = rows.filter((row) => row.solved && row.goes === 1 && row.hints === 0).length;
+  const done = rows.filter((row) => row.solved).length === levels;
+  return { verdict: !done ? 'cannot say yet' : n >= FIRST_GO ? 'holds' : 'does not hold', n };
+}
+
 /** Those that went against their kind: gentle ones slower than the middle hard one, and hard ones quicker than the middle gentle one. */
 function against(rows: readonly Row[], known: readonly Known[]): Row[] {
   const middle = (grade: Known['grade']) =>
@@ -535,11 +556,22 @@ function gold(rows: readonly Row[], known: readonly Known[]): string[] {
   ];
 }
 
+/** What was asked of those whose spring waits, answered. */
+function spring(rows: readonly Row[], known: readonly Known[]): string[] {
+  const { verdict, n } = firstGo(rows, known.length);
+  return [
+    `First go: ${verdict}. ${n} of the ${known.length} were right the first time the spring was let go, with no hint; ` +
+      `holds at ${FIRST_GO} at least with all solved.`,
+    '',
+  ];
+}
+
 /**
  * Which questions a set of levels was made to answer, by what they were chosen as: the sixty have no kind, the twenty have
  * gentle ones among them, and the twenty with the gold have none, for nothing on them is rusted.
  */
 function asked(known: readonly Known[]) {
+  if (known.every(({ waits }) => waits)) return spring;
   if (known.every(({ grade }) => !grade)) return sixty;
   return known.some(({ grade }) => grade === 'gentle') ? twenty : gold;
 }
@@ -570,7 +602,8 @@ export function report(known: readonly Known[], files: readonly (readonly Line[]
       return (
         `  ${what(row)}, ${row.solved ? 'solved' : 'open'}, ${how(row)}, ` +
         `on ${row.on}, clears ${row.clears}, undos ${row.undos}, hints ${row.hints}` +
-        (asked(known) === gold ? goldOf(row) : '')
+        (asked(known) === gold ? goldOf(row) : '') +
+        (asked(known) === spring ? `, goes ${row.goes ?? 0}` : '')
       );
     }),
   ];

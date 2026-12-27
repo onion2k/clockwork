@@ -3,7 +3,8 @@
  * random through everything a player can make happen — opening levels,
  * putting wheels on, and a chain round two of them, much of it where they
  * will not go, lifting, moving, undoing, restarting, asking for a hint and
- * doing what it says, by the call and by hand, saving and loading — and
+ * doing what it says, by the call and by hand, letting the spring go on a
+ * level that waits, saving and loading — and
  * checked after each thing for anything that must always hold
  * and does not (`invariants.ts`), and for anything thrown.
  *
@@ -30,7 +31,7 @@ import { deadEnd } from '../src/gold';
 import { Game, type Content, type GameEvents, type Place } from '../src/game';
 import type { Step } from '../src/hint';
 import { guideOf, type Level, type Size } from '../src/level';
-import { checkClues, checkInvariants, checkMachine, checkRig, checkToy } from '../src/invariants';
+import { checkClues, checkInvariants, checkMachine, checkRig, checkToy, turns } from '../src/invariants';
 import { Progress, memoryStore } from '../src/progress';
 import { seeded } from '../src/random';
 import {
@@ -40,6 +41,7 @@ import {
   isChain,
   runs,
   same,
+  solved,
   speeds,
   wheelsOf,
   type Chain,
@@ -82,6 +84,11 @@ export function follow(game: Game): string | null {
   const longest = Math.max(0, ...(game.answers[game.level.id] ?? []).map((a) => a.length));
   const most = game.placed.length + longest;
   for (let n = 0; !game.solved; n++) {
+    // a plate that is right is solved on a level that waits only once the spring is let go
+    if (game.waiting && solved(game.level, game.placed)) {
+      if (!game.run()) return `the spring would not be let go on ${game.level.id}, which is right`;
+      continue;
+    }
     if (n >= most) return `not solved after ${most} hints' steps on ${game.level.id}`;
     const step = game.hint();
     if (!step) return `no hint on ${game.level.id}, which is not solved`;
@@ -473,13 +480,25 @@ export function fuzz(seed: number, frames: number, content?: Content): FuzzResul
         },
       ],
       [
+        // now and then, as a player does once something is on
+        4,
+        () => {
+          if (!game.level.waits) return;
+          const was = game.waiting;
+          const went = game.run();
+          did('let go');
+          if (went && !was) return 'the spring was let go while it was running';
+        },
+      ],
+      [
         3,
         () => {
           // asked after a change, the hint is the next step and can be done; asked again, it is one further on
           const first = game.shown === null;
           const step = game.hint();
           did('hint', JSON.stringify(step));
-          if (!step) return game.solved ? undefined : 'no hint, and not solved';
+          // there is nothing to show of a plate that is right, whether or not its spring has been let go
+          if (!step) return game.solved || solved(game.level, game.placed) ? undefined : 'no hint, and not solved';
           if (!first || random() < 0.3) return;
           return followStep(step);
         },
@@ -530,7 +549,10 @@ export function fuzz(seed: number, frames: number, content?: Content): FuzzResul
         acted = true;
         busy = int(20);
       }
+      // a spring that is held turns nothing from one frame to the next
+      const stood = game.waiting ? turns(game) : null;
       game.step(DT);
+      if (stood && turns(game).join() !== stood.join()) return fail(['something turned while the spring waited']);
       hands.step(DT);
       works.step(DT, game, game.motion.spring);
       if (toyOf !== game.level) {
@@ -540,6 +562,7 @@ export function fuzz(seed: number, frames: number, content?: Content): FuzzResul
         clues.opened(
           game.level.dials.map((d) => d.hole),
           guideOf(game.level),
+          game.level.waits,
         );
         right.length = game.level.dials.length;
         // one opened as it was left may be at one already

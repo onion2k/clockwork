@@ -97,7 +97,8 @@ async function main() {
   // ---- the game, and what it says has happened ----
 
   // levels that are being tried, which are not the game's and are not fetched with it: only this address asks for them
-  const trial = new URLSearchParams(location.search).has('trial') ? (await import('./trial')).trial() : null,
+  const address = new URLSearchParams(location.search),
+    trial = address.has('trial') ? (await import('./trial')).trial(address.get('trial')) : null,
     parts = trial?.parts ?? PARTS,
     placeOf = trial?.placeOf ?? placing(PARTS);
   const progress = new Progress(trial?.store);
@@ -145,6 +146,7 @@ async function main() {
       log('sound lock');
     },
     freed: () => log('freed'),
+    ran: () => log('ran'),
     ended: (right) => log(`ended ${right}`),
     solved(id, spent, best) {
       log(`solved ${id} ${spent}${best ? ' best' : ''}`);
@@ -173,6 +175,7 @@ async function main() {
     clues.opened(
       game.level.dials.map((d) => d.hole),
       guideOf(game.level),
+      game.level.waits,
     );
     gilding.opened(game.gold);
     right.length = game.level.dials.length;
@@ -255,6 +258,7 @@ async function main() {
     next: () => {
       if (!game.next()) openList();
     },
+    run: toPlate(() => void game.run()),
     choose: (id) => game.open(id),
     mute: () => {
       game.hush();
@@ -271,6 +275,8 @@ async function main() {
     canClear: false,
     canHint: true,
     next: false,
+    run: false,
+    canRun: false,
     won: false,
     muted: sound.muted,
     installable: false,
@@ -286,6 +292,8 @@ async function main() {
     round.canClear = game.spent > 0;
     round.canHint = !game.solved;
     round.next = game.onward;
+    round.run = game.level.waits && !game.solved;
+    round.canRun = game.waiting && game.placed.length > 0;
     round.won = game.solved;
     round.muted = sound.muted;
     round.installable = offer.offered;
