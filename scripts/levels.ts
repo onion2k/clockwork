@@ -146,6 +146,13 @@ export function named(level: Level, piece: Piece): string {
   return `${what} ${piece.tier ? 'upper' : 'lower'}`;
 }
 
+/**
+ * How far a hole must be from the rim of a wheel that nobody can lift, where the smallest wheel is one from its middle to its
+ * rim: as far as such a wheel would be in the teeth of the other. Any nearer and it is only of use on the other tier, and is
+ * partly hidden, which is a thing to be found that is no puzzle.
+ */
+const CLEAR_OF_RIM = 1;
+
 /** What is wrong with the levels themselves, whatever was written down before: none of these may be written over. */
 export function faults(levels: readonly Level[], figures: readonly Figures[], goes: Fits = fits): string[] {
   return levels.flatMap((level, i) => {
@@ -167,6 +174,14 @@ export function faults(levels: readonly Level[], figures: readonly Figures[], go
     level.holes.forEach((_, hole) => {
       if (hole && !takes.has(hole) && !fixed(level).some((w) => w.hole === hole))
         fail(`nothing the tray has can ever go at ${level.holes[hole].join(',')}`);
+    });
+    level.holes.forEach(([x, y], hole) => {
+      if (fixed(level).some((w) => w.hole === hole)) return;
+      const under = fixed(level).some((w) => {
+        const [u, v] = level.holes[w.hole];
+        return Math.hypot(u - x, v - y) < w.size + CLEAR_OF_RIM;
+      });
+      if (under) fail(`the hole at ${x},${y} is under the rim of a wheel that is the level’s`);
     });
     const loop = loopAgainst(level, goes);
     if (loop) fail(`the teeth cannot line up with ${loop.map((p) => named(level, p)).join(', ')}`);

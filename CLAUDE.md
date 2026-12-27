@@ -74,6 +74,7 @@ no test otherwise, and is counted as one let through.
     npm run check          all of it: check:quick, fuzz, determinism, leaks, levels, bench, mutate, smoke with perf and look (a quarter of an hour: ten minutes of it the mutation gate counting which test runs what, and four the browser; hours with no mutation report yet)
     npm test               unit tests (Vitest, test/)
     npm run fuzz           the game played at random; -- --seed N plays one failure again
+    npm run make           plates that a script makes, best first; -- --level <id> for a level there is, and -- --trial writes src/trial/levels.json
     npm run determinism | leaks | levels | bench | perf | look | smoke | mutate
                            each gate on its own, as in Gates; check runs leaks:check;
                            mutate:judge -- src/a.ts judges one file
@@ -137,7 +138,7 @@ it.
   `test/levels.test.ts` holds. `src/solve.ts` finds every answer
   to a level, and `src/hint.ts` the way from any plate to one. The levels
   gate works them through, and refuses one that has no answer, that is solved or
-  has a dial turning with nothing on it, that has a hole nothing can go in, or
+  has a dial turning with nothing on it, that has a hole nothing can go in or one partly under a wheel nobody can lift, or
   whose own wheels do not fit, or that sets nothing working or has too little room for it;
   with `--update` it writes `src/answers.json`.
   The unit tests have plates of their own in `test/plates.ts`, so that a level
@@ -307,6 +308,11 @@ What to copy the shape of, when building something new:
 - **On the plate:** a wheel. Its rules are `train.ts`, `game.ts` places it,
   `motion.ts` turns it, `picture.ts` draws it, `invariants.ts` holds it,
   `debug.ts` reads it, and `smoke/look.spec.ts` pictures it.
+- **Making levels:** `scripts/maker.ts` lists every train a job could have by arithmetic, and lays each _idea_, what is joined
+  to what and which way each step goes, out on a plate once: plates are easily had, and nearly all of them are one puzzle
+  again. `playing` there is the pretend player, whose `takeBacks` is how hard a level is said to be. `scripts/pool.ts` works
+  through ideas on every core, the same from the same seed, `scripts/steps.ts` chooses and orders sixty of them, and says each
+  rule it could not keep, and `scripts/trial.ts` writes them. None of it is mutated, and Stryker does not run its tests.
 - **Tools:** the fuzzer (`scripts/fuzzer.ts`), the levels gate
   (`scripts/levels.ts`), the bench (`scripts/bench.ts`, its arithmetic in
   `scripts/benching.ts`) and the mutation gate (`scripts/mutation-check.ts`,

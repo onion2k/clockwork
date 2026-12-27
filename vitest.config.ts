@@ -1,4 +1,4 @@
-import { defineConfig } from 'vitest/config';
+import { configDefaults, defineConfig } from 'vitest/config';
 import { BaseSequencer, type TestSpecification } from 'vitest/node';
 
 /** Vitest's own order, the longest first, but for one file that is before them all: `test/loads.test.ts` says why. */
@@ -12,6 +12,12 @@ class LoadsFirst extends BaseSequencer {
 export default defineConfig({
   test: {
     include: ['test/**/*.test.ts'],
+    // What makes and chooses the levels being tried is a script, which the mutation gate does not change. Its tests go
+    // through every rule there is thousands of times over, and would be run again for each change to any of them.
+    exclude: [
+      ...configDefaults.exclude,
+      ...(process.env.STRYKER_MUTATOR_WORKER ? ['test/{maker,pool,steps,made}.test.ts'] : []),
+    ],
     environment: 'node',
     sequence: { sequencer: LoadsFirst },
     // A test is timed out only so that one which never ends is caught: how fast the game steps is the bench's to
