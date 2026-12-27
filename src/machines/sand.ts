@@ -2,7 +2,8 @@
  * The machines that rake: a round bed of sand that the spring turns, and a long one that it takes along, with a rake that
  * the last wheel swings over it. They are the slate and the cloth by another name, and all but what is drawn on and what
  * draws is theirs. What each is to rake is pressed in the sand already, hardly to be seen; and stones stand where that
- * leaves room for them, so that the right rake goes round every one and a wrong one is lifted over them.
+ * leaves room for them, so that the right rake goes round every one and a wrong one is lifted over them. A garden that is
+ * guided by something else has nothing pressed in it.
  *
  * What a rake leaves is flat, and wide, with its furrows worked in it as the scratches are in metal: a thousand of them
  * are two thousand triangles, and each new one lies over all that are older. A levelling board lies on a round bed until
@@ -382,7 +383,7 @@ function drawBed(at: Point, plan: SlatePlan, drawn: readonly Swung[], put: Put, 
     round: [number, number, number] = [0, 0, 0],
     holders = pool(holder(plan.rim.teeth), VARNISH, 1),
     [[hx, hy]] = holdOf(plan),
-    pressed = pool(mergeMeshes(drawn.map(pressedFor)), MATT, 1),
+    pressed = garden.guide === 'pressed' ? pool(mergeMeshes(drawn.map(pressedFor)), MATT, 1) : null,
     rings = ringsOf(garden),
     ringed = pool(mark(), raked(0.95), rings.length * DABS, true),
     planks = pool(plank(), GRAIN, BOARD.boards),
@@ -396,7 +397,7 @@ function drawBed(at: Point, plan: SlatePlan, drawn: readonly Swung[], put: Put, 
     for (const part of turn) part.add(x0, y0, 0, angle, k);
     flames?.tint(x0, y0, 0, angle, k, lamps > 0.02 ? WARM : DIM, 0.5 + 2.6 * lamps);
     holders.add(x0 + hx * k, y0 + hy * k, 0, between(plan, angle), k);
-    pressed.add(x0, y0, (FACE + PRESSED_ON) * k, angle, k);
+    pressed?.add(x0, y0, (FACE + PRESSED_ON) * k, angle, k);
     ringing(rings, (u, v, a, long, wide, lit) => {
       const x = x0 + u * c - v * s,
         y = y0 + u * s + v * c;
@@ -480,8 +481,8 @@ function drawLong(at: Point, plan: RollPlan, drawn: readonly Swung[], put: Put, 
     ),
     rings = ringsOf(garden),
     ringed = pool(mark(), raked(0.8), rings.length * DABS * lots, true),
-    lines = pressedAlong(drawn[0]),
-    pressed = pool(mark(), PRESSED_IN, lines.length * lots, true),
+    lines = garden.guide === 'pressed' ? pressedAlong(drawn[0]) : [],
+    pressed = lines.length ? pool(mark(), PRESSED_IN, lines.length * lots, true) : null,
     rake = raker(plan, at, drawn, put, pool);
   return ({ drawing, lamps }, turned) => {
     const now = drawing!,
@@ -506,7 +507,7 @@ function drawLong(at: Point, plan: RollPlan, drawn: readonly Swung[], put: Put, 
       for (const { x, y, way, long } of lines) {
         const u = from + mod(x, again);
         if (Math.abs(u) < open / 2)
-          pressed.dab(x0 + u * k, y0 + y * k, (FACE + PRESSED_ON) * k, way, long * k, LINE * k, PRESSED, 1);
+          pressed!.dab(x0 + u * k, y0 + y * k, (FACE + PRESSED_ON) * k, way, long * k, LINE * k, PRESSED, 1);
       }
     }
     rake(now, turned, 0, gone, lamps);

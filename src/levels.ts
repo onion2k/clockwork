@@ -17,6 +17,7 @@ import { crossing } from './chapters/crossing';
 import { rusted } from './chapters/rusted';
 import { together } from './chapters/together';
 import { wheels } from './chapters/wheels';
+import { zen } from './chapters/zen';
 
 /** A lot of the levels that bring in one thing. */
 export interface Chapter {
@@ -45,7 +46,13 @@ export const PARTS: readonly Part[] = [
       { name: 'All together', levels: together },
     ],
   },
-  { name: 'Drawings', chapters: [{ name: 'First drawings', levels: chalk }] },
+  {
+    name: 'Drawings',
+    chapters: [
+      { name: 'First drawings', levels: chalk },
+      { name: 'Zen garden', levels: zen },
+    ],
+  },
 ];
 
 export const CHAPTERS: readonly Chapter[] = PARTS.flatMap(({ chapters }) => chapters);

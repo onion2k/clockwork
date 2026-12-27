@@ -7,13 +7,14 @@
  * the wheel just let go can be tapped to the other tier, what a new player
  * needs told while the plate is bare, that what is on is joined so that it can
  * never come right, and what is wrong with the dials, or with the blue wheel, which a level with a rig has and no dial; of one that
- * stands still, how it should go, which the arrows show. No figures.
+ * stands still, how it should go, which the arrows show. No figures. A garden that has nothing but its stones to go by
+ * says to rake round them, and then that the rake runs over one, and never how fast or which way.
  *
  * It is asked every frame, so every line it can give is made already.
  */
 import type { Refused, Told } from './game';
 import type { Step } from './hint';
-import type { Level, Tier } from './level';
+import { guideOf, type Level, type Tier } from './level';
 import type { Reading } from './motion';
 import { isChain, type Part } from './train';
 
@@ -84,6 +85,10 @@ const GOLD: Record<Told, string> = {
 /** Two dials that ask two things of what joins them, or a ring that would lock as soon as it was turned. */
 const NEVER = 'Joined like this, it can never come right';
 
+/** What is said of the wheel of a garden that has nothing but its stones, before a rake has been up on one and after. */
+const RAKE = 'Rake a way round the stones',
+  RUNS = 'The rake runs over a stone';
+
 /** A dial that is not as it should be; one that is right, or locked with all the rest, has nothing said of it. */
 const WRONG: Record<Reading, string> = {
   right: '',
@@ -148,8 +153,12 @@ function goal({ level }: Telling): string | null {
   return (level.rig ? BLUE_GOALS : DIAL_GOALS)[at][n > 0 ? 'same' : 'other'];
 }
 
-function dials(game: Telling): string {
+function dials(game: Telling, over: boolean): string {
   const { level } = game;
+  if (guideOf(level) === 'stones') {
+    const wrong = WRONG[game.reading(0)] || (level.dials.length > 1 && WRONG[game.reading(1)]);
+    return wrong ? (over ? RUNS : RAKE) : '';
+  }
   if (level.dials.length < 2 && game.reading(0) === 'still') {
     const line = goal(game);
     if (line) return line;
@@ -166,8 +175,11 @@ function dials(game: Telling): string {
   return (sideways ? SIDEWAYS : UPRIGHT)[first][second];
 }
 
-/** The line as the game stands, with a wheel in the hand `going` to this tier, or to none. */
-export function words(game: Telling, going: Tier | null): string {
+/**
+ * The line as the game stands, with a wheel in the hand `going` to this tier, or to none; and `over` where a rake has been
+ * up on a stone since the train was changed.
+ */
+export function words(game: Telling, going: Tier | null, over = false): string {
   const { level, said, shown } = game;
   if (said) {
     const full = said === 'none left' && level.tray.kind === 'budget',
@@ -189,7 +201,7 @@ export function words(game: Telling, going: Tier | null): string {
   if (game.offered) return TAPPED[game.offered.tier];
   if (level.tells && game.spent === 0) return level.tells;
   if (game.wants.never) return NEVER;
-  return dials(game);
+  return dials(game, over);
 }
 
 const ROMAN = [

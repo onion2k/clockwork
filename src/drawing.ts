@@ -12,7 +12,8 @@
  * What is drawn on may be a bed of sand, and the chalk a rake. What the right speed
  * rakes is pressed there, and stones stand where it leaves room, so none of that
  * can be moved for the rake: it is lifted, and its crank comes round, to where it
- * is to begin. A wrong one comes to a stone in the end, and is lifted over it.
+ * is to begin. A wrong one comes to a stone in the end, and is lifted over it. Which stones a rake has been all the way up on
+ * since the train was changed is kept, for where there is no pattern that is what says a wheel is wrong.
  *
  * Lengths are in the rig's own measure. The picture of it is in `machines`.
  */
@@ -29,6 +30,7 @@ import {
   type Level,
   type Pen,
   type Point,
+  type Stone,
 } from './level';
 import type { Told } from './rig';
 import { fromLine } from './room';
@@ -207,6 +209,7 @@ export class Swung {
       this.to = this.under(gone);
       this.laid = atOnce ? this.to : this.to + near(this.laid - this.to, this.again);
     }
+    this.bed.over.fill(false);
     this.rest(gone);
   }
   /** Its pens are put down where they are now. */
@@ -231,19 +234,38 @@ export class Swung {
     return Math.max(Math.min(1, 3 * Math.abs(this.slip)), this.onto(pen, ...this.tip(pen, gone, this.angle)));
   }
   /** How far onto a stone a rake is that is here on what is drawn on, from 0 where it is on none to 1. */
-  private onto({ wide }: Pen, x: number, y: number): number {
+  private onto(pen: Pen, x: number, y: number): number {
     const { stones } = this.bed.plan.garden ?? NO_GARDEN;
     let onto = 0;
-    for (const stone of stones) {
-      // a bed that goes by has the same stones in it again and again
-      const along = this.bed.round ? x - stone.x : near(x - stone.x, this.stones);
-      onto = Math.max(onto, (stone.r + wide / 2 - Math.hypot(along, y - stone.y)) / CLIMBS);
-    }
+    for (const stone of stones) onto = Math.max(onto, this.climbed(stone, pen, x, y));
     return Math.min(1, onto);
   }
+  /** How much of the way up this stone a rake is that is here: less than nought clear of it, and 1 or more all the way. */
+  private climbed(stone: Stone, { wide }: Pen, x: number, y: number): number {
+    // a bed that goes by has the same stones in it again and again
+    const along = this.bed.round ? x - stone.x : near(x - stone.x, this.stones);
+    return (stone.r + wide / 2 - Math.hypot(along, y - stone.y)) / CLIMBS;
+  }
+  /**
+   * Whether a rake that is here on what is drawn on is all the way up on a stone, and every stone it is up on is marked in
+   * `over`. What the game marks and what the levels gate asks are both this, so that the two cannot disagree.
+   */
+  mounted(pen: Pen, x: number, y: number, over?: boolean[]): boolean {
+    const { stones } = this.bed.plan.garden ?? NO_GARDEN;
+    let up = false;
+    for (let i = 0; i < stones.length; i++) {
+      if (this.climbed(stones[i], pen, x, y) < 1) continue;
+      up = true;
+      if (over) over[i] = true;
+    }
+    return up;
+  }
 
-  /** So much further on, of what is drawn on and of the crank, with a line drawn all the way. */
-  go(gone: number, by: number, turn: number, drawing: boolean) {
+  /**
+   * So much further on, of what is drawn on and of the crank, with a line drawn all the way; and with the stones it is up on
+   * marked in `over`, where there is anyone to have been wrong.
+   */
+  go(gone: number, by: number, turn: number, drawing: boolean, over: boolean[] | null) {
     const drawn = drawing && !this.slip,
       from = this.angle,
       { out, pens } = this.plan;
@@ -256,6 +278,8 @@ export class Swung {
         const at = from + (turn * k) / n,
           now = gone + (by * k) / n,
           [x, y] = this.tip(pen, now, at);
+        // a crank that stands while the bed goes round under it is up on them too, and nobody has done anything wrong
+        if (over && this.speed) this.mounted(pen, x, y, over);
         if (Math.hypot(x - tip.x, y - tip.y) < LONG / 2 && Math.abs(at - tip.at) < BEND / 2) continue;
         const way = Math.atan2(y - tip.y, x - tip.x) - (this.bed.round ? now : 0);
         this.ways[i] += near(way - this.ways[i], TURN) * (1 - Math.exp(-Math.hypot(x - tip.x, y - tip.y) / TRAILS));
@@ -276,6 +300,8 @@ export interface Bed {
   readonly round: boolean;
   /** How far it goes from where a line is begun to where it is whole: a turn, or as far as the cloth is seen past the crank. */
   readonly seen: number;
+  /** For each stone there is, whether a wrong rake has been all the way up on it since the train was changed. */
+  readonly over: boolean[];
   /** How far it will have gone, whichever way that is, when a mark that is made here with it `at` is wiped, or is out of sight. */
   ends(x: number, y: number, at: number): number;
 }
@@ -288,6 +314,7 @@ export class Drawing implements Bed {
   /** Which way the slate goes: 1 as the spring does, and -1 the other. A cloth goes only the one. */
   private readonly way: number;
   readonly cranks: readonly Swung[];
+  readonly over: boolean[];
   /** How far the sponge is lifted, from 0 to 1. */
   lifted = 0;
   /** How much of the drawing that is to stay is made, from 0 to 1; and how long since it was finished, in seconds, or -1. */
@@ -307,6 +334,7 @@ export class Drawing implements Bed {
     level: Level,
   ) {
     this.round = plan.kind === 'slate';
+    this.over = Array<boolean>(plan.garden?.stones.length ?? 0).fill(false);
     this.rates = plan.cranks.map(crankTurns);
     this.sponge = plan.kind === 'slate' ? (plan.sponge * Math.PI) / 180 : 0;
     const turns = bedTurns(plan);
@@ -318,6 +346,11 @@ export class Drawing implements Bed {
         { n, d } = plan.kind === 'slate' ? loopsOf(plan, crank, want) : want;
       return new Swung(crank, this, plan.kind === 'slate' ? n / d : (-this.rates[i] * n) / d / this.rate);
     });
+  }
+
+  /** Whether it was last told that the plate is right. */
+  get right(): boolean {
+    return !Number.isNaN(this.from);
   }
 
   /** How far round the slate is, clockwise and so less than nought where it goes the other way; or how far along the cloth. */
@@ -379,7 +412,8 @@ export class Drawing implements Bed {
     const by = spring * this.rate;
     if (by > 0)
       this.cranks.forEach((crank, i) => {
-        crank.go(this.at, by * this.way, -spring * crank.speed * this.rates[i], !this.round || this.done < 1);
+        const drawing = !this.round || this.done < 1;
+        crank.go(this.at, by * this.way, -spring * crank.speed * this.rates[i], drawing, this.right ? null : this.over);
       });
     this.gone += by;
     if (Number.isNaN(this.from)) return;

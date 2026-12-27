@@ -1,11 +1,16 @@
 /** The rules that must always hold: each one is broken on purpose here and seen to be reported. */
 import { describe, expect, it } from 'vitest';
-import { checkInvariants } from '../src/invariants';
+import { Clues } from '../src/clue';
+import { checkClues, checkInvariants, checkRig } from '../src/invariants';
 import { UNDO_LIMIT } from '../src/game';
 import { readLevel } from '../src/level';
 import { TEETH } from '../src/phase';
 import type { Part } from '../src/train';
 import { chain, newGame, on, play, small } from './helpers';
+import { SPRING_SPEED } from '../src/motion';
+import { LEVELS } from '../src/levels';
+import { Rig } from '../src/rig';
+import { contentOf, garden } from './plates';
 
 /** A game with a train turning on the fourth level, to be broken. */
 function turning() {
@@ -376,5 +381,64 @@ describe('what must hold of a chain', () => {
     // the save has the wheel and the chain on it still; without the chain it is another plate
     wheel.progress.save.plates.upstairs = wheel.progress.save.plates.upstairs.filter((p) => p[2] !== 2);
     expect(said(wheel)).toMatch(/the save has \[/);
+  });
+});
+
+describe('the stones marked in a garden', () => {
+  const stones = garden('stones'),
+    { game } = newGame(null, contentOf([stones]));
+  const STONE = 'a stone is marked as run over';
+  /** A rig stepped so far, at this speed, and with the plate right or not. */
+  const stepped = (speed: number, right = false) => {
+    const rig = new Rig();
+    rig.opened(stones);
+    for (let i = 1; i <= 60; i++) rig.step(1 / 60, (i * SPRING_SPEED) / 60, speed, right ? 0 : -1, 0);
+    return rig;
+  };
+  const found = (rig: Rig) => checkRig(rig, { ...game, level: stones, solved: rig.drawing!.right } as typeof game);
+
+  it('are no fault under a wheel that turns and is wrong', () => {
+    const rig = stepped(2);
+    rig.drawing!.over[0] = true;
+    expect(found(rig)).toEqual([]);
+  });
+  it('are a fault on a plate that is right', () => {
+    const rig = stepped(1, true);
+    expect(found(rig)).toEqual([]);
+    rig.drawing!.over[0] = true;
+    expect(found(rig)).toEqual([`${STONE}, and the plate is right`]);
+  });
+  it('are a fault where no last wheel turns a rake', () => {
+    const rig = stepped(0);
+    rig.drawing!.over[1] = true;
+    expect(found(rig)).toEqual([`${STONE}, and no last wheel turns a rake`]);
+  });
+  it('are no fault where one of two rakes stands and the other turns', () => {
+    const two = LEVELS.find((l) => l.id === 'snowflake')!,
+      rig = new Rig();
+    rig.opened(two);
+    for (let i = 1; i <= 60; i++) rig.step(1 / 60, (i * SPRING_SPEED) / 60, 0, -1, 2);
+    rig.drawing!.over[0] = true;
+    expect(checkRig(rig, { ...game, level: two, solved: false } as typeof game)).toEqual([]);
+  });
+});
+
+describe('the arrows in a garden that has nothing but its stones', () => {
+  const LIT = ['an arrow is lit, in a garden that has nothing but its stones to go by'];
+  const lit = (which: 'spring' | 'each' | 'joined') => {
+    const clues = new Clues();
+    if (which === 'spring') clues.spring = 0.1;
+    else clues[which][1] = 0.1;
+    return clues;
+  };
+
+  it('are a fault if any one is lit', () => {
+    for (const which of ['spring', 'each', 'joined'] as const)
+      expect(checkClues(lit(which), garden('stones')), which).toEqual(LIT);
+    expect(checkClues(new Clues(), garden('stones'))).toEqual([]);
+  });
+  it('are none anywhere else', () => {
+    for (const level of [garden('arrows'), garden('pressed'), garden()])
+      expect(checkClues(lit('each'), level)).toEqual([]);
   });
 });

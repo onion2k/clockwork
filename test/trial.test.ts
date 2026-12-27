@@ -68,6 +68,6 @@ describe('where a level is in its own part', () => {
   it('is as the game has always had it', () => {
     const placeOf = placing(PARTS);
     expect(placeOf(LEVELS[0])).toEqual({ number: 1, of: 69 });
-    expect(placeOf(LEVELS[69])).toEqual({ number: 1, of: 6 });
+    expect(placeOf(LEVELS[69])).toEqual({ number: 1, of: 9 });
   });
 });

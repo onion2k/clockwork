@@ -18,7 +18,7 @@ import type { Gilding } from './gilding';
 import type { Hands } from './drag';
 import type { Game, Kind, Place, Refused } from './game';
 import type { Step } from './hint';
-import { checkInvariants, checkMachine, checkRig, checkToy } from './invariants';
+import { checkClues, checkInvariants, checkMachine, checkRig, checkToy } from './invariants';
 import type { WorkerState } from './install';
 import type { RigPlan, Size, ToyKind } from './level';
 import type { Reading } from './motion';
@@ -113,7 +113,7 @@ export interface RigState {
   cakes: { gone: number; hands: number; topped: number; loose: number } | null;
   trains: { red: number; blue: number; stopped: number } | null;
   stage: { a: number; b: number; red: number; blue: number; jolt: number } | null;
-  drawing: { gone: number; done: number; lifted: number; off: number[]; marks: number[] } | null;
+  drawing: { gone: number; done: number; lifted: number; off: number[]; marks: number[]; over: number[] } | null;
   draughtsman: { gone: number; blue: number; done: number; felt: number; off: number; marks: number } | null;
 }
 
@@ -148,7 +148,8 @@ export interface GameApi {
    * crossing the blue one is stopped, or -1; and on a stage how many beats each of the two has gone through, how far
    * through its part each is seen to be, and how hard one has just been knocked; and of a drawing how far what is drawn on
    * has gone, how much of the one that stays is made, how far the sponge is lifted, and of each crank how far its chalk is
-   * off what is painted and how many marks there are of it to be seen; and of a draughtsman how many times round each of its
+   * off what is painted and how many marks there are of it to be seen, and which of a bed of sand's stones, by their places
+   * in its garden, a rake has been all the way up on since the train was changed; and of a draughtsman how many times round each of its
    * cams has gone, how much of the picture is made, how far the felt has got, and the same of its one chalk.
    */
   rig(): RigState;
@@ -313,6 +314,7 @@ export function createApi(host: DebugHost): GameApi {
       ...checkMachine(host.machine(), game),
       ...checkToy(host.toy(), game),
       ...checkRig(host.rig(), game),
+      ...checkClues(host.clues(), game.level),
     ],
     machine() {
       const { needle, liquid, lever, light, vented } = host.machine();
@@ -341,6 +343,7 @@ export function createApi(host: DebugHost): GameApi {
           lifted: drawing.lifted,
           off: drawing.cranks.map((crank) => crank.off(drawing.at)),
           marks: drawing.cranks.map((crank) => crank.marks.ends.filter((_, i) => drawing.bright(crank, i) > 0).length),
+          over: drawing.over.flatMap((on, i) => (on ? [i] : [])),
         },
         draughtsman: draughtsman && {
           gone: draughtsman.gone,

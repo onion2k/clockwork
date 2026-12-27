@@ -14,7 +14,10 @@
  * can be built from either end, and what is wanted in the gap between is seen
  * on both sides of it. Without that nothing on the plate says anything until
  * the last wheel goes on.
+ *
+ * A garden that has nothing but its stones to say how to rake it has none of them at all.
  */
+import type { Guide } from './level';
 import type { Wants } from './train';
 
 /** How long they are bright, in seconds from the level's opening, and how long over dimming. */
@@ -69,9 +72,15 @@ export class Clues {
   private readonly from: number[] = Array<number>(MOST_HOLES).fill(0);
   private readonly own: boolean[] = Array<boolean>(MOST_HOLES).fill(false);
   private since = 0;
+  /** Whether the level that is open is to have none. */
+  private none?: boolean;
 
-  /** Another level is open, with its last wheels in these holes: whatever was said of the last one is not said of this. */
-  opened(holes: readonly number[]) {
+  /**
+   * Another level is open, with its last wheels in these holes, and guided by this: whatever was said of the last one is not
+   * said of this.
+   */
+  opened(holes: readonly number[], guide?: Guide) {
+    this.none = guide === 'stones';
     this.since = this.spring = 0;
     this.each.fill(0);
     this.joined.fill(0);
@@ -82,6 +91,8 @@ export class Clues {
 
   /** `right` is how many of the first there are, and whether each goes as it should; `wants` what is asked of the rest. */
   step(dt: number, right: readonly boolean[], wants: Wants) {
+    // all of them were put out as it opened
+    if (this.none) return;
     this.since += dt;
     const by = dt / CHANGES_OVER;
     this.spring = 0;

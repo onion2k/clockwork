@@ -21,7 +21,7 @@ import { Little } from './little';
 import { Game, type GameEvents } from './game';
 import { InstallOffer, registerWorker, type WorkerState } from './install';
 import { PARTS, placing } from './levels';
-import { onEasel, type Size } from './level';
+import { guideOf, onEasel, type Size } from './level';
 import { light } from './lighting';
 import { Page, type PageState } from './page';
 import { PlateScene, type DrawnChain, type Picture } from './picture';
@@ -170,7 +170,10 @@ async function main() {
     renderer.setDynamic(scene.dynamic());
     toy.opened(game.level);
     rig.opened(game.level);
-    clues.opened(game.level.dials.map((d) => d.hole));
+    clues.opened(
+      game.level.dials.map((d) => d.hole),
+      guideOf(game.level),
+    );
     gilding.opened(game.gold);
     right.length = game.level.dials.length;
     gaze.opened(onEasel(game.level));
@@ -278,7 +281,7 @@ async function main() {
   const present = () => {
     round.number = placeOf(game.level).number;
     round.name = game.level.name;
-    round.line = words(game, hands.going);
+    round.line = words(game, hands.going, rig.drawing?.over.includes(true));
     round.canUndo = game.undoDepth > 0;
     round.canClear = game.spent > 0;
     round.canHint = !game.solved;

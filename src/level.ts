@@ -172,6 +172,12 @@ export interface Stone {
 /** What is drawn on, and with: a slate or a cloth and chalk, or a bed of sand and a rake. */
 export const MADE = ['chalk', 'sand'] as const;
 export const MIDDLES = ['lantern', 'tree', 'none'] as const;
+/**
+ * What says how a bed of sand is to be raked: the pattern pressed in it, and the arrows and words that any level has; the
+ * arrows and words alone; or nothing but the stones, which a wrong rake runs over.
+ */
+export const GUIDES = ['pressed', 'arrows', 'stones'] as const;
+export type Guide = (typeof GUIDES)[number];
 /** How far what is in the middle of a bed reaches, where it is not said. */
 export const MIDDLE_R = 3.1;
 /** What stands in a bed of sand: stones where the right rake leaves room for them, and one thing in the middle of a round one, that reaches so far. */
@@ -179,6 +185,7 @@ export interface Garden {
   readonly stones: readonly Stone[];
   readonly middle: (typeof MIDDLES)[number];
   readonly reach: number;
+  readonly guide: Guide;
 }
 
 /**
@@ -279,6 +286,9 @@ export const isCranked = (plan: RigPlan): plan is CrankedPlan => 'cranks' in pla
 export const isDrawn = (plan: RigPlan): plan is DrawnPlan => isCranked(plan) || plan.kind === 'draughtsman';
 /** Whether a level's rig is on an easel beside the plate, and nothing of it is let into the plate. */
 export const onEasel = ({ rig }: Level): boolean => rig !== null && isDrawn(rig) && rig.easel;
+/** What guides a level's player to the right wheel: the pattern on all but a garden that is said to have none. */
+export const guideOf = ({ rig }: Level): Guide =>
+  (rig !== null && isCranked(rig) ? rig.garden?.guide : undefined) ?? 'pressed';
 
 /** How far out the slate goes, and the hoop round it to the ends of its teeth, where a rig's scale is one; and how many of those there are. */
 export const SLATE = { r: 26, hoop: 28.4, teeth: 72 } as const;
@@ -716,7 +726,7 @@ function readPlace({ at, easel = false, up }: Record<string, unknown>, middle: P
 
 /** What stands in a bed of sand. That none of it is in the way of the right rake is the levels gate's to ask. */
 function readGarden(raw: unknown, refuse: Refuse): Garden {
-  const { stones, middle = 'none', reach = MIDDLE_R } = fields(raw);
+  const { stones, middle = 'none', reach = MIDDLE_R, guide = 'pressed' } = fields(raw);
   if (typeof reach !== 'number' || !(reach > 0)) refuse('its rig has a garden with something of no size in the middle');
   return {
     stones: list(stones).map((stone): Stone => {
@@ -728,6 +738,7 @@ function readGarden(raw: unknown, refuse: Refuse): Garden {
     middle:
       MIDDLES.find((m) => m === middle) ?? refuse('its rig has a garden with nothing there is in the middle of it'),
     reach,
+    guide: GUIDES.find((g) => g === guide) ?? refuse('its rig has a garden that is guided by nothing there is'),
   };
 }
 

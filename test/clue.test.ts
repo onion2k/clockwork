@@ -191,3 +191,35 @@ describe('the arrows of the wheels that are joined to one', () => {
     expect([...clues.joined, ...clues.asked].every((n) => n === 0)).toBe(true);
   });
 });
+
+describe('a garden that has nothing but its stones to say how to rake it', () => {
+  const back = fraction(-1, 2);
+
+  it('lights no arrow: not the last wheel’s, the spring’s, nor that of any wheel joined to them', () => {
+    const { clues, ask } = opened();
+    clues.opened([1], 'stones');
+    for (const seconds of [DT, CHANGES_OVER, BRIGHT_FOR, 10]) {
+      ask(seconds, asks(back, back), false);
+      expect([...clues.each, clues.spring, ...clues.joined, ...clues.asked].every((n) => n === 0)).toBe(true);
+    }
+  });
+
+  it('is so only of that level: the next is told as any is, and one with arrows and no pattern is too', () => {
+    const { clues, ask } = opened();
+    clues.opened([1], 'stones');
+    ask(1, asks(back), false);
+    for (const guide of ['arrows', 'pressed', undefined] as const) {
+      clues.opened([1], guide);
+      ask(1, asks(back), false);
+      expect([clues.each[0], clues.spring], `${guide}`).toEqual([1, 1]);
+      expect(clues.joined[2], `${guide}`).toBeGreaterThan(0.9);
+    }
+  });
+
+  it('puts out at once what was lit on the level before', () => {
+    const { clues, ask } = opened();
+    ask(1, asks(back), false);
+    clues.opened([1], 'stones');
+    expect([...clues.each, clues.spring, ...clues.joined].every((n) => n === 0)).toBe(true);
+  });
+});

@@ -15,7 +15,7 @@ import {
   type Fits,
   type Randoms,
 } from '../scripts/levels';
-import { fraction, isDrawn, onEasel, readLevel, type Level } from '../src/level';
+import { fraction, guideOf, isDrawn, onEasel, readLevel, type Level } from '../src/level';
 import { seeded } from '../src/random';
 import { answers } from '../src/solve';
 import { allWheels, fits, ROOM_H, ROOM_W, solved, speeds, wheelsOf, type Piece } from '../src/train';
@@ -121,6 +121,11 @@ describe('the levels', LONG, () => {
       ['Curiosity', 1, 3],
       ['Garland', 1, 4],
     ],
+    'Zen garden': [
+      ['Stepping stones', 1, 3],
+      ['Still water', 1, 3],
+      ['The long shore', 1, 4],
+    ],
   };
   const ROWS = Object.values(TABLE).flat();
 
@@ -128,7 +133,7 @@ describe('the levels', LONG, () => {
     const LEVELS = await load();
     expect(LEVELS.map((l) => l.name)).toEqual(ROWS.map(([name]) => name));
     expect(LEVELS[0].id).toBe('the-gap');
-    expect(LEVELS.at(-1)!.id).toBe('garland');
+    expect(LEVELS.at(-1)!.id).toBe('the-long-shore');
     for (const level of LEVELS) expect(readLevel(level)).toEqual(level);
     expect(LEVELS.filter((l) => l.tray.kind === 'budget').map((l) => l.name)).toEqual([
       'Anything goes',
@@ -144,7 +149,7 @@ describe('the levels', LONG, () => {
     expect(all.map(({ name, levels }) => [name, levels.length])).toEqual(
       Object.entries(TABLE).map(([name, rows]) => [name, rows.length]),
     );
-    const [wheels, linked, rusted, crossing, together, chalk] = all.map(({ levels }) => levels);
+    const [wheels, linked, rusted, crossing, together, chalk, zen] = all.map(({ levels }) => levels);
     for (const l of [...wheels, ...linked]) expect([l.crossed, l.rusted], l.id).toEqual([false, []]);
     for (const l of wheels) expect(l.chains, l.id).toBe(0);
     for (const l of [...linked, ...crossing, ...together]) {
@@ -161,10 +166,13 @@ describe('the levels', LONG, () => {
       ).toEqual([]);
     }
     for (const l of [...rusted, ...together]) expect(l.rusted.length, l.id).toBeGreaterThan(0);
-    // every one of the last draws, on an easel, and no other does either; and what loop it has is needed
+    // every one of the last two draws, on an easel, and no other does either; and what loop it has is needed
+    const drawn = [...chalk, ...zen];
     for (const l of all.flatMap(({ levels }) => levels))
-      expect([l.rig !== null && isDrawn(l.rig), onEasel(l)], l.id).toEqual([chalk.includes(l), chalk.includes(l)]);
-    for (const l of chalk.slice(1)) expect(answers({ ...l, chains: 0 }), l.id).toEqual([]);
+      expect([l.rig !== null && isDrawn(l.rig), onEasel(l)], l.id).toEqual([drawn.includes(l), drawn.includes(l)]);
+    for (const l of drawn.slice(1)) expect(answers({ ...l, chains: 0 }), l.id).toEqual([]);
+    // the gardens have only their stones to go by, and no other level does without its picture
+    for (const l of drawn) expect(guideOf(l), l.id).toBe(zen.includes(l) ? 'stones' : 'pressed');
     // and both kinds of loop are in what brings them together
     expect(new Set(together.map((l) => l.crossed))).toEqual(new Set([true, false]));
   });
@@ -196,18 +204,18 @@ describe('the levels', LONG, () => {
     for (const [kind, n] of often) expect(n, kind).toBeLessThanOrEqual(5);
   });
 
-  it('are in two parts, the toys and what is drawn in chalk, each numbered from one by itself', async () => {
+  it('are in two parts, the toys and what is drawn, each numbered from one by itself', async () => {
     const { PARTS, CHAPTERS, placing } = await import('../src/levels');
     expect(PARTS.map(({ name, chapters }) => [name, chapters.map((c) => c.name)])).toEqual([
       ['Toys', ['Wheels', 'The chain', 'Rusted on', 'The crossing', 'All together']],
-      ['Drawings', ['First drawings']],
+      ['Drawings', ['First drawings', 'Zen garden']],
     ]);
     expect(PARTS.flatMap(({ chapters }) => chapters)).toEqual(CHAPTERS);
-    const [toys, chalk] = PARTS.map(({ chapters }) => chapters.flatMap(({ levels }) => levels));
+    const [toys, drawings] = PARTS.map(({ chapters }) => chapters.flatMap(({ levels }) => levels));
     // each sets something working that is not a drawing, or else is one
     for (const l of toys) expect(l.toy !== null || (l.rig !== null && !isDrawn(l.rig)), l.id).toBe(true);
-    for (const l of chalk) expect(l.rig !== null && isDrawn(l.rig), l.id).toBe(true);
-    for (const its of [toys, chalk])
+    for (const l of drawings) expect(l.rig !== null && isDrawn(l.rig), l.id).toBe(true);
+    for (const its of [toys, drawings])
       expect(its.map(placing(PARTS))).toEqual(its.map((_, i) => ({ number: i + 1, of: its.length })));
   });
 

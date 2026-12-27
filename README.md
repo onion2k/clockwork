@@ -36,8 +36,12 @@ room for them. The right speed rakes a flower round every one of them, and any o
 runs into them and has to be lifted over. On one it draws a cat in chalk: the spring
 takes that from side to side, and your wheel up and down.
 
-There are seventy-five levels in two parts, sixty-nine with a toy or a machine and
-six that draw, each part in chapters and all of it open from the start. Play them at
+The last three are gardens with nothing pressed in the sand. There is no arrow on the
+plate, and nothing is said of how fast or which way: there are only the stones, and
+the right wheel is the one that rakes a way round them.
+
+There are seventy-eight levels in two parts, sixty-nine with a toy or a machine and
+nine that draw, each part in chapters and all of it open from the start. Play them at
 https://onion2k.github.io/clockwork/, on a phone or a desktop with WebGPU, or
 with `npm run dev`:
 

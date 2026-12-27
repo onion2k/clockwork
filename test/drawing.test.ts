@@ -295,6 +295,7 @@ describe('a bed of sand', () => {
       stones: [],
       middle: 'none',
       reach: 3.1,
+      guide: 'pressed',
     });
   });
 

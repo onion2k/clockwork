@@ -7,7 +7,7 @@ import type { Reading } from '../src/motion';
 import type { Part } from '../src/train';
 import { roman, words, type Telling } from '../src/words';
 import { chain, on } from './helpers';
-import { level } from './plates';
+import { garden, level } from './plates';
 import { LEVELS } from '../src/levels';
 
 // with nothing to tell, so that what is said of a bare plate is what is read off it
@@ -30,6 +30,8 @@ interface Given {
   told?: Told | null;
   /** The tier what is in the hand would go to. */
   going?: Tier | null;
+  /** Whether a rake has been up on a stone. */
+  over?: boolean;
 }
 const say = ({
   level: l = exact,
@@ -38,6 +40,7 @@ const say = ({
   shown = null,
   going = null,
   never = false,
+  over = false,
   ...rest
 }: Given = {}) =>
   words(
@@ -56,6 +59,7 @@ const say = ({
       ...rest,
     } satisfies Telling,
     going,
+    over,
   );
 
 /** A level with two dials at these two holes. */
@@ -370,5 +374,70 @@ describe('wheels joined so that they can never come right', () => {
     expect(say({ never: true, shown: ADD })).toBe('This one goes here');
     expect(say({ never: true, locked: true })).toBe('Locked');
     expect(say({ never: true, spent: 1, offered: on(1, 1, 2) })).toBe('Tap it to move it up');
+  });
+});
+
+describe('a garden with nothing but its stones to go by', () => {
+  const stones = garden('stones'),
+    round = 'Rake a way round the stones',
+    runs = 'The rake runs over a stone';
+  const WRONG_READINGS = ['still', 'backwards', 'slow', 'fast'] as const;
+
+  it('says to rake round them, whatever is wrong with the wheel, and never how fast or which way', () => {
+    for (const reading of WRONG_READINGS) {
+      expect(say({ level: stones, readings: [reading] }), reading).toBe(round);
+      expect(say({ level: stones, readings: [reading], spent: 1 }), reading).toBe(round);
+    }
+  });
+
+  it('says that the rake runs over a stone once it has', () => {
+    for (const reading of WRONG_READINGS)
+      expect(say({ level: stones, readings: [reading], over: true }), reading).toBe(runs);
+  });
+
+  it('has nothing of the dial to say once that is right, or locked with the rest', () => {
+    for (const reading of ['right', 'locked'] as const)
+      expect(say({ level: stones, readings: [reading], over: true })).toBe('');
+  });
+
+  it('says first all that comes before the dials anywhere', () => {
+    const given = { level: stones, readings: ['fast'] as Reading[], over: true };
+    expect(say({ ...given, said: 'taken' })).toBe('There is a wheel there already');
+    expect(say({ ...given, going: 1 })).toBe('Goes on top');
+    expect(say({ ...given, shown: ADD })).toBe('This one goes here');
+    expect(say({ ...given, solved: true })).toBe('Solved');
+    expect(say({ ...given, told: 'none' })).toBe('None of these is right yet');
+    expect(say({ ...given, locked: true })).toBe('Locked');
+    expect(say({ ...given, offered: on(1, 1, 2) })).toBe('Tap it to move it up');
+    expect(say({ ...given, level: { ...stones, tells: 'Rake' } })).toBe('Rake');
+    expect(say({ ...given, never: true })).toBe('Joined like this, it can never come right');
+  });
+
+  it('is told apart from a garden with arrows, or with its pattern, which say how the wheel should go as ever', () => {
+    for (const level of [garden('arrows'), garden('pressed'), garden()]) {
+      expect(say({ level, over: true })).toBe('Blue wheel: the same way, the same speed');
+      expect(say({ level, over: true, readings: ['slow'] })).toBe('Blue wheel: too slow');
+    }
+  });
+});
+
+describe('a garden with no pattern, asked in other ways', () => {
+  const stones = garden('stones');
+  const [dial] = stones.dials,
+    pair: Level = { ...stones, dials: [dial, dial] };
+
+  it('has been over no stone unless it is told that it has', () => {
+    const game = { level: stones, said: null, shown: null, solved: false, spent: 0, locked: false, offered: null };
+    const telling: Telling = { ...game, tiered: true, told: null, wants: { never: false }, reading: () => 'slow' };
+    expect(words(telling, null)).toBe('Rake a way round the stones');
+  });
+  it('says to rake round them while either of two wheels is wrong, and nothing once both are right', () => {
+    const round = 'Rake a way round the stones';
+    expect(say({ level: pair, readings: ['right', 'slow'] })).toBe(round);
+    expect(say({ level: pair, readings: ['fast', 'right'] })).toBe(round);
+    expect(say({ level: pair, readings: ['right', 'right'] })).toBe('');
+  });
+  it('asks nothing of a second wheel where there is one', () => {
+    expect(say({ level: stones, readings: ['right', 'slow'] })).toBe('');
   });
 });

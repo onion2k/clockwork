@@ -1,6 +1,6 @@
 # Clockwork: three zen gardens
 
-State: agreed by Chris, 2026-12-27; being built.
+State: agreed by Chris, 2026-12-27; built, and in the game for Chris to play.
 
 ## Context
 
@@ -93,3 +93,19 @@ plant; Snowflake's stones; any change to the five sand levels or the trial.
 - The download will grow a little, and is written again through `/gate-moved` with by how much. Boot and frame should not move.
 - All three solved by touch at 270x600, and by script on the live site after the push. Nobody will have played them on a real phone
   until you do.
+
+## What building it settled
+
+- **The check on the stones is stricter than the one planned.** From 24 places to begin it passed a garden that one wrong wheel in fifty
+  got by in, between two of the 24. It also began every rake with the bed in one place. `missed` now asks for the longest a wrong rake
+  can go round every stone, from 720 places round its crank and with the bed anywhere, and refuses a whole turn. The worst there is: 0.82
+  of a turn on _Stepping stones_, 0.45 on _Still water_, 0.9 on _The long shore_. Eight times as many places say the same.
+- **It refused my first two gardens for _Stepping stones_.** Three loops go round the same way every turn when a wheel is three times too
+  slow, and four do not, so it has four; and its stones were moved until the slowest wheel met one from everywhere.
+- **A chapter is easy where it begins, here too.** The rule is that luck solves the first of a chapter more than 15 times in 100. Of 131
+  plates with a chain and three wheels that fill the plate, two did, at 20, and _Stepping stones_ is one of them. _The long shore_ is at 0.5.
+- **The three as they are:** _Stepping stones_ has four loops with a stone between each two, and three wrong speeds; _Still water_ two rings
+  round two stones, and two wrong speeds; _The long shore_ one wave that comes round every 46, and two.
+- **Which stones have been run over** is what the line and the button go by, and it is counted only while the last wheel turns. A crank that
+  stands still while the bed goes round under it goes over stones as well, and nobody has done anything wrong yet.
+- **What the button shows** is every stone run over since the train last changed, in red, and not only the last.

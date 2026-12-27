@@ -23,13 +23,14 @@
  * From a seed, so a failure can be played again exactly: `npm run fuzz --
  * --seed N` does, and prints what was done before it went wrong.
  */
+import { Clues } from '../src/clue';
 import { Hands } from '../src/drag';
 import { Orbit } from '../src/orbit';
 import { deadEnd } from '../src/gold';
 import { Game, type Content, type GameEvents, type Place } from '../src/game';
 import type { Step } from '../src/hint';
-import type { Level, Size } from '../src/level';
-import { checkInvariants, checkMachine, checkRig, checkToy } from '../src/invariants';
+import { guideOf, type Level, type Size } from '../src/level';
+import { checkClues, checkInvariants, checkMachine, checkRig, checkToy } from '../src/invariants';
 import { Progress, memoryStore } from '../src/progress';
 import { seeded } from '../src/random';
 import {
@@ -135,7 +136,9 @@ export function fuzz(seed: number, frames: number, content?: Content): FuzzResul
     const works = new Works();
     // and the level's toy or rig, which is another's as soon as another is open
     const toy = new Toy(),
-      rig = new Rig();
+      rig = new Rig(),
+      clues = new Clues(),
+      right: boolean[] = [];
     let toyOf: Level | null = null;
     const fingers: { id: number; x: number; y: number }[] = [];
     /** The plate as it was when the wheel in the hand was taken, which is what a reload must give. */
@@ -534,6 +537,11 @@ export function fuzz(seed: number, frames: number, content?: Content): FuzzResul
         toy.opened((toyOf = game.level));
         been.add(toyOf.id);
         rig.opened(game.level);
+        clues.opened(
+          game.level.dials.map((d) => d.hole),
+          guideOf(game.level),
+        );
+        right.length = game.level.dials.length;
         // one opened as it was left may be at one already
         told = deadEnd(game.level, game.placed);
       }
@@ -541,6 +549,8 @@ export function fuzz(seed: number, frames: number, content?: Content): FuzzResul
         count(happened, 'gold');
         if (!told) return fail(['something is gold on a level that has been at no dead end']);
       }
+      for (let i = 0; i < right.length; i++) right[i] = game.reading(i) === 'right';
+      clues.step(DT, right, game.wants);
       toy.step(game.motion.dials, game.solvedFor);
       rig.step(DT, game.motion.spring, game.motion.turning(0), game.solvedFor, game.motion.turning(1));
       if (rig.rang) count(happened, 'rig');
@@ -553,6 +563,7 @@ export function fuzz(seed: number, frames: number, content?: Content): FuzzResul
           ...checkMachine(works, game),
           ...checkToy(toy, game),
           ...checkRig(rig, game),
+          ...checkClues(clues, game.level),
         ];
         if (problems.length) return fail(problems);
       }
