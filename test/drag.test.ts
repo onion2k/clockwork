@@ -888,7 +888,11 @@ describe('doing by hand what the hints show', () => {
             expect(n, `${id}: still not solved`).toBeLessThan(12);
             const { part } = game.hint()!;
             const chained = isChain(part);
-            const from = chained ? px(planTray(game.level).chain!.x, TRAY.y) : cell(game, part.size);
+            const from = chained
+              ? px(planTray(game.level).chain!.x, TRAY.y)
+              : part.ticks
+                ? px(planTray(game.level).step!.x, TRAY.y)
+                : cell(game, part.size);
             const at = (h: number) => holeAt(game.level, h) as At;
             const [a, b] = chained ? [at(part.from), at(part.to)] : [at(part.hole), at(part.hole)];
             const to = px((a[0] + b[0]) / 2, (a[1] + b[1]) / 2);

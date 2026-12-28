@@ -83,15 +83,20 @@ function everyChain(level: Level): Chain[] {
   );
 }
 
+/** Every place there could be for a wheel that ticks, which goes only on top. Whether it has a wheel to go on is for the rules. */
+const everyStepper = (level: Level): Part[] => level.holes.map((_, hole) => ({ hole, tier: 1, size: 2, ticks: true }));
+
 /**
  * How often someone who places parts blindly solves a level: any part from
  * what is left in the tray, anywhere it fits, until the level is solved or
  * nothing more will go on. A budget stops at its cap. A chain is one of the
- * parts whenever there are two wheels it fits, which the level's own may be.
+ * parts whenever there are two wheels it fits, which the level's own may be,
+ * and a wheel that ticks whenever there is another for it to go on.
  */
 export function luck(level: Level, tries = TRIES, random: Random = seeded(1)): number {
   const all = everyPart(level);
-  const chains = everyChain(level);
+  const chains = everyChain(level),
+    steppers = everyStepper(level);
   // whether two wheels can be on together does not depend on anything else, so it is asked once for each pair
   const goes = new Map(all.map((a) => [a, new Set(all.filter((b) => !fits(level, [a], b)))]));
   let hits = 0;
@@ -99,21 +104,26 @@ export function luck(level: Level, tries = TRIES, random: Random = seeded(1)): n
     const placed: Piece[] = [];
     let can = all;
     let links = level.chains ? chains.filter((c) => !fits(level, [], c)) : [];
-    // wheels and then chains, so that a level with no chain draws the same numbers as before there were any
-    while (can.length + links.length) {
-      const at = Math.floor(random() * (can.length + links.length));
-      const piece = at < can.length ? can[at] : links[at - can.length];
+    let ticking = level.steps ? steppers.filter((p) => !fits(level, [], p)) : [];
+    // wheels, then chains, then what ticks, so that a level with none of those draws the same numbers as before there were any
+    while (can.length + links.length + ticking.length) {
+      const at = Math.floor(random() * (can.length + links.length + ticking.length));
+      const piece = [can[at], links[at - can.length], ticking[at - can.length - links.length]].find(Boolean)!;
       placed.push(piece);
       if (solved(level, placed)) {
         hits++;
         break;
       }
-      const wheels = wheelsOf(placed);
-      // a chain on has its say about every wheel still to come, once: nothing put on later changes what it says
-      can = isChain(piece)
-        ? can.filter((p) => !fits(level, placed, p))
-        : can.filter((p) => goes.get(piece)!.has(p) && held(level, [...wheels, p]));
+      const wheels = wheelsOf(placed).filter((p) => !p.ticks),
+        stepped = wheels.length < wheelsOf(placed).length;
+      // a chain on has its say about every wheel still to come, once: nothing put on later changes what it says. What ticks has
+      // it each time, for it will have one wheel in its teeth and no more
+      can =
+        isChain(piece) || stepped
+          ? can.filter((p) => held(level, [...wheels, p]) && !fits(level, placed, p))
+          : can.filter((p) => goes.get(piece)!.has(p) && held(level, [...wheels, p]));
       links = chainsOf(placed).length < level.chains ? chains.filter((c) => !fits(level, placed, c)) : [];
+      ticking = level.steps && !stepped ? steppers.filter((p) => !fits(level, placed, p)) : [];
     }
   }
   return hits / tries;
@@ -374,7 +384,7 @@ export function changes(
     const now = figures[i];
     const before = was[id] as Piece[][] | undefined;
     // compared piece by piece, so that how the file is laid out, or the order of a piece's fields, is no change
-    const figured = (p: Piece) => (isChain(p) ? ['chain', p.tier, p.from, p.to] : [p.hole, p.tier, p.size]);
+    const figured = (p: Piece) => (isChain(p) ? ['chain', p.tier, p.from, p.to] : [p.hole, p.tier, p.size, !!p.ticks]);
     const text = (set: Piece[][]) => JSON.stringify(set.map((a) => a.map(figured)));
     if (!before || text(before) !== text(now.answers)) {
       const same = before?.length === now.answers.length ? ', and not the same ones' : '';

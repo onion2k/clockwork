@@ -1,7 +1,7 @@
 # Clockwork: the stamp
 
-State: agreed by Chris on 2026-12-28 and built that day. It is at `?trial=stamp`, and has not been played yet. What came out otherwise than it says
-here is at the end.
+State: agreed by Chris on 2026-12-28 and built that day. Chris played the five at `?trial=stamp`, and had them put in the game the same day, as the
+chapter _Stop and start_. What came out otherwise than it says here is at the end, and what putting them in settled is after that.
 
 ## Context
 
@@ -128,3 +128,14 @@ two plates for ones that stamp twice a turn.
 - **A frame that came half a second late smeared a star on a plate that was right,** because all that a wheel turned in a frame was spread evenly over
   it. The fuzzer found it, on five seeds of twenty-four. The belt now goes by its own jump inside a frame, and stands until that begins.
 - **The line says nothing of stopping until something has gone by:** how fast the blue wheel should go, and which way, and no more.
+
+## In the game
+
+- **A chapter of their own, _Stop and start_,** after _All together_ and before the made levels, since the wheel that ticks is a thing to be learnt.
+  They are _Wait for it_, _Fresh batch_, _Take your time_, _Piece of cake_ and _Icing on the cake_, the same plates in the order they were tried.
+- **The first says where the wheel goes** while its plate is bare: _The wheel with a gap goes on top of another_. Nothing says what it is for.
+- **The same machine is on all five,** which no other chapter has, and none begins as easily as the first of the other chapters do. Both are for
+  the levels still to come.
+- **What they showed that a page of their own had not:** the odds of luck never put on a wheel that ticks, so they were nought on every level with
+  one; the gate would have taken a whole wheel in an answer for one that ticks; and on _Piece of cake_ five cups of one size stood
+  over the edge of the tray.

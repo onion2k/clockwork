@@ -13,17 +13,19 @@ the answers are. Later on there is a chain, which joins two wheels however far
 apart and turns them the same way, where teeth can only reach the next wheel
 and turn it the other way. After it come wheels that are rusted on, which are in
 the way and will not come off, and can be driven all the same; and a belt that
-crosses over itself between its two wheels, and turns them opposite ways.
+crosses over itself between its two wheels, and turns them opposite ways. Last is a wheel
+with half its teeth gone, which goes on top of another and turns the next by jumps.
 
 On most levels there is no dial, and a machine on the plate is what is solved.
 The spring runs half of it from the start, and your wheels run the other half, by
-the wheel with the blue stone, which has to keep step. There are twelve: a hand to
+the wheel with the blue stone, which has to keep step. There are thirteen: a hand to
 put a cherry on each cake as it goes by, a blue train that crosses a red one's
 track and never has to stop for it, a smith to strike between another's blows, a
 cuckoo to come out as its doors open, a frog to jump a rope, a seal to send
 back a ball, a bear at the other end of a saw, half the back of a sea serpent, an
 oar of a rowing boat, a mouse to run as fast as the cheese under it, a spout that
-lets sweets down each with its own colour, and the front half of a horse.
+lets sweets down each with its own colour, the front half of a horse, and a belt of
+biscuits that has to stand still while a star of sugar comes down on each.
 
 On the rest the dial drives something let into the plate: a bell, a train on its
 track, an owl. It goes as the dial goes, so it runs slow, or backwards, or stands
@@ -40,7 +42,7 @@ The last three are gardens with nothing pressed in the sand. There is no arrow o
 plate, and nothing is said of how fast or which way: there are only the stones, and
 the right wheel is the one that rakes a way round them.
 
-There are a hundred and forty-one levels in two parts, a hundred and thirty-two with a toy or
+There are a hundred and forty-six levels in two parts, a hundred and thirty-seven with a toy or
 a machine and nine that draw, each part in chapters and all of it open from the start. Play them at
 https://onion2k.github.io/clockwork/, on a phone or a desktop with WebGPU, or
 with `npm run dev`:

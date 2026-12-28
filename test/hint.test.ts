@@ -18,7 +18,8 @@ const answersTo = ({ id }: Level) => ((file as unknown as Answers)[id] ?? PLATE_
 function room(l: Level, placed: readonly Piece[], part: Piece): boolean {
   const { tray } = l;
   if (isChain(part)) return chainsOf(placed).length < l.chains;
-  const wheels = wheelsOf(placed);
+  if (part.ticks) return wheelsOf(placed).filter((p) => p.ticks).length < l.steps;
+  const wheels = wheelsOf(placed).filter((p) => !p.ticks);
   if (tray.kind === 'budget') return wheels.length < tray.cap;
   return wheels.filter((p) => p.size === part.size).length < tray.sizes.filter((s) => s === part.size).length;
 }
@@ -359,7 +360,7 @@ describe('doing only what the hints say', () => {
         const step = game.hint()!;
         expect(step.do, l.id).toBe('add');
         const { part } = step;
-        expect(game.take(isChain(part) ? 'chain' : part.size), l.id).toBe(null);
+        expect(game.take(isChain(part) ? 'chain' : part.ticks ? 'step' : part.size), l.id).toBe(null);
         expect(game.drop(isChain(part) ? part : part.hole), l.id).toBe(null);
         expect(game.placed.at(-1), `${l.id}: it went elsewhere`).toEqual(part);
       }

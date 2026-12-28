@@ -161,7 +161,8 @@ describe('a wheel on the plate', LONG, () => {
   });
 
   it('put into a running train jumps no more than half a tooth, and those in it not at all', () => {
-    for (const [i, l] of EVERY.entries())
+    // but where one ticks, which has to meet a gap and not a tooth, and gives by more: `test/step-motion.test.ts` has those
+    for (const [i, l] of EVERY.filter(({ steps }) => !steps).entries())
       for (const answer of answers(l, 4).slice(0, 3).map(wheelsOf))
         for (let seed = 1; seed <= 6; seed++) {
           const random = seeded(seed * 100 + i);
