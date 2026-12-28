@@ -1,7 +1,7 @@
 /** The hands: what a press is on, and what a finger or a mouse does from there, on the screen it is on. */
 import { describe, expect, it } from 'vitest';
 import { Hands } from '../src/drag';
-import type { Game } from '../src/game';
+import type { Game, Kind } from '../src/game';
 import { checkInvariants } from '../src/invariants';
 import { readLevel, type Level, type Size } from '../src/level';
 import { LEVELS } from '../src/levels';
@@ -512,6 +512,54 @@ describe('a drag from the plate', () => {
 });
 
 describe('a tap', () => {
+  /** The middle of a target and 22 pixels each way from it: 44 across, which is the least a finger is sure of. */
+  const round = ([x, y]: At): At[] => [
+    [x - 22, y],
+    [x + 22, y],
+    [x, y - 22],
+    [x, y + 22],
+  ];
+
+  // The browser taps two levels of each chapter so, and says of every one that these are the places its page has them.
+  it('is on each cell of the tray for 22 pixels each way from its middle, on every level', () => {
+    for (const level of EVERY) {
+      const { game, hands } = rig(level.id);
+      const { cells, step, chain: coil } = planTray(level);
+      const targets: { kind: Kind; x: number }[] = [
+        ...cells.map(({ size, x }) => ({ kind: size, x })),
+        ...(step ? [{ kind: 'step' as const, x: step.x }] : []),
+        ...(coil ? [{ kind: 'chain' as const, x: coil.x }] : []),
+      ].filter(({ kind }) => game.left(kind) > 0);
+      expect(targets.length, level.id).toBeGreaterThan(0);
+      for (const { kind, x } of targets)
+        for (const near of round(px(x, TRAY.y))) {
+          tap(hands, near);
+          expect(hands.armed, `${level.id}: the cell of ${kind}`).toBe(kind);
+          // tapped again, to disarm
+          tap(hands, near);
+          expect(hands.armed, `${level.id}: the cell of ${kind}`).toBe(null);
+        }
+    }
+  });
+
+  it('is on each hole for 22 pixels each way from its middle, on every level: it puts a wheel there, or says why not', () => {
+    for (const level of WHEELED) {
+      const { game, hands } = rig(level.id);
+      const { size } = planTray(level).cells[0];
+      level.holes.forEach((_, h) => {
+        for (const near of round(hole(game, h))) {
+          tap(hands, cell(game, size));
+          tap(hands, near);
+          // only a tap on nothing does neither
+          if (game.placed.length) expect(game.placed, `${level.id}: hole ${h}`).toMatchObject([{ hole: h }]);
+          else expect(hands.said, `${level.id}: hole ${h}`).not.toBe(null);
+          game.restart();
+          if (hands.armed !== null) tap(hands, cell(game, size));
+        }
+      });
+    }
+  });
+
   it('in the tray arms a size and takes nothing; again disarms it, and another arms that', () => {
     const { game, hands } = rig();
     tap(hands, cell(game, 2));
