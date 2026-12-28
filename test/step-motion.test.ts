@@ -363,20 +363,22 @@ describe('what is in the teeth of a stepper', () => {
    * A stepper over a 2 that the spring turns, and a hole for a 3 off to the side of it and up, so that the line between
    * the two goes neither along nor up the plate.
    */
-  const slanted = plate({
-    holes: [
-      [0, 0],
-      [0, 3],
-      [4, 6],
-      [0, 8],
-    ],
-    dials: [dial(3, 1, 2, [1, 1], 0)],
-    middle: [2, 4],
-    tray: { kind: 'parts', sizes: [2, 3] },
-  });
+  const aslant = () =>
+    plate({
+      holes: [
+        [0, 0],
+        [0, 3],
+        [4, 6],
+        [0, 8],
+      ],
+      dials: [dial(3, 1, 2, [1, 1], 0)],
+      middle: [2, 4],
+      tray: { kind: 'parts', sizes: [2, 3] },
+    });
 
   it('has the stepper turned to the nearest place that is in its teeth, where neither goes', () => {
-    const s = stepper(1),
+    const slanted = aslant(),
+      s = stepper(1),
       w = on(2, 1, 3),
       half = STRETCH / 2;
     let clipped = 0,
