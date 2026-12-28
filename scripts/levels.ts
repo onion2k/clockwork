@@ -14,6 +14,7 @@ import {
   crankTurns,
   guideOf,
   isDrawn,
+  isHalt,
   pinionR,
   sameFraction,
   type CrankedPlan,
@@ -332,12 +333,12 @@ export function missed(level: Level): string[] {
 }
 
 /**
- * What is wrong with a level that has a stamp: the wheel that stops is only wanted there because a whole one in its place
+ * What is wrong with a level whose rig has to stop: the wheel that stops is only wanted there because a whole one in its place
  * smears what it makes. So some train of whole ones has to move the belt, or there is nothing to see that by, and the wheel
  * that ticks is again one that might as well be any other (`plans/stamp.md`).
  */
 export const needless = (level: Level): string[] =>
-  level.rig?.kind !== 'stamp' || ways(level).length
+  !level.rig || !isHalt(level.rig) || ways(level).length
     ? []
     : [`${level.id}: no train of whole wheels moves the belt, so that nothing shows why it should stop`];
 

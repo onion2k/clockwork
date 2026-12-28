@@ -1,0 +1,95 @@
+/** The wheel that ticks, and a chain: a hen lays an egg at a time in a box that has to stand for each. */
+import type { Level } from '../level';
+import { beside, CHAIN, level, parts, ticks } from './making';
+
+export const hen: readonly Level[] = [
+  level(
+    'Good morning',
+    [
+      [4, 5],
+      [0, 0],
+      [4, 0],
+    ],
+    [[1, -1, 2, 1, 2]],
+    [2, 2],
+    parts(1, 2, 2),
+    beside('hen'),
+    { ...CHAIN, ...ticks(2) },
+  ),
+  level(
+    'Half a dozen',
+    [
+      [4, 4],
+      [0, 0],
+      [4, 0],
+    ],
+    [[1, -1, 4, 1, 2]],
+    [2, 1.5],
+    parts(1, 2, 2),
+    beside('hen'),
+    { ...CHAIN, ...ticks(1) },
+  ),
+  level(
+    'New laid',
+    [
+      [3, 0],
+      [4, 6],
+      [0, 2],
+      [0, 6],
+      [0, 0],
+    ],
+    [[1, 1, 2, 1, 2]],
+    [2, 3.5],
+    parts(1, 2, 2, 2),
+    beside('hen'),
+    { ...CHAIN, ...ticks(2) },
+  ),
+  level(
+    'Free range',
+    [
+      [2, 0],
+      [4, 7],
+      [0, 4],
+      [4, 4],
+      [0, 7],
+      [2, 4],
+    ],
+    [[1, 1, 1, 1, 1]],
+    [2, 3.5],
+    parts(1, 2, 2, 3),
+    beside('hen'),
+    { ...CHAIN, ...ticks(2) },
+  ),
+  level(
+    'Handle with care',
+    [
+      [3, 6],
+      [0, 0],
+      [4, 3],
+      [0, 3],
+      [0, 6],
+    ],
+    [[1, 1, 4, 0, 2]],
+    [2, 2.5],
+    parts(1, 1, 1, 2, 2),
+    beside('hen'),
+    { ...CHAIN, ...ticks(2) },
+  ),
+  level(
+    'Nest egg',
+    [
+      [0, 3],
+      [4, 0],
+      [4, 6],
+      [4, 3],
+      [2, 3],
+      [2, 6],
+      [0, 5],
+    ],
+    [[1, 1, 2, 0, 2]],
+    [2.5, 3],
+    parts(1, 1, 1, 1, 2),
+    beside('hen'),
+    { ...CHAIN, ...ticks(2) },
+  ),
+];

@@ -13,7 +13,18 @@ import type { Mesh } from 'artshape-render/mesh/types';
 import { dyed, faded, POURED, shaded, walled, type Dye } from './carve';
 import { wire } from './cogs';
 import { FINISH, finished, type Finish } from './finishes';
-import { halves, isBoxed, isCranked, isStage, onEasel, type Level, type Point, type Step } from './level';
+import {
+  halves,
+  isBoxed,
+  isCranked,
+  isHalt,
+  isStage,
+  onEasel,
+  type HaltKind,
+  type Level,
+  type Point,
+  type Step,
+} from './level';
 import type { Make, Put, Write } from './machines/boards';
 import { drawCakes } from './machines/cakes';
 import { drawDraughtsman } from './machines/draughtsman';
@@ -27,6 +38,9 @@ import { alongRun, type Rig } from './rig';
 import { reach, seat, UNDER_Z, type Box, type Port, type Seat } from './seat';
 import { cut } from './sheet';
 import { drawStage } from './stages';
+import { drawHen } from './machines/hen';
+import { drawMilk } from './machines/milk';
+import { drawShow } from './machines/show';
 import { drawStamp } from './machines/stamp';
 import { EASEL, PLATE, TILT } from './view';
 import { aslant, DEEP, PLATE_THICK, deep } from './well';
@@ -139,6 +153,14 @@ const hole = (port: Port): Mesh =>
     LIP,
   );
 
+/** What draws each of those that have to stop. */
+const HALTING: Readonly<Record<HaltKind, typeof drawStamp>> = {
+  stamp: drawStamp,
+  show: drawShow,
+  hen: drawHen,
+  milk: drawMilk,
+};
+
 export class Rigs {
   pools: readonly Pool[] = [];
   /** The box that the window over it fills, for the well to be lit; null where there is no rig. */
@@ -222,8 +244,8 @@ export class Rigs {
     this.thing =
       plan.kind === 'cakes'
         ? drawCakes(at.cakes!, plan, put, pool)
-        : plan.kind === 'stamp'
-          ? drawStamp(level, plan, put, pool)
+        : isHalt(plan)
+          ? HALTING[plan.kind](level, plan, put, pool)
           : isStage(plan)
             ? drawStage(level, plan, put, pool)
             : isCranked(plan)

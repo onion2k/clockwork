@@ -118,6 +118,19 @@ drawings and five that stop and start.
 - Drawing by hand found six pictures that a wheel turned backwards drew nearly right. Each begins elsewhere along its line now, or goes at another pace.
 - A lantern in the middle of a bed stood up through the face of the board where it was wide. It is never wider than 3.6 now.
 
+**Stage 2, the sketches.** All ten were sketched moving, right beside wrong, and Chris had all ten: "All ten."
+
+**Stage 3, the picture show, the hen and the milk bottles.** _Stop and start_ has 24 levels, in four chapters: _The picture show_ with wheels alone and a
+film to each level (a flower, a balloon, a snowman, a horse, a rocket and a frog), _The hen_ with chains, _The milk round_ with belts, and _The stamp_, which has one
+more, _Sugar rush_. It begins with a puzzle of two pieces now.
+
+- 95 puzzles were found that are usable and no two of them more than half alike, and these are 18 of them.
+- What the row stood on ran out past the edge of the board, so that blue was seen in the dark beside it. A row is put together out of short pieces now, and
+  a thing is let go of as its last side goes behind the box.
+- A smear came out over the curtains, where a film had many shapes to a picture. The walls beside the screen are over all of it now.
+- The first two pictures of the frog were all but the same. It crouches in the second.
+- The download is 350,763 bytes, 14,391 more, of 409,600.
+
 ## Edge cases
 
 - A save with a switched level open, half done, or solved; a plate from before in a level that has a roomier one.

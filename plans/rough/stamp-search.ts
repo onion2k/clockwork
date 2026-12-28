@@ -7,7 +7,7 @@ import { readLevel, type Fraction, type Level, type Point, type Size } from '../
 import { seeded } from '../../src/random';
 import { Room } from '../../src/room';
 import { answers } from '../../src/solve';
-import { BOX } from '../../src/stamp';
+import { WAYS } from '../../src/halts';
 import { chainsOf, fits, speeds, stands, wheelsOf, type Part, type Piece, type Turning } from '../../src/train';
 import { PLATE } from '../../src/view';
 import { alike, finished, type Thing } from '../../scripts/alike';
@@ -23,7 +23,7 @@ const goes = (t: Turning | null) => (t ? `${said(t)}${t.beat ? `@${said(t.beat)}
 export function windowed(level: Level): number {
   const room = new Room(level);
   for (const scale of [1.1, 1, 0.9, 0.85]) {
-    const w = BOX.w * scale, h = (BOX.top - BOX.foot) * scale;
+    const w = WAYS.stamp.box.w * scale, h = (WAYS.stamp.box.top - WAYS.stamp.box.foot) * scale;
     for (let x = PLATE.x - PLATE.w / 2 + w / 2 + 6; x <= PLATE.x + PLATE.w / 2 - w / 2 - 6; x += 2)
       next: for (let y = PLATE.y - PLATE.h / 2 + h / 2 + 6; y <= PLATE.y + PLATE.h / 2 - h / 2 - 6; y += 2) {
         for (let i = 0; i <= 12; i++) for (let j = 0; j <= 8; j++) if (room.round(x - w / 2 + (w * i) / 12, y - h / 2 + (h * j) / 8) < 0.5) continue next;

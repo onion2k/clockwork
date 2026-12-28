@@ -39,6 +39,9 @@ const EYED = {
   slate: 5,
   roll: 5,
   draughtsman: 6.4,
+  show: 5,
+  hen: 6,
+  milk: 6,
 } as const;
 
 describe('the well a rig is in', () => {
@@ -63,7 +66,7 @@ describe('the well a rig is in', () => {
     const kinds = new Set<string>();
     for (const level of RIGGED) {
       const plan = level.rig!,
-        [x, y] = inWell(level, isDrawn(plan) && plan.easel ? plan.at : [1.25, -0.5]),
+        [x, y] = inWell(level, 'easel' in plan && plan.easel ? plan.at : [1.25, -0.5]),
         z = EYED[plan.kind] * plan.scale - deep(plan),
         eye = onEasel(level) ? eyes.easel : eyes.plate,
         [u, v] = pointAt(eye, ...seenAt(eye, x, y + aslant(plan), z));
@@ -72,7 +75,7 @@ describe('the well a rig is in', () => {
       expect(Math.abs(v - y), level.id).toBeLessThan(1.2);
       kinds.add(plan.kind);
     }
-    expect(kinds.size).toBe(16);
+    expect(kinds.size).toBe(19);
   });
 
   it('is a little up the plate from where its plan has it, and no way to the side', () => {

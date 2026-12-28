@@ -16,7 +16,7 @@
  */
 import type { Refused, Told, Went } from './game';
 import type { Step } from './hint';
-import { guideOf, type Level, type Tier } from './level';
+import { guideOf, isHalt, type HaltKind, type Level, type Tier } from './level';
 import type { Reading } from './motion';
 import { isChain, type Part } from './train';
 
@@ -140,8 +140,13 @@ const named = (first: string, second: string) =>
 const ALONE = table((a) => capital(a));
 const BLUE = table((a) => a && `Blue wheel: ${a}`);
 /** Where what ticks has something to stop for, it is that that is said of it. */
+const STEADY: Readonly<Record<HaltKind, string>> = {
+  stamp: 'Blue wheel: should stop for the stamp',
+  show: 'Blue wheel: should stop for each picture',
+  hen: 'Blue wheel: should stop for each egg',
+  milk: 'Blue wheel: should stop for each bottle',
+};
 const STOPS: Partial<Record<Reading, string>> = {
-  steady: 'Blue wheel: should stop for the stamp',
   often: 'Blue wheel: stops too often',
   seldom: 'Blue wheel: stops too seldom',
 };
@@ -180,9 +185,9 @@ function goal({ level }: Telling): string | null {
     at = PACES.findIndex((p) => p[0] === Math.abs(n) && p[1] === d);
   if (at < 0) return null;
   const line = (level.rig ? BLUE_GOALS : DIAL_GOALS)[at];
-  // that a belt has to stop for its stamp is seen in what goes by on it, and is not told before anything has. A beat there
+  // that a row has to stop is seen in what goes by on it, and is not told before anything has. A beat there
   // are no words for is passed over, as a pace is that is not known
-  const said = !beat || level.rig?.kind === 'stamp' ? line : beat.d === 1 ? line.jumping[beat.n - 1] : undefined;
+  const said = !beat || (level.rig && isHalt(level.rig)) ? line : beat.d === 1 ? line.jumping[beat.n - 1] : undefined;
   return said ? said[n > 0 ? 'same' : 'other'] : null;
 }
 
@@ -196,8 +201,11 @@ function dials(game: Telling, over: boolean): string {
     const line = goal(game);
     if (line) return line;
   }
-  const stops = level.rig?.kind === 'stamp' && STOPS[game.reading(0)];
-  if (stops) return stops;
+  if (level.rig && isHalt(level.rig)) {
+    const reading = game.reading(0),
+      stops = reading === 'steady' ? STEADY[level.rig.kind] : STOPS[reading];
+    if (stops) return stops;
+  }
   if (level.dials.length < 2) return (level.rig ? BLUE : ALONE)[game.reading(0)].right;
   if (level.rig) return STONES[game.reading(0)][game.reading(1)];
   const [ax, ay] = level.holes[level.dials[0].hole];

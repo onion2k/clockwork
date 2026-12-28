@@ -28,6 +28,7 @@ import {
   STAGES,
   TOYS,
   type DrawnPlan,
+  type HaltPlan,
   type Level,
   type Size,
 } from '../src/level';
@@ -57,9 +58,14 @@ const TAUGHT = [
     'All together',
     'First drawings',
     'Zen garden',
+    'The picture show',
+    'The hen',
+    'The milk round',
     'The stamp',
   ],
   LIKED = ['Small jobs', 'Long evenings'],
+  /** Those with a wheel that ticks, and what it has to stop in each. */
+  STOPS = { 'The picture show': 'show', 'The hen': 'hen', 'The milk round': 'milk', 'The stamp': 'stamp' },
   DRAWN = ['Doodles', 'Clean slate', 'Steady hand', 'Flourishes', 'Fine lines', 'Finishing touches'];
 
 describe('the levels', LONG, () => {
@@ -239,10 +245,35 @@ describe('the levels', LONG, () => {
       ['Still water', 1, 3],
       ['The long shore', 1, 4],
     ],
+    'The picture show': [
+      ['Curtain up', 1, 2],
+      ['Popcorn', 1, 3],
+      ['Slow motion', 1, 3],
+      ['Double bill', 1, 4],
+      ['The big picture', 1, 4],
+      ['Final reel', 1, 5],
+    ],
+    'The hen': [
+      ['Good morning', 1, 2],
+      ['Half a dozen', 1, 2],
+      ['New laid', 1, 3],
+      ['Free range', 1, 3],
+      ['Handle with care', 1, 4],
+      ['Nest egg', 1, 4],
+    ],
+    'The milk round': [
+      ['First pint', 1, 2],
+      ['Gold top', 1, 2],
+      ['On the doorstep', 1, 3],
+      ['Extra pint', 1, 3],
+      ['Cream of the crop', 1, 4],
+      ['No use crying', 1, 4],
+    ],
     'The stamp': [
       ['Wait for it', 1, 3],
       ['Fresh batch', 1, 4],
       ['Take your time', 1, 3],
+      ['Sugar rush', 1, 3],
       ['Piece of cake', 1, 5],
       ['Icing on the cake', 1, 4],
     ],
@@ -271,15 +302,21 @@ describe('the levels', LONG, () => {
     );
     const [wheels, linked, rusted, crossing, together] = all.map(({ levels }) => levels),
       its = (...names: string[]) => all.filter(({ name }) => names.includes(name)).flatMap(({ levels }) => levels),
-      stopping = its('The stamp'),
+      stopping = its(...Object.keys(STOPS)),
       zen = its('Zen garden');
     for (const l of all.flatMap(({ levels }) => levels)) expect(l.steps, l.id).toBe(stopping.includes(l) ? 1 : 0);
     for (const l of stopping) {
-      expect([l.rig?.kind, l.rusted], l.id).toEqual(['stamp', []]);
+      expect(l.rusted, l.id).toEqual([]);
       // whole wheels go everywhere the one that ticks does and none of them will do, which was what was wrong with it before it had this to do
       expect(needless(l), l.id).toEqual([]);
       expect(answers({ ...l, chains: 0 }).length, l.id).toBe(l.chains ? 0 : 1);
     }
+    for (const [name, kind] of Object.entries(STOPS)) for (const l of its(name)) expect(l.rig?.kind, l.id).toBe(kind);
+    // wheels alone come first there, then a chain, and then a belt
+    expect([its('The picture show'), its('The hen'), its('The milk round')].map((all) => new Set(all.map((l) => l.chains && (l.crossed ? 'belt' : 'chain'))))).toEqual([new Set([0]), new Set(['chain']), new Set(['belt'])]); // prettier-ignore
+    // and no film is shown twice
+    const films = its('The picture show').map((l) => (l.rig as HaltPlan).film);
+    expect(new Set(films).size).toBe(films.length);
     for (const l of [...wheels, ...linked]) expect([l.crossed, l.rusted], l.id).toEqual([false, []]);
     for (const l of wheels) expect(l.chains, l.id).toBe(0);
     for (const l of [...linked, ...crossing, ...together]) {
@@ -296,10 +333,10 @@ describe('the levels', LONG, () => {
       ).toEqual([]);
     }
     for (const l of [...rusted, ...together]) expect(l.rusted.length, l.id).toBeGreaterThan(0);
-    // every one of the second part draws, on an easel, and no other does either; and what loop it has is needed
+    // every one of the second part draws, on an easel, and no other does; what stops is on one too, but for the stamp; and what loop it has is needed
     const drawn = its('First drawings', ...DRAWN, 'Zen garden');
     for (const l of all.flatMap(({ levels }) => levels))
-      expect([l.rig !== null && isDrawn(l.rig), onEasel(l)], l.id).toEqual([drawn.includes(l), drawn.includes(l)]);
+      expect([l.rig !== null && isDrawn(l.rig), onEasel(l)], l.id).toEqual([drawn.includes(l), drawn.includes(l) || (stopping.includes(l) && l.rig!.kind !== 'stamp')]); // prettier-ignore
     for (const l of drawn.filter(({ chains }) => chains)) expect(answers({ ...l, chains: 0 }), l.id).toEqual([]);
     // the gardens have only their stones to go by, and no other level does without its picture
     for (const l of drawn) expect(guideOf(l), l.id).toBe(zen.includes(l) ? 'stones' : 'pressed');
@@ -324,17 +361,24 @@ describe('the levels', LONG, () => {
     });
   });
 
-  it('have in the chapter that stops and starts the five that were tried and liked, the same plates in the same order', async () => {
-    const stopping = (await chapters()).find(({ name }) => name === 'The stamp')!.levels,
+  it('have in the chapter with the stamp the five that were tried and liked, the same plates in the same order', async () => {
+    const stopping = (await chapters())
+        .find(({ name }) => name === 'The stamp')!
+        .levels.filter((l) => l.id !== 'sugar-rush'),
       { content } = contentOf(tried as unknown as TrialFile);
     const plates = (levels: readonly Level[]) => levels.map((l) => ({ ...l, id: '', name: '', tells: '' }));
     expect(plates(stopping)).toEqual(plates(content.levels));
-    // and a player who has not met it is told where it goes, once
-    expect(stopping.map(({ tells }) => tells !== '')).toEqual([true, false, false, false, false]);
+    // and a player who has not met the wheel that ticks is told where it goes, on the first level there is of it and no other
+    const { PARTS } = await import('../src/levels');
+    const told = PARTS[2].chapters.flatMap(({ levels }) => levels).map(({ tells }) => tells !== '');
+    expect(told.indexOf(true)).toBe(0);
+    expect(told.lastIndexOf(true)).toBe(0);
   });
 
   it('have the whole of their plate used where what they draw is on an easel, and nothing else is to go on it', async () => {
     for (const l of (await load()).filter(onEasel)) {
+      // the few pieces of the first that stop and start cannot reach so far, and each has its middle where it should be
+      const least = l.steps ? 0.4 : 0.6;
       const on = allWheels(l, file[l.id][0]),
         // how far the wheels reach over the plate, and how far their middle is from its own
         [wide, tall] = ([0, 1] as const).map((i) => {
@@ -343,7 +387,7 @@ describe('the levels', LONG, () => {
           expect(Math.abs((from + to) / 2 - l.middle[i]), l.id).toBeLessThanOrEqual(1);
           return to - from;
         });
-      expect((wide * tall) / (ROOM_W * ROOM_H), l.id).toBeGreaterThan(0.6);
+      expect((wide * tall) / (ROOM_W * ROOM_H), l.id).toBeGreaterThan(least);
     }
   });
 
@@ -401,7 +445,7 @@ describe('the levels', LONG, () => {
     expect(PARTS.map(({ name, chapters }) => [name, chapters.map((c) => c.name)])).toEqual([
       ['Toys', [...TAUGHT.slice(0, 5), ...LIKED]],
       ['Drawings', ['First drawings', ...DRAWN, 'Zen garden']],
-      ['Stop and start', ['The stamp']],
+      ['Stop and start', Object.keys(STOPS)],
     ]);
     expect(PARTS.flatMap(({ chapters }) => chapters)).toEqual(CHAPTERS);
     const [toys, drawings, stopping] = PARTS.map(({ chapters }) => chapters.flatMap(({ levels }) => levels));
@@ -458,7 +502,7 @@ describe('the levels', LONG, () => {
       'first-flower',
       'snowflake',
       'curiosity',
-      'wait-for-it',
+      'curtain-up',
     ]);
     // as many letters as the longest thing said of two dials, which the page is measured with
     for (const { id, tells } of LEVELS) expect(tells.length, id).toBeLessThanOrEqual(44);
@@ -474,8 +518,9 @@ describe('the levels', LONG, () => {
     for (const { id } of LEVELS.slice(from('double-time'), from('linked'))) expect(odds[id], id).toBeLessThan(0.02);
     // and every chapter that brings something in is easy where it begins and is not where it ends
     for (const { name, levels } of (await chapters()).filter((c) => TAUGHT.includes(c.name))) {
-      // but for what stops and starts, which has no level of one or two pieces to begin with until there are more of them
-      expect(odds[levels[0].id], name).toBeGreaterThan(name === 'The stamp' ? 0.02 : 0.15);
+      // but in the part that stops and starts it is the first chapter that is, and those after it only begin with fewer pieces than they end with
+      const least = !(name in STOPS) || name === 'The picture show' ? 0.15 : name === 'The stamp' ? 0.02 : 0.08;
+      expect(odds[levels[0].id], name).toBeGreaterThan(least);
       expect(odds[levels.at(-1)!.id], name).toBeLessThan(0.02);
     }
   });

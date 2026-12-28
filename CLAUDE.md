@@ -130,12 +130,12 @@ it.
   want one (`Dial.beat`), and is right when both are. It has one wheel in its teeth and no chain round it, nothing turns it by them, and a
   level has one at most. It is counted by itself, as a chain is: `whole` gives the wheels without it.
 - `src/levels.ts` is the levels by the three parts the list shows (`PARTS`), the toys, the drawings and those that stop and start, each numbered
-  from one by itself (`placeOf`). There are to be as many of each (`plans/full.md`): seventy-two of the first two, and five so far of the last.
+  from one by itself (`placeOf`). There are to be as many of each (`plans/full.md`): seventy-two of the first two, and twenty-four so far of the last.
   They are in chapters, each a file of data in `src/chapters`, written in the
   words of `making.ts`. A chapter brings in one thing, is easy where it begins and is not where it ends, which
-  `test/levels.test.ts` holds. _Stop and start_ (`src/chapters/stopping.ts`) is the wheel that ticks, on the five levels with a stamp that Chris played
-  and had put in: it is the one chapter with the same machine on every level, there being one that has to stop, and the one that is not easy where it
-  begins, for the smallest of them has four pieces. The last two chapters of the toys, and all of the drawings but the first and the gardens, bring in nothing: they are the made levels that
+  `test/levels.test.ts` holds. The part that stops and starts is the wheel that ticks, a chapter to each machine that has to stop, from few pieces to
+  many: the picture show with wheels alone, the hen with chains, the milk round with belts, and then the stamp (`stopping.ts`), five of whose levels
+  Chris played and had put in. Each of its chapters has the one machine on every level, and a film of the show is on one. The last two chapters of the toys, and all of the drawings but the first and the gardens, bring in nothing: they are the made levels that
   Chris liked, in steps by how long each took (`plans/liked.md`), and are asked the rest and not that. Sixty of the drawings were toys: each kept its
   id, its tray and its speed, so that what was solved is solved, and some have a roomier plate for the same puzzle. No two levels draw the same
   thing, there are never more than three of a sort running, and each toy and machine is on two to four levels. `src/solve.ts` finds every answer
@@ -241,16 +241,23 @@ it.
   chain is seen whatever wheels are on. `rigs.ts` draws the window, the well under it and the slots, and lets down what is
   in the well, which is written as if it stood on the plate. A link that its own slot does not show is not drawn.
   A well has two lamps of its own under the lip of its window (`lighting.ts`), which light nothing on the plate.
-- A stamp (`src/stamp.ts`) is the one rig that a wheel which ticks may turn, and has to have one: a sifter of sugar that the spring lets down on
-  a belt of biscuits, which the last wheel takes along, and which has to stand while the sifter is down. It is there because on the first levels
+- What has to stop (`HALTS` in `level.ts`) is the only sort of rig that a wheel which ticks may turn, and has to have one, and `src/halts.ts` is what it is
+  doing, whichever it is. A stamp was the first: a sifter of sugar that the spring lets down on a belt of biscuits, which the last wheel takes along, and which has to stand while the sifter is down. It is there because on the first levels
   with that wheel a whole one would have done as well. So a whole one fits there, turns the belt, and smears every star, and the levels gate refuses
   a level where no train of whole ones reaches the belt (`needless`). It is boxed as a stage is (`isBoxed`: a window, a seat, a chain to each half,
   a mirror's picture where it goes the other way) and is not one, for a stage's two halves both go steadily. A stroke is a jump: the dial's `beat` has to be
-  the strokes to a turn, with a biscuit to each. `Rig.watch` tells it how far the last wheel has really turned, and how far through a beat it is
+  the strokes to a turn, with a biscuit to each (`ROUND`). `Rig.watch` tells it how far the last wheel has really turned, and how far through a beat it is
   (`Motion.beat`, where 0 is the middle of a wait), since a speed says nothing of jumps. A smear is as long as the belt went while the sifter was down,
   and is never painted on; a train that is wrong is brought round to where that is seen, and one that is right to the middle of a wait, with the
   sifter held up meanwhile, so that nothing is spoilt after it comes right. What was spoilt before rides off, and is not mended. The line says
   how fast and which way, and nothing of stopping until something has gone by.
+- The others that have to stop stand on a board beside the plate, as an easel does, for a window in it left too few puzzles that were not the same
+  one: a picture show, whose light is let on a film; a hen over a box of eggs; and a tap over bottles. `WAYS` in `halts.ts` is where they differ: when
+  the stroke is down, how far a thing may have gone and still be under it, how wide the box is. Their rows have no end, so that there is something to
+  spoil whichever way they go. Each is drawn by a file of its own in `src/machines`, with what they share in `shafts.ts`: the shafts under the bench, the
+  cam and what rides on it, and a row that is put together out of short pieces (`along`), or the last of it is seen past the edge of the board. The films are flat shapes in
+  `films.ts`, four pictures to each, drawn on the screen and on the page's button from the same lines; a smear is a dozen of a picture, thin, under the walls
+  beside the screen. The button (`latest.ts`) has the last thing made, as it should be or spoilt.
 - Each machine is a file of its own in `src/machines`, and knows nothing of the others: `boards.ts` is what they are put on
   with, and `bakery.ts` the oven that two of them have. They are carved in the round (`carve.ts`) and painted by the vertex, so that a figure in all its colours is one
   thing to draw, and are held to the five points in `plans/carved.md`: every thing has a form, what moves is seen to be
@@ -319,8 +326,8 @@ it.
   which counts the goes as well; `fuzz -- --spring` and `smoke/waits.spec.ts` hold them. `plans/rough/waits-search.ts` found them.
   `?trial=step` and `?trial=stamp`, the five with a wheel that ticks and the five where it has a stamp to stop for, are played and settled, and
   open the game (`SETTLED` in `main.ts`). Their plates are kept as `scripts/trial-step.json` and `trial-stamp.json`, so that their tallies can still be
-  read. The second five are in the game, which `test/levels.test.ts` holds to be the same plates; `fuzz -- --stop` and `smoke/stamp.spec.ts` hold them,
-  `plans/rough/stamp-search.ts` found them and `stamp-place.ts` beside it put the machine in each.
+  read. The second five are in the game, which `test/levels.test.ts` holds to be the same plates; `fuzz -- --stop` and `smoke/halts.spec.ts` hold them, with the others that
+  stop. `plans/rough/stamp-search.ts` found them and those, `stamp-place.ts` beside it put the stamp in the five, and `beside-choose.ts` chose the rest.
   What a player sends is put in `sessions/` as it came, and `scripts/felt.ts` sets the pretend player's rating beside it and says of
   each thing `plans/trial.md` asked of the sixty, `plans/twenty.md` of the twenty after them, `plans/gold.md` of the twenty that are there now, or `plans/waits.md`, `plans/stepper.md` and `plans/stamp.md` of their five, whether it holds. A text that was cut short is refused, and until all of it is solved there are
   only the figures so far.
@@ -447,6 +454,9 @@ For anything new on the plate, check what it does:
   and coming on again; the wheel that ticks, or the one under it, lifted while the sifter is down and in the middle of a jump; a belt that stands, where the
   star gets no larger; a lock, which stops the sifter too; right to wrong and back, where what was spoilt rides off; found solved, clean at once and never
   heard; a biscuit in the air as the train stops; a slow frame; the mirror's picture; the eye turned as far as it goes
+- **a machine that has to stop, on its board:** all that a stamp is asked, and the row going back, which has things on it from the far side; a stroke that falls between
+  two things; its button before anything has been made, after something spoilt, and as another level opens; the first thing made on a bare plate, which is
+  as it should be, and the next on the same one, which is not; nothing past the edge of the board at any moment; a film with two pictures that could be taken for each other
 - **a wheel that is rusted on:** pressed, dragged and tapped, saying so; on either tier, with nothing to be put
   under it; a stack over one, held to be looked into, then dragged; a chain round it; in a train that locks;
   cleared, undone and hinted round; the last thing on a plate that is otherwise bare

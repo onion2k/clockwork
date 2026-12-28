@@ -24,14 +24,15 @@ import {
 } from '../carve';
 import { each, lamp, PAINT, WARM } from '../craft';
 import type { Finish } from '../finishes';
-import type { Level, StampPlan } from '../level';
+import type { HaltPlan, Level } from '../level';
 import type { Pool } from '../pool';
-import { BISCUIT, BOX, FALLS, MARKS, STAR } from '../stamp';
+import { BISCUIT, MARKS, STAR, WAYS } from '../halts';
 import { cut } from '../sheet';
 import { FIRE, flame, glowing, IRON, oven, plank, spun, trimmed } from './bakery';
 import { boardsOf, type Boards, type Make, type Put, type Write } from './boards';
 
-const TAU = Math.PI * 2;
+const TAU = Math.PI * 2,
+  { box: BOX, falls: FALLS } = WAYS.stamp;
 
 // ---- where things are, by the rig's own measure: x from the middle of the box, y from the top of the belt along the middle of it ----
 
@@ -147,7 +148,7 @@ const sifter = (): Mesh[] => [
   dyed(tipped(shifted(cut(star(1.25), 0, 0.3, 0.1), 0, 0), 0, -0.13), DYE.gold, { metal: 0.6, rough: 0.7 }),
 ];
 
-export function drawStamp(level: Level, plan: StampPlan, put: Put, pool: Make): Write {
+export function drawStamp(level: Level, plan: HaltPlan, put: Put, pool: Make): Write {
   const boards = boardsOf(level, plan, put, pool),
     { set, actor, show, pose, shine } = boards,
     WIDE = BOX.w + 1,
@@ -255,8 +256,8 @@ export function drawStamp(level: Level, plan: StampPlan, put: Put, pool: Make): 
       lies.az,
     );
   };
-  return ({ stamp, lamps: light }) => {
-    const { b, up, biscuits: all } = stamp!,
+  return ({ halt, lamps: light }) => {
+    const { b, up, things } = halt!,
       gone = b * SLATS,
       first = Math.floor(gone);
     for (let i = 0; i < MOST; i++) {
@@ -264,7 +265,7 @@ export function drawStamp(level: Level, plan: StampPlan, put: Put, pool: Make): 
         which = (((i - first) % SLATS) + SLATS) % SLATS;
       if (along - END < ROUND * DRUM) lay(slats[which ? 0 : 1], along, -0.02);
     }
-    for (const { live, past, fell, marks, mark } of all) {
+    for (const { live, past, fell, marks, mark } of things) {
       if (!live) continue;
       const t = Math.min(1, fell / FALLS),
         along = STAMP + past * PITCH,

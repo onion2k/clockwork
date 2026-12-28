@@ -11,7 +11,7 @@ import { checkPatch } from 'artshape-sound/patch';
 import { bank } from 'artshape-sound/patches';
 import { render } from 'artshape-sound/synth';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { STAGES, TOYS } from '../src/level';
+import { HALTS, STAGES, TOYS } from '../src/level';
 import { seeded } from '../src/random';
 
 const asked = vi.hoisted(() => ({ calls: [] as unknown[][] }));
@@ -64,7 +64,7 @@ describe('the game sound', () => {
       'cakes',
       'trains',
       ...STAGES,
-      'stamp',
+      ...HALTS,
       'slate',
       'roll',
       'draughtsman',
@@ -120,8 +120,8 @@ describe('the game sound', () => {
 
   it('plays a rig as it does what it is for', () => {
     const sound = made();
-    for (const kind of ['cakes', 'trains', ...STAGES] as const) sound.rig(kind);
-    expect(played()).toEqual([['cakes'], ['trains'], ...STAGES.map((kind) => [kind])]);
+    for (const kind of ['cakes', 'trains', ...STAGES, ...HALTS] as const) sound.rig(kind);
+    expect(played()).toEqual([['cakes'], ['trains'], ...[...STAGES, ...HALTS].map((kind) => [kind])]);
   });
 
   it('resumes the context, mutes and unmutes, and keeps the volume across it', () => {

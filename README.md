@@ -19,14 +19,13 @@ another and turns the next by jumps.
 
 On more than half of the toys there is no dial, and a machine on the plate is what is solved.
 The spring runs half of it from the start, and your wheels run the other half, by
-the wheel with the blue stone, which has to keep step. There are thirteen: a hand to
+the wheel with the blue stone, which has to keep step. There are twelve: a hand to
 put a cherry on each cake as it goes by, a blue train that crosses a red one's
 track and never has to stop for it, a smith to strike between another's blows, a
 cuckoo to come out as its doors open, a frog to jump a rope, a seal to send
 back a ball, a bear at the other end of a saw, half the back of a sea serpent, an
 oar of a rowing boat, a mouse to run as fast as the cheese under it, a spout that
-lets sweets down each with its own colour, the front half of a horse, and a belt of
-biscuits that has to stand still while a star of sugar comes down on each.
+lets sweets down each with its own colour, and the front half of a horse.
 
 On the rest the dial drives something let into the plate: a bell, a train on its
 track, an owl. It goes as the dial goes, so it runs slow, or backwards, or stands
@@ -44,8 +43,15 @@ The last three of those are gardens with nothing pressed in the sand. There is n
 plate, and nothing is said of how fast or which way: there are only the stones, and
 the right wheel is the one that rakes a way round them.
 
-There are a hundred and forty-nine levels in three parts, seventy-two with a toy or a
-machine, seventy-two that draw, and five so far that stop and start, each part in
+In the third part your half of the machine has to stand still while the spring's half does its
+work, and go on again after, and only the wheel with half its teeth gone turns it so. A film
+has to stop for the light to be on each picture, a box for a hen to lay an egg in each cup,
+bottles for a tap to fill them, and biscuits for a star of sugar to come down on them. A
+whole wheel turns it as well, and blurs the picture, breaks the eggs, spills the milk
+and smears the star.
+
+There are a hundred and sixty-eight levels in three parts, seventy-two with a toy or a
+machine, seventy-two that draw, and twenty-four so far that stop and start, each part in
 chapters and all of it open from the start. Play them at
 https://onion2k.github.io/clockwork/, on a phone or a desktop with WebGPU, or
 with `npm run dev`:

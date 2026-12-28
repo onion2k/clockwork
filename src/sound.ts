@@ -312,6 +312,39 @@ const RIGS = {
     release: 0.3,
     volume: 0.1,
   },
+  // the first picture that stands still: a chord of it, and no more
+  show: {
+    ...DEFAULT_PATCH,
+    wave: 'triangle',
+    frequency: 660,
+    slide: 90,
+    attack: 0.01,
+    sustain: 0.06,
+    release: 0.4,
+    volume: 0.09,
+  },
+  // a hen that has laid an egg and it is whole
+  hen: {
+    ...DEFAULT_PATCH,
+    wave: 'triangle',
+    frequency: 480,
+    slide: 620,
+    attack: 0.01,
+    sustain: 0.03,
+    release: 0.13,
+    volume: 0.09,
+  },
+  // the last of the milk, near the top of its bottle
+  milk: {
+    ...DEFAULT_PATCH,
+    wave: 'sine',
+    frequency: 380,
+    slide: 520,
+    attack: 0.02,
+    sustain: 0.05,
+    release: 0.2,
+    volume: 0.1,
+  },
   // the last of a line, joined to the first: a glass that is touched
   slate: {
     ...DEFAULT_PATCH,

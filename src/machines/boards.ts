@@ -66,6 +66,8 @@ export interface Boards {
     az?: number,
     scale?: number,
   ) => void;
+  /** One that is not as large every way: a stream, or what there is in a bottle. */
+  readonly stretch: (pool: Pool, x: number, y: number, z: number, sx: number, sy: number, sz: number) => void;
   readonly shine: (pool: Pool, x: number, y: number, z: number, scale: number, colour: Colour, bright: number) => void;
 }
 /** Them made for one level: all of it stands on the middle of the rig, and is a mirror's picture where that is the other way about. */
@@ -83,6 +85,9 @@ export function boardsOf(level: Level, { at, flip, scale: k }: Boxed, put: Put, 
     },
     pose: (to, x, y, z, ax, ay, az = 0, scale = 1) => {
       to.pose(X + s * x * k, Y + y * k, z * k, ax, s * ay, s * az, k * scale);
+    },
+    stretch: (to, x, y, z, sx, sy, sz) => {
+      to.stretch(X + s * x * k, Y + y * k, z * k, 0, k * sx, k * sy, k * sz);
     },
     shine: (to, x, y, z, scale, colour, bright) => {
       to.tint(X + s * x * k, Y + y * k, z * k, 0, k * scale, colour, bright);

@@ -4,6 +4,7 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 import { fingers, start, watch } from './game';
+import { HALTED } from './halting';
 
 test.describe.configure({ mode: 'parallel' });
 
@@ -122,6 +123,54 @@ test.describe('on a phone', () => {
     await touch.send('touchEnd');
     expect((await state(page)).left).toEqual(left);
     expect(await page.evaluate(() => window.game!.invariants())).toEqual([]);
+    expect(problems).toEqual([]);
+  });
+
+  test('has the last thing that a machine made on its button, whether that was spoilt or not, and nothing before there is one', async ({
+    page,
+  }) => {
+    const problems = watch(page);
+    await start(page, { paused: true });
+    /** What is on the button by now, from a frame of its own. */
+    const little = () =>
+      page.evaluate(async () => {
+        window.game!.step(10);
+        // it is painted by the page's own next frame
+        for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame);
+        return document.querySelector<HTMLCanvasElement>('#easel canvas')!.toDataURL();
+      });
+    for (const { kind, levels } of HALTED.slice(1)) {
+      const { id, answer, whole } = levels[0];
+      // before the spring has brought anything down: the first of each is done well, for the row is standing
+      await page.evaluate((level) => {
+        window.game!.open(level);
+        window.game!.restart();
+      }, id);
+      await step(page, 1);
+      await expect(button(page, 'Look at the machine')).toBeVisible();
+      const none = await little();
+      await page.evaluate((on) => {
+        for (const p of on) window.game!.place(p);
+        window.game!.step(1500);
+      }, whole);
+      const spoilt = await little();
+      // it is seen again from the plate, once it is right
+      await page.evaluate((on) => {
+        const g = window.game!;
+        g.restart();
+        for (const p of on) g.place(p);
+        g.step(1500);
+      }, answer);
+      await button(page, BACK).tap();
+      await step(page, 200);
+      const well = await little();
+      // the first picture of a film may be the last one shown as well
+      expect([none, well], kind).not.toContain(spoilt);
+      if (kind !== 'show') expect(well, kind).not.toBe(none);
+    }
+    // and another level's is not the last one's
+    await open(page, 'first-flower');
+    await expect(button(page, GO)).toBeVisible();
     expect(problems).toEqual([]);
   });
 
