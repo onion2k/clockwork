@@ -40,8 +40,8 @@ The last three are gardens with nothing pressed in the sand. There is no arrow o
 plate, and nothing is said of how fast or which way: there are only the stones, and
 the right wheel is the one that rakes a way round them.
 
-There are seventy-eight levels in two parts, sixty-nine with a toy or a machine and
-nine that draw, each part in chapters and all of it open from the start. Play them at
+There are a hundred and forty-one levels in two parts, a hundred and thirty-two with a toy or
+a machine and nine that draw, each part in chapters and all of it open from the start. Play them at
 https://onion2k.github.io/clockwork/, on a phone or a desktop with WebGPU, or
 with `npm run dev`:
 
@@ -94,9 +94,10 @@ chain, `plans/dials.md`, for the wheel each dial has, `plans/mechanisms.md`,
 for what each dial sets working, `plans/machines.md`, for the machines that take
 the dial's place, `plans/more.md`, for the rusted wheels, the belt, four more
 machines and the levels as they are now, `plans/under.md`, for how the machines
-went under the plate, `plans/carved.md`, for how they are to look, and
-`plans/chalk.md` and `plans/drawings.md`, for the machines that draw: their parts
-are ticked as they land.
+went under the plate, `plans/carved.md`, for how they are to look,
+`plans/chalk.md` and `plans/drawings.md`, for the machines that draw, and
+`plans/liked.md`, for the levels that a script made and were kept: their parts are
+ticked as they land.
 `plans/look/` is the approved look, as a page that was rendered, and
 `plans/rough/` the solvers and the search the levels were found with. Both are
 kept to be read, and neither is built or linted.

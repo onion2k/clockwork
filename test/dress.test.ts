@@ -1,15 +1,16 @@
 /** What a plate is dressed with, and that it is never in the way of the puzzle nor says anything of it. */
 import { describe, expect, it } from 'vitest';
-import { dress, KINDS, type Fitting } from '../src/dress';
-import { isDrawn, SIZES, type Level } from '../src/level';
-import { LEVELS } from '../src/levels';
+import { dress, KINDS, richness, type Fitting } from '../src/dress';
+import { SIZES, type Level } from '../src/level';
+import { LEVELS, PARTS, placing } from '../src/levels';
 import { fromLine, PLAQUE } from '../src/room';
 import { stand } from '../src/stand';
 import { fits, fixed } from '../src/train';
 import { holeAt, PLATE, UNIT } from '../src/view';
 import { LONG, small } from './helpers';
 
-const rich = (level: Level) => LEVELS.indexOf(level) / (LEVELS.filter(({ rig }) => !rig || !isDrawn(rig)).length - 1);
+const place = placing(PARTS),
+  rich = (level: Level) => richness(place(level).number, place(level).of);
 const apart = (a: { x: number; y: number }, [x, y]: readonly [number, number]) => Math.hypot(a.x - x, a.y - y);
 /** Plates with their holes all to one side, so that there is room by turns at every edge, the foot and its plaque with them. */
 const BARE = (
@@ -38,6 +39,17 @@ const each = (check: (level: Level, fitting: Fitting, all: Fitting[]) => void, l
 };
 
 describe('what a plate is dressed with', LONG, () => {
+  it('grows richer over the first of the levels alone, so that a longer game takes nothing from the plates there were', () => {
+    // where there are no more than those it is over all of them
+    expect([1, 11, 20].map((n) => richness(n, 20))).toEqual([0, 10 / 19, 1]);
+    expect([1, 35, 69].map((n) => richness(n, 69))).toEqual([0, 0.5, 1]);
+    // and where there are more, each of those is as it was, and all that come after are as rich as the last
+    for (let n = 1; n <= 69; n++) expect(richness(n, 400), String(n)).toBe(richness(n, 69));
+    expect([70, 132, 400].map((n) => richness(n, 400))).toEqual([1, 1, 1]);
+    // one by itself is the last there is
+    expect(richness(1, 1)).toBe(1);
+  });
+
   it('is never where a wheel could be put, right or wrong, on either tier', () => {
     let tried = 0;
     each((level, f) => {
@@ -100,7 +112,7 @@ describe('what a plate is dressed with', LONG, () => {
       const at = stand(level);
       if (!at) continue;
       const { x, y, r, shafts } = at;
-      for (const f of dress(level, FULL)) {
+      for (const f of dress(level, FULL, at)) {
         expect(apart(f, [x, y]) - f.r - r, `${level.id}: the ${f.kind}`).toBeGreaterThanOrEqual(1);
         for (const shaft of shafts)
           for (let i = 1; i < shaft.length; i++) {
@@ -147,11 +159,13 @@ describe('what a plate is dressed with', LONG, () => {
     expect(many.at(-1)).toBe(4);
     expect(many.every((n, i) => n >= (many[i - 1] ?? 0))).toBe(true);
     for (const level of SOME) {
-      const all = dress(level, 1),
+      // where its toy stands is long to work out, and is the same each time
+      const at = stand(level),
+        all = dress(level, 1, at),
         [first] = all;
       if (first.r >= KINDS.window.least) expect(first.kind, level.id).toBe('window');
-      expect(dress(level, 0)).toEqual([]);
-      expect(dress(level, 0.5)).toEqual(all.slice(0, 2));
+      expect(dress(level, 0, at)).toEqual([]);
+      expect(dress(level, 0.5, at)).toEqual(all.slice(0, 2));
     }
   });
 

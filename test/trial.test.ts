@@ -70,8 +70,9 @@ describe('the levels of the trial', () => {
 describe('where a level is in its own part', () => {
   it('is as the game has always had it', () => {
     const placeOf = placing(PARTS);
-    expect(placeOf(LEVELS[0])).toEqual({ number: 1, of: 69 });
-    expect(placeOf(LEVELS[69])).toEqual({ number: 1, of: 9 });
+    expect(placeOf(LEVELS[0])).toEqual({ number: 1, of: 132 });
+    expect(placeOf(LEVELS[68])).toEqual({ number: 69, of: 132 });
+    expect(placeOf(LEVELS[132])).toEqual({ number: 1, of: 9 });
   });
 });
 

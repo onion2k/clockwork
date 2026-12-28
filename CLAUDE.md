@@ -7,7 +7,7 @@ from [artshape-sound](https://github.com/onion2k/artshape-sound). The README
 says what the game is; this file says how it is made. The house rules in
 `~/.claude/CLAUDE.md` apply too. `plans/clockwork.md` is what is being built,
 part by part, and `plans/chains.md`, `plans/dials.md`, `plans/flourishes.md` and `plans/mechanisms.md` what
-came after. `plans/machines.md`, `plans/more.md`, `plans/under.md`, `plans/carved.md`, `plans/chalk.md`, `plans/drawings.md`, `plans/toys.md`, `plans/trial.md`, `plans/twenty.md`, `plans/gold.md`, `plans/zen.md` and `plans/waits.md` are what is being built now. `plans/differentials.md` is what was built, played and taken out.
+came after. `plans/machines.md`, `plans/more.md`, `plans/under.md`, `plans/carved.md`, `plans/chalk.md`, `plans/drawings.md`, `plans/toys.md`, `plans/trial.md`, `plans/twenty.md`, `plans/gold.md`, `plans/zen.md`, `plans/waits.md` and `plans/liked.md` are what is being built now. `plans/differentials.md` is what was built, played and taken out.
 
 ## The factory
 
@@ -138,7 +138,8 @@ it.
 - `src/levels.ts` is the levels by the two parts the list shows (`PARTS`), the toys and the drawings, each numbered from one by
   itself (`placeOf`), and by their chapters, each a file of data in `src/chapters`, written in the
   words of `making.ts`. A chapter brings in one thing, is easy where it begins and is not where it ends, which
-  `test/levels.test.ts` holds. `src/solve.ts` finds every answer
+  `test/levels.test.ts` holds. The last five chapters of the toys bring in nothing: they are the made levels that Chris liked, in steps by how long each took
+  (`plans/liked.md`), and are asked the rest and not that. `src/solve.ts` finds every answer
   to a level, and `src/hint.ts` the way from any plate to one. The levels
   gate works them through, and refuses one that has no answer, that is solved or
   has a dial turning with nothing on it, that has a hole nothing can go in or one partly under a wheel nobody can lift, or
@@ -189,7 +190,8 @@ it.
 - The machine round the puzzle is a picture and no part of the game: nothing in it
   is pressed, and nothing asks it anything. `dress.ts` says what a level's plate is
   dressed with and where, by the level's name, where it has no rig, and never where a wheel could be put,
-  right or wrong, so that it is worked out from what fits and not from the answers.
+  right or wrong, so that it is worked out from what fits and not from the answers. The first plates are plain and they grow richer, over the first 69
+  and no more, so that levels put in after those take nothing from the ones before.
   `works.ts` is what the machine is doing: it wakes as the dials come right, stops
   with a lock, and the needle is in the red for a lock and nothing else. `steam.ts` is
   the steam and the dust, placed by the clock and not by the renderer, so that a
@@ -467,7 +469,7 @@ For anything new on the plate, check what it does:
 - **a level's toy:** its dial still, slow, the wrong way and right; two dials with one of them right;
   a lock; a level opened solved, where it is lit at once and not heard for it; a wheel or a chain
   over it, right or wrong; less motion asked for, where it stands and its lamps say it all; muted
-- **a level's rig:** its kind on no more than five levels and never on two running; nothing on the plate; its last wheel slow, fast, the wrong way and right; a lock, which stops the
+- **a level's rig:** its kind on no more than six levels and never on two running; nothing on the plate; its last wheel slow, fast, the wrong way and right; a lock, which stops the
   spring's half too; a wheel lifted with a train in the middle of a crossing, one that was put in step there with it; a
   level opened solved, in step at once and not heard for it; a chain over its ports, and no wheel ever; the biggest wheel there could be beside its window; less motion asked for,
   where it goes, being the game, and nothing flies or puffs; a stage the other way about, with the spring's player on

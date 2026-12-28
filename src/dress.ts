@@ -41,6 +41,13 @@ const ORDER = Object.keys(KINDS) as Kind[];
 /** How many there are on the last plate of all. */
 const MOST = 4;
 
+/** How many levels it is before a plate is as rich as it gets, where a game or a part of it is that long. */
+const GROWN = 69;
+
+/** How richly the `number`th plate of `of` is dressed. What comes after so many of them takes nothing from those before it. */
+export const richness = (number: number, of: number): number =>
+  of > 1 ? Math.min(1, (number - 1) / (Math.min(of, GROWN) - 1)) : 1;
+
 /** A number to begin from that is a word's own. */
 const seedOf = (word: string) => [...word].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7);
 

@@ -217,6 +217,7 @@ export function words(game: Telling, going: Tier | null, over = false): string {
 }
 
 const ROMAN = [
+  [100, 'C'],
   [90, 'XC'],
   [50, 'L'],
   [40, 'XL'],
@@ -227,7 +228,7 @@ const ROMAN = [
   [1, 'I'],
 ] as const;
 
-/** A level's number as it is written over the plate, from 1 up to 99. */
+/** A level's number as it is written over the plate, from 1 up to 399. */
 export function roman(n: number): string {
   let out = '';
   for (const [worth, figure] of ROMAN) for (; n >= worth; n -= worth) out += figure;

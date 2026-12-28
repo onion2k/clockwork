@@ -6,15 +6,17 @@ import { Dressing } from '../src/dressing';
 import { FINISH } from '../src/finishes';
 import { onEasel, type Level, type Point } from '../src/level';
 import { IN_PLATE } from './drawn';
-import { LEVELS } from '../src/levels';
+import { LEVELS, PARTS } from '../src/levels';
+import { figures } from '../src/ornaments';
 import type { Pool } from '../src/pool';
 import { Rig } from '../src/rig';
 import { Rigs } from '../src/rigs';
-import { fromLine } from '../src/room';
+import { fromLine, PLAQUE } from '../src/room';
 import { seat } from '../src/seat';
 import { Toy } from '../src/toy';
 import { EASEL, eyesFor, holeAt, PLATE, pointAt, seenAt, TIER_Z, TILT } from '../src/view';
 import { deep } from '../src/well';
+import { roman } from '../src/words';
 import { Works } from '../src/works';
 import { LONG } from './helpers';
 
@@ -251,6 +253,22 @@ describe('the machine as it is drawn', LONG, () => {
       return [...pools, ...dressing.pools].reduce((n, pool) => n + (pool.count * pool.mesh.indices.length) / 3, 0);
     });
     expect(Math.max(...drawn)).toBeLessThan(MOST_DRAWN);
+  });
+
+  it('has every number there is on its plaque, between the two screws', () => {
+    // each part is numbered by itself, and the 188th of one would be the first with no room for its number
+    expect(Math.max(...PARTS.map(({ chapters }) => chapters.flatMap(({ levels }) => levels).length))).toBeLessThan(188);
+    for (let n = 1; n < 188; n++) {
+      const { positions } = figures(roman(n), PLAQUE.figure),
+        across = positions.filter((_, i) => i % 3 === 0),
+        tall = positions.filter((_, i) => i % 3 === 1);
+      expect(Math.max(...across), roman(n)).toBeLessThan(PLAQUE.w / 2 - 2.3);
+      expect(Math.min(...across), roman(n)).toBeGreaterThan(-PLAQUE.w / 2 + 2.3);
+      // as tall as the last, whether or not there is a serif on it
+      const high = (Math.max(...tall) - Math.min(...tall)) / PLAQUE.figure;
+      expect(high, roman(n)).toBeGreaterThan(0.98);
+      expect(high, roman(n)).toBeLessThan(1.08);
+    }
   });
 
   it('has the room for everything on every plate: nothing is asked of a pool that is full', () => {

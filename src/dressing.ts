@@ -7,7 +7,7 @@
  */
 import type { Mesh } from 'artshape-render/mesh/types';
 import type { Vec2, Vec3 } from 'artshape-render/geom/types';
-import { dress, type Fitting } from './dress';
+import { dress, richness, type Fitting } from './dress';
 import { FINISH, type Finish } from './finishes';
 import { onEasel, type Level } from './level';
 import * as shape from './ornaments';
@@ -130,7 +130,7 @@ export class Dressing {
   /** What of it stands still on this level, which is the `number`th of `of`, and the rounds and the other openings it wants cut out of the plate, or of the easel where it has one. */
   still(level: Level, number: number, of: number): { pools: Pool[]; panes: Vec3[]; ports: Vec2[][] } {
     const at = stand(level);
-    this.fittings = dress(level, of > 1 ? (number - 1) / (of - 1) : 1, at);
+    this.fittings = dress(level, richness(number, of), at);
     this.easel = onEasel(level);
     const { parts } = this,
       rig = this.rigs.still(level),
