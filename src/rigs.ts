@@ -13,7 +13,7 @@ import type { Mesh } from 'artshape-render/mesh/types';
 import { dyed, faded, POURED, shaded, walled, type Dye } from './carve';
 import { wire } from './cogs';
 import { FINISH, finished, type Finish } from './finishes';
-import { halves, isCranked, isStage, onEasel, type Level, type Point, type Step } from './level';
+import { halves, isBoxed, isCranked, isStage, onEasel, type Level, type Point, type Step } from './level';
 import type { Make, Put, Write } from './machines/boards';
 import { drawCakes } from './machines/cakes';
 import { drawDraughtsman } from './machines/draughtsman';
@@ -27,6 +27,7 @@ import { alongRun, type Rig } from './rig';
 import { reach, seat, UNDER_Z, type Box, type Port, type Seat } from './seat';
 import { cut } from './sheet';
 import { drawStage } from './stages';
+import { drawStamp } from './machines/stamp';
 import { EASEL, PLATE, TILT } from './view';
 import { aslant, DEEP, PLATE_THICK, deep } from './well';
 
@@ -213,21 +214,23 @@ export class Rigs {
 
     // round a slate that has levers come up past it the floor is seen, and goes on past the foot of the side
     const open = plan.kind === 'draughtsman';
-    still.push(whole(side(at, isStage(plan) ? 'box' : open ? 'open' : 'dish', down), POURED));
-    if (!isStage(plan))
+    still.push(whole(side(at, isBoxed(plan) ? 'box' : open ? 'open' : 'dish', down), POURED));
+    if (!isBoxed(plan))
       still.push(whole(dyed(cut(outline(at, open ? 3 : -2.9, down * ALONG), -down, 0.05), LINING), POURED));
     still.push(whole(finished(wire(outline(at), 0.85, 0.2, 8), 1, 1), FINISH.bronze));
 
     this.thing =
       plan.kind === 'cakes'
         ? drawCakes(at.cakes!, plan, put, pool)
-        : isStage(plan)
-          ? drawStage(level, plan, put, pool)
-          : isCranked(plan)
-            ? (plan.garden ? drawSand : drawDrawing)(at.middles[0], level, plan, put, pool)
-            : plan.kind === 'draughtsman'
-              ? drawDraughtsman(at.middles[0], level, plan, put, pool)
-              : drawTrains(at, plan.red.at(-1)!.to, put, pool);
+        : plan.kind === 'stamp'
+          ? drawStamp(level, plan, put, pool)
+          : isStage(plan)
+            ? drawStage(level, plan, put, pool)
+            : isCranked(plan)
+              ? (plan.garden ? drawSand : drawDrawing)(at.middles[0], level, plan, put, pool)
+              : plan.kind === 'draughtsman'
+                ? drawDraughtsman(at.middles[0], level, plan, put, pool)
+                : drawTrains(at, plan.red.at(-1)!.to, put, pool);
     this.pools = moving;
     return { pools: still, openings: [outline(at, UNDER_FRAME), ...[...ports, ...at.eyes].map((port) => slot(port))] };
   }

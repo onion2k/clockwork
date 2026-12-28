@@ -102,6 +102,7 @@ test.describe('as it is built', () => {
     for (const [which, name] of [
       ['spring', 'The spring waits'],
       ['step', 'A wheel that ticks'],
+      ['stamp', 'The stamp'],
     ]) {
       await page.goto(`${home}?paused=1&trial=${which}`);
       await ready(page);

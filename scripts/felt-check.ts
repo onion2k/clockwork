@@ -11,6 +11,7 @@ import { readFileSync } from 'node:fs';
 import type { TrialFile } from '../src/trial/content';
 import made from '../src/trial/levels.json';
 import spring from '../src/trial/spring.json';
+import stamp from '../src/trial/stamp.json';
 import step from '../src/trial/step.json';
 import { knownOf, read, report, whose } from './felt';
 import first from './trial-first.json';
@@ -24,7 +25,7 @@ if (!paths.length || paths.some((path) => path.startsWith('--'))) {
   console.error(USAGE);
   process.exitCode = 1;
 } else {
-  const trials = [first, second, made, spring, step].map((file) => knownOf(file as unknown as TrialFile));
+  const trials = [first, second, made, spring, step, stamp].map((file) => knownOf(file as unknown as TrialFile));
   let known = trials[2];
   let at = '';
   try {

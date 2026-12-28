@@ -220,6 +220,23 @@ export class Motion {
     return this.held ? 0 : this.handSpeed[dial];
   }
 
+  /** How many jumps it goes in to a turn of the spring, or none where it goes steadily, or stands. */
+  jumpsOf(dial: number): number {
+    return this.held || !this.handTicks[dial] ? 0 : 2 * Math.abs(this.stepping[2]);
+  }
+
+  /**
+   * How far all that a stepper turns is through a beat of it, from 0 up to 1: 0 is the middle of a wait, and the jump goes on
+   * from a quarter of the way to three quarters. It is of use only where something ticks.
+   */
+  get beat(): number {
+    const [k, line, speed] = this.stepping,
+      at = this.base[k] + speed * (this.spring - this.since[k]) - line,
+      // the spring goes down as it turns, and a wheel that goes its way round goes down with it
+      into = (Math.sign(-speed) * (at - TURN / 4)) / (TURN / 2);
+    return into - Math.floor(into);
+  }
+
   reading(dial: number): Reading {
     return this.held ? 'still' : this.readings[dial];
   }

@@ -35,7 +35,7 @@ describe('the levels being tried', () => {
     expect(content.levels.length).toBeGreaterThan(0);
   });
 
-  it('have the wheel that ticks among them', () => {
-    expect(Object.keys(TRIED)).toContain('../src/trial/step.json');
+  it('have the wheel that ticks among them, and the stamp', () => {
+    expect(Object.keys(TRIED)).toEqual(expect.arrayContaining(['../src/trial/step.json', '../src/trial/stamp.json']));
   });
 });

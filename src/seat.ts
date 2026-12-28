@@ -24,7 +24,7 @@ import {
   halves,
   holdOf,
   isCranked,
-  isStage,
+  isBoxed,
   leverOf,
   onEasel,
   PUSHED,
@@ -39,6 +39,7 @@ import {
 import { CAKE } from './rig';
 import { EASEL_ROOM, fromLine, type Room } from './room';
 import { STAGE } from './stage';
+import { BOX } from './stamp';
 import { seen } from './stand';
 import { MODULE } from './teeth';
 import { EASEL, holeAt, PLATE, TILT, UNIT } from './view';
@@ -214,14 +215,10 @@ export function seat(level: Level): Seat | null {
       h: tall + foot,
     });
     rounds.push({ x: star[0], y: star[1], r: reach + CAKE.cherry * 1.4 * scale });
-  } else if (isStage(plan)) {
-    const [x, y] = inWell(level, plan.at);
-    boxes.push({
-      x,
-      y: y + ((STAGE.top + STAGE.foot) / 2) * scale,
-      w: STAGE.w * scale,
-      h: (STAGE.top - STAGE.foot) * scale,
-    });
+  } else if (isBoxed(plan)) {
+    const [x, y] = inWell(level, plan.at),
+      { w, top, foot } = plan.kind === 'stamp' ? BOX : STAGE;
+    boxes.push({ x, y: y + ((top + foot) / 2) * scale, w: w * scale, h: (top - foot) * scale });
   } else if (isCranked(plan)) {
     const [x, y] = inWell(level, plan.at);
     middles.push([x, y]);
@@ -299,7 +296,7 @@ export const eyesOf = (plan: DraughtsmanPlan, [x0, y0]: Point): Port[] =>
 /** The opening that all of it is seen through: a stage's is its frame, and the others' goes round what there is. */
 function windowOf(level: Level, plan: RigPlan, rounds: readonly Round[], boxes: readonly Box[]): Point[] {
   const { scale } = plan;
-  if (isStage(plan)) {
+  if (isBoxed(plan)) {
     const [{ x, y, w, h }] = boxes;
     return roundRect(w - 1.6 * scale, h - 1.6 * scale, 2.2 * scale, 6).map(([u, v]): Point => [x + u, y + v]);
   }

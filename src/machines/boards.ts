@@ -11,7 +11,7 @@ import { mergeMeshes, type Mesh } from 'artshape-render/mesh/types';
 import { darker, sheet, type Dye } from '../carve';
 import { mirrored } from '../craft';
 import type { Finish } from '../finishes';
-import type { Level, StagePlan } from '../level';
+import type { Boxed, Level } from '../level';
 import type { Colour, Pool } from '../pool';
 import type { Rig } from '../rig';
 import type { Stage } from '../stage';
@@ -69,7 +69,7 @@ export interface Boards {
   readonly shine: (pool: Pool, x: number, y: number, z: number, scale: number, colour: Colour, bright: number) => void;
 }
 /** Them made for one level: all of it stands on the middle of the rig, and is a mirror's picture where that is the other way about. */
-export function boardsOf(level: Level, { at, flip, scale: k }: StagePlan, put: Put, pool: Make): Boards {
+export function boardsOf(level: Level, { at, flip, scale: k }: Boxed, put: Put, pool: Make): Boards {
   const [X, Y] = inWell(level, at),
     s = flip ? -1 : 1,
     about = (mesh: Mesh) => (flip ? mirrored(mesh) : mesh);

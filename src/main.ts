@@ -604,7 +604,7 @@ async function main() {
     const round = !orbit.still || !!hands.turn;
     orbit.step(dt, hands.turn);
     if (gaze.over !== from || round) aim();
-    rig.step(dt, game.motion.spring, game.motion.turning(0), solvedFor(), game.motion.turning(1));
+    rig.watch(dt, game.motion, solvedFor());
     sound.frame();
     for (let i = 0; i < toy.rang.length; i++)
       if (toy.rang[i] && toy.kind) {

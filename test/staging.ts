@@ -47,6 +47,9 @@ export const told = (more: Partial<Told>): Told => ({
   lit: false,
   atOnce: false,
   calm: false,
+  turned: 0,
+  jumps: 0,
+  beat: 0,
   ...more,
 });
 

@@ -4,7 +4,8 @@
  * trials: the sixty, which went by the pretend player's rating, the twenty, which went by the kind of level each is, and
  * twenty more, which ask what the gold on the right pieces did (`plans/gold.md`). Beside them are a handful whose spring
  * waits, which ask one thing: whether the way was right the first time it was let go (`plans/waits.md`). And a
- * handful have a wheel that ticks, which ask whether they were liked (`plans/stepper.md`).
+ * handful have a wheel that ticks, which ask whether they were liked (`plans/stepper.md`), and so do the five where it has a
+ * stamp to stop for (`plans/stamp.md`).
  */
 import { seeded } from '../src/random';
 import { FEELS, Tally, type Felt, type Went } from '../src/tally';

@@ -139,6 +139,12 @@ const named = (first: string, second: string) =>
 
 const ALONE = table((a) => capital(a));
 const BLUE = table((a) => a && `Blue wheel: ${a}`);
+/** Where what ticks has something to stop for, it is that that is said of it. */
+const STOPS: Partial<Record<Reading, string>> = {
+  steady: 'Blue wheel: should stop for the stamp',
+  often: 'Blue wheel: stops too often',
+  seldom: 'Blue wheel: stops too seldom',
+};
 /** Where a rig has two last wheels, they are told apart by the stones on them, and the blue is the first. */
 const STONES = table((a, b) =>
   capital([a && `blue wheel: ${a}`, b && `yellow wheel: ${b}`].filter(Boolean).join(', ')),
@@ -174,8 +180,9 @@ function goal({ level }: Telling): string | null {
     at = PACES.findIndex((p) => p[0] === Math.abs(n) && p[1] === d);
   if (at < 0) return null;
   const line = (level.rig ? BLUE_GOALS : DIAL_GOALS)[at];
-  // a beat there are no words for is passed over, as a pace is that is not known
-  const said = !beat ? line : beat.d === 1 ? line.jumping[beat.n - 1] : undefined;
+  // that a belt has to stop for its stamp is seen in what goes by on it, and is not told before anything has. A beat there
+  // are no words for is passed over, as a pace is that is not known
+  const said = !beat || level.rig?.kind === 'stamp' ? line : beat.d === 1 ? line.jumping[beat.n - 1] : undefined;
   return said ? said[n > 0 ? 'same' : 'other'] : null;
 }
 
@@ -189,6 +196,8 @@ function dials(game: Telling, over: boolean): string {
     const line = goal(game);
     if (line) return line;
   }
+  const stops = level.rig?.kind === 'stamp' && STOPS[game.reading(0)];
+  if (stops) return stops;
   if (level.dials.length < 2) return (level.rig ? BLUE : ALONE)[game.reading(0)].right;
   if (level.rig) return STONES[game.reading(0)][game.reading(1)];
   const [ax, ay] = level.holes[level.dials[0].hole];

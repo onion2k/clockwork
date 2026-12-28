@@ -122,7 +122,7 @@ describe('a level with a stepper', () => {
 
   it('refuses a stepper on a level with a rig, by name, and takes a rig where there is none', () => {
     const rig = { kind: 'slate', scale: 1 };
-    expect(() => plate({ rig })).toThrow(/^level ticks: it has a stepper, and a rig$/);
+    expect(() => plate({ rig })).toThrow(/^level ticks: it has a stepper, and a rig that has to go steadily$/);
     expect(() => plate({ rig, dials: [dial(2, 1, 2)] })).toThrow(/it has a stepper, and a rig/);
     // one with none is read as far as the rig itself
     for (const steps of [0, undefined])

@@ -677,10 +677,11 @@ export function fuzz(seed: number, frames: number, content?: Content): FuzzResul
       for (let i = 0; i < right.length; i++) right[i] = game.reading(i) === 'right';
       clues.step(DT, right, game.wants);
       toy.step(game.motion.dials, game.solvedFor);
-      rig.step(DT, game.motion.spring, game.motion.turning(0), game.solvedFor, game.motion.turning(1));
+      rig.watch(DT, game.motion, game.solvedFor);
       if (rig.rang) count(happened, 'rig');
       if ((rig.trains?.stopped ?? -1) >= 0) count(happened, 'stopped');
       if (rig.stage?.jolted) count(happened, 'knocked');
+      if (rig.stamp?.inStep) count(happened, 'stamped');
       for (const rang of toy.rang) if (rang) count(happened, 'toy');
       if (acted || frame % CHECK_EVERY === 0) {
         const problems = [
