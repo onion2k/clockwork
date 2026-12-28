@@ -255,6 +255,19 @@ describe('what is asked of a wheel', () => {
     expect(asked[2]).toEqual(HALF);
   });
 
+  it('is as much more of the shaft as the wheel in its teeth is larger', () => {
+    const large = plate({
+      holes: [
+        [0, 0],
+        [0, 3],
+        [0, 7],
+      ],
+      dials: [dial(2, 1, 4, [1, 1], 1, 2)],
+    });
+    expect(speeds(large, [UNDER, STEPPER])).toMatchObject([fraction(1, 1), fraction(-1, 2), fraction(1, 4)]);
+    expect(wanted(large, idle).speeds[1]).toEqual(fraction(-1, 2));
+  });
+
   it('is never to be had where the beat asked is not the one it would have', () => {
     expect(wanted(plate({ dials: [dial(2, 1, 2, [2, 1])] }), idle).never).toBe(true);
   });
@@ -525,6 +538,43 @@ describe('the solver', () => {
     // what such a train would do, were there no rule against it
     expect(solved(level, all)).toBe(true);
     expect(answers(level)).toEqual([]);
+  });
+
+  it('finds no train that would need two steppers, of which there is never more than one', () => {
+    const level = plate({
+      holes: [
+        [0, 0],
+        [0, 3],
+        [0, -3],
+        [3, 3],
+        [3, -3],
+      ],
+      middle: [1, 0],
+      dials: [dial(3, 1, 2, [1, 1]), dial(4, 1, 2, [1, 1])],
+      tray: { kind: 'parts', sizes: [2, 2] },
+    });
+    const both = [UNDER, STEPPER, on(2, 0, 2), stepper(2)];
+    // it is the count of them alone that is against it
+    both.forEach((piece, i) => expect(fits(level, both.slice(0, i), piece), `${i}`).toBe(null));
+    expect(solved(level, both)).toBe(true);
+    expect(answers(level)).toEqual([]);
+  });
+
+  it('finds one with a chain from what the stepper turns to a wheel that goes on after it', () => {
+    const level = plate({
+      holes: [
+        [0, 0],
+        [0, 3],
+        [0, 7],
+        [4, 6],
+        [4, 8],
+      ],
+      dials: [dial(4, -1, 4, [1, 1])],
+      tray: { kind: 'parts', sizes: [2, 2, 1, 1, 1] },
+      chains: 1,
+    });
+    const train = [UNDER, STEPPER, on(2, 1, 2), on(2, 0, 1), on(3, 0, 1), chain(2, 3, 0), on(3, 1, 1)];
+    expect(answers(level).map(line)).toEqual([line(train)]);
   });
 
   it('has the whole tray to give after the stepper, which is neither one of its sizes nor counted to its limit', () => {

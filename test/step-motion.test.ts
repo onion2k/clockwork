@@ -87,6 +87,18 @@ describe('an angle that goes by jumps', () => {
         expect(jumped((turns * TURN * d) / n, { n, d })).toBeCloseTo((turns * TURN * d) / n, 9);
   });
 
+  it('is half of it done a quarter of the way into a beat, however long a beat is', () => {
+    for (const [n, d] of [
+      [1, 1],
+      [4, 3],
+      [3, 2],
+    ]) {
+      const beat = (TURN * d) / n;
+      for (const whole of [-2, 0, 3])
+        expect(jumped((whole + 0.25) * beat, { n, d })).toBeCloseTo((whole + 0.5) * beat, 9);
+    }
+  });
+
   it('never goes back, whichever way it is taken', () => {
     let was = jumped(-9, { n: 3, d: 2 });
     for (let a = -9; a < 9; a += 0.01) {
@@ -94,6 +106,17 @@ describe('an angle that goes by jumps', () => {
       expect(is).toBeGreaterThanOrEqual(was - 1e-12);
       expect(is - was).toBeLessThanOrEqual(0.02 + 1e-9);
       was = is;
+    }
+  });
+});
+
+describe('how far round a stepper is as the wheel in its teeth has it', () => {
+  it('is its own angle while a stretch has hold, along whatever line that wheel lies, and no further till the next has', () => {
+    for (const line of [0, 0.7, -2]) {
+      const half = STRETCH / 2;
+      for (const x of [-half, -0.2, 0, 0.3, half]) expect(gripped(line, line + x)).toBeCloseTo(line + x, 9);
+      for (const x of [half, 1, STRETCH, 3 * half]) expect(gripped(line, line + x)).toBeCloseTo(line + half, 9);
+      expect(gripped(line, line + 2 * STRETCH + 0.2)).toBeCloseTo(line + STRETCH + 0.2, 9);
     }
   });
 });
@@ -327,6 +350,66 @@ describe('what is in the teeth of a stepper', () => {
     }
   });
 
+  it('is in its teeth on a level with one to put on whose dial asks for no beat', () => {
+    const level = plate({ dials: [dial(2, 1, 2)] }),
+      motion = new Motion(level);
+    motion.set(RUNS);
+    const was = motion.angle(2, 1);
+    go(motion, 7, () => expect(out(motion, level, stepper(1), level.dials[0])).toBeLessThan(1e-6));
+    expect(motion.angle(2, 1)).not.toBeCloseTo(was, 1);
+  });
+
+  /**
+   * A stepper over a 2 that the spring turns, and a hole for a 3 off to the side of it and up, so that the line between
+   * the two goes neither along nor up the plate.
+   */
+  const slanted = plate({
+    holes: [
+      [0, 0],
+      [0, 3],
+      [4, 6],
+      [0, 8],
+    ],
+    dials: [dial(3, 1, 2, [1, 1], 0)],
+    middle: [2, 4],
+    tray: { kind: 'parts', sizes: [2, 3] },
+  });
+
+  it('has the stepper turned to the nearest place that is in its teeth, where neither goes', () => {
+    const s = stepper(1),
+      w = on(2, 1, 3),
+      half = STRETCH / 2;
+    let clipped = 0,
+      stood = 0;
+    for (let i = 0; i < 60; i++) {
+      const motion = new Motion(slanted);
+      motion.set([on(1, 0, 2), s]);
+      go(motion, 0.23 * i);
+      // what turned it is gone, and it stands where it was
+      motion.set([on(1, 0, 1), s]);
+      const line = lineOf(slanted, s, w),
+        was = wrap(motion.angle(1, 1) - line, Math.PI);
+      motion.set([on(1, 0, 1), s, w]);
+      const is = wrap(motion.angle(1, 1) - line, Math.PI);
+      expect(out(motion, slanted, s, w), `${i}`).toBeLessThan(1e-6);
+      // every place in the stretch where a tooth is in a gap: the one that is nearest where it was, or the end of it
+      const near = Math.max(-half, Math.min(half, was)),
+        meets = follow(slanted, w, motion.angle(2, 1), s) - line,
+        places = Array.from({ length: 41 }, (_, k) => wrap(meets, pitch(2)) + (k - 20) * pitch(2)).filter(
+          (at) => Math.abs(at) <= half + 1e-9,
+        ),
+        best = Math.min(...places.map((at) => Math.abs(at - near)));
+      if (Math.abs(is - was) < 1e-9) stood++;
+      else {
+        expect(Math.abs(is), `${i}`).toBeLessThanOrEqual(half + 1e-9);
+        expect(Math.abs(is - near), `${i}`).toBeCloseTo(best, 9);
+      }
+      if (near !== was) clipped++;
+    }
+    expect(clipped).toBeGreaterThan(10);
+    expect(stood).toBeLessThan(60);
+  });
+
   /** A 2 on the spring at hole 1, and four away from it a hole that nothing on the lower tier need turn. */
   const wide = (more: object = {}) =>
     plate({
@@ -362,6 +445,55 @@ describe('what is in the teeth of a stepper', () => {
     // and one that is in its gap already is left as it is
     motion.set([...placed, on(4, 0, 1)]);
     expect(motion.angle(2, 1)).toBe(at);
+  });
+
+  it('leaves a stepper that stands where it is, if that is well into its gap, and else has it in the middle of that', () => {
+    const level = wide(),
+      s = stepper(2),
+      w = on(1, 1, 2),
+      clear = STRETCH / 2 + pitch(2);
+    let left = 0,
+      moved = 0;
+    for (let i = 0; i < 60; i++) {
+      const motion = new Motion(level);
+      motion.set([on(1, 0, 2), on(2, 0, 2), s]);
+      go(motion, 0.23 * i);
+      const off = () => wrap(motion.angle(2, 1) - lineOf(level, s, w), Math.PI),
+        was = off();
+      // its axle is stood, and the wheel that goes on beside it is turned by the spring
+      motion.set([on(1, 0, 2), on(2, 0, 1), s, w]);
+      if (Math.abs(was) > clear) {
+        left++;
+        expect(wrap(off() - was, Math.PI), `${i}`).toBeCloseTo(0, 9);
+      } else {
+        moved++;
+        expect(Math.abs(off()), `${i}`).toBeCloseTo(STRETCH, 9);
+      }
+    }
+    expect(Math.min(left, moved)).toBeGreaterThan(10);
+  });
+
+  it('is in its teeth where a train that neither of them is in is locked', () => {
+    // a 2 and a 3 on the spring's 1 and in each other's teeth, three in a ring, and the two that stand far off
+    const level: Level = {
+        ...plate(),
+        holes: [
+          [0, 0],
+          [3, 0],
+          [0, 4],
+          [9, 0],
+          [13, 3],
+        ],
+        dials: [],
+      },
+      apart = [on(3, 0, 1), stepper(3), on(4, 1, 3)],
+      motion = new Motion(level);
+    motion.set([on(1, 0, 2), on(2, 0, 3), ...apart]);
+    expect(motion.locked).toBe(true);
+    expect(out(motion, level, stepper(3), on(4, 1, 3))).toBeLessThan(1e-6);
+    expect(Math.abs(wrap(motion.angle(3, 1) - lineOf(level, stepper(3), on(4, 1, 3)), Math.PI))).toBeLessThan(
+      STRETCH / 2 + 1e-9,
+    );
   });
 
   /** The stepper over a 1 that is turned from the spring's own by a 2, with its teeth in another 2. */
@@ -498,6 +630,16 @@ describe('a dial that ticks', () => {
       motion = new Motion(level);
     motion.set([on(1, 0, 1), stepper(1)]);
     expect(motion.reading(0)).toBe('often');
+    // twice to a turn of the spring is too often for three to two of them as well
+    const three = new Motion({ ...level, dials: [dial(2, 1, 1, [3, 2])] });
+    three.set([on(1, 0, 1), stepper(1)]);
+    expect(three.reading(0)).toBe('often');
+  });
+
+  it('has a frame that goes steadily where none is asked for, as fast as the hand should', () => {
+    const motion = new Motion(plate({ dials: [dial(2, 1, 4)] }));
+    go(motion, 2);
+    expect(motion.dials[0].frame).toBeCloseTo((SPRING_SPEED * 2) / 4, 9);
   });
 
   it('has a frame that goes by jumps as well, so many to a turn of the spring, whether or not anything turns the dial', () => {
@@ -531,6 +673,31 @@ describe('a dial that ticks', () => {
       go(motion, 1.5);
       go(motion, 10, () => expect(d.frame).toBe(d.hand));
     }
+  });
+
+  it('has a frame that goes as far as the hand does on its way to it, and a share of what is between them', () => {
+    // the dial is chained on to what is in the teeth already, so that it may come right in the middle of a jump
+    const level = plate({ dials: [dial(4, 1, 2, [1, 1])], chains: 1 }),
+      train = [...RUNS, on(2, 1, 1)];
+    let [going, standing] = [0, 0];
+    for (let i = 0; i < 24; i++) {
+      const motion = new Motion(level);
+      motion.set(train);
+      go(motion, i * 0.31);
+      motion.set([...train, chain(2, 4, 1)]);
+      expect(motion.reading(0)).toBe('right');
+      const [d] = motion.dials;
+      for (let f = 0; f < 6; f++) {
+        const { hand, frame } = d,
+          apart = wrap(hand - frame, TURN);
+        motion.step(DT);
+        if (Math.abs(apart) < 0.01) continue;
+        if (Math.abs(d.hand - hand) > 0.001) going++;
+        else standing++;
+        expect(d.frame - frame).toBeCloseTo(d.hand - hand + apart * (1 - Math.exp(-8 * DT)), 9);
+      }
+    }
+    expect(Math.min(going, standing)).toBeGreaterThan(10);
   });
 
   it('is put on the hand at once with less motion asked for', () => {
