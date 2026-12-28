@@ -524,6 +524,19 @@ const STROKES: Readonly<
       [0.17, 0.04, 0.6, 0.04, 0.08],
     ],
   },
+  // round, as near as strokes come to it: thick at its back and thin where it opens, with nothing for a serif to stand on
+  C: {
+    wide: 0.76,
+    lines: [
+      [0.13, 0.3, 0.13, 0.7, 0.15],
+      [0.12, 0.66, 0.34, 0.95, 0.13],
+      [0.3, 0.955, 0.56, 0.955, 0.09],
+      [0.52, 0.97, 0.7, 0.75, 0.08],
+      [0.12, 0.34, 0.34, 0.05, 0.13],
+      [0.3, 0.045, 0.56, 0.045, 0.09],
+      [0.52, 0.03, 0.7, 0.25, 0.08],
+    ],
+  },
 };
 /** The plate a number is on, and the number on it, `tall` high, about its own middle. */
 export const plaque = (w: number, h: number): Mesh =>

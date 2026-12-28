@@ -290,6 +290,15 @@ describe('the level’s number', () => {
       'XC',
       'XCIX',
     ]);
+    expect([100, 104, 128, 140, 199, 200, 399].map(roman)).toEqual([
+      'C',
+      'CIV',
+      'CXXVIII',
+      'CXL',
+      'CXCIX',
+      'CC',
+      'CCCXCIX',
+    ]);
     expect([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 14].map(roman)).toEqual([
       'I',
       'II',

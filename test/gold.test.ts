@@ -61,8 +61,9 @@ describe('a dead end', () => {
 
   it('is a plate that nothing left in the tray goes on, joined to nothing or not', () => {
     expect(deadEnd(level('first-turn'), [on(1, 1, 2)]), 'the tray is empty').toBe(true);
-    // a 1 is left, and there is nowhere for it
-    expect(deadEnd(level('four-holes'), [on(2, 0, 2), on(3, 0, 1)])).toBe(true);
+    expect(deadEnd(level('four-holes'), [on(2, 0, 2), on(3, 0, 1)]), 'and so is this one').toBe(true);
+    // a 2 and a 3 are left, and there is no hole for either
+    expect(deadEnd(nothing, [on(3, 0, 1), on(4, 0, 1), on(4, 1, 2)]), 'nowhere for what is left').toBe(true);
   });
 
   it('is not a plate with nothing on, nor one that is solved, nor one that something would still go on', () => {

@@ -3,6 +3,9 @@
  * and each chapter easy again where it begins. They were found by search, and plans/dials.md and plans/more.md say what was looked for. Every one
  * goes through the reader, so that a level that will not do stops the game, and the tests, by name.
  *
+ * The last five chapters of the toys bring nothing in. They are the levels that a script made and Chris liked, in steps by how long each
+ * took (plans/liked.md), and what is asked of a chapter that teaches is not asked of them.
+ *
  * Each sets something going: a rig, half of which the spring drives and half the last wheel, by plans/machines.md and
  * plans/more.md; or a toy, which its dials drive, by plans/mechanisms.md. Where a rig stands was found by search too,
  * and `amiss` in seat.ts holds that it is clear of everything there could be on the plate.
@@ -14,7 +17,12 @@ import type { Level } from './level';
 import { linked } from './chapters/chain';
 import { chalk } from './chapters/chalk';
 import { crossing } from './chapters/crossing';
+import { evenings } from './chapters/evenings';
+import { fiddly } from './chapters/fiddly';
+import { midnight } from './chapters/midnight';
 import { rusted } from './chapters/rusted';
+import { small } from './chapters/small';
+import { steady } from './chapters/steady';
 import { together } from './chapters/together';
 import { wheels } from './chapters/wheels';
 import { zen } from './chapters/zen';
@@ -44,6 +52,11 @@ export const PARTS: readonly Part[] = [
       { name: 'Rusted on', levels: rusted },
       { name: 'The crossing', levels: crossing },
       { name: 'All together', levels: together },
+      { name: 'Small jobs', levels: small },
+      { name: 'Steady work', levels: steady },
+      { name: 'Fiddly bits', levels: fiddly },
+      { name: 'Long evenings', levels: evenings },
+      { name: 'Midnight oil', levels: midnight },
     ],
   },
   {
