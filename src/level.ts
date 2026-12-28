@@ -40,6 +40,11 @@ export interface Dial {
   readonly want: Fraction;
   readonly tier: Tier;
   readonly size: Size;
+  /**
+   * How many jumps it is to make to a turn of the spring, which only a stepper gives. Left off where it is to go steadily,
+   * so that a dial with none is read as it always was, and its level is no new one for it.
+   */
+  readonly beat?: Fraction;
 }
 
 /** A wheel that is rusted on: there from the start, and there for good. */
@@ -491,6 +496,8 @@ export interface Level {
   readonly tray: Tray;
   /** How many chains the tray has, beside its wheels. */
   readonly chains: 0 | 1;
+  /** How many steppers, the wheels that tick, the tray has beside those. */
+  readonly steps: 0 | 1;
   /** Whether that one is a belt, which crosses over itself between its wheels and turns them opposite ways. */
   readonly crossed: boolean;
   /** The wheels that are rusted on: the level's own, as a dial's is, with no dial to them. None comes off. */
@@ -552,11 +559,24 @@ function readHoles(raw: unknown, refuse: Refuse): Point[] {
   return holes;
 }
 
-function readDials(raw: unknown, holes: number, refuse: Refuse): Dial[] {
+/**
+ * A dial written before there were steppers says nothing of a beat, and goes steadily. Under once to a turn of the
+ * spring is more waiting than there is to be asked.
+ */
+function readBeat(raw: unknown, hole: number, steps: 0 | 1, refuse: Refuse): Fraction | undefined {
+  if (raw === undefined || raw === null) return undefined;
+  if (!steps) refuse(`the dial on hole ${hole} has a beat, and the level no stepper`);
+  const { n, d } = fields(raw);
+  const beat = whole(n) && whole(d) && d !== 0 ? fraction(n, d) : null;
+  if (!beat || beat.n < beat.d) refuse(`the beat on hole ${hole} is not a fraction of 1 or more`);
+  return beat;
+}
+
+function readDials(raw: unknown, holes: number, steps: 0 | 1, refuse: Refuse): Dial[] {
   if (list(raw).length === 0) refuse('it has no dials');
   const taken = new Set<number>();
   return list(raw).map((dial): Dial => {
-    const { hole, want, tier, size } = fields(dial);
+    const { hole, want, tier, size, beat: jumps } = fields(dial);
     if (hole === 0) refuse('a dial is on the spring');
     if (!whole(hole) || hole < 0 || hole >= holes) refuse('a dial is on a hole that is not there');
     if (taken.has(hole)) refuse(`two dials are on hole ${hole}`);
@@ -566,7 +586,8 @@ function readDials(raw: unknown, holes: number, refuse: Refuse): Dial[] {
       refuse(`the wanted speed on hole ${hole} is not a fraction of whole numbers other than 0`);
     if (tier !== 0 && tier !== 1) refuse(`the dial on hole ${hole} has a wheel on no tier`);
     if (!isSize(size)) refuse(`the dial on hole ${hole} has a wheel that is not 1 to 4`);
-    return { hole, want: fraction(n, d), tier, size };
+    const beat = readBeat(jumps, hole, steps, refuse);
+    return { hole, want: fraction(n, d), tier, size, ...(beat && { beat }) };
   });
 }
 
@@ -616,6 +637,13 @@ function readTray(raw: unknown, chains: 0 | 1, refuse: Refuse): Tray {
 function readChains(raw: unknown, refuse: Refuse): 0 | 1 {
   if (raw === undefined) return 0;
   if (raw !== 0 && raw !== 1) refuse('it has chains other than 0 or 1');
+  return raw;
+}
+
+/** A level written before there were steppers says nothing of them, and has none. */
+function readSteps(raw: unknown, refuse: Refuse): 0 | 1 {
+  if (raw === undefined) return 0;
+  if (raw !== 0 && raw !== 1) refuse('it has steppers other than 0 or 1');
   return raw;
 }
 
@@ -942,7 +970,10 @@ export function readLevel(raw: unknown): Level {
   holes.forEach((hole, i) => {
     if (!inRoom(centre, hole, 1)) refuse(`hole ${i} is outside the plate's room`);
   });
-  const read = readDials(dials, holes.length, refuse);
+  const ticks = readSteps(from.steps, refuse);
+  // a toy goes as its dial goes, jumps and all, and a rig has to run in step with what is steady
+  if (ticks && rig !== undefined && rig !== null) refuse('it has a stepper, and a rig');
+  const read = readDials(dials, holes.length, ticks, refuse);
   const links = readChains(chains, refuse),
     rust = readRusted(rusted, holes.length, read, refuse);
   for (const { hole, size } of rust)
@@ -957,6 +988,7 @@ export function readLevel(raw: unknown): Level {
     middle: centre,
     tray: readTray(tray, links, refuse),
     chains: links,
+    steps: ticks,
     crossed: readCrossed(crossed, links, refuse),
     rusted: rust,
     tells,

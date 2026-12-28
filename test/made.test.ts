@@ -66,7 +66,9 @@ describe('the levels that are written', LONG, () => {
 
   it('keep every rule of the third set against the eighty played, where the page reads them', () => {
     const made = (path: string) =>
-      file(path).steps.flatMap(({ levels }) => levels.map((entry) => ({ ...entry, name: 'Gold', tells: '' })));
+      file(path).steps.flatMap(({ levels }) =>
+        levels.map((entry) => ({ steps: 0 as const, ...entry, name: 'Gold', tells: '' })),
+      );
     const levels = made(PAGE).map((entry): Chosen => {
       const level = readLevel(entry),
         [answer] = entry.answers;

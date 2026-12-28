@@ -7,8 +7,8 @@
  * that two in five of the pieces taken off had been right.
  */
 import { has, nearest, room } from './hint';
-import { sameFraction, SIZES, type Level } from './level';
-import { fits, solved, speeds, wanted, type Piece } from './train';
+import { SIZES, type Level } from './level';
+import { dialRight, fits, solved, speeds, wanted, type Piece } from './train';
 
 /** How long after the last piece is let go it is told, in seconds: what is wrong is seen to go wrong first. */
 export const GOLD_AFTER = 0.5;
@@ -16,6 +16,9 @@ export const GOLD_AFTER = 0.5;
 /** Whether anything that is left in the tray would still go on, wherever that is and whatever it would be good for. */
 function more(level: Level, placed: readonly Piece[]): boolean {
   const holes = level.holes.length;
+  if (level.steps && room(level, placed, { hole: 0, tier: 1, size: 2, ticks: true }))
+    for (let hole = 1; hole < holes; hole++)
+      if (!fits(level, placed, { hole, tier: 1, size: 2, ticks: true })) return true;
   for (const tier of [0, 1] as const) {
     for (const size of SIZES)
       if (room(level, placed, { hole: 0, tier, size }))
@@ -35,10 +38,7 @@ export function deadEnd(level: Level, placed: readonly Piece[]): boolean {
   if (!placed.length || solved(level, placed)) return false;
   const turning = speeds(level, placed);
   if (turning === 'locked') return true;
-  const wrong = level.dials.some(({ hole, want }) => {
-    const speed = turning[hole];
-    return speed !== null && !sameFraction(speed, want);
-  });
+  const wrong = level.dials.some((dial) => turning[dial.hole] !== null && !dialRight(dial, turning[dial.hole]));
   return wrong || wanted(level, placed).never || !more(level, placed);
 }
 

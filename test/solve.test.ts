@@ -101,6 +101,7 @@ const square: Level = {
   middle: [1, 1],
   tray: { kind: 'budget', par: 3, cap: 5 },
   chains: 0,
+  steps: 0,
   crossed: false,
   rusted: [],
   tells: '',
@@ -266,6 +267,7 @@ function chainLevel(
     middle,
     tray: { kind: 'parts', sizes },
     chains: 1,
+    steps: 0,
   });
   const answer: Piece[] = [...wheels.map(([hole, tier, size]) => ({ hole, tier, size })), { tier, from, to }];
   return { name, level, answer };
@@ -319,6 +321,7 @@ describe('the answers with a chain', () => {
       middle: [0, 0],
       tray: { kind: 'budget', par: 3, cap: 4 },
       chains: 1,
+      steps: 0,
     };
     const found = answers(level);
     expect(found.map(line).sort()).toEqual(brute(level, 4));
