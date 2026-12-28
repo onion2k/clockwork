@@ -52,9 +52,11 @@ download does not wobble, so it is held to the byte: a change that adds to
 it writes the perf baseline again and says by how much, and one that
 should not have is looked into.
 
-The survivors do not wobble either: the count for each file is held
+The survivors do not wobble either, on a quiet machine: the count for each file is held
 exactly, both ways, and a change that moves it writes the baseline again
-and says why. A new file of logic is added to `stryker.config.mjs`; the
+and says why. A mutant that runs out of time is counted as caught, so a busy machine says there
+are fewer than there are, and two files were once written down 14 too few by it: a baseline is
+written with nothing else running, and a count that falls by itself is run again. A new file of logic is added to `stryker.config.mjs`; the
 page, the picture, the browser's events and the test API are left out, as
 none of them is unit-tested.
 

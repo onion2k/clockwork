@@ -4,7 +4,7 @@ import type { Level } from '../src/level';
 import { PAINT } from '../src/craft';
 import { LEVELS } from '../src/levels';
 import type { Pool } from '../src/pool';
-import { stand } from '../src/stand';
+import { stand, type Stand } from '../src/stand';
 import { Toy } from '../src/toy';
 import { Toys } from '../src/toys';
 import { TILT } from '../src/view';
@@ -28,14 +28,13 @@ const toyOf = (level: Level, over: number, lit: boolean) => {
   );
   return toy;
 };
-/** Goes over every point of everything that is drawn, by the toy's own measure. */
+/** Goes over every point of everything that is drawn, by the toy's own measure. Where it stands is told and not asked, since that is long to work out. */
 function points(
-  level: Level,
+  { x, y, r }: Stand,
   pools: readonly Pool[],
   each: (r: number, z: number, pool: Pool, x: number, y: number) => void,
 ) {
-  const { x, y, r } = stand(level)!,
-    k = toyScale(r);
+  const k = toyScale(r);
   for (const pool of pools) {
     const p = pool.mesh.positions;
     for (let n = 0; n < pool.count; n++) {
@@ -52,8 +51,9 @@ function points(
 describe('a toy as it is made', LONG, () => {
   it('has the cut edge of the plate lined all the way round and as deep as it goes, for the eye may be turned to it', () => {
     for (const level of TOYED) {
-      const { pools } = new Toys().still(level, stand(level)),
-        { x, y, r } = stand(level)!,
+      const place = stand(level)!,
+        { pools } = new Toys().still(level, place),
+        { x, y, r } = place,
         { mesh, matrices } = pools[0],
         round = new Set<number>();
       for (let i = 0; i < mesh.positions.length; i += 3) {
@@ -72,15 +72,16 @@ describe('a toy as it is made', LONG, () => {
     const toys = new Toys(),
       cut: string[] = [];
     for (const level of TOYED) {
-      toys.still(level, stand(level));
-      const k = toyScale(stand(level)!.r),
+      const at = stand(level)!;
+      toys.still(level, at);
+      const k = toyScale(at.r),
         lamps = toys.pools.filter((pool) => pool.finish === PAINT.lamp);
       let most = 0;
       for (let i = 0; i < 24; i++) {
         for (const pool of toys.pools) pool.count = 0;
         toys.write(toyOf(level, i * 0.37 - 2, true));
         // where each is seen as the eye goes by the foot of that edge, which is up the plate from here for what is deeper
-        points(level, lamps, (_r, z, _a, x, y) => {
+        points(at, lamps, (_r, z, _a, x, y) => {
           const under = WIDE - z - PLATE_THICK / k;
           if (under > 0) most = Math.max(most, Math.hypot(x, y - under * Math.tan(TILT)) - WIDE);
         });
@@ -93,10 +94,11 @@ describe('a toy as it is made', LONG, () => {
   it('is all in its own well, under the plate’s face and over the floor, wherever its dials have taken it', () => {
     const toys = new Toys();
     for (const level of TOYED) {
-      const { pools } = toys.still(level, stand(level)),
+      const at = stand(level)!,
+        { pools } = toys.still(level, at),
         // the shafts on the plate, and the light down them, are the plate's
         [threads, ...moving] = toys.pools,
-        shafts = pools.length - (stand(level)!.shafts.some((way) => way.length > 2) ? 2 : 1);
+        shafts = pools.length - (at.shafts.some((way) => way.length > 2) ? 2 : 1);
       let far = 0,
         high = 0,
         low = 0;
@@ -105,12 +107,12 @@ describe('a toy as it is made', LONG, () => {
         high = Math.max(high, z);
         low = Math.min(low, z);
       };
-      points(level, pools.slice(ROUND_IT, shafts), measure);
+      points(at, pools.slice(ROUND_IT, shafts), measure);
       for (let i = 0; i < 24; i++) {
         for (const pool of toys.pools) pool.count = 0;
         toys.write(toyOf(level, i * 0.37 - 2, i % 2 === 0));
         expect(threads.count > 0, level.id).toBe(i % 2 === 0);
-        points(level, moving, measure);
+        points(at, moving, measure);
       }
       // it goes on a little under the plate past the edge of its window, and under the floor where it is let into that
       expect(far, `${level.id}: how far out`).toBeLessThan(WIDE + 1.2);

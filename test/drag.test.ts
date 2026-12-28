@@ -634,7 +634,9 @@ describe('a tap', () => {
     wait(hands, 1 / 60);
     expect(hands.armed).toBe(null);
     tap(hands, cell(game, 1));
-    game.open('first-turn');
+    // a level that has one of that size too, so that it is the level and not the tray that puts it down
+    game.open('your-own-way');
+    expect(game.left(1)).toBeGreaterThan(0);
     wait(hands, 1 / 60);
     expect(hands.armed).toBe(null);
   });

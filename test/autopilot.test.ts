@@ -41,6 +41,8 @@ describe('the autopilot', () => {
     const solvedAt = at.find((e) => e.what.startsWith('solved'))!.f;
     const next = moves.find((e) => e.f > solvedAt)!.f;
     expect(next - solvedAt).toBeGreaterThanOrEqual(120);
+    // and the game has gone on with it, a frame for each of its own
+    expect(game.t).toBeCloseTo(60, 6);
   });
 
   it('lets the spring go once its answer is on, on a level that waits, and watches what it made', () => {
