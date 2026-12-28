@@ -73,6 +73,15 @@ export const through = (p: readonly Vec2[], fine = 4): Vec2[] => {
     }
   return out;
 };
+/** What there is of a shape that does not go past a line across x, or across y: past so far to the right or up, or to the left or down. */
+export const cropped = (line: readonly Vec2[], k: 0 | 1, way: 1 | -1, far: number): readonly Vec2[] =>
+  line.flatMap((p, i): Vec2[] => {
+    const q = line[(i + 1) % line.length],
+      [a, b] = [p[k] * way - far, q[k] * way - far],
+      t = a / (a - b),
+      crossed: Vec2[] = a > 0 !== b > 0 ? [[p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]] : [];
+    return a > 0 ? crossed : [p, ...crossed];
+  });
 export const rod = (path: Vec3[], r: number, taper?: (t: number) => number, around = 12): Mesh =>
   finished(sweep(path, { profile: circle(r, around), caps: true, taper }));
 export const dome = (r: number, tall: number, z = 0, around = 32): Mesh => {

@@ -1,6 +1,7 @@
 /** What a level is written in: the words for its tray, its chain or its belt, and what is driven by it. */
 import {
   readLevel,
+  ROUND,
   type Crank,
   type CrankedPlan,
   type DraughtsmanPlan,
@@ -19,6 +20,8 @@ import {
   type SlatePlan,
   type StageKind,
   type StagePlan,
+  type FilmKind,
+  type HaltKind,
   type HaltPlan,
   type Step,
   type Tier,
@@ -41,11 +44,13 @@ interface More {
 }
 
 /** What draws, as it is written: with its place on the plate, or on the easel, which has its own. */
-type Placed<T> = T extends DrawnPlan
-  ? Omit<T, 'at' | 'easel' | 'cranks' | 'made' | 'garden'> &
-      (T extends CrankedPlan ? Gardened : unknown) &
-      ({ readonly at: Point; readonly easel?: false } | { readonly easel: true })
-  : T;
+type Placed<T> = T extends StagePlan | HaltPlan
+  ? Omit<T, 'easel' | 'film'>
+  : T extends DrawnPlan
+    ? Omit<T, 'at' | 'easel' | 'cranks' | 'made' | 'garden'> &
+        (T extends CrankedPlan ? Gardened : unknown) &
+        ({ readonly at: Point; readonly easel?: false } | { readonly easel: true })
+    : T;
 /**
  * A slate is chalked on, or it is a bed of sand and is raked, by the one word. The first of them have what each wants,
  * whichever it is, so that they can go from the one to the other and back and lose nothing; the rest are raked and have their rakes alone.
@@ -64,13 +69,16 @@ interface Gardened {
   };
 }
 
+/** What is worked out from the one dial of its level, and how many jumps that is to go in. */
+type Driven = (want: Want, beat: number) => object;
+
 export function level(
   name: string,
   holes: Point[],
   dials: Want[],
   middle: Point,
   tray: Tray,
-  drives: ToyKind | Placed<RigPlan>,
+  drives: ToyKind | Placed<RigPlan> | Driven,
   { beat, ...more }: More = {},
 ): Level {
   return readLevel({
@@ -87,7 +95,7 @@ export function level(
     middle,
     tray,
     toy: typeof drives === 'string' ? drives : null,
-    rig: typeof drives === 'string' ? null : drives,
+    rig: typeof drives === 'string' ? null : typeof drives === 'function' ? drives(dials[0], beat ?? 1) : drives,
     ...more,
   });
 }
@@ -119,7 +127,7 @@ export const stage = (
   last: Pair,
   beats: Pair,
   way?: 'flipped',
-): StagePlan => ({ kind, scale, at, flip: way === 'flipped', spring, last, beats });
+): Placed<StagePlan> => ({ kind, scale, at, flip: way === 'flipped', spring, last, beats });
 
 /** A stamp, which comes down so many times to a turn of the spring's sprocket, over a belt whose drum has two biscuits round it. */
 export const stamp = (
@@ -129,7 +137,37 @@ export const stamp = (
   last: Pair,
   strokes: number,
   way?: 'flipped',
-): HaltPlan => ({ kind: 'stamp', scale, at, flip: way === 'flipped', spring, last, beats: [strokes, 2] });
+): Placed<HaltPlan> => ({ kind: 'stamp', scale, at, flip: way === 'flipped', spring, last, beats: [strokes, 2] });
+
+/** The teeth of a chain that takes what it goes to round so many times to one of what it comes from. */
+const GEARS: readonly Pair[] = [
+  [6, 24],
+  [8, 16],
+  [12, 12],
+  [16, 8],
+  [24, 6],
+];
+const geared = (times: number): Pair =>
+  GEARS.find(([a, b]) => a / b === times) ?? refused(`there are no two wheels for ${times} to one`);
+const refused = (why: string): never => {
+  throw new Error(why);
+};
+/**
+ * What has to stop, on a board beside the plate: which it is, and the film of one that has one. All the rest of it is by what
+ * its level's one wheel wants: a stroke to each jump of that, and one more thing gone by.
+ */
+export const beside =
+  (kind: Exclude<HaltKind, 'stamp'>, film?: FilmKind): Driven =>
+  ([, n, d], beat) => ({
+    kind,
+    film,
+    scale: 1.55,
+    easel: true,
+    flip: n < 0,
+    spring: geared(beat),
+    last: geared((beat * d) / (ROUND[kind] * Math.abs(n))),
+    beats: [1, ROUND[kind]],
+  });
 
 /** What a last wheel has over the sand: the teeth of its chain and of the one along its arm, where the arm comes from, and how far out its crank is. */
 type Raker = [chain: Pair, arm: Pair, toward: number, out: number];

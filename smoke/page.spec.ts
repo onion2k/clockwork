@@ -235,8 +235,8 @@ test.describe('on a phone', () => {
     await part(page, 'Toys').tap();
     await expect(opened(page)).toHaveText(['The chain']);
     await part(page, 'Stop and start').tap();
-    await expect(opened(page)).toHaveText(['The stamp']);
-    await expect(row(page, 'Wait for it')).toHaveText('IWait for it');
+    await expect(opened(page)).toHaveText(['The picture show']);
+    await expect(row(page, 'Curtain up')).toHaveText('ICurtain up');
     expect(problems).toEqual([]);
   });
 

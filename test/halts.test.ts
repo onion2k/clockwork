@@ -2,12 +2,12 @@
 import { describe, expect, it } from 'vitest';
 import { rigWants, readLevel, type HaltPlan, type Level } from '../src/level';
 import { drawStamp } from '../src/machines/stamp';
-import { jumped } from '../src/phase';
 import { Pool } from '../src/pool';
 import { Rig } from '../src/rig';
-import { BISCUIT, Halt, isClean, MARKS, STAR, type Thing } from '../src/halts';
+import { BISCUIT, isClean, MARKS, STAR } from '../src/halts';
 import type { Piece } from '../src/train';
 import { SPRING_SPEED } from '../src/motion';
+import { Bench, long, lying, marksOf } from './halting';
 import { newGame } from './helpers';
 import { contentOf } from './plates';
 import { ROOM } from '../src/well';
@@ -72,45 +72,6 @@ describe('a level with a stamp', () => {
   });
 });
 
-/** All there is on the belt, from the oven on. */
-const lying = (stamp: Halt) => stamp.things.filter(({ live }) => live).sort((a, b) => a.past - b.past);
-const marksOf = ({ mark, marks }: Thing) => mark.slice(0, marks);
-const long = (one: Thing) => Math.max(0, ...marksOf(one).map(({ from, to }) => to - from));
-
-/** A stamp that is let go so often a turn, over a belt whose wheel goes at a speed and in so many jumps. */
-class Bench {
-  readonly stamp: Halt;
-  private spring = 0;
-  rang = 0;
-  constructor(strokes: number, want = 1) {
-    this.stamp = new Halt({ ...RIG, flip: want < 0, beats: [strokes, 2] } as unknown as HaltPlan, { n: want });
-  }
-  /** On for so many turns of the spring, a sixtieth of a second at a time unless it is told; `late` is how far through a beat it began. */
-  run(
-    turns: number,
-    speed: number,
-    jumps: number,
-    more: Parameters<typeof told>[0] & { each?: (s: Halt) => void } = {},
-  ) {
-    const { dt = 1 / 60, each, ...rest } = more,
-      gone = -SPRING_SPEED * dt,
-      /** How far the wheel is by now, for the spring's angle: it jumps from a quarter of the way through each beat. */
-      at = (angle: number) => (jumps ? jumped(angle - TURN / jumps / 4, { n: jumps, d: 1 }) * speed : angle * speed);
-    for (let t = 0; t < (turns * TURN) / gone; t++) {
-      const was = this.spring;
-      this.spring += gone;
-      const into = (this.spring / TURN) * jumps;
-      this.stamp.step(
-        told({ gone, speed, turned: at(this.spring) - at(was), jumps, beat: into - Math.floor(into), dt, ...rest }),
-      );
-      this.rang += this.stamp.rang ? 1 : 0;
-      expect(this.stamp.amiss()).toEqual([]);
-      each?.(this.stamp);
-    }
-    return this.stamp;
-  }
-}
-
 describe('what is seen on the biscuits', () => {
   it('is one clean star on each, for as long as it goes, where the belt waits for every stroke', () => {
     for (const strokes of [1, 2, 3])
@@ -122,8 +83,8 @@ describe('what is seen on the biscuits', () => {
         let seen = 0;
         bench.run(10, speed, strokes, {
           right: true,
-          each: (stamp) => {
-            for (const one of lying(stamp)) {
+          each: (halt) => {
+            for (const one of lying(halt)) {
               if (one.past < 0.5) continue;
               seen++;
               expect(one.marks).toBe(1);
@@ -133,7 +94,7 @@ describe('what is seen on the biscuits', () => {
         });
         expect(seen).toBeGreaterThan(1000);
         expect(
-          lying(bench.stamp)
+          lying(bench.halt)
             .filter(({ past }) => past < -0.5)
             .every(({ marks }) => marks === 0),
         ).toBe(true);
@@ -169,8 +130,8 @@ describe('what is seen on the biscuits', () => {
       let smeared = 0,
         clean = 0;
       bench.run(8, speed, 0, {
-        each: (stamp) => {
-          for (const one of lying(stamp))
+        each: (halt) => {
+          for (const one of lying(halt))
             if (one.past * Math.sign(speed) > 0.5)
               for (const mark of marksOf(one)) {
                 if (isClean(mark)) clean++;
@@ -178,7 +139,7 @@ describe('what is seen on the biscuits', () => {
               }
         },
       });
-      const longest = Math.max(...lying(bench.stamp).map(long));
+      const longest = Math.max(...lying(bench.halt).map(long));
       if (speed > 0) {
         expect(smeared, `${speed}`).toBeGreaterThan(500);
         expect(longest, `${speed}`).toBeGreaterThanOrEqual(least);
@@ -198,7 +159,7 @@ describe('what is seen on the biscuits', () => {
             for (const { from, to } of marksOf(one)) expect(to - from).toBeGreaterThan(0.15);
       },
     });
-    const past = lying(bench.stamp).filter(({ past }) => past > 0.6);
+    const past = lying(bench.halt).filter(({ past }) => past > 0.6);
     expect(past.length).toBeGreaterThan(0);
     for (const one of past) expect(one.marks).toBe(1);
   });
@@ -223,8 +184,8 @@ describe('what is seen on the biscuits', () => {
     const seen: number[] = [];
     let last = Infinity;
     bench.run(12, 1, 2, {
-      each: (stamp) => {
-        const gone = lying(stamp).find(({ past }) => past > 0.6 && past < 1.5);
+      each: (halt) => {
+        const gone = lying(halt).find(({ past }) => past > 0.6 && past < 1.5);
         if (gone && gone.past < last - 0.5) seen.push(gone.marks);
         last = gone?.past ?? Infinity;
       },
@@ -236,24 +197,24 @@ describe('what is seen on the biscuits', () => {
   it('is a star with a smear over it where the belt stops too seldom, for the second stroke has it moving', () => {
     const bench = new Bench(2);
     bench.run(8, 0.5, 1);
-    const each = lying(bench.stamp).filter(({ past }) => past > 0.6);
+    const each = lying(bench.halt).filter(({ past }) => past > 0.6);
     expect(each.length).toBeGreaterThan(0);
     for (const one of each) expect(long(one)).toBeGreaterThan(0.1);
   });
 
   it('is nothing at all once the belt has gone back, for the oven has them all and the tin gives none up', () => {
     const bench = new Bench(2);
-    expect(lying(bench.stamp).filter(({ past }) => past > -1.5).length).toBe(3);
+    expect(lying(bench.halt).filter(({ past }) => past > -1.5).length).toBe(3);
     bench.run(4, -1, 2);
-    expect(lying(bench.stamp).filter(({ past }) => past > -1)).toEqual([]);
+    expect(lying(bench.halt).filter(({ past }) => past > -1)).toEqual([]);
     // and there are biscuits again as soon as it goes on
     bench.run(2, 1, 2, { right: true });
-    expect(lying(bench.stamp).filter(({ past }) => past > -1.5).length).toBe(3);
+    expect(lying(bench.halt).filter(({ past }) => past > -1.5).length).toBe(3);
   });
 
   it('is no more than there is room for: another star is drawn into the nearest', () => {
     const bench = new Bench(2);
-    const under = lying(bench.stamp).find(({ past }) => past === 0)!;
+    const under = lying(bench.halt).find(({ past }) => past === 0)!;
     under.marks = MARKS;
     [-0.14, -0.1, 0.06].forEach((at, i) => Object.assign(under.mark[i], { from: at, to: at }));
     bench.run(1, 0, 0);
@@ -266,14 +227,14 @@ describe('what is seen on the biscuits', () => {
   });
 
   it('is one star that gets no larger, where the belt stands', () => {
-    const { stamp } = new Bench(2);
+    const { halt } = new Bench(2);
     const bench = new Bench(2);
     bench.run(10, 0, 0);
-    const under = lying(bench.stamp).find(({ past }) => Math.abs(past) < 0.1)!;
+    const under = lying(bench.halt).find(({ past }) => Math.abs(past) < 0.1)!;
     expect(under.marks).toBe(1);
     expect(isClean(under.mark[0])).toBe(true);
-    expect(lying(bench.stamp).filter(({ marks }) => marks).length).toBe(1);
-    expect(stamp.b).toBe(bench.stamp.b);
+    expect(lying(bench.halt).filter(({ marks }) => marks).length).toBe(1);
+    expect(halt.b).toBe(bench.halt.b);
   });
 
   it('goes into the tin, however many are going over at once, and there is always one to come out of the oven', () => {
@@ -285,7 +246,7 @@ describe('what is seen on the biscuits', () => {
     });
     // and one that has gone over is soon gone
     bench.run(0.2, 0, 0);
-    expect(bench.stamp.things.filter(({ live, fell }) => live && fell)).toEqual([]);
+    expect(bench.halt.things.filter(({ live, fell }) => live && fell)).toEqual([]);
   });
 
   it('is never off the edge of one, nor in more places than there is room for', () => {
@@ -313,17 +274,17 @@ describe('the stamp and the belt', () => {
       const bench = new Bench(2);
       // wrong for a while, and so out of step by as much as chance would have it
       bench.run(0.3 + from * 0.137, [1, 0.5, -1, 2][from % 4], [0, 1, 2, 4][from % 3]);
-      const spoilt = new Set(lying(bench.stamp).filter(({ marks }) => marks));
+      const spoilt = new Set(lying(bench.halt).filter(({ marks }) => marks));
       let steps = 0;
       bench.run(8, 1, 2, {
         right: true,
-        each: (stamp) => {
+        each: (halt) => {
           steps++;
-          for (const one of stamp.things) if (!one.live || !one.marks) spoilt.delete(one);
-          for (const one of lying(stamp))
+          for (const one of halt.things) if (!one.live || !one.marks) spoilt.delete(one);
+          for (const one of lying(halt))
             if (!spoilt.has(one))
               for (const mark of marksOf(one)) expect(isClean(mark), `${from} at ${steps}`).toBe(true);
-          if (steps > 180) expect(stamp.inStep).toBe(true);
+          if (steps > 180) expect(halt.inStep).toBe(true);
         },
       });
       expect(spoilt.size).toBe(0);
@@ -331,19 +292,19 @@ describe('the stamp and the belt', () => {
   });
 
   it('are there at once on a plate that was found right, with a star on what has been under it', () => {
-    const { stamp } = new Bench(2);
-    stamp.step(told({ gone: 0, speed: 1, jumps: 2, beat: 0.6, right: true, atOnce: true }));
-    expect(stamp.inStep).toBe(true);
-    expect(stamp.amiss()).toEqual([]);
-    for (const one of lying(stamp)) expect(one.marks).toBe(one.past > 0.5 ? 1 : 0);
-    expect(stamp.up).toBe(1);
-    expect(stamp.rang).toBe(false);
+    const { halt } = new Bench(2);
+    halt.step(told({ gone: 0, speed: 1, jumps: 2, beat: 0.6, right: true, atOnce: true }));
+    expect(halt.inStep).toBe(true);
+    expect(halt.amiss()).toEqual([]);
+    for (const one of lying(halt)) expect(one.marks).toBe(one.past > 0.5 ? 1 : 0);
+    expect(halt.up).toBe(1);
+    expect(halt.rang).toBe(false);
   });
 
   it('are never heard on a plate that was found right, until it has been wrong and is put right again', () => {
     const bench = new Bench(2);
-    bench.stamp.step(told({ gone: 0, speed: 1, jumps: 2, beat: 0, right: true, lit: true, atOnce: true }));
-    expect(bench.stamp.rang).toBe(false);
+    bench.halt.step(told({ gone: 0, speed: 1, jumps: 2, beat: 0, right: true, lit: true, atOnce: true }));
+    expect(bench.halt.rang).toBe(false);
     bench.run(4, 1, 2, { right: true, lit: true });
     expect(bench.rang).toBe(0);
     bench.run(1, 1, 0);
@@ -385,25 +346,25 @@ describe('the stamp and the belt', () => {
   it('do the same a long frame at a time', () => {
     const bench = new Bench(2);
     bench.run(12, 1, 2, { right: true, dt: 0.1 });
-    for (const one of lying(bench.stamp)) if (one.past > 0.5) expect(marksOf(one).map(isClean)).toEqual([true]);
+    for (const one of lying(bench.halt)) if (one.past > 0.5) expect(marksOf(one).map(isClean)).toEqual([true]);
     const wrong = new Bench(2);
     wrong.run(12, 1, 0, { dt: 0.1 });
-    expect(Math.max(...lying(wrong.stamp).map(long))).toBeGreaterThan(0.25);
+    expect(Math.max(...lying(wrong.halt).map(long))).toBeGreaterThan(0.25);
   });
 
   it('say so where one of them is nowhere, or has spoilt a biscuit that it should not have', () => {
-    const put = (more: object) => Object.assign(new Bench(2).stamp, more).amiss();
+    const put = (more: object) => Object.assign(new Bench(2).halt, more).amiss();
     expect(put({})).toEqual([]);
     expect(put({ b: NaN })).toEqual(['the stroke or the row under it is nowhere']);
     expect(put({ a: Infinity })).toEqual(['the stroke or the row under it is nowhere']);
     expect(put({ up: 1.1 })).toEqual(['the stroke is 1.1 of the way up']);
     expect(put({ up: NaN })).toEqual(['the stroke is NaN of the way up']);
     expect(put({ spoilt: true })).toEqual(['the two are in step, and a thing was spoilt']);
-    const { stamp } = new Bench(2);
-    stamp.things[0].past = 7;
-    stamp.things[1].marks = 1;
-    stamp.things[1].mark[0].to = 0.4;
-    expect(stamp.amiss()).toEqual(['a thing is 7 past the stroke', 'there is a mark off the edge of a thing']);
+    const { halt } = new Bench(2);
+    halt.things[0].past = 7;
+    halt.things[1].marks = 1;
+    halt.things[1].mark[0].to = 0.4;
+    expect(halt.amiss()).toEqual(['a thing is 7 past the stroke', 'there is a mark off the edge of a thing']);
   });
 });
 

@@ -27,6 +27,8 @@ export interface PageState {
   installable: boolean;
   /** Whether there is an easel to go over to, whether that is where the eye is or is going, and whether it is the most of what is seen. */
   easel: boolean;
+  /** Whether what is on it draws. */
+  draws: boolean;
   away: boolean;
   over: boolean;
 }
@@ -118,9 +120,13 @@ export class Page {
     if (was.canRun !== state.canRun) this.go.disabled = !(was.canRun = state.canRun);
     if (was.muted !== state.muted) this.sound.setAttribute('aria-pressed', String(!(was.muted = state.muted)));
     if (was.easel !== state.easel) this.easel.hidden = !(was.easel = state.easel);
-    if (was.away !== state.away) {
+    if (was.away !== state.away || was.draws !== state.draws) {
+      was.draws = state.draws;
       this.ui.classList.toggle('away', (was.away = state.away));
-      this.easel.setAttribute('aria-label', state.away ? 'Back to the plate' : 'Look at the drawing');
+      this.easel.setAttribute(
+        'aria-label',
+        state.away ? 'Back to the plate' : `Look at the ${state.draws ? 'drawing' : 'machine'}`,
+      );
     }
     if (was.over !== state.over) this.ui.classList.toggle('over', (was.over = state.over));
     if (was.installable !== state.installable) this.install.hidden = !(was.installable = state.installable);

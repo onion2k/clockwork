@@ -85,7 +85,7 @@ export interface Step {
   readonly at: Point;
 }
 
-/** Where a rig is that draws: on its own easel, whose middle is then its place, or let into the plate. */
+/** Where a rig is: on its own easel, whose middle is then its place, or let into the plate. */
 interface Drawn {
   /** The middle of it, as the level's holes are. */
   readonly at: Point;
@@ -152,19 +152,26 @@ export interface StagePlan extends Boxed {
  * stroke. It is right only where the belt stands while the stamp is on it, so its level has a stepper, and a beat of its last
  * wheel is a jump of the belt from one biscuit to the next (`plans/stamp.md`).
  */
-export const HALTS = ['stamp'] as const;
+export const HALTS = ['stamp', 'show', 'hen', 'milk'] as const;
 export type HaltKind = (typeof HALTS)[number];
+/** What is on the film of a picture show: see `films.ts`. */
+export const FILMS = ['horse', 'flower', 'rocket', 'balloon', 'frog', 'snowman'] as const;
+export type FilmKind = (typeof FILMS)[number];
 /** What the spring's half does its work on a stroke at a time, and the last wheel's has to stand still for: see `halts.ts`. */
 export interface HaltPlan extends Boxed {
   readonly kind: HaltKind;
+  /** What a picture show shows, and no other has. */
+  readonly film?: FilmKind;
 }
 /** How many things go by to a turn of the axle that takes them, and so how large what is on it is. */
-export const ROUND: Readonly<Record<HaltKind, number>> = { stamp: 2 };
+export const ROUND: Readonly<Record<HaltKind, number>> = { stamp: 2, show: 4, hen: 4, milk: 4 };
 
-/** What is in a box let into the plate, and is worked by two axles under the floor of it. */
+/** What is in a box let into the plate, or into an easel, and is worked by two axles under the floor of it. */
 export interface Boxed extends Scaled {
-  /** The middle of it, as the level's holes are; and whether it is made the other way about, with the spring's player on the right. */
+  /** Where it is, as the level's holes are: the middle of its own easel, where it says that it is on one. */
   readonly at: Point;
+  readonly easel?: true;
+  /** Whether it is made the other way about, with the spring's player on the right. */
   readonly flip: boolean;
   /** The teeth on the two wheels of each chain, and how many beats there are to a turn of each axle. */
   readonly spring: readonly [number, number];
@@ -336,7 +343,7 @@ export const isStage = (plan: RigPlan): plan is StagePlan => isBoxed(plan) && !i
 export const isCranked = (plan: RigPlan): plan is CrankedPlan => 'cranks' in plan;
 export const isDrawn = (plan: RigPlan): plan is DrawnPlan => isCranked(plan) || plan.kind === 'draughtsman';
 /** Whether a level's rig is on an easel beside the plate, and nothing of it is let into the plate. */
-export const onEasel = ({ rig }: Level): boolean => rig !== null && isDrawn(rig) && rig.easel;
+export const onEasel = ({ rig }: Level): boolean => rig !== null && 'easel' in rig && !!rig.easel;
 /** What guides a level's player to the right wheel: the pattern on all but a garden that is said to have none. */
 export const guideOf = ({ rig }: Level): Guide =>
   (rig !== null && isCranked(rig) ? rig.garden?.guide : undefined) ?? 'pressed';
@@ -490,6 +497,18 @@ export const AXLES: Readonly<Record<StageKind | HaltKind, readonly [Point, Point
   stamp: [
     [-0.1, -1.1],
     [1.3, -1.1],
+  ],
+  show: [
+    [0, -1.42],
+    [1.65, -1.95],
+  ],
+  hen: [
+    [-1.5, -1.7],
+    [1.1, -1.7],
+  ],
+  milk: [
+    [-1.5, -1.7],
+    [1.1, -1.7],
   ],
 };
 
@@ -764,12 +783,14 @@ function readBoxed<K extends StageKind | HaltKind>(
   kind: K,
   scale: number,
   raw: Record<string, unknown>,
+  middle: Point,
   refuse: Refuse,
 ): Boxed & { readonly kind: K } {
-  const [x, y] = list(raw.at);
-  if (list(raw.at).length !== 2 || !Number.isFinite(x) || !Number.isFinite(y))
-    refuse('its rig is a stage that is nowhere');
-  const { flip = false } = raw;
+  const { flip = false, easel = false } = raw,
+    [x, y] = easel === true ? easelAt(middle) : list(raw.at),
+    all = easel === true || list(raw.at).length === 2;
+  if (typeof easel !== 'boolean') refuse('its rig is a stage that is neither on an easel nor off one');
+  if (!all || !Number.isFinite(x) || !Number.isFinite(y)) refuse('its rig is a stage that is nowhere');
   if (typeof flip !== 'boolean') refuse('its rig is a stage with a flip that is neither true nor false');
   const two = (of: unknown, least: number, what: string): readonly [number, number] => {
     const [a, b] = list(of);
@@ -785,6 +806,8 @@ function readBoxed<K extends StageKind | HaltKind>(
     kind,
     scale,
     at: [x as number, y as number],
+    // it is only said of one that is, so that what was made before there were any reads as it did
+    ...(easel === true && { easel }),
     flip,
     spring: two(raw.spring, 6, teeth),
     last: two(raw.last, 6, teeth),
@@ -811,17 +834,15 @@ function inBeat({ kind, spring, beats, flip }: HaltPlan, { want, beat }: Dial, r
 /** How far over from the middle of its easel a slate with rods is, to the side that the lever from there ends at: the opening over its roller is at the other. */
 const OVER = 5;
 
+/** The middle of an easel, as a level's holes are, or so far over from it. */
+const easelAt = (middle: Point, over = 0): Point => [
+  middle[0] + (EASEL.x - PLATE.x + over) / UNIT,
+  middle[1] + (EASEL.y - PLATE.y - RAISED) / UNIT,
+];
 /** Where something that draws is. One that is on the easel has its place there, whatever is said of one on the plate. */
 function readPlace({ at, easel = false, up }: Record<string, unknown>, middle: Point, refuse: Refuse): Drawn {
   if (typeof easel !== 'boolean') refuse('its rig is a drawing that is neither on an easel nor off one');
-  if (easel)
-    return {
-      easel,
-      at: [
-        middle[0] + (EASEL.x - PLATE.x + (fields(up).from === 1 ? OVER : up ? -OVER : 0)) / UNIT,
-        middle[1] + (EASEL.y - PLATE.y - RAISED) / UNIT,
-      ],
-    };
+  if (easel) return { easel, at: easelAt(middle, fields(up).from === 1 ? OVER : up ? -OVER : 0) };
   const [x, y] = list(at);
   if (list(at).length !== 2 || !Number.isFinite(x) || !Number.isFinite(y))
     refuse('its rig is a drawing that is nowhere');
@@ -1007,7 +1028,11 @@ function readRig(raw: unknown, dials: readonly Dial[], middle: Point, refuse: Re
       refuse(`its rig has two rings whose rails cross ${across.toFixed(2)} of the way out`);
   } else {
     const box = [...HALTS, ...STAGES].find((k) => k === kind) ?? refuse('its rig is nothing there is');
-    plan = readBoxed(box, scale, fields(raw), refuse);
+    plan = readBoxed(box, scale, fields(raw), middle, refuse);
+    if (plan.kind === 'show') {
+      const film = FILMS.find((f) => f === fields(raw).film) ?? refuse('its rig shows a film that nobody has made');
+      plan = { ...plan, film };
+    }
   }
   if (dials.length !== 1) refuse('its rig is for one wheel to bring right, and there are more');
   const { want } = dials[0],

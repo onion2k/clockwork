@@ -140,7 +140,12 @@ const named = (first: string, second: string) =>
 const ALONE = table((a) => capital(a));
 const BLUE = table((a) => a && `Blue wheel: ${a}`);
 /** Where what ticks has something to stop for, it is that that is said of it. */
-const STEADY: Readonly<Record<HaltKind, string>> = { stamp: 'Blue wheel: should stop for the stamp' };
+const STEADY: Readonly<Record<HaltKind, string>> = {
+  stamp: 'Blue wheel: should stop for the stamp',
+  show: 'Blue wheel: should stop for each picture',
+  hen: 'Blue wheel: should stop for each egg',
+  milk: 'Blue wheel: should stop for each bottle',
+};
 const STOPS: Partial<Record<Reading, string>> = {
   often: 'Blue wheel: stops too often',
   seldom: 'Blue wheel: stops too seldom',

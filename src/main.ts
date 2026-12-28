@@ -285,6 +285,7 @@ async function main() {
     muted: sound.muted,
     installable: false,
     easel: false,
+    draws: true,
     away: false,
     over: false,
   };
@@ -302,6 +303,7 @@ async function main() {
     round.muted = sound.muted;
     round.installable = offer.offered;
     round.easel = gaze.apart;
+    round.draws = !rig.halt;
     round.away = gaze.away;
     round.over = gaze.over > 0.5;
     page.show(round);

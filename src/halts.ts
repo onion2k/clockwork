@@ -24,12 +24,16 @@ const TURN = Math.PI * 2;
 export interface Way {
   /** How wide the box is that it is in, its frame and all, and how far from its middle the top of that is and the foot, as `STAGE` has it. */
   readonly box: { readonly w: number; readonly top: number; readonly foot: number };
-  /** How far behind the stroke a thing comes into the row, how far past it one goes out, and how many seconds that one is falling. */
+  /** How far behind the stroke a thing comes into the row, which is so many whole ones, how far past it one goes out, and how many seconds that one is falling. */
   readonly behind: number;
   readonly ahead: number;
   readonly falls: number;
+  /** Whether the row has no end to it, and comes on again from the far side of the box where it is taken back. */
+  readonly endless: boolean;
   /** How far off the middle of a thing a stroke may be and still be on it. */
   readonly on: number;
+  /** Where in a thing the strokes are brought to that fall on a row which never waits: where it is best seen that it should. */
+  readonly meets: number;
   /** A stroke is at work from so far before the middle of it to so far after, in strokes, and is as high as it goes from so far. */
   readonly down: number;
   readonly high: number;
@@ -37,6 +41,11 @@ export interface Way {
 /** How far out a biscuit goes and a star, where it is one from each biscuit to the next. */
 export const BISCUIT = 0.41,
   STAR = 0.26;
+/**
+ * What all of those have that stand beside the plate: a tall box, and a row that goes from the one side of it to the other.
+ * What stands high in one is seen past the edge of its board if it goes out so far, so that the box of those is narrower.
+ */
+const BESIDE = { box: { w: 46, top: 23.5, foot: -23.5 }, behind: 3, ahead: 2.7, falls: 0, endless: true } as const;
 export const WAYS: Readonly<Record<HaltKind, Way>> = {
   // a biscuit comes out of an oven and goes into a tin, and the sugar of a star that is not all on one is lost on the belt
   stamp: {
@@ -44,10 +53,18 @@ export const WAYS: Readonly<Record<HaltKind, Way>> = {
     behind: 2,
     ahead: 1.5,
     falls: 0.45,
+    endless: false,
     on: BISCUIT - STAR,
+    meets: 0,
     down: 0.2,
     high: 0.36,
   },
+  // the lamp is open to a picture for as long as this, and the next is brought round while it is shut off
+  show: { ...BESIDE, box: { ...BESIDE.box, w: 52 }, on: 0.5, meets: 0, down: 0.22, high: 0.3 },
+  // an egg is as soon broken as it is down, and lands on a ridge of the box where that is on the move
+  hen: { ...BESIDE, on: 0.5, meets: 0.4, down: 0.1, high: 0.32 },
+  // the milk runs all the while the tap is open
+  milk: { ...BESIDE, on: 0.5, meets: 0.35, down: 0.2, high: 0.3 },
 };
 /** How many marks there may be on one thing: a fourth is drawn into the nearest. */
 export const MARKS = 3;
@@ -67,6 +84,9 @@ const EARLY = -0.15;
 export interface Mark {
   from: number;
   to: number;
+  /** Where it began, and how many strokes there have been to it. */
+  at: number;
+  times: number;
 }
 export interface Thing {
   live: boolean;
@@ -90,7 +110,14 @@ const jumpedBy = (beat: number) => clamp((beat - BEGINS) / (1 - 2 * BEGINS));
 /** The same over so many beats, a jump to each. */
 const jumpsBy = (beats: number) => Math.floor(beats) + jumpedBy(frac(beats));
 
-export const isClean = ({ from, to }: Mark): boolean => to - from <= CLEAN && Math.abs(from + to) / 2 <= CLEAN;
+export const isClean = ({ from, to }: Pick<Mark, 'from' | 'to'>): boolean =>
+  to - from <= CLEAN && Math.abs(from + to) / 2 <= CLEAN;
+/** Whether a thing is just as it should be: one stroke to it, and that a clean one. */
+export const isWell = ({ marks, mark }: Pick<Thing, 'marks' | 'mark'>): boolean =>
+  marks === 1 && mark[0].times === 1 && isClean(mark[0]);
+
+/** What a stroke leaves where all is well. */
+const WELL: Mark = { from: 0, to: 0, at: 0, times: 1 };
 
 export class Halt {
   /** How many strokes there have been: it is down in the middle of one at each whole number. */
@@ -100,14 +127,16 @@ export class Halt {
   /** How high the stroke is, from 0 where it is on a thing. */
   up = 1;
   /** How far it is held up out of the way, while the two are brought into step. */
-  private aside = 0;
+  aside = 0;
   readonly things: readonly Thing[] = Array.from({ length: 7 }, () => ({
     live: false,
     past: 0,
     fell: 0,
     marks: 0,
-    mark: Array.from({ length: MARKS }, () => ({ from: 0, to: 0 })),
+    mark: Array.from({ length: MARKS }, () => ({ from: 0, to: 0, at: 0, times: 0 })),
   }));
+  /** The last that a stroke has been at, for as long as there is not another: which of the row it was, counted from the first, and the mark. */
+  readonly last = { which: 0, marks: 0, mark: [{ from: 0, to: 0, at: 0, times: 0 }] };
   /** Whether the first clean mark has just been made since the plate came right, and is to be heard. */
   rang = false;
   /** Whether a mark was made that was not a clean one, once the two were in step: it never is. */
@@ -124,7 +153,10 @@ export class Halt {
   private readonly bTo: number;
   private readonly way: Way;
 
-  constructor(plan: HaltPlan, want: { readonly n: number }) {
+  constructor(
+    readonly plan: HaltPlan,
+    want: { readonly n: number },
+  ) {
     this.way = WAYS[plan.kind];
     const [spring, last] = stageTurns(plan);
     this.aTo = (spring * plan.beats[0]) / TURN;
@@ -175,11 +207,11 @@ export class Halt {
       for (const one of this.things)
         if (one.live && one.past > 0.5) {
           one.marks = 1;
-          one.mark[0].from = one.mark[0].to = 0;
+          Object.assign(one.mark[0], WELL);
+          if (one.past < 1.5) this.keep(one, one.mark[0]);
         }
     if (!this.inStep || !lit || this.heard || !this.down || this.under < 0) return;
-    const { marks, mark } = this.things[this.under];
-    if (marks === 1 && isClean(mark[0])) this.heard = this.rang = true;
+    if (isWell(this.things[this.under])) this.heard = this.rang = true;
   }
 
   /** The row goes on, or back: what comes to the end of it goes over, what is taken back is out of sight, and another comes wherever there is a place for one. */
@@ -198,6 +230,10 @@ export class Halt {
       if ((!one.live || one.fell) && i === this.under) this.under = -1;
     }
     if (!there) this.come(next);
+    if (!this.way.endless || by >= 0) return;
+    // and at the far side of one that is taken back
+    const last = frac(this.b) + Math.ceil(ahead - frac(this.b)) - 1;
+    if (!this.things.some(({ live, fell, past }) => live && !fell && Math.abs(past - last) < 0.5)) this.come(last);
   }
 
   /** The stroke is where it is by now; and while it is down it leaves its mark on whatever is there, wherever that goes. */
@@ -224,6 +260,19 @@ export class Halt {
       at = -one.past;
     if (at < mark.from) mark.from = at;
     if (at > mark.to) mark.to = at;
+    this.keep(one, mark);
+  }
+
+  /** What has just been done, kept for what is to show it after it has gone by. */
+  private keep({ past }: Thing, { from, to, at, times }: Mark) {
+    const { last } = this,
+      [mark] = last.mark;
+    last.which = Math.round(this.b - past);
+    last.marks = 1;
+    mark.from = from;
+    mark.to = to;
+    mark.at = at;
+    mark.times = times;
   }
 
   /** Which of a thing's marks a stroke makes that comes down on it now: another, or one that is there already where it comes down on that, or there is no more room. */
@@ -239,9 +288,13 @@ export class Halt {
         nearest = i;
       }
     }
-    if (nearest >= 0 && (least < CLEAN || one.marks === MARKS)) return nearest;
+    if (nearest >= 0 && (least < CLEAN || one.marks === MARKS)) {
+      one.mark[nearest].times++;
+      return nearest;
+    }
     const mark = one.mark[one.marks];
-    mark.from = mark.to = at;
+    mark.from = mark.to = mark.at = at;
+    mark.times = 1;
     return one.marks++;
   }
 
@@ -262,7 +315,7 @@ export class Halt {
       // one that stands is left where it was
       if (!each) return;
       const share = each / strokes;
-      this.shift(-astray(b - share * a, under(share)) * by);
+      this.shift(-astray(b - share * a - this.way.meets, under(share)) * by);
       return;
     }
     const share = jumps / strokes,

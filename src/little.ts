@@ -1,7 +1,8 @@
 /**
  * A level's drawing as it stands, very small, on the page's button that goes
  * over to it: so that from the plate it is seen that a wheel draws something,
- * and whether it is coming out as a drawing or as a mess. It is the same marks
+ * and whether it is coming out as a drawing or as a mess. A machine that has to stop shows the last thing it made
+ * (`latest.ts`). It is the same marks
  * as are on the slate or in the sand, and nothing here knows how they come to be made. In a garden with no pattern a stone
  * that a rake has run over is marked, so that it is seen from the plate on a phone.
  *
@@ -10,6 +11,7 @@
  */
 import type { Drawing, Marks } from './drawing';
 import { BOARD, CASE, SLATE, type ChalkDye, type Garden } from './level';
+import { Latest } from './latest';
 import type { Rig } from './rig';
 
 /** What each stick draws, as the page says a colour. */
@@ -39,16 +41,19 @@ export class Little {
   private since = Infinity;
   /** What it was last drawn of, so that another level's is drawn at once. */
   private of: object | null = null;
+  /** What draws the last thing that was made, where that is what there is to see. */
+  private latest: Latest | null = null;
 
   constructor(private readonly canvas: HTMLCanvasElement) {
     this.to = canvas.getContext('2d')!;
   }
 
   /** Draws it, if it is time to. `dt` is how long since it was last asked. */
-  draw({ drawing, draughtsman }: Rig, dt: number) {
-    const of = drawing ?? draughtsman;
+  draw({ drawing, draughtsman, halt }: Rig, dt: number) {
+    const of = drawing ?? draughtsman ?? halt;
     this.since += dt;
     if (!of || (of === this.of && this.since < EVERY)) return;
+    if (of !== this.of) this.latest = halt && new Latest(halt.plan);
     this.of = of;
     this.since = 0;
     const { canvas, to } = this,
@@ -90,6 +95,9 @@ export class Little {
       scaled(BOARD.w / 2);
       this.lines(draughtsman.marks, 0, 0, (i) => draughtsman.bright(i));
       this.stroke(INK[draughtsman.plan.dye]);
+    } else if (halt) {
+      scaled(1);
+      this.latest!.draw(to, halt);
     }
   }
 

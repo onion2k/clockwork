@@ -25,7 +25,10 @@ import { fine } from './chapters/fine';
 import { finishing } from './chapters/finishing';
 import { flourishes } from './chapters/flourishes';
 import { hand } from './chapters/hand';
+import { hen } from './chapters/hen';
+import { milk } from './chapters/milk';
 import { rusted } from './chapters/rusted';
+import { show } from './chapters/show';
 import { small } from './chapters/small';
 import { stopping } from './chapters/stopping';
 import { together } from './chapters/together';
@@ -74,7 +77,15 @@ export const PARTS: readonly Part[] = [
       { name: 'Zen garden', levels: zen },
     ],
   },
-  { name: 'Stop and start', chapters: [{ name: 'The stamp', levels: stopping }] },
+  {
+    name: 'Stop and start',
+    chapters: [
+      { name: 'The picture show', levels: show },
+      { name: 'The hen', levels: hen },
+      { name: 'The milk round', levels: milk },
+      { name: 'The stamp', levels: stopping },
+    ],
+  },
 ];
 
 export const CHAPTERS: readonly Chapter[] = PARTS.flatMap(({ chapters }) => chapters);

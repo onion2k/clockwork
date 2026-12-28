@@ -1,7 +1,7 @@
 /**
- * A wheel that ticks, and what it has to stop for: a belt of biscuits, each to stand under a sifter of sugar while that is down
- * (plans/stamp.md). They were found by plans/rough/stamp-search.ts, and tried before they came here. There is one machine that has
- * to stop for something, so it is on every one of them.
+ * A wheel that ticks, and the first thing there was for it to stop: a belt of biscuits, each to stand under a sifter of sugar
+ * while that is down (plans/stamp.md). They were found by plans/rough/stamp-search.ts, and all but _Sugar rush_ were tried
+ * before they came here. This is the one of those machines that is let into the plate.
  */
 import type { Level } from '../level';
 import { BELT, CHAIN, level, parts, stamp, ticks } from './making';
@@ -20,7 +20,7 @@ export const stopping: readonly Level[] = [
     [2, -0.5],
     parts(1, 2, 2, 2),
     stamp(1.2, [1.8, -4.7], [12, 12], [12, 12], 2),
-    { ...CHAIN, ...ticks(2), tells: 'The wheel with a gap goes on top of another' },
+    { ...CHAIN, ...ticks(2) },
   ),
   level(
     'Fresh batch',
@@ -53,6 +53,20 @@ export const stopping: readonly Level[] = [
     parts(1, 1, 2),
     stamp(1.2, [1.8, -4.7], [8, 8], [8, 8], 1),
     { ...CHAIN, ...ticks(1) },
+  ),
+  level(
+    'Sugar rush',
+    [
+      [4, 6],
+      [0, 0],
+      [0, 5],
+      [0, 2],
+    ],
+    [[1, -1, 1, 1, 1]],
+    [2, 3],
+    parts(1, 1, 2, 2),
+    stamp(1.2, [3.4, 0.2], [8, 8], [8, 8], 2, 'flipped'),
+    { ...BELT, ...ticks(2) },
   ),
   level(
     'Piece of cake',

@@ -23,7 +23,7 @@ import { LEVELS } from '../src/levels';
 import { fromSaved, type SavedPiece } from '../src/progress';
 import type { Piece } from '../src/train';
 import { start, watch } from './game';
-import { STAMPED } from './stamping';
+import { HALTED } from './halting';
 
 // as many at a time as there are workers: what else the machine is at does not move a pixel
 test.describe.configure({ mode: 'parallel' });
@@ -728,12 +728,13 @@ test.describe('the page round the plate', () => {
   ] as const)
     test.describe(`a stamp, on ${name}`, () => {
       test.use(use);
+      const [{ levels: STAMPED }] = HALTED;
 
       // a clean star on each, and with whole wheels alone a smear, on the plate that is the machine's picture and on its mirror's
       for (const [how, at] of [
         ['right', 0],
         ['smeared', 0],
-        ['mirrored', 4],
+        ['mirrored', 5],
       ] as const)
         test(how, async ({ page }) => {
           const problems = watch(page);
@@ -755,6 +756,34 @@ test.describe('the page round the plate', () => {
           expect(problems).toEqual([]);
         });
     });
+
+  test.describe('a machine that has to stop, on its board', () => {
+    test.use({ viewport: { width: 270, height: 600 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
+
+    // each with what it makes as it should be, and with whole wheels alone, where it is spoilt; and on its button, from the plate
+    for (const { kind, levels } of HALTED.slice(1))
+      for (const how of ['right', 'spoilt', 'button'] as const)
+        test(`${kind}, ${how}`, async ({ page }) => {
+          const problems = watch(page);
+          await start(page, { paused: true });
+          const one = levels.at(-1)!;
+          const wrong = await page.evaluate(
+            ([id, on, over]) => {
+              const g = window.game!;
+              g.open(id);
+              const refused = on.map((piece) => g.place(piece)).filter(Boolean);
+              g.step(1500);
+              if (over && !g.gaze().away) document.querySelector<HTMLButtonElement>('#easel')!.click();
+              g.step(60);
+              return [...refused, ...g.invariants()];
+            },
+            [one.id, (how === 'right' ? one.answer : one.whole) as Piece[], how !== 'button'] as const,
+          );
+          expect(wrong).toEqual([]);
+          await expect(page).toHaveScreenshot(`stop-${kind}-${how}.png`, TOLERANCE);
+          expect(problems).toEqual([]);
+        });
+  });
 
   test('a desktop, with an easel beside the plate', async ({ page }) => {
     const problems = watch(page);

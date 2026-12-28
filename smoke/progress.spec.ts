@@ -172,11 +172,14 @@ test('every kind of rig is on some level', () => {
     'cuckoo',
     'draughtsman',
     'frog',
+    'hen',
     'horse',
+    'milk',
     'mouse',
     'roll',
     'seals',
     'serpent',
+    'show',
     'slate',
     'smiths',
     'stamp',
@@ -249,7 +252,7 @@ for (const third of THIRDS)
         expect(lit.off, id).toBeLessThan(1e-6);
         expect(lit.marks, id).toBeGreaterThan(200);
       } else if (was.dark.halt) {
-        // the sifter comes down from the start on a belt that stands, and then the belt goes by between, with one clean star to each
+        // the spring's half is at it from the start on a row that stands, and then the row goes by between, with one clean stroke to each
         const { dark, lit } = { dark: was.dark.halt, lit: was.lit.halt! };
         expect([dark.gone, dark.inStep, lit.gone > 2, lit.inStep], id).toEqual([0, false, true, true]);
         const gone = lit.things.filter(({ past }) => past > 0.5);
