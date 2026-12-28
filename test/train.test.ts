@@ -31,6 +31,7 @@ const plate = (holes: Point[], dials: Dial[] = [], middle: Point = [2, 2]): Leve
   middle,
   tray: { kind: 'parts', sizes: [1] },
   chains: 1,
+  steps: 0,
   crossed: false,
   rusted: [],
   tells: '',

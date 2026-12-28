@@ -14,7 +14,7 @@
  * goes round those when it is let go: there is no such thing as a chain on one
  * wheel, waiting for the other.
  */
-import type { Game, HeldWheel, Kind, Refused } from './game';
+import type { Game, HeldStep, HeldWheel, Kind, Refused } from './game';
 import type { Point, Size } from './level';
 import { planTray, type TrayPlan } from './tray';
 import { allWheels, chainsOf, fixed, runs, same, type Chain, type Part, type Tier } from './train';
@@ -80,6 +80,8 @@ interface Held {
   x: number;
   y: number;
   tier: Tier;
+  /** Whether it is the stepper, which is drawn as a 2 that ticks. */
+  ticks: boolean;
 }
 
 /** How far a point is from the line between two others, and how far along that the nearest of it is, from 0 to 1. */
@@ -104,7 +106,7 @@ export class Hands {
   /** Every pair of wheels that would have the chain in the hand, or armed. */
   private lanes: readonly Chain[] = [];
   // one of each, written into: nothing is made each frame
-  private readonly carried: Held = { size: 1, x: 0, y: 0, tier: 0 };
+  private readonly carried: Held = { size: 1, x: 0, y: 0, tier: 0, ticks: false };
   private readonly slack: { x: number; y: number; on: Chain | null } = {
     x: 0,
     y: 0,
@@ -423,13 +425,16 @@ export class Hands {
     this.carryWheel(press, held, x, y, lift);
   }
 
-  private carryWheel(press: Press, { size, from }: HeldWheel, x: number, y: number, lift: number) {
+  private carryWheel(press: Press, { size, from }: HeldWheel | HeldStep, x: number, y: number, lift: number) {
     press.aim = this.aimAt(x, press.y - lift / 2, this.over);
     let tier: Tier | Refused | null = null;
     // over the hole it came from it goes back as it was, whatever else it might fit
     if (press.aim !== null) tier = from?.hole === press.aim ? from.tier : this.game.landing(size, press.aim);
     const held = this.carried;
-    held.size = size;
+    const ticks = size === 'step',
+      across = size === 'step' ? 2 : size;
+    held.size = across;
+    held.ticks = ticks;
     this.snapped = typeof tier === 'number';
     if (typeof tier === 'number') {
       const [hx, hy] = holeAt(this.game.level, press.aim!);
@@ -437,10 +442,11 @@ export class Hands {
       held.x = p.x;
       held.y = p.y;
       held.tier = tier;
-      this.met = this.game.links({ hole: press.aim!, tier, size });
+      this.met = this.game.links({ hole: press.aim!, tier, size: across });
     } else {
       [held.x, held.y] = pointAt(this.eye, x / this.width, y / this.height, HELD_Z);
-      held.tier = from?.tier ?? 0;
+      // the stepper is on top wherever it is
+      held.tier = from?.tier ?? (ticks ? 1 : 0);
     }
   }
 
@@ -481,7 +487,7 @@ export class Hands {
       const tier = game.landing(size, hole);
       if (typeof tier === 'string') this.said = game.refuse(tier);
       else {
-        this.said = game.place({ hole, tier, size });
+        this.said = game.place(size === 'step' ? { hole, tier, size: 2, ticks: true } : { hole, tier, size });
         game.letGo({ hole, tier });
       }
       // a budget stays armed while it has room, since any size may be taken again
@@ -652,10 +658,11 @@ export class Hands {
   private under(x: number, y: number): On | null {
     const { game } = this;
     const [wx, wy] = pointAt(this.eye, x / this.width, y / this.height);
-    const { cells, chain: coil, cellW } = this.tray;
+    const { cells, step, chain: coil, cellW } = this.tray;
     const inCell = (cell: { readonly x: number }) =>
       Math.abs(wx - cell.x) <= cellW / 2 && Math.abs(wy - TRAY.y) <= TRAY.h / 2;
     for (const cell of cells) if (inCell(cell) && game.left(cell.size) > 0) return { kind: 'tray', size: cell.size };
+    if (step && inCell(step) && game.left('step') > 0) return { kind: 'tray', size: 'step' };
     if (coil && inCell(coil) && game.left('chain') > 0) return { kind: 'tray', size: 'chain' };
 
     const own = fixed(game.level),

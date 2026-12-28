@@ -209,7 +209,7 @@ async function twenty(sought: Sought, played: readonly string[], path: string, n
   counted(pool);
   const before = played.flatMap((file) =>
     (JSON.parse(readFileSync(file, 'utf8')) as Trial).steps.flatMap(({ levels }) =>
-      levels.map((entry) => ({ ...entry, name: '', tells: '' })),
+      levels.map((entry) => ({ steps: 0 as const, ...entry, name: '', tells: '' })),
     ),
   );
   const { levels, broken } = chooseTwenty(pool.ideas, before, seed, undefined, sought);

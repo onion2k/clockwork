@@ -15,7 +15,7 @@ import { mergeMeshes, type Mesh } from 'artshape-render/mesh/types';
 import { LINK } from './chain';
 import { finished } from './finishes';
 import type { Size } from './level';
-import { rounds, toothOutline } from './teeth';
+import { FAN, rounds, stepperOutline, toothOutline } from './teeth';
 import { DIAL_R, THICK, TIER_Z, UNIT } from './view';
 import { roundRect } from './window';
 
@@ -128,7 +128,13 @@ export function wheel(size: Size): Mesh {
     for (const path of ridges)
       parts.push(finished(sweep(path, { profile: circle(0.42, 10), caps: true, taper: (t) => 1.25 - 0.45 * t })));
   }
-  const h = rounds(size).hub;
+  parts.push(boss(rounds(size).hub));
+  return mergeMeshes(parts);
+}
+
+/** What stands round the axle, on the upper face of a wheel. */
+function boss(h: number): Mesh {
+  const T = THICK / 2;
   const hub: Vec2[] = [
     [h, T - 0.2],
     [h, T + 0.45],
@@ -137,15 +143,54 @@ export function wheel(size: Size): Mesh {
     [h - 1.35, T + 0.5],
     [1.5, T + 0.5],
   ];
-  parts.push(finished(turned(hub), 1, 0.7));
-  return mergeMeshes(parts);
+  return finished(turned(hub), 1, 0.7);
+}
+
+/**
+ * The stepper: two fans of teeth, and nothing between them, so that it is told from a whole wheel by its outline. Each has
+ * one opening, like a window over a door, and the two lines round its rim that a wheel has.
+ */
+export function stepper(): Mesh {
+  const R = 2 * UNIT,
+    T = THICK / 2,
+    { disc, ring } = rounds(2);
+  const arc = (r: number, from: number, to: number, n = 18): Vec2[] =>
+    Array.from({ length: n + 1 }, (_, i): Vec2 => {
+      const a = from + ((to - from) * i) / n;
+      return [r * Math.cos(a), r * Math.sin(a)];
+    });
+  const both = [0, Math.PI];
+  // narrower toward the hub, so that what is left on either side of it is as broad all the way out
+  const holes = both.map((middle) => {
+    const wide = FAN - 2.6 / ring,
+      close = FAN - 2.6 / (disc + 1.4);
+    return [
+      ...arc(disc + 1.4, middle - close, middle + close, 8),
+      ...arc(ring, middle + wide, middle - wide),
+    ].reverse();
+  });
+  const parts = [finished(extrude({ outline: stepperOutline(), holes, thickness: THICK, bevel: 0.32 }))];
+  for (const middle of both)
+    for (const inside of [2.7, 4.7])
+      parts.push(
+        finished(
+          sweep(
+            arc(R - inside, middle - FAN + 0.05, middle + FAN - 0.05).map(([x, y]): Vec3 => [x, y, T]),
+            { profile: circle(0.36, 10), caps: true },
+          ),
+        ),
+      );
+  return mergeMeshes([...parts, boss(rounds(2).hub)]);
 }
 
 /** A wheel drawn as a line round its teeth: what a hint shows, and what is left where a wheel is lifted aside. */
 export const wheelLine = (size: Size): Mesh => finished(wire(toothOutline(size), 0.3, 0, 6), 1, 1, 1);
 
+export const stepperLine = (): Mesh => finished(wire(stepperOutline(), 0.3, 0, 6), 1, 1, 1);
+
 /** The same, heavy enough to be a light round the wheel and not a mark on it: a phone draws the other a hair wide. */
 export const wheelLight = (size: Size): Mesh => finished(wire(toothOutline(size), 0.55, 0, 6), 1, 1, 1);
+export const stepperLight = (): Mesh => finished(wire(stepperOutline(), 0.55, 0, 6), 1, 1, 1);
 
 // ---- the chain ----
 

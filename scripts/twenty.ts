@@ -84,7 +84,7 @@ export function had(pool: readonly PoolIdea[], before: readonly MadeLevel[]): Ha
   const plates = new Set(before.map(plate));
   const whole = before.map((made) => ({
     kind: made.rig?.kind ?? made.toy!,
-    level: { ...made, name: '', tells: '', waits: made.waits ?? false },
+    level: { ...made, name: '', tells: '', waits: made.waits ?? false, steps: made.steps ?? 0 },
     answer: made.answers[0],
   }));
   const trains = whole.map(({ kind, level, answer }) => ({ kind, train: finished(level, answer) }));

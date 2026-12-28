@@ -15,6 +15,7 @@ const plate = (holes: Point[], dials: Dial[], more: Partial<Level> = {}): Level 
   middle: [3, 3],
   tray: { kind: 'parts', sizes: [1] },
   chains: 1,
+  steps: 0,
   crossed: false,
   rusted: [],
   tells: '',

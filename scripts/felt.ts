@@ -3,7 +3,8 @@
  * beside what was expected of it, and the three questions answered. `felt-check.ts` reads the files. There have been three
  * trials: the sixty, which went by the pretend player's rating, the twenty, which went by the kind of level each is, and
  * twenty more, which ask what the gold on the right pieces did (`plans/gold.md`). Beside them are a handful whose spring
- * waits, which ask one thing: whether the way was right the first time it was let go (`plans/waits.md`).
+ * waits, which ask one thing: whether the way was right the first time it was let go (`plans/waits.md`). And a
+ * handful have a wheel that ticks, which ask whether they were liked (`plans/stepper.md`).
  */
 import { seeded } from '../src/random';
 import { FEELS, Tally, type Felt, type Went } from '../src/tally';
@@ -36,6 +37,9 @@ export const GOLDEN = { over: 60, slow: 3, lost: 10, easy: 5 } as const;
  */
 export const FIRST_GO = 4;
 
+/** And of those with a wheel that ticks, as agreed in `plans/stepper.md` before any was played: the fewest to be tapped Good. */
+export const LIKED = 4;
+
 /** How often ratings are dealt out at random, and from what, so that the figure is the same every time it is asked for. */
 const SHUFFLES = 2000;
 const SEED = 1;
@@ -55,6 +59,8 @@ export interface Known {
   roomy: boolean;
   /** Written where its spring waits, which is what tells a trial of those from the rest. */
   waits?: true;
+  /** Written where it has a wheel that ticks, which tells those as well. */
+  ticks?: true;
 }
 /**
  * How often a level was at a dead end with its player told which pieces were right, and how many of those were taken off
@@ -76,9 +82,10 @@ export function knownOf({ steps }: TrialFile): Known[] {
   let place = 0;
   return steps.flatMap(({ levels }, step) =>
     levels.map((level) => {
-      const { id, off, dials, chains, crossed, rusted, rig, toy, grade = null, waits } = level;
+      const { id, off, dials, chains, crossed, rusted, rig, toy, grade = null, waits, steps } = level;
       return {
         ...(waits ? { waits: true as const } : {}),
+        ...(steps ? { ticks: true as const } : {}),
         id,
         place: ++place,
         step,
@@ -89,6 +96,7 @@ export function knownOf({ steps }: TrialFile): Known[] {
           `${dials.length} dial${dials.length === 1 ? '' : 's'}`,
           chains ? (crossed ? 'belt' : 'chain') : null,
           rusted.length ? 'rusted' : null,
+          steps ? 'ticks' : null,
           rig?.kind ?? toy,
         ]
           .filter(Boolean)
@@ -411,6 +419,13 @@ export function firstGo(rows: readonly Row[], levels: number): { verdict: Verdic
   return { verdict: !done ? 'cannot say yet' : n >= FIRST_GO ? 'holds' : 'does not hold', n };
 }
 
+/** Whether they were liked: how many of so many levels were tapped Good. Nothing is said of it before they are all solved. */
+export function liked(rows: readonly Row[], levels: number): { verdict: Verdict; n: number } {
+  const n = rows.filter((row) => row.solved && row.felt === 'good').length;
+  const done = rows.filter((row) => row.solved).length === levels;
+  return { verdict: !done ? 'cannot say yet' : n >= LIKED ? 'holds' : 'does not hold', n };
+}
+
 /** Those that went against their kind: gentle ones slower than the middle hard one, and hard ones quicker than the middle gentle one. */
 function against(rows: readonly Row[], known: readonly Known[]): Row[] {
   const middle = (grade: Known['grade']) =>
@@ -566,12 +581,22 @@ function spring(rows: readonly Row[], known: readonly Known[]): string[] {
   ];
 }
 
+/** What was asked of those with a wheel that ticks, answered. The rest of what is asked of it is asked of the player. */
+function ticking(rows: readonly Row[], known: readonly Known[]): string[] {
+  const { verdict, n } = liked(rows, known.length);
+  return [
+    `Liked: ${verdict}. ${n} of the ${known.length} were tapped Good; holds at ${LIKED} at least with all solved.`,
+    '',
+  ];
+}
+
 /**
  * Which questions a set of levels was made to answer, by what they were chosen as: the sixty have no kind, the twenty have
  * gentle ones among them, and the twenty with the gold have none, for nothing on them is rusted.
  */
 function asked(known: readonly Known[]) {
   if (known.every(({ waits }) => waits)) return spring;
+  if (known.every(({ ticks }) => ticks)) return ticking;
   if (known.every(({ grade }) => !grade)) return sixty;
   return known.some(({ grade }) => grade === 'gentle') ? twenty : gold;
 }

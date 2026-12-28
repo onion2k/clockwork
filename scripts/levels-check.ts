@@ -9,7 +9,7 @@
  * being tried (`src/trial`) are worked through after the game's, and held to
  * the one answer each came with: `npm run make -- --third` writes those, and
  * `spring.json` beside them is the levels whose spring waits, held as well to
- * what `unfair` asks of them.
+ * what `unfair` asks of them. `step.json` is those with a wheel that ticks.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { format } from 'prettier';
@@ -17,6 +17,7 @@ import { LEVELS } from '../src/levels';
 import { contentOf, type TrialFile } from '../src/trial/content';
 import tried from '../src/trial/levels.json';
 import spring from '../src/trial/spring.json';
+import step from '../src/trial/step.json';
 import { wheelsOf } from '../src/train';
 import { changes, faults, idle, percent, unfair, work, type Answers, type Randoms } from './levels';
 
@@ -71,6 +72,7 @@ async function main() {
     ...LEVELS.flatMap(unfair),
     ...worked(tried),
     ...worked(spring),
+    ...worked(step),
   ];
   const moved = changes(LEVELS, figures, read<Answers>(ANSWERS), read<Randoms>(BASELINE));
   console.log(`(${((performance.now() - started) / 1000).toFixed(1)} s)`);

@@ -15,6 +15,7 @@ import { FINISH, turned, type Finish } from './finishes';
 import { onEasel, SIZES, type Level, type Point, type Size } from './level';
 import { Dressing } from './dressing';
 import { STEADY, type Gilding } from './gilding';
+import { jumped } from './phase';
 import { Pool, type Colour } from './pool';
 import { isChain, type Part, type Piece, type Tier } from './train';
 import type { Rig } from './rig';
@@ -65,7 +66,13 @@ export interface Picture {
   /** Each dial's hand, and the frame that goes round at the speed the hand should. */
   readonly dials: readonly { readonly hole: number; readonly hand: number; readonly frame: number }[];
   /** The wheel in the hand: where its middle is on the plate, and the tier it would go to if let go. */
-  readonly held: { readonly size: Size; readonly x: number; readonly y: number; readonly tier: Tier } | null;
+  readonly held: {
+    readonly size: Size;
+    readonly x: number;
+    readonly y: number;
+    readonly tier: Tier;
+    readonly ticks: boolean;
+  } | null;
   /** The wheels that one would turn, or be turned by, if let go: those with a light round them. */
   readonly links: readonly Part[];
   /** The chain in the hand: where it is on the plate, and the two wheels it would go round if let go. */
@@ -78,12 +85,13 @@ export interface Picture {
   readonly hint: Part | null;
   readonly hintChain: DrawnChain | null;
   /** What in the tray has been tapped, and so stands up out of it. */
-  readonly armed: Size | 'chain' | null;
+  readonly armed: Size | 'chain' | 'step' | null;
   /** A stack being looked into, and how far its upper wheel has been lifted aside, 0 to 1. */
   readonly peek: { readonly hole: number; readonly amount: number } | null;
   /** How many of each size are left in the tray, 1 to 4; and how many wheels are on the plate. */
   readonly left: readonly number[];
   readonly chainLeft: boolean;
+  readonly stepLeft: boolean;
   readonly used: number;
   /** How long the plate has stood solved, or -1; and when the light through it comes to each hole. */
   readonly solvedFor: number;
@@ -103,6 +111,10 @@ export const MOST_HOLES = 9,
   MOST_DIALS = 3,
   MOST_RUSTED = 3;
 const MOST_CUPS = 16;
+
+/** Where the shape of a wheel is among all of them: by its size, and the stepper's after those. */
+const STEPPER = SIZES.length;
+const shapeOf = ({ size, ticks }: { readonly size: Size; readonly ticks?: boolean }) => (ticks ? STEPPER : size - 1);
 
 const BED_Z = -4.4;
 /** How far outside its teeth the light round a wheel stands, where a size is `UNIT` of the same. */
@@ -149,16 +161,22 @@ export class PlateScene {
   private readonly wheels = SIZES.map(shape.wheel);
   /** One pool to a size and a metal: brass is the lower tier's and the tray's, steel the upper's. */
   private readonly brass = this.wheels.map((m, i) => new Pool(m, turned('brass', SIZES[i]), MOST_HOLES + 2));
-  private readonly steel = this.wheels.map((m, i) => new Pool(m, turned('steel', SIZES[i]), MOST_HOLES + 1));
+  private readonly steel = [
+    ...this.wheels.map((m, i) => new Pool(m, turned('steel', SIZES[i]), MOST_HOLES + 1)),
+    // a level has one at the most: on the plate, in the hand or in the tray
+    new Pool(shape.stepper(), turned('steel', 2), 1),
+  ];
   /** Those that do not come off, on either tier, and the nut that each is held by. */
   private readonly rust = this.wheels.map((m) => new Pool(m, FINISH.rust, MOST_RUSTED));
   private readonly nuts = new Pool(shape.nut(), FINISH.rust, MOST_RUSTED);
-  private readonly outlines = SIZES.map(shape.wheelLine);
+  private readonly outlines = [...SIZES.map(shape.wheelLine), shape.stepperLine()];
   private readonly lines = this.outlines.map((m) => new Pool(m, FINISH.faint, 2));
   /** The light on a wheel as it goes through a train that has come right. */
   private readonly gleams = this.outlines.map((m) => new Pool(m, FINISH.lit, MOST_HOLES + 1));
   /** The light on what is known to be right, which has a brightness of its own. */
-  private readonly gilt = SIZES.map((size) => new Pool(shape.wheelLight(size), FINISH.clue, MOST_HOLES, true));
+  private readonly gilt = [...SIZES.map(shape.wheelLight), shape.stepperLight()].map(
+    (m) => new Pool(m, FINISH.clue, MOST_HOLES, true),
+  );
   private readonly giltLinks = new Pool(shape.linkLight(), FINISH.clue, MOST_LINKS, true);
   /** The light round a wheel that the one in the hand would meet. */
   private readonly meets = this.outlines.map((m) => new Pool(m, FINISH.pale, MOST_HOLES));
@@ -358,12 +376,12 @@ export class PlateScene {
       if (peek?.hole === w.hole && w.tier === 1 && peek.amount > 0) {
         // up off its axle and away up the plate, clear of the finger that holds it, with its line left behind
         const u = peek.amount * peek.amount * (3 - 2 * peek.amount);
-        this.steel[w.size - 1].add(x, y + u * (w.size * UNIT + 14), TIER_Z[1] + u * 16, angle);
-        this.lines[w.size - 1].add(x, y, TIER_Z[1], angle);
+        this.steel[shapeOf(w)].add(x, y + u * (w.size * UNIT + 14), TIER_Z[1] + u * 16, angle);
+        this.lines[shapeOf(w)].add(x, y, TIER_Z[1], angle);
       } else if (w.rusted) {
         this.rust[w.size - 1].add(x, y, TIER_Z[w.tier], angle);
         this.nuts.add(x, y, TIER_Z[w.tier] + THICK / 2 + 0.6, angle);
-      } else (w.tier ? this.steel : this.brass)[w.size - 1].add(x, y, TIER_Z[w.tier], angle);
+      } else (w.tier ? this.steel : this.brass)[shapeOf(w)].add(x, y, TIER_Z[w.tier], angle);
     }
 
     const { chain, heldChain, hintChain, shake } = picture;
@@ -396,27 +414,20 @@ export class PlateScene {
       let on: DrawnWheel | null = null;
       for (const w of wheels) if (w.hole === hole && (!on || w.size > on.size)) on = w;
       if (!on) continue;
-      const dye = dyeOf(clues.by[hole]);
-      this.clue(level, eye, hole, on.tier, on.size, speed, picture.spring * speed, bright, dye);
+      const dye = dyeOf(clues.by[hole]),
+        beat = clues.beats[hole],
+        at = (beat ? jumped(picture.spring, beat) : picture.spring) * speed;
+      this.clue(level, eye, hole, on.tier, on.size, speed, at, bright, dye);
     }
     this.clue(level, eye, 0, 0, 1, 1, picture.spring, clues.spring, CLUE_RED);
 
     const tray = this.plan(level);
     for (const { size, x, y, r } of tray.cells)
-      if (picture.left[size - 1] > 0) {
-        const up = picture.armed === size;
-        const scale = (r / (size * UNIT)) * (up ? ARMED_SCALE : 1);
-        const z = BED_Z + THICK * scale * 0.5;
-        // toward the eye and not straight up, so that it stays where the finger tapped it
-        const near = up ? ARMED_NEAR / Math.hypot(eye.position[0] - x, eye.position[1] - y, eye.position[2] - z) : 0;
-        this.brass[size - 1].add(
-          x + (eye.position[0] - x) * near,
-          y + (eye.position[1] - y) * near,
-          z + (eye.position[2] - z) * near,
-          0.35 * size,
-          scale,
-        );
-      }
+      if (picture.left[size - 1] > 0) this.lie(this.brass[size - 1], size, x, y, r, picture.armed === size, eye);
+    if (tray.step && picture.stepLeft) {
+      const { x, y, r } = tray.step;
+      this.lie(this.steel[STEPPER], 2, x, y, r, picture.armed === 'step', eye);
+    }
     if (tray.chain && picture.chainLeft) {
       const { x, y, scale } = tray.chain;
       const up = picture.armed === 'chain';
@@ -432,19 +443,21 @@ export class PlateScene {
     else {
       const seen = [0, 0, 0, 0];
       for (const cup of tray.cups) {
-        if (cup.size === 'chain' ? picture.chainLeft : cup.size && seen[cup.size - 1]++ < picture.left[cup.size - 1])
-          this.stud(cup);
+        const { size } = cup;
+        if (size === 'chain' ? picture.chainLeft : size === 'step' && picture.stepLeft) this.stud(cup);
+        if (typeof size === 'number' && seen[size - 1]++ < picture.left[size - 1]) this.stud(cup);
       }
     }
 
     for (const piece of picture.gold) this.gild(picture, piece, eye, aside);
     if (picture.solvedFor >= 0) this.arrive(picture);
-    for (const { hole, tier, size } of picture.links) {
+    for (const link of picture.links) {
+      const { hole, tier, size } = link;
       const [x, y] = holeAt(level, hole);
       const turned = wheels.find((w) => w.hole === hole && w.tier === tier)?.angle ?? picture.spring;
       // a little outside the teeth, so that it is seen against the plate and not lost on the metal
       const out = 1 + MEETS_OUT / (size * UNIT);
-      this.meets[size - 1].add(x, y, TIER_Z[tier] + THICK / 2 + 0.2, turned + picture.shake / size, out);
+      this.meets[shapeOf(link)].add(x, y, TIER_Z[tier] + THICK / 2 + 0.2, turned + picture.shake / size, out);
     }
 
     for (const hole of picture.rings) {
@@ -459,9 +472,24 @@ export class PlateScene {
     if (hint) {
       const [x, y] = holeAt(level, hint.hole);
       const p = inFront(eye, x, y, TIER_Z[hint.tier], TOP_Z);
-      this.lines[hint.size - 1].add(p.x, p.y, TOP_Z, 0, p.k);
+      this.lines[shapeOf(hint)].add(p.x, p.y, TOP_Z, 0, p.k);
     }
-    if (held) (held.tier ? this.steel : this.brass)[held.size - 1].add(held.x, held.y, HELD_Z);
+    if (held) (held.tier ? this.steel : this.brass)[shapeOf(held)].add(held.x, held.y, HELD_Z);
+  }
+
+  /** A wheel lying in its place in the tray, or standing up out of it where it has been tapped. */
+  private lie(pool: Pool, size: Size, x: number, y: number, r: number, up: boolean, eye: Eye) {
+    const scale = (r / (size * UNIT)) * (up ? ARMED_SCALE : 1);
+    const z = BED_Z + THICK * scale * 0.5;
+    // toward the eye and not straight up, so that it stays where the finger tapped it
+    const near = up ? ARMED_NEAR / Math.hypot(eye.position[0] - x, eye.position[1] - y, eye.position[2] - z) : 0;
+    pool.add(
+      x + (eye.position[0] - x) * near,
+      y + (eye.position[1] - y) * near,
+      z + (eye.position[2] - z) * near,
+      0.35 * size,
+      scale,
+    );
   }
 
   /** The arrow round a wheel that should go at `speed` for the spring's one: `at` is how far round it has gone. */
@@ -535,18 +563,18 @@ export class PlateScene {
     const [x, y] = holeAt(level, hole),
       z = TIER_Z[tier] + THICK / 2 - GILT_FROM * (1 - out),
       scale = 1 + (GILT_OUT - 2 * GILT_FROM * (1 - out)) / (size * UNIT);
-    this.gilt[size - 1].tint(x, y, z, turned + shake / size, scale, GILT, light);
+    this.gilt[shapeOf(piece)].tint(x, y, z, turned + shake / size, scale, GILT, light);
   }
 
   /** The light through a train that has come right: on each wheel as it goes by, and round a dial once it is there. */
   private arrive({ level, wheels, spring, solvedFor, arrivals }: Picture) {
-    const on = (hole: number, tier: Tier, size: Size, angle: number) => {
+    const on = (hole: number, tier: Tier, shape: number, angle: number) => {
       if (!passing(solvedFor, arrivals[hole])) return;
       const [x, y] = holeAt(level, hole);
-      this.gleams[size - 1].add(x, y, TIER_Z[tier] + THICK / 2 + 0.2, angle);
+      this.gleams[shape].add(x, y, TIER_Z[tier] + THICK / 2 + 0.2, angle);
     };
-    on(0, 0, 1, spring);
-    for (const w of wheels) on(w.hole, w.tier, w.size, w.angle);
+    on(0, 0, 0, spring);
+    for (const w of wheels) on(w.hole, w.tier, shapeOf(w), w.angle);
     if (level.rig) return;
     for (const { hole } of level.dials) {
       const wide = settling(solvedFor, arrivals[hole]);

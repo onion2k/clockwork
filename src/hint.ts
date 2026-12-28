@@ -4,7 +4,19 @@
  * be done when its turn comes.
  */
 import type { Level } from './level';
-import { chainsOf, fits, isChain, same, solved, speeds, wheelsOf, without, type Piece } from './train';
+import {
+  chainsOf,
+  fits,
+  isChain,
+  meshes,
+  same,
+  solved,
+  speeds,
+  wheelsOf,
+  without,
+  type Part,
+  type Piece,
+} from './train';
 
 export interface Step {
   readonly do: 'add' | 'lift';
@@ -14,9 +26,11 @@ export interface Step {
 export const has = (parts: readonly Piece[], part: Piece) => parts.some((p) => same(p, part));
 
 /** Whether the tray, or the cap, has one more of this to give. */
-export function room({ tray, chains }: Level, placed: readonly Piece[], part: Piece): boolean {
+export function room({ tray, chains, steps: steppers }: Level, placed: readonly Piece[], part: Piece): boolean {
   if (isChain(part)) return chainsOf(placed).length < chains;
-  const wheels = wheelsOf(placed);
+  // a stepper is counted by itself, as a chain is, and is none of the wheels of its size or of a budget's
+  if (part.ticks) return wheelsOf(placed).filter((p) => p.ticks).length < steppers;
+  const wheels = wheelsOf(placed).filter((p) => !p.ticks);
   if (tray.kind === 'budget') return wheels.length < tray.cap;
   return wheels.filter((p) => p.size === part.size).length < tray.sizes.filter((s) => s === part.size).length;
 }
@@ -24,18 +38,24 @@ export function room({ tray, chains }: Level, placed: readonly Piece[], part: Pi
 const goes = (level: Level, placed: readonly Piece[], part: Piece) =>
   !fits(level, placed, part) && room(level, placed, part);
 
-/** The wheels a chain is round, or would be, of those on the plate; a wheel has none. */
-const ownOf = (now: readonly Piece[], piece: Piece) =>
-  isChain(piece) ? wheelsOf(now).filter((w) => w.tier === piece.tier && [piece.from, piece.to].includes(w.hole)) : [];
+/**
+ * The wheels a chain is round, or would be, of those on the plate, and the one a stepper is on top of; any other wheel
+ * has none.
+ */
+function ownOf(now: readonly Piece[], piece: Piece): Part[] {
+  if (isChain(piece))
+    return wheelsOf(now).filter((w) => w.tier === piece.tier && [piece.from, piece.to].includes(w.hole));
+  return piece.ticks ? wheelsOf(now).filter((w) => w.tier === 0 && w.hole === piece.hole) : [];
+}
 
 /**
- * Whether a piece on the plate keeps another off it. A chain is of no use to ask about by itself, so either is asked
- * about with its own wheels, and one that has not both of them yet is not kept off: it waits. What a chain's wheel
+ * Whether a piece on the plate keeps another off it. A chain or a stepper is of no use to ask about by itself, so either
+ * is asked about with its own wheels, and one that has not all of them yet is not kept off: it waits. What a chain's wheel
  * keeps off, the chain is found to as well, but the wheel comes before it on the plate and so is found first.
  */
 function clash(level: Level, now: readonly Piece[], on: Piece, off: Piece): boolean {
   const why = fits(level, [...ownOf(now, off), ...ownOf(now, on), on], off);
-  return why !== null && why !== 'no wheels';
+  return why !== null && why !== 'no wheels' && why !== 'nothing under';
 }
 
 /** The answer with the most parts already on the plate; then the fewest left to add; then the first. */
@@ -60,6 +80,8 @@ export function steps(level: Level, placed: readonly Piece[], answers: readonly 
   const answer = nearest(placed, answers);
   const out: Step[] = [];
   let now = [...placed];
+  // it has one wheel in its teeth in an answer, so any other wheel there is in the way, though no two pieces say so
+  const stepper = wheelsOf(answer).find((p) => p.ticks);
   while (!solved(level, now)) {
     const missing = answer.filter((p) => !has(now, p));
     // a chain waits for the answer's own wheels: round a wrong one it would only come off again with it
@@ -79,7 +101,9 @@ export function steps(level: Level, placed: readonly Piece[], answers: readonly 
     if (!spare.length) break;
     // in the way of a missing part: first what clashes with one, then what has itself taken what the tray, or the
     // cap, is short of, which at a full budget is every wheel there is
-    const clashes = (w: Piece) => missing.some((m) => clash(level, now, w, m));
+    const clashes = (w: Piece) =>
+      missing.some((m) => clash(level, now, w, m)) ||
+      (!!stepper && !isChain(w) && !w.ticks && meshes(level, w, stepper));
     const holds = (w: Piece) =>
       missing.some(
         (m) =>

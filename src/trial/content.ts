@@ -11,9 +11,10 @@ import type { Piece } from '../train';
 export type Grade = 'wheels' | 'gentle' | 'middling' | 'hard';
 
 /** A level as the file has it: all that a level is but its name, which is its step's, and its answers beside it. */
-export interface MadeLevel extends Omit<Level, 'name' | 'tells' | 'waits'> {
-  /** Written only on one whose spring waits. */
+export interface MadeLevel extends Omit<Level, 'name' | 'tells' | 'waits' | 'steps'> {
+  /** Written only on one whose spring waits, and only on one with a wheel that ticks. */
   readonly waits?: boolean;
+  readonly steps?: Level['steps'];
   readonly answers: readonly (readonly Piece[])[];
   /** How many pieces the pretend player takes off again in a play. */
   readonly off: number;

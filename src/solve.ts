@@ -17,6 +17,15 @@
  * stands still. One
  * put between two axles that both turn already gives neither anything new,
  * then or later, and could always be left out of an answer.
+ *
+ * A stepper misses no answer either. It needs the wheel under it as a chain needs its two. Only its axle turns it, so it
+ * does nothing in an answer unless the spring turns that axle first, and it goes on once it does: what is in its teeth
+ * then meshes with a wheel on a turning axle like any other. Without it nothing changes but that what it turned stops,
+ * so taking a piece out still cannot give a dial another speed or beat. What it refuses besides is a second wheel in its
+ * teeth, which is about three pieces and not two, so once it is on `fits` is asked of each wheel after it, as for a
+ * chain. It goes on the empty plate's list as the plain 2 it is the size of, and is not counted against the tray's wheels.
+ * The order of the answers needs no minding of it: a level's answers all have a stepper where a dial of it has a beat,
+ * and none where none has.
  */
 import type { Fraction, Level, Size } from './level';
 import { allWheels, fits, fixed, meshes, solved, speeds, type Chain, type Part, type Piece, type Tier } from './train';
@@ -55,8 +64,18 @@ export function answers(
     for (const tier of [0, 1] as Tier[])
       for (const size of [1, 2, 3, 4] as Size[])
         if (!fits(level, [], { hole, tier, size })) candidates.push({ hole, tier, size });
-  // which pairs cannot both be on, worked out once: it is all there is to know of whether a set fits
-  const clash = candidates.map((a) => candidates.map((b) => fits(level, [a], b) !== null));
+  // which pairs cannot both be on, worked out once: it is all there is to know of whether a set fits, but for what is
+  // asked again as a chain or a stepper goes on
+  const shapes: Part[] = [...candidates];
+  // a stepper would be refused for having nothing under it, so it is taken for what it is the shape of
+  if (level.steps)
+    for (let hole = 1; hole < level.holes.length; hole++) {
+      const shape: Part = { hole, tier: 1, size: 2 };
+      if (fits(level, [], shape)) continue;
+      candidates.push({ ...shape, ticks: true });
+      shapes.push(shape);
+    }
+  const clash = shapes.map((a) => shapes.map((b) => fits(level, [a], b) !== null));
 
   const piecesOf = ({ wheels, chain }: Train): Piece[] => {
     const placed: Piece[] = wheels.map((i) => candidates[i]);
@@ -97,19 +116,25 @@ export function answers(
             const to = link(tier, w.hole, hole);
             if (!fits(level, placed, to)) go(chosen, to);
           }
-    if (chosen.length >= limit) return;
+    const stepped = level.steps > 0 && placed.some((p) => p.ticks);
+    const full = (stepped ? chosen.length - 1 : chosen.length) >= limit;
+    if (full && !level.steps) return;
     candidates.forEach((part, i) => {
-      if (placed.filter((p) => p.size === part.size).length >= left[part.size]) return;
+      if (part.ticks) {
+        // there is one to a level, and it does nothing on an axle that stands
+        if (stepped || !turning[part.hole]) return;
+      } else if (full || placed.filter((p) => p.size === part.size && !p.ticks).length >= left[part.size]) return;
       if (chosen.some((j) => clash[j][i])) return;
       const add = (along: Chain | null) =>
         go(
           [...chosen, i].sort((a, b) => a - b),
           along,
         );
-      // the matrix has settled the wheels, so only a chain already on is left to ask about
-      if (!(chain && fits(level, pieces, part)) && (turning[part.hole] || on.some((w) => meshes(level, w, part))))
-        add(chain);
-      if (chain || !level.chains) return;
+      // the matrix has settled the wheels, so only a chain or a stepper already on is left to ask about, and whether a
+      // stepper has what it needs
+      const refused = (chain || stepped || part.ticks) && fits(level, pieces, part);
+      if (!refused && (turning[part.hole] || on.some((w) => meshes(level, w, part)))) add(chain);
+      if (chain || !level.chains || part.ticks || (stepped && refused)) return;
       for (const { hole } of on) {
         const to = link(part.tier, hole, part.hole);
         if (!fits(level, [...placed, part], to)) add(to);

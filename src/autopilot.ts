@@ -62,7 +62,9 @@ export class Autopilot {
         if (game.place(part) === null) wrong.push(part);
       });
     this.plan.push(() => {
-      for (const { hole, tier } of wrong) game.lift(hole, tier);
+      // a stepper first, since one goes with the wheel under it and would then not be there to lift
+      for (const { hole, tier } of [...wrong.filter((p) => p.ticks), ...wrong.filter((p) => !p.ticks)])
+        game.lift(hole, tier);
     });
     for (const part of answer)
       this.plan.push(() => {
@@ -89,6 +91,10 @@ export class Autopilot {
           if (game.left(size) <= 0 || fits(game.level, game.placed, part)) continue;
           if (!answer.some((a) => same(a, part))) out.push(part);
         }
+    for (let hole = 1; hole < game.level.holes.length && game.left('step') > 0; hole++) {
+      const part: Part = { hole, tier: 1, size: 2, ticks: true };
+      if (!fits(game.level, game.placed, part) && !answer.some((a) => same(a, part))) out.push(part);
+    }
     return out;
   }
 }

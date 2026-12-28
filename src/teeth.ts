@@ -48,6 +48,39 @@ export function toothOutline(size: number): Vec2[] {
   return out;
 }
 
+/**
+ * How many teeth there are in each of a stepper's two stretches. The next wheel goes on by eight, and has fewer pushing it:
+ * it starts as the first of these comes in among its own, and stops as the last goes out. With one more it would have
+ * stopped while that was still in there, and a tooth would go through another.
+ */
+const IN_STRETCH = 5;
+/** How far out a stepper goes where it has no teeth; how far round a stretch ends from its middle, and how much further it takes to come in from there. */
+const CUT_BACK = 9;
+export const FAN = ((IN_STRETCH / 2 + 0.35) * 2 * Math.PI) / (2 * TEETH);
+const SHOULDER = 0.12;
+
+/**
+ * The outline of a stepper: a 2 with the teeth on two quarters of it, facing opposite ways, and its rim cut back between
+ * them. The middle of the first stretch is on +x, where a whole wheel has its first tooth.
+ */
+export function stepperOutline(): Vec2[] {
+  const pitch = (2 * Math.PI) / (2 * TEETH),
+    one = tooth(2 * TEETH),
+    root = one[0][0],
+    out: Vec2[] = [];
+  const put = (radius: number, angle: number) => out.push([radius * Math.cos(angle), radius * Math.sin(angle)]);
+  for (const middle of [0, Math.PI]) {
+    const from = middle + FAN + SHOULDER,
+      to = middle + Math.PI - FAN - SHOULDER;
+    put(root, middle - FAN);
+    for (let i = 0; i < IN_STRETCH; i++)
+      for (const [radius, angle] of one) put(radius, middle + (i - (IN_STRETCH - 1) / 2) * pitch + angle);
+    put(root, middle + FAN);
+    for (let i = 0; i <= 14; i++) put(CUT_BACK, from + ((to - from) * i) / 14);
+  }
+  return out;
+}
+
 /** How far out each part of a wheel ends: the hub, the disc its spokes grow from, the ring they run into, which begins there, and the teeth's roots. */
 export interface Rounds {
   readonly hub: number;

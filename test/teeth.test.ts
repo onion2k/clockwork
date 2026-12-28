@@ -6,7 +6,7 @@ import type { Answers } from '../src/game';
 import { LEVELS } from '../src/levels';
 import { SIZES, type Level, type Size } from '../src/level';
 import { follow, TEETH } from '../src/phase';
-import { MODULE, rounds, toothOutline } from '../src/teeth';
+import { MODULE, rounds, stepperOutline, toothOutline } from '../src/teeth';
 import { fixed, meshes, wheelsOf, type Part } from '../src/train';
 import { holeAt, UNIT } from '../src/view';
 
@@ -101,6 +101,20 @@ describe('the teeth', () => {
   it('run into each other when a wheel is set half a tooth out', () => {
     for (const [name, { level, a, b }] of meshing())
       expect(overlap(level, a, b, 0.5), name).toBeGreaterThan(0.5 * MODULE);
+  });
+});
+
+describe('the outline of a stepper', () => {
+  it('goes once round and never back, from its teeth to where it is cut back between them', () => {
+    const outline = stepperOutline();
+    let round = 0;
+    outline.forEach(([x, y], i) => {
+      const [nx, ny] = outline[(i + 1) % outline.length],
+        on = Math.atan2(x * ny - y * nx, x * nx + y * ny);
+      expect(on, `${i}`).toBeGreaterThan(-1e-9);
+      round += on;
+    });
+    expect(round).toBeCloseTo(2 * Math.PI, 9);
   });
 });
 

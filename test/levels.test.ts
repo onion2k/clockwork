@@ -409,6 +409,7 @@ const level = (change: Partial<Level> = {}): Level => ({
   middle: [1.5, 0],
   tray: { kind: 'parts', sizes: [2] },
   chains: 0,
+  steps: 0,
   crossed: false,
   rusted: [],
   tells: '',
@@ -483,7 +484,10 @@ describe('the gate', LONG, () => {
   it('fails a dial whose wheel cannot stand where it is, and one that turns with nothing put on', () => {
     // three from the spring: a 3 there runs into its wheel, and a 2 is in its teeth
     const own = (size: 2 | 3) =>
-      level({ dials: [{ hole: 1, want: fraction(-1, 2), tier: 0, size }], tray: { kind: 'parts', sizes: [1] } });
+      level({
+        dials: [{ hole: 1, want: fraction(-1, 2), tier: 0, size }],
+        tray: { kind: 'parts', sizes: [1] },
+      });
     expect(judge(own(3))).toContain('one: one of its own wheels cannot stand where it is: hits a wheel');
     expect(judge(own(2))).toContain('one: a dial turns with nothing put on');
     expect(judge(level()).join()).not.toMatch(/dial/);
@@ -579,6 +583,7 @@ const reach = (change: Partial<Level> = {}): Level =>
     middle: [1, 2.5],
     tray: { kind: 'parts', sizes: [2] },
     chains: 1,
+    steps: 0,
     ...change,
   });
 

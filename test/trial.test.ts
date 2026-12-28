@@ -4,6 +4,7 @@ import { LEVELS, PARTS, placing } from '../src/levels';
 import { solved } from '../src/train';
 import file from '../src/trial/levels.json';
 import spring from '../src/trial/spring.json';
+import step from '../src/trial/step.json';
 import { faults, idle, unfair, work } from '../scripts/levels';
 import { answers } from '../src/solve';
 import { contentOf, type TrialFile } from '../src/trial/content';
@@ -107,5 +108,37 @@ describe('the levels whose spring waits', () => {
       expect(game.run(), level.id).toBe(true);
       expect(game.solved, level.id).toBe(true);
     }
+  });
+});
+
+describe('the levels with a wheel that ticks', () => {
+  const { content } = contentOf(step as unknown as TrialFile);
+
+  it('are read, each with one to put on and a dial that ticks, and are none of the others’', () => {
+    expect(content.levels.length).toBeGreaterThan(0);
+    for (const level of content.levels) {
+      expect(level.steps, level.id).toBe(1);
+      expect(
+        level.dials.every(({ beat }) => beat),
+        level.id,
+      ).toBe(true);
+      // what each does is seen in what it sets working, and nothing tells the player what the wheel is
+      expect([level.toy !== null, level.rig, level.tells], level.id).toEqual([true, null, '']);
+    }
+    const others = new Set([...LEVELS, ...contentOf(FILE).content.levels].map(({ id }) => id));
+    expect(content.levels.filter(({ id }) => others.has(id))).toEqual([]);
+    expect(new Set(content.levels.map(({ id }) => id)).size).toBe(content.levels.length);
+  });
+
+  it('are what the levels gate accepts, with the one answer each came with', () => {
+    for (const level of content.levels) {
+      expect([...faults([level], [work(level)]), ...idle([level])], level.id).toEqual([]);
+      expect(answers(level), level.id).toHaveLength(1);
+      expect(content.answers[level.id], level.id).toEqual(answers(level));
+    }
+  });
+
+  it('say how each should go, in words there are', () => {
+    for (const { dials } of content.levels) expect(dials[0].beat).toMatchObject({ d: 1 });
   });
 });

@@ -184,6 +184,26 @@ describe('the arrows of the wheels that are joined to one', () => {
     expect(clues.asked[2]).toBe(2);
   });
 
+  it('say how often the wheel is to tick, and are bright again where it is that that is asked otherwise', () => {
+    const { clues, ask } = opened();
+    const ticks = (n: number) => asks({ ...back, beat: fraction(n, 1) } as Fraction);
+    ask(10, asks(back), false);
+    expect([clues.beats[2], clues.joined[2]]).toEqual([undefined, FAINT]);
+    ask(CHANGES_OVER, ticks(1), false);
+    expect([clues.beats[2], clues.asked[2]]).toEqual([fraction(1, 1), -0.5]);
+    expect(clues.joined[2]).toBeCloseTo(1);
+    // the same beat told again is nothing new, and another is
+    ask(10, ticks(1), false);
+    expect(clues.joined[2]).toBeCloseTo(FAINT);
+    ask(CHANGES_OVER, ticks(1), false);
+    expect(clues.joined[2]).toBeCloseTo(FAINT);
+    ask(CHANGES_OVER, ticks(2), false);
+    expect(clues.joined[2]).toBeCloseTo(1);
+    ask(10, ticks(2), false);
+    ask(CHANGES_OVER, asks(back), false);
+    expect([clues.beats[2], clues.joined[2]]).toEqual([undefined, 1]);
+  });
+
   it('are gone with the level they were on', () => {
     const { clues, ask } = opened();
     ask(1, asks(back, back), false);

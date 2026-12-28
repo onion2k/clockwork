@@ -422,10 +422,11 @@ async function main() {
   // one picture, written into each frame: nothing in it is made again while a level is open
   const wheels = Array.from(
     { length: 18 },
-    (): { hole: number; tier: Tier; size: Size; angle: number; rusted: boolean } => ({
+    (): { hole: number; tier: Tier; size: Size; ticks?: true; angle: number; rusted: boolean } => ({
       hole: 0,
       tier: 0,
       size: 1,
+      ticks: undefined,
       angle: 0,
       rusted: false,
     }),
@@ -433,11 +434,12 @@ async function main() {
   /** The plate the light through a solved train was last worked out for. */
   let lit: readonly Piece[] | null = null;
   const drawn: typeof wheels = [];
-  const drawWheel = ({ hole, tier, size }: Part, rusted = false) => {
+  const drawWheel = ({ hole, tier, size, ticks }: Part, rusted = false) => {
     const wheel = wheels[drawn.length];
     wheel.hole = hole;
     wheel.tier = tier;
     wheel.size = size;
+    wheel.ticks = ticks;
     wheel.angle = game.motion.angle(hole, tier);
     wheel.rusted = rusted;
     drawn.push(wheel);
@@ -486,6 +488,7 @@ async function main() {
     peek: null,
     left,
     chainLeft: false,
+    stepLeft: false,
     solvedFor: -1,
     arrivals: [],
     used: 0,
@@ -525,6 +528,7 @@ async function main() {
       slack.on = held.on && drawChain(inHand, held.on);
     }
     picture.chainLeft = game.left('chain') > 0;
+    picture.stepLeft = game.left('step') > 0;
     picture.solvedFor = solvedFor();
     if (game.solved && lit !== game.placed) {
       lit = game.placed;
@@ -671,8 +675,8 @@ async function main() {
     },
     hand: () => hands,
     inTray(kind) {
-      const { cells, chain } = planTray(game.level);
-      const cell = kind === 'chain' ? chain : cells.find((c) => c.size === kind);
+      const { cells, step, chain } = planTray(game.level);
+      const cell = kind === 'chain' ? chain : kind === 'step' ? step : cells.find((c) => c.size === kind);
       return cell ? onScreen(cell.x, TRAY.y) : null;
     },
     extent() {

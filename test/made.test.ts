@@ -6,7 +6,7 @@ import { faults, idle } from '../scripts/levels';
 import { featured } from '../scripts/steps';
 import { alike, finished } from '../scripts/alike';
 import { freeHoles } from '../scripts/grade';
-import { idOf, type Trial } from '../scripts/trial';
+import { entryOf, idOf, type Trial } from '../scripts/trial';
 import { broken, had, LOOPED, LOOPS, type Chosen } from '../scripts/twenty';
 import { readLevel } from '../src/level';
 import { amiss } from '../src/seat';
@@ -34,6 +34,17 @@ describe('a level’s id', () => {
     expect(idOf({ ...one, id: 'else', name: 'Else' })).toBe(idOf(one));
     expect(idOf({ ...one, middle: [one.middle[0] + 0.5, one.middle[1]] })).not.toBe(idOf(one));
     expect(idOf(other)).not.toBe(idOf(one));
+  });
+
+  it('is of its stepper too, which is written only where there is one', () => {
+    const [one] = PLATES,
+      two = { ...one, steps: 1 as const };
+    expect(idOf(two)).not.toBe(idOf(one));
+    const written = (level: typeof one) =>
+      entryOf({ level, answers: [], off: 0 } as unknown as Parameters<typeof entryOf>[0]);
+    expect(written(two)).toMatchObject({ id: idOf(two), steps: 1 });
+    // those that were made before there were any are written as they were, and keep the ids that their saves have
+    expect(written(one)).not.toHaveProperty('steps');
   });
 });
 
@@ -66,7 +77,9 @@ describe('the levels that are written', LONG, () => {
 
   it('keep every rule of the third set against the eighty played, where the page reads them', () => {
     const made = (path: string) =>
-      file(path).steps.flatMap(({ levels }) => levels.map((entry) => ({ ...entry, name: 'Gold', tells: '' })));
+      file(path).steps.flatMap(({ levels }) =>
+        levels.map((entry) => ({ steps: 0 as const, ...entry, name: 'Gold', tells: '' })),
+      );
     const levels = made(PAGE).map((entry): Chosen => {
       const level = readLevel(entry),
         [answer] = entry.answers;

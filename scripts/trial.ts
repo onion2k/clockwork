@@ -9,6 +9,8 @@ export interface Entry extends Pick<
   Level,
   'id' | 'holes' | 'dials' | 'middle' | 'tray' | 'chains' | 'crossed' | 'rusted' | 'toy' | 'rig'
 > {
+  /** Written only on one with a wheel that ticks. */
+  readonly steps?: Level['steps'];
   readonly answers: Choice['answers'];
   /** Pieces taken off in a play, to one place. */
   readonly off: number;
@@ -22,15 +24,19 @@ export interface Trial {
 
 /**
  * An id made from the plate itself, so that a plate that changes is a new level to a save. Everything that makes it the
- * plate it is goes in, and nothing that is only said of it.
+ * plate it is goes in, and nothing that is only said of it. A stepper goes in where there is one, so that those made before
+ * there were any keep the ids they were played under.
  */
-export function idOf({ holes, dials, middle, tray, chains, crossed, rusted, toy, rig }: Level): string {
-  const plate = JSON.stringify([holes, dials, middle, tray, chains, crossed, rusted, toy, rig]);
+export function idOf({ holes, dials, middle, tray, chains, crossed, rusted, steps, toy, rig }: Level): string {
+  const plate = JSON.stringify([
+    ...[holes, dials, middle, tray, chains, crossed, rusted, toy, rig],
+    ...(steps ? [steps] : []),
+  ]);
   return `t-${hashed(plate).toString(16).padStart(8, '0')}`;
 }
 
 export function entryOf({ level, answers, off }: Choice): Entry {
-  const { holes, dials, middle, tray, chains, crossed, rusted, toy, rig } = level;
+  const { holes, dials, middle, tray, chains, crossed, rusted, steps, toy, rig } = level;
   return {
     id: idOf(level),
     holes,
@@ -40,6 +46,7 @@ export function entryOf({ level, answers, off }: Choice): Entry {
     chains,
     crossed,
     rusted,
+    ...(steps ? { steps } : {}),
     toy,
     rig,
     answers,

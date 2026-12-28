@@ -13,13 +13,18 @@ import { isChain, type Piece, type Tier } from './train';
 export type SavedPart = [hole: number, tier: Tier, size: Size];
 /** A chain on one: its tier and its two holes. */
 export type SavedChain = ['chain', tier: Tier, from: number, to: number];
-export type SavedPiece = SavedPart | SavedChain;
+/** A stepper: its hole, since its tier and size are always the same. */
+export type SavedStep = ['step', hole: number];
+export type SavedPiece = SavedPart | SavedChain | SavedStep;
 
-export const asSaved = (piece: Piece): SavedPiece =>
-  isChain(piece) ? ['chain', piece.tier, piece.from, piece.to] : [piece.hole, piece.tier, piece.size];
+export function asSaved(piece: Piece): SavedPiece {
+  if (isChain(piece)) return ['chain', piece.tier, piece.from, piece.to];
+  return piece.ticks ? ['step', piece.hole] : [piece.hole, piece.tier, piece.size];
+}
 
 export function fromSaved(saved: SavedPiece): Piece {
   if (saved[0] === 'chain') return { tier: saved[1], from: saved[2], to: saved[3] };
+  if (saved[0] === 'step') return { hole: saved[1], tier: 1, size: 2, ticks: true };
   const [hole, tier, size] = saved;
   return { hole, tier, size };
 }
@@ -92,6 +97,10 @@ function savedPiece(raw: unknown): raw is SavedPiece {
   if (raw[0] === 'chain') {
     const [, tier, from, to] = raw as unknown[];
     return raw.length === 4 && isTier(tier) && whole(from) && from >= 0 && whole(to) && to >= 0;
+  }
+  if (raw[0] === 'step') {
+    const [, hole] = raw as unknown[];
+    return raw.length === 2 && whole(hole) && hole >= 0;
   }
   const [hole, tier, size] = raw as unknown[];
   return raw.length === 3 && whole(hole) && hole >= 0 && isTier(tier) && whole(size) && size >= 1 && size <= 4;

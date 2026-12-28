@@ -159,88 +159,13 @@ test('every level’s toy set going by its dials, lit and heard, and dark again 
   expect(problems).toEqual([]);
 });
 
-test('every level’s rig: the spring’s half of it going from the start, all of it in step once it is solved, and out again', async ({
-  page,
-}) => {
-  const problems = watch(page);
-  await start(page, { paused: true });
-  const levels = LEVELS.filter((l) => l.rig).map((l) => l.id);
-  expect(levels.length).toBeGreaterThan(50);
-  const kinds = new Set<string | null>();
-  for (const id of levels) {
-    const was = await page.evaluate((level) => {
-      const g = window.game!;
-      g.open(level);
-      g.restart();
-      g.step(120);
-      const dark = g.rig();
-      for (const part of g.answers()[0]) g.place(part);
-      g.events();
-      const solved = g.state().solved;
-      // long enough for the slowest train to have come round, and for the blue one to have caught up with the red
-      g.step(1500);
-      const lit = g.rig(),
-        heard = g.events().filter((e) => e === 'sound rig').length,
-        broken = g.invariants();
-      // stopped by nothing from there on, and in step
-      let stops = 0;
-      for (let i = 0; i < 600; i++) {
-        g.step(1);
-        if ((g.rig().trains?.stopped ?? -1) >= 0) stops++;
-      }
-      g.restart();
-      broken.push(...g.invariants());
-      g.step(1);
-      return { dark, lit, heard, broken, stops, solved, after: g.rig(), box: g.toyBox()!, ...g.extent() };
-    }, id);
-    kinds.add(was.lit.kind);
-    expect(was.solved, id).toBe(true);
-    expect(was.broken, id).toEqual([]);
-    expect([was.dark.lamps, was.lit.lamps, was.after.lamps], id).toEqual([0, 1, 0]);
-    // a cherry every other second, a train once in its round, or a beat of a stage
-    expect(was.heard, id).toBeGreaterThan(0);
-    expect(was.stops, id).toBe(0);
-    if (was.dark.cakes) {
-      expect([was.dark.cakes.gone > 0, was.dark.cakes.hands, was.dark.cakes.topped], id).toEqual([true, 0.5, 0]);
-      expect(was.lit.cakes!.topped, id).toBeGreaterThan(0);
-    } else if (was.dark.trains) {
-      const { red, blue } = was.lit.trains!;
-      expect(Math.abs(red - was.dark.trains.red), id).toBeGreaterThan(5);
-      expect(Math.abs(blue - was.dark.trains.blue), id).toBeGreaterThan(5);
-    } else if (was.dark.drawing) {
-      // what is drawn on goes by from the start, with nothing of the painting drawn, and then all of it is
-      const { dark, lit } = { dark: was.dark.drawing, lit: was.lit.drawing! };
-      expect([dark.gone > 0.3, dark.done, lit.done, lit.lifted > 0.999], id).toEqual([
-        true,
-        0,
-        1,
-        // a cloth has no sponge to it: what is drawn goes away into its case
-        was.lit.kind === 'slate',
-      ]);
-      expect(Math.max(...lit.off), id).toBeLessThan(1e-6);
-      expect(Math.min(...lit.marks), id).toBeGreaterThan(80);
-    } else if (was.dark.draughtsman) {
-      // the red cam goes round from the start and draws a line across, and then all of the picture is there
-      const { dark, lit } = { dark: was.dark.draughtsman, lit: was.lit.draughtsman! };
-      expect([dark.gone > 0.1, dark.blue, dark.done, lit.done, lit.felt], id).toEqual([true, 0, 0, 1, 1]);
-      expect(lit.off, id).toBeLessThan(1e-6);
-      expect(lit.marks, id).toBeGreaterThan(200);
-    } else {
-      // the spring's player is at it from the start and the other waits, and then both are
-      const { a, b } = was.dark.stage!,
-        lit = was.lit.stage!;
-      expect([a > 0.3, b >= 0 && b < 1], id).toEqual([true, true]);
-      expect(Math.min(Math.abs(lit.a), Math.abs(lit.b)), id).toBeGreaterThan(5);
-    }
-    // all of it is on the plate, or on the easel where that is what it is let into
-    const { box } = was,
-      plate = was.easel ?? was.plate;
-    expect(
-      Math.min(box.left - plate.left, plate.right - box.right, box.top - plate.top, plate.bottom - box.bottom),
-      id,
-    ).toBeGreaterThan(0);
-  }
-  expect([...kinds].sort()).toEqual([
+/** The levels with a rig, which take longer to go through than a test may, now that there are so many: a third at a time. */
+const RIGGED = LEVELS.filter((l) => l.rig),
+  THIRDS = [0, 1, 2];
+
+test('every kind of rig is on some level', () => {
+  expect(RIGGED.length).toBeGreaterThan(50);
+  expect([...new Set(RIGGED.map((l) => l.rig!.kind))].sort()).toEqual([
     'bears',
     'boat',
     'cakes',
@@ -257,5 +182,85 @@ test('every level’s rig: the spring’s half of it going from the start, all o
     'sweets',
     'trains',
   ]);
-  expect(problems).toEqual([]);
 });
+
+for (const third of THIRDS)
+  test(`every level’s rig, ${third + 1} of ${THIRDS.length}: the spring’s half of it going from the start, all of it in step once it is solved, and out again`, async ({
+    page,
+  }) => {
+    const problems = watch(page);
+    await start(page, { paused: true });
+    for (const { id, rig } of RIGGED.filter((_, i) => i % THIRDS.length === third)) {
+      const was = await page.evaluate((level) => {
+        const g = window.game!;
+        g.open(level);
+        g.restart();
+        g.step(120);
+        const dark = g.rig();
+        for (const part of g.answers()[0]) g.place(part);
+        g.events();
+        const solved = g.state().solved;
+        // long enough for the slowest train to have come round, and for the blue one to have caught up with the red
+        g.step(1500);
+        const lit = g.rig(),
+          heard = g.events().filter((e) => e === 'sound rig').length,
+          broken = g.invariants();
+        // stopped by nothing from there on, and in step
+        let stops = 0;
+        for (let i = 0; i < 600; i++) {
+          g.step(1);
+          if ((g.rig().trains?.stopped ?? -1) >= 0) stops++;
+        }
+        g.restart();
+        broken.push(...g.invariants());
+        g.step(1);
+        return { dark, lit, heard, broken, stops, solved, after: g.rig(), box: g.toyBox()!, ...g.extent() };
+      }, id);
+      expect([was.lit.kind, was.solved], id).toEqual([rig!.kind, true]);
+      expect(was.broken, id).toEqual([]);
+      expect([was.dark.lamps, was.lit.lamps, was.after.lamps], id).toEqual([0, 1, 0]);
+      // a cherry every other second, a train once in its round, or a beat of a stage
+      expect(was.heard, id).toBeGreaterThan(0);
+      expect(was.stops, id).toBe(0);
+      if (was.dark.cakes) {
+        expect([was.dark.cakes.gone > 0, was.dark.cakes.hands, was.dark.cakes.topped], id).toEqual([true, 0.5, 0]);
+        expect(was.lit.cakes!.topped, id).toBeGreaterThan(0);
+      } else if (was.dark.trains) {
+        const { red, blue } = was.lit.trains!;
+        expect(Math.abs(red - was.dark.trains.red), id).toBeGreaterThan(5);
+        expect(Math.abs(blue - was.dark.trains.blue), id).toBeGreaterThan(5);
+      } else if (was.dark.drawing) {
+        // what is drawn on goes by from the start, with nothing of the painting drawn, and then all of it is
+        const { dark, lit } = { dark: was.dark.drawing, lit: was.lit.drawing! };
+        expect([dark.gone > 0.3, dark.done, lit.done, lit.lifted > 0.999], id).toEqual([
+          true,
+          0,
+          1,
+          // a cloth has no sponge to it: what is drawn goes away into its case
+          was.lit.kind === 'slate',
+        ]);
+        expect(Math.max(...lit.off), id).toBeLessThan(1e-6);
+        expect(Math.min(...lit.marks), id).toBeGreaterThan(80);
+      } else if (was.dark.draughtsman) {
+        // the red cam goes round from the start and draws a line across, and then all of the picture is there
+        const { dark, lit } = { dark: was.dark.draughtsman, lit: was.lit.draughtsman! };
+        expect([dark.gone > 0.1, dark.blue, dark.done, lit.done, lit.felt], id).toEqual([true, 0, 0, 1, 1]);
+        expect(lit.off, id).toBeLessThan(1e-6);
+        expect(lit.marks, id).toBeGreaterThan(200);
+      } else {
+        // the spring's player is at it from the start and the other waits, and then both are
+        const { a, b } = was.dark.stage!,
+          lit = was.lit.stage!;
+        expect([a > 0.3, b >= 0 && b < 1], id).toEqual([true, true]);
+        expect(Math.min(Math.abs(lit.a), Math.abs(lit.b)), id).toBeGreaterThan(5);
+      }
+      // all of it is on the plate, or on the easel where that is what it is let into
+      const { box } = was,
+        plate = was.easel ?? was.plate;
+      expect(
+        Math.min(box.left - plate.left, plate.right - box.right, box.top - plate.top, plate.bottom - box.bottom),
+        id,
+      ).toBeGreaterThan(0);
+    }
+    expect(problems).toEqual([]);
+  });

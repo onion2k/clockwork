@@ -9,7 +9,7 @@
  * A solver calls these many thousands of times, and the page while a part is
  * dragged.
  */
-import { fraction, inRoom, sameFraction, type Fraction, type Level, type Size, type Tier } from './level';
+import { fraction, inRoom, sameFraction, type Dial, type Fraction, type Level, type Size, type Tier } from './level';
 
 export { ROOM_H, ROOM_W, type Tier } from './level';
 
@@ -20,6 +20,16 @@ export interface Part {
   readonly hole: number;
   readonly tier: Tier;
   readonly size: Size;
+  /**
+   * Set on a stepper, and left off every other wheel: half its teeth are gone, so what it turns goes a jump at a time. It
+   * is always a 2 on the upper tier.
+   */
+  readonly ticks?: true;
+}
+
+/** How an axle goes: its speed, and where it ticks, how many jumps it makes to a turn of the spring. */
+export interface Turning extends Fraction {
+  readonly beat?: Fraction;
 }
 
 /**
@@ -49,13 +59,16 @@ export function chainsOf(pieces: readonly Piece[]): Chain[] {
 export function same(a: Piece, b: Piece): boolean {
   if (isChain(a) || isChain(b))
     return isChain(a) && isChain(b) && a.tier === b.tier && a.from === b.from && a.to === b.to;
-  return a.hole === b.hole && a.tier === b.tier && a.size === b.size;
+  return a.hole === b.hole && a.tier === b.tier && a.size === b.size && a.ticks === b.ticks;
 }
 
-/** What is left when a piece is taken off: a wheel takes the chain that is on it. */
+/** What is left when a piece is taken off: a wheel takes the chain that is on it, and the stepper that is on top of it. */
 export function without(pieces: readonly Piece[], off: Piece): Piece[] {
   const loose = (p: Piece) =>
-    isChain(p) && !isChain(off) && p.tier === off.tier && (p.from === off.hole || p.to === off.hole);
+    !isChain(off) &&
+    (isChain(p)
+      ? p.tier === off.tier && (p.from === off.hole || p.to === off.hole)
+      : !!p.ticks && off.tier === 0 && p.hole === off.hole);
   return pieces.filter((p) => p !== off && !loose(p));
 }
 
@@ -71,7 +84,12 @@ export type Refusal =
   | 'rusted'
   | 'no wheels'
   | 'in the teeth'
-  | 'in the way';
+  | 'in the way'
+  | 'no such wheel'
+  | 'stepper low'
+  | 'nothing under'
+  | 'no chain on a stepper'
+  | 'stepper full';
 
 /** The spring's own wheel. It is fixed, so it is never among the parts placed. */
 export const SPRING: Part = { hole: 0, tier: 0, size: 1 };
@@ -175,6 +193,7 @@ function chainFits(level: Level, placed: readonly Piece[], chain: Chain): Refusa
   if (!a || !b) return 'no wheels';
   if (chainsOf(placed).some((c) => c.tier === tier && [c.from, c.to].some((h) => h === from || h === to)))
     return 'taken';
+  if (a.ticks || b.ticks) return 'no chain on a stepper';
   if (wheels.some((w) => meshes(level, w, a) || meshes(level, w, b))) return 'in the teeth';
   const lanes = runs(level, chain, a.size, b.size);
   const others = wheels.filter((w) => w.tier === tier && w !== a && w !== b);
@@ -217,11 +236,23 @@ function among(level: Level, wheels: readonly Part[], part: Part): Refusal | nul
   return null;
 }
 
+/**
+ * Whether this wheel would make two in the teeth of a stepper, as the second of them or as the stepper itself. One is all
+ * it may have: two would swing it to and fro, and nothing on the plate is shown to do what it would not.
+ */
+function crowds(level: Level, wheels: readonly Part[], part: Part): boolean {
+  const inTeeth = (stepper: Part) => wheels.filter((w) => meshes(level, w, stepper)).length;
+  if (part.ticks) return inTeeth(part) > 1;
+  return wheels.some((s) => s.ticks && meshes(level, part, s) && inTeeth(s) > 0);
+}
+
 /** Why `piece` cannot go on, with `placed` already there; null where it can. */
 export function fits(level: Level, placed: readonly Piece[], piece: Piece): Refusal | null {
   if (isChain(piece)) return chainFits(level, placed, piece);
-  const { hole, tier, size } = piece;
+  const { hole, tier, size, ticks } = piece;
   if (!Number.isInteger(hole) || hole < 0 || hole >= level.holes.length) return 'no hole';
+  if (ticks && size !== 2) return 'no such wheel';
+  if (ticks && tier !== 1) return 'stepper low';
   if (hole === SPRING.hole) return 'the spring';
   if (level.dials.some((d) => d.hole === hole)) return 'the dial';
   const wheels = allWheels(level, placed);
@@ -229,7 +260,11 @@ export function fits(level: Level, placed: readonly Piece[], piece: Piece): Refu
   // one that is rusted on does not come off to let a wheel go on under it
   if (level.rusted.some((r) => r.hole === hole && r.tier > tier)) return 'rusted';
   if (!inRoom(level.middle, level.holes[hole], size)) return 'off the plate';
-  return among(level, wheels, piece) ?? againstChains(level, wheels, placed, piece);
+  const why = among(level, wheels, piece) ?? againstChains(level, wheels, placed, piece);
+  if (why) return why;
+  if (crowds(level, wheels, piece)) return 'stepper full';
+  // asked last, so that whatever else is in a stepper's way is said of it before it has its wheel, as a hint needs
+  return ticks && !wheelAt(wheels, hole, 0) ? 'nothing under' : null;
 }
 
 /** What is wrong with where a level has put a dial's wheel, or a rusted one, among the rest of its own; null where they all stand. */
@@ -256,13 +291,33 @@ export function chained(chains: readonly Chain[], a: Part, b: Part): boolean {
   );
 }
 
+/** Whether two beats are the same, where none is the same only as none. */
+const sameBeat = (a: Fraction | null | undefined, b: Fraction | null | undefined) =>
+  a && b ? sameFraction(a, b) : !a && !b;
+
+/** Whether a dial is right: at its speed, and at its beat. */
+export function dialRight({ want, beat }: Dial, turning: Turning | null): boolean {
+  return turning !== null && sameFraction(turning, want) && sameBeat(turning.beat, beat);
+}
+
 /**
  * Outward from the holes in `reached`, whose axles have their speeds in `turning`, to all that they turn or that would
  * turn them, which is the same thing: a wheel in another's teeth is as sure of its speed from either side. False where
  * two routes disagree. The list grows while it is walked, and each hole goes on it once, when its axle is first given a
  * speed.
+ *
+ * A stepper is the exception, since its teeth run out: only its axle turns it, and going forward a wheel in its teeth is
+ * passed by. Going `back` from a wheel that is asked to tick, the axle is asked for what would do it, and the rule forward
+ * from there says whether that is what was asked. One asked to go steadily passes it by as going forward does: the stepper
+ * may stand while something else turns that wheel, so nothing is asked of its axle.
  */
-function spread(level: Level, placed: readonly Piece[], turning: (Fraction | null)[], reached: number[]): boolean {
+function spread(
+  level: Level,
+  placed: readonly Piece[],
+  turning: (Turning | null)[],
+  reached: number[],
+  back = false,
+): boolean {
   // sorted in one pass, and a chain asked about only where there is one: a hint comes here hundreds of times
   const wheels = fixed(level);
   const chains: Chain[] = [];
@@ -273,25 +328,42 @@ function spread(level: Level, placed: readonly Piece[], turning: (Fraction | nul
     const from = turning[hole]!;
     for (const driver of wheels) {
       if (driver.hole !== hole) continue;
+      // a stepper on an axle that ticks could only be ticking of its own doing
+      if (driver.ticks && from.beat) return false;
       for (const driven of wheels) {
         const meshed = meshes(level, driver, driven);
         if (!meshed && !(chains.length && chained(chains, driver, driven))) continue;
+        if (driven.ticks && !(back && from.beat)) continue;
         // teeth turn a wheel the other way, and so does a belt that crosses; a chain turns it the same way
-        const speed = fraction((meshed || level.crossed ? -from.n : from.n) * driver.size, from.d * driven.size);
+        const n = meshed || level.crossed ? -from.n : from.n;
+        let speed: Turning;
+        if (driven.ticks) {
+          // twice what a whole wheel would need, steadily, and then it ticks twice to each of its own turns
+          speed = fraction(n * driver.size * 2, from.d * driven.size);
+        } else if (driver.ticks) {
+          // half the teeth are there, so half as far as a whole wheel would take it, in two jumps to a turn
+          speed = {
+            ...fraction(n * (driver.size / 2), from.d * driven.size),
+            beat: fraction(Math.abs(from.n) * 2, from.d),
+          };
+        } else {
+          speed = fraction(n * driver.size, from.d * driven.size);
+          if (from.beat) speed = { ...speed, beat: from.beat };
+        }
         const already = turning[driven.hole];
         if (!already) {
           turning[driven.hole] = speed;
           reached.push(driven.hole);
-        } else if (!sameFraction(already, speed)) return false;
+        } else if (!sameFraction(already, speed) || !sameBeat(already.beat, speed.beat)) return false;
       }
     }
   }
   return true;
 }
 
-/** The speed of the axle in every hole, null where it stands still; 'locked' where two routes disagree. */
-export function speeds(level: Level, placed: readonly Piece[]): readonly (Fraction | null)[] | 'locked' {
-  const turning: (Fraction | null)[] = level.holes.map(() => null);
+/** How the axle in every hole goes, null where it stands still; 'locked' where two routes disagree. */
+export function speeds(level: Level, placed: readonly Piece[]): readonly (Turning | null)[] | 'locked' {
+  const turning: (Turning | null)[] = level.holes.map(() => null);
   turning[SPRING.hole] = fraction(1, 1);
   // from the spring, so that a clash among wheels it never reaches locks nothing
   return spread(level, placed, turning, [SPRING.hole]) ? turning : 'locked';
@@ -300,7 +372,7 @@ export function speeds(level: Level, placed: readonly Piece[]): readonly (Fracti
 /** What the dials ask of the wheels they are joined to, which the spring does not turn yet. */
 export interface Wants {
   /** How the axle in each hole has to turn for its dial to come right; null where nothing is asked of it. */
-  readonly speeds: readonly (Fraction | null)[];
+  readonly speeds: readonly (Turning | null)[];
   /** Which dial asks it, by its place in the level; -1 where none does. */
   readonly of: readonly number[];
   /** Some are joined so that they can never all come right, whatever turns them. */
@@ -313,19 +385,22 @@ export interface Wants {
  * ring that would lock by itself: there is no way for it to turn that would do.
  */
 export function wanted(level: Level, placed: readonly Piece[]): Wants {
-  const asked: (Fraction | null)[] = level.holes.map(() => null),
+  const asked: (Turning | null)[] = level.holes.map(() => null),
     of = level.holes.map(() => -1);
   let never = false;
+  // Without a stepper, what the spring turns is found by the walk back coming to the spring. With one the walk can stop
+  // short of it, at a stepper it passes by or a beat that will not do, so the spring's own train is asked for as well.
+  const goes = level.steps ? speeds(level, placed) : 'locked';
   level.dials.forEach((dial, i) => {
     // joined to one before it, which has asked already
     if (asked[dial.hole]) return;
-    const turning: (Fraction | null)[] = level.holes.map(() => null),
+    const turning: (Turning | null)[] = level.holes.map(() => null),
       reached = [dial.hole];
-    turning[dial.hole] = dial.want;
+    turning[dial.hole] = dial.beat ? { ...dial.want, beat: dial.beat } : dial.want;
     const agreed =
-      spread(level, placed, turning, reached) &&
-      level.dials.every(({ hole, want }) => !turning[hole] || sameFraction(turning[hole], want));
-    if (turning[SPRING.hole]) return;
+      spread(level, placed, turning, reached, true) &&
+      level.dials.every((d) => !turning[d.hole] || dialRight(d, turning[d.hole]));
+    if (turning[SPRING.hole] || (goes !== 'locked' && goes[dial.hole])) return;
     if (!agreed) never = true;
     else
       for (const hole of reached) {
@@ -336,12 +411,9 @@ export function wanted(level: Level, placed: readonly Piece[]): Wants {
   return { speeds: asked, of, never };
 }
 
-/** Every dial at its speed, and nothing locked. Wheels that turn nothing are no matter. */
+/** Every dial at its speed and its beat, and nothing locked. Wheels that turn nothing are no matter. */
 export function solved(level: Level, placed: readonly Piece[]): boolean {
   const turning = speeds(level, placed);
   if (turning === 'locked') return false;
-  return level.dials.every(({ hole, want }) => {
-    const speed = turning[hole];
-    return speed !== null && sameFraction(speed, want);
-  });
+  return level.dials.every((dial) => dialRight(dial, turning[dial.hole]));
 }

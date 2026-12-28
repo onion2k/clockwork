@@ -8,9 +8,11 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { checkInvariants } from '../src/invariants';
+import { readLevel } from '../src/level';
 import { KEY, Progress, browserStore, memoryStore, type Save } from '../src/progress';
 import type { Piece } from '../src/train';
 import { chain, newGame, on, play } from './helpers';
+import { contentOf, PLATES as TEST_PLATES } from './plates';
 
 const DIR = new URL('saves/', import.meta.url);
 const files = readdirSync(DIR)
@@ -18,6 +20,25 @@ const files = readdirSync(DIR)
   .sort();
 const FRESH: Save = { at: '', solved: {}, plates: {}, muted: false, volume: 1 };
 const read = (file: string) => readFileSync(new URL(file, DIR), 'utf8');
+
+/**
+ * A plate with a stepper, for the save that has one. Nothing on it is in the stepper's teeth, since there is no picture
+ * yet of how one would turn. It is this test's own, so that no test of every plate there is meets one.
+ */
+const TICKING = readLevel({
+  id: 'ticking',
+  name: 'Ticking',
+  holes: [
+    [0, 0],
+    [0, 3],
+    [3, 8],
+  ],
+  dials: [{ hole: 2, want: { n: 1, d: 2 }, tier: 1, size: 1, beat: { n: 1, d: 1 } }],
+  middle: [1.5, 4],
+  tray: { kind: 'parts', sizes: [2, 2, 1] },
+  steps: 1,
+});
+const CONTENT = contentOf([...TEST_PLATES, TICKING]);
 
 /** What each save was worth when it was written, and what loading it must keep. */
 const KEPT: Record<string, Save> = {
@@ -49,6 +70,22 @@ const KEPT: Record<string, Save> = {
     muted: false,
     volume: 1,
   },
+  '03-step.json': {
+    at: 'ticking',
+    solved: { 'first-turn': 1 },
+    plates: {
+      ticking: [
+        [1, 0, 2],
+        ['step', 1],
+      ],
+      'a-long-reach': [
+        [1, 0, 1],
+        ['chain', 0, 0, 1],
+      ],
+    },
+    muted: false,
+    volume: 1,
+  },
 };
 
 /**
@@ -68,6 +105,7 @@ const AGAIN: Record<string, Save['plates']> = {
 const PLATES: Record<string, Piece[]> = {
   '01-first.json': [on(2, 0, 2)],
   '02-chain.json': [on(3, 1, 1), chain(1, 3, 1)],
+  '03-step.json': [on(1, 0, 2), { ...on(1, 1, 2), ticks: true }],
 };
 
 const load = (json: string) => new Progress(memoryStore(json)).save;
@@ -84,7 +122,7 @@ describe('saves from every shape the game has written', () => {
       });
 
       it('plays on from where it left off, and breaks no rule', () => {
-        const { game, store } = newGame(read(file));
+        const { game, store } = newGame(read(file), CONTENT);
         expect(game.level.id).toBe(KEPT[file].at);
         expect(game.placed).toEqual(PLATES[file]);
         expect(store.json, 'loading alone must not write').toBe(read(file));
@@ -93,7 +131,7 @@ describe('saves from every shape the game has written', () => {
       });
 
       it('comes back as it went on, the level the game does not know left alone', () => {
-        const { game, store } = newGame(read(file));
+        const { game, store } = newGame(read(file), CONTENT);
         game.persist();
         const plates = { ...KEPT[file].plates, ...AGAIN[file] };
         expect(load(store.json!)).toEqual({ ...KEPT[file], plates });

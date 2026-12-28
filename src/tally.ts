@@ -34,6 +34,8 @@ export interface Went {
 export const TALLY_KEY = 'clockwork-trial-tally-v1';
 /** That of the levels whose spring waits, which are tried by themselves. */
 export const SPRING_TALLY_KEY = 'clockwork-trial-spring-tally-v1';
+/** And that of the levels with a wheel that ticks. */
+export const STEP_TALLY_KEY = 'clockwork-trial-step-tally-v1';
 
 const fields = (raw: unknown) => (typeof raw === 'object' && raw !== null ? raw : {}) as Record<string, unknown>;
 

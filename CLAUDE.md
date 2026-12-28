@@ -7,7 +7,7 @@ from [artshape-sound](https://github.com/onion2k/artshape-sound). The README
 says what the game is; this file says how it is made. The house rules in
 `~/.claude/CLAUDE.md` apply too. `plans/clockwork.md` is what is being built,
 part by part, and `plans/chains.md`, `plans/dials.md`, `plans/flourishes.md` and `plans/mechanisms.md` what
-came after. `plans/machines.md`, `plans/more.md`, `plans/under.md`, `plans/carved.md`, `plans/chalk.md`, `plans/drawings.md`, `plans/toys.md`, `plans/trial.md`, `plans/twenty.md`, `plans/gold.md`, `plans/zen.md`, `plans/waits.md` and `plans/liked.md` are what is being built now. `plans/differentials.md` is what was built, played and taken out.
+came after. `plans/machines.md`, `plans/more.md`, `plans/under.md`, `plans/carved.md`, `plans/chalk.md`, `plans/drawings.md`, `plans/toys.md`, `plans/trial.md`, `plans/twenty.md`, `plans/gold.md`, `plans/zen.md`, `plans/waits.md`, `plans/liked.md` and `plans/stepper.md` are what is being built now. `plans/differentials.md` is what was built, played and taken out.
 
 ## The factory
 
@@ -56,7 +56,9 @@ The survivors do not wobble either, on a quiet machine: the count for each file 
 exactly, both ways, and a change that moves it writes the baseline again
 and says why. A mutant that runs out of time is counted as caught, so a busy machine says there
 are fewer than there are, and two files were once written down 14 too few by it: a baseline is
-written with nothing else running, and a count that falls by itself is run again. A new file of logic is added to `stryker.config.mjs`; the
+written with nothing else running, and a count that falls by itself is run again. The gate goes over the files in four parts
+(`scripts/mutate-parts.ts`), one after another: over all of them at once, some test always ran out of time before a fault was tried.
+A new file of logic is added to `stryker.config.mjs`, and is in the last part until it is put in another; the
 page, the picture, the browser's events and the test API are left out, as
 none of them is unit-tested.
 
@@ -73,9 +75,9 @@ no test otherwise, and is counted as one let through.
     npm run dev            the game at http://localhost:5210
     npm run record         the same, with each session written to sessions/ as it is played
     npm run check:quick    formatting, types, lint, unit tests (the pre-commit hook; ~10 s)
-    npm run check          all of it: check:quick, fuzz, determinism, leaks, levels, bench, mutate, smoke with perf and look (a quarter of an hour: ten minutes of it the mutation gate counting which test runs what, and four the browser; hours with no mutation report yet)
+    npm run check          all of it: check:quick, fuzz, determinism, leaks, levels, bench, mutate, smoke with perf and look (half an hour: twenty minutes of it the mutation gate counting which test runs what, and eight the browser; hours with no mutation report yet)
     npm test               unit tests (Vitest, test/)
-    npm run fuzz           the game played at random; -- --seed N plays one failure again, -- --trial plays the levels being tried, and -- --spring those whose spring waits
+    npm run fuzz           the game played at random; -- --seed N plays one failure again, -- --trial plays the levels being tried, -- --spring those whose spring waits, and -- --step those with a wheel that ticks
     npm run make           plates that a script makes, best first; -- --level <id> for a level there is, and -- --third writes src/trial/levels.json (-- --trial and --twenty those played before it, under scripts/)
     npm run felt           what the trial's tallies say: -- sessions/phone.txt, or a recording, or both in the order they were played; --levels for every level
     npm run determinism | leaks | levels | bench | perf | look | smoke | mutate
@@ -135,6 +137,11 @@ it.
   and never counted. The player's may go over one on its shaft, and never under it. A level's one loop is a chain, or a
   belt that crosses itself (`Level.crossed`), and never both, so that there is one thing to call it in the tray, the hand
   and the save. A belt is a `Chain` to everything: only what may lie between its wheels, and which way it turns them, differ.
+  A stepper (`Part.ticks`, `Level.steps`) is the wheel that ticks: a 2 with half its teeth gone, that goes only on top of another
+  wheel and turns with it, as everything on one axle does. What is in its teeth is turned for a quarter of its turn and stands
+  for the next, so that wheel and all beyond it go by jumps: a speed has a `beat`, so many jumps to a turn of the spring, and a dial may
+  want one (`Dial.beat`), and is right when both are. It has one wheel in its teeth and no chain round it, nothing turns it by them, and a
+  level has one at most. It is counted by itself, as a chain is: `whole` gives the wheels without it.
 - `src/levels.ts` is the levels by the two parts the list shows (`PARTS`), the toys and the drawings, each numbered from one by
   itself (`placeOf`), and by their chapters, each a file of data in `src/chapters`, written in the
   words of `making.ts`. A chapter brings in one thing, is easy where it begins and is not where it ends, which
@@ -160,12 +167,16 @@ it.
   and `chain.ts` how a chain lies round two wheels, where each link is, and
   where its teeth put the second of them. `arrival.ts` is when the light that
   runs through a train that has come right is on each wheel and dial of it.
+  What a stepper turns goes by `jumped`, which is an angle that goes steadily made to go in jumps, and `gripped` is how far round
+  a stepper is as the wheel in its teeth has it. The teeth have to meet again after every wait, for good: a stretch has hold for eight
+  teeth, and only five are there, or the last of them would be in the next wheel as that one stopped. One that nothing turns is
+  pushed round to its gap by a wheel that is turning in its teeth, and stands. A toy goes by jumps because its dial's hand does.
 - `src/clue.ts` is what says how a wheel should go before there is anything to turn it: an arrow round each wheel that has
   to come right, going as `DialMotion.frame` does, and a red one round the spring's to tell it by, with a tail as long as
   the wheel is fast. They are bright as a level opens, then a quarter as bright, which is as the user asked, and out once
   the wheel is right. Bright, they are over everything; faint, they lie on the plate with the wheels over them, which is
   all the renderer needs to make them look seen through. `words.ts` says the same of the only wheel, in words and never
-  in figures, for as long as it stands still: a new speed asked for on a level needs its words in `PACES`.
+  in figures, for as long as it stands still: a new speed asked for on a level needs its words in `PACES`, and a new beat in `JUMPS`.
   A wheel joined to one of those, and that nothing turns, has an arrow as well: how it would have to go for the other to come
   right (`wanted` in `train.ts`, which is `speeds` begun at the other end). So a train is built from either end, and what is
   left to find is the gap. It is there because on nearly every level nothing that has to come right moves until the last wheel
@@ -304,8 +315,10 @@ it.
   and `smoke/trial.spec.ts` hold these levels to what the game's are held to, and to one answer each.
   `?trial=spring` is the levels whose spring waits (`src/trial/spring.json`), in the same page with a save and a tally of their own,
   which counts the goes as well; `fuzz -- --spring` and `smoke/waits.spec.ts` hold them. `plans/rough/waits-search.ts` found them.
+  `?trial=step` is the five with a wheel that ticks (`src/trial/step.json`), with a save and a tally of their own as well, and nothing on
+  them says what it is; `fuzz -- --step` and `smoke/step.spec.ts` hold them, and `plans/rough/step-search.ts` found them.
   What a player sends is put in `sessions/` as it came, and `scripts/felt.ts` sets the pretend player's rating beside it and says of
-  each thing `plans/trial.md` asked of the sixty, `plans/twenty.md` of the twenty after them, or `plans/gold.md` of the twenty that are there now, whether it holds. A text that was cut short is refused, and until all of it is solved there are
+  each thing `plans/trial.md` asked of the sixty, `plans/twenty.md` of the twenty after them, `plans/gold.md` of the twenty that are there now, or `plans/waits.md` and `plans/stepper.md` of their five, whether it holds. A text that was cut short is refused, and until all of it is solved there are
   only the figures so far.
 - The page is an app as well. `src/install.ts` asks for the service worker and keeps
   the browser's offer to install, which _Install_ in the list takes: the game never
@@ -386,7 +399,7 @@ What to copy the shape of, when building something new:
   and a save in the new shape in `test/saves/`; the corpus test fails until
   it is there. The save is `at` (the level open), `solved` (the fewest wheels,
   by level), `plates` (by level, `[hole, tier, size]` for a wheel and
-  `['chain', tier, from, to]` for a chain, after its wheels), `muted` (false) and
+  `['chain', tier, from, to]` for a chain and `['step', hole]` for a stepper, after its wheels), `muted` (false) and
   `volume` (1, from 0 to 1). What is the wrong shape takes its default, and a
   level the game does not know is left alone.
 - **Match the style.** Comments are full sentences in the house voice,
@@ -423,6 +436,11 @@ For anything new on the plate, check what it does:
   hint for one; a level that has none
 - **a belt:** all that a chain is asked, and a wheel where its two sides cross; in the hand, where the way
   it would lie is shown crossed; the tray's own picture of it; the words, which call it a belt
+- **a wheel that ticks:** on a bare hole, on the lower tier, and over a rusted wheel; two wheels for its teeth, and a chain round it; the wheel
+  under it lifted, moved, undone or taken by a hint, which takes it too; dragged, armed, tapped where it is, and looked under; beside a
+  plain 2 in the tray, and never counted as one; put beside a wheel that turns, one that stands, and one in the middle of a jump; standing
+  while the wheel in its teeth turns; in a train that locks; a dial that should tick and does not, and the other way about; a jump
+  that goes on through a chain, a belt and a stack; its arrows, which jump; loaded again in the middle of a jump
 - **a wheel that is rusted on:** pressed, dragged and tapped, saying so; on either tier, with nothing to be put
   under it; a stack over one, held to be looked into, then dragged; a chain round it; in a train that locks;
   cleared, undone and hinted round; the last thing on a plate that is otherwise bare
@@ -507,7 +525,7 @@ middle of a chain's lane as well. `unchain` and `moveChain` are the chain's own
 gate's; `slow(ms)` tells the ladder of a late, slow frame, and `rung` says where it
 stands. `machine` is what the machine round the puzzle says, `toy` and `rig` what the level's toy or rig is doing and
 `toyBox` the box it fills on the screen, `gaze` how far over to an easel the eye is, `turned` how far round the plate and `turnTo` what puts it there, `clues` how bright the arrows are and what each asks, `gold` what is known to be right and how bright each of it is, and `app` where the worker has got to and
-whether there is an offer to install. `run` lets the spring of a level that waits go, and `state().waiting` says it is held. `hand`, `inTray`
+whether there is an offer to install. `run` lets the spring of a level that waits go, and `state().waiting` says it is held. `state().stepLeft` is whether the tray still has its stepper. `hand`, `inTray`
 and `extent` (the boxes the plate and tray fill on the screen) are for tests
 that press and measure the real page, and `state().shown` is the step a hint is showing. Unit
 tests get a game without a page from `newGame()` in `test/helpers.ts`, and

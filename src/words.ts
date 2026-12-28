@@ -52,6 +52,10 @@ const REFUSED: Partial<Record<Refused, string>> = {
   rusted: 'Nothing goes under a rusted wheel',
   'rusted on': 'That one is rusted on',
   'none left': 'There are none of those left',
+  'stepper low': 'The ticking wheel sits on another',
+  'nothing under': 'The ticking wheel sits on another',
+  'no chain on a stepper': 'No chain goes round the ticking wheel',
+  'stepper full': 'The ticking wheel turns only one',
   // each is said of a chain that would not go on, and of a wheel that would not for a chain that is
   'no wheels': 'A chain goes round two wheels',
   'in the teeth': 'A chained wheel can touch no other',
@@ -62,6 +66,7 @@ const BELTED: typeof REFUSED = {
   'no wheels': 'A belt goes round two wheels',
   'in the teeth': 'A belted wheel can touch no other',
   'in the way': 'The belt needs a clear way',
+  'no chain on a stepper': 'No belt goes round the ticking wheel',
 };
 /** A budget gives any size, so what has run out is room for wheels and not wheels of a size. */
 const FULL = 'The plate takes no more wheels';
@@ -108,6 +113,10 @@ const WRONG: Record<Reading, string> = {
   backwards: 'backwards',
   slow: 'too slow',
   fast: 'too fast',
+  steady: 'should tick',
+  ticking: 'should not tick',
+  often: 'ticks too often',
+  seldom: 'ticks too seldom',
 };
 const READINGS = Object.keys(WRONG) as Reading[];
 
@@ -146,22 +155,28 @@ const PACES = [
   [2, 1, 'twice as fast'],
   [3, 1, 'three times as fast'],
 ] as const;
+/** And of a dial that ticks, how many jumps it is to go in to a turn of the spring: from one of them up. */
+const JUMPS = ['in one jump', 'in two jumps', 'in three jumps', 'in four jumps'] as const;
 const goals = (who: string) =>
-  PACES.map(([n, d, pace]) => ({
-    n,
-    d,
-    same: `${who}: the same way, ${pace}`,
-    other: `${who}: the other way, ${pace}`,
-  }));
+  PACES.map(([n, d, pace]) => {
+    const same = `${who}: the same way, ${pace}`,
+      other = `${who}: the other way, ${pace}`;
+    const jumping = JUMPS.map((jumps) => ({ same: `${same}, ${jumps}`, other: `${other}, ${jumps}` }));
+    return { n, d, same, other, jumping };
+  });
 const BLUE_GOALS = goals('Blue wheel'),
   DIAL_GOALS = goals('Dial');
 
 /** What the one wheel that has to come right should do, said while it stands still, for there is nothing wrong with it yet. */
 function goal({ level }: Telling): string | null {
-  const { n, d } = level.dials[0].want,
+  const { want, beat } = level.dials[0],
+    { n, d } = want,
     at = PACES.findIndex((p) => p[0] === Math.abs(n) && p[1] === d);
   if (at < 0) return null;
-  return (level.rig ? BLUE_GOALS : DIAL_GOALS)[at][n > 0 ? 'same' : 'other'];
+  const line = (level.rig ? BLUE_GOALS : DIAL_GOALS)[at];
+  // a beat there are no words for is passed over, as a pace is that is not known
+  const said = !beat ? line : beat.d === 1 ? line.jumping[beat.n - 1] : undefined;
+  return said ? said[n > 0 ? 'same' : 'other'] : null;
 }
 
 function dials(game: Telling, over: boolean): string {

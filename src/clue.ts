@@ -17,7 +17,7 @@
  *
  * A garden that has nothing but its stones to say how to rake it has none of them at all.
  */
-import type { Guide } from './level';
+import { sameFraction, type Fraction, type Guide } from './level';
 import type { Wants } from './train';
 
 /** How long they are bright, in seconds from the level's opening, and how long over dimming. */
@@ -67,6 +67,8 @@ export class Clues {
    */
   readonly joined: number[] = Array<number>(MOST_HOLES).fill(0);
   readonly asked: number[] = Array<number>(MOST_HOLES).fill(0);
+  /** How often it is asked to tick, where it is: an arrow round one that is goes by jumps. */
+  readonly beats: (Fraction | undefined)[] = Array<Fraction | undefined>(MOST_HOLES).fill(undefined);
   readonly by: number[] = Array<number>(MOST_HOLES).fill(-1);
   /** When each began to be asked, by the clock that the brightness of all of them goes by. */
   private readonly from: number[] = Array<number>(MOST_HOLES).fill(0);
@@ -112,8 +114,10 @@ export class Clues {
       if (want) {
         const speed = want.n / want.d;
         // what was on the plate as the level opened is as bright as the rest, for as long
-        if (speed !== this.asked[hole]) this.from[hole] = Math.max(0, this.since - (BRIGHT_FOR - JOINED_FOR));
+        if (speed !== this.asked[hole] || !alike(want.beat, this.beats[hole]))
+          this.from[hole] = Math.max(0, this.since - (BRIGHT_FOR - JOINED_FOR));
         this.asked[hole] = speed;
+        this.beats[hole] = want.beat;
         this.by[hole] = wants.of[hole];
       }
       this.joined[hole] = toward(this.joined[hole], want ? brightness(this.since - this.from[hole]) : 0, by);
@@ -121,5 +125,8 @@ export class Clues {
     }
   }
 }
+
+/** Whether these are the same beat, or neither is any. */
+const alike = (a?: Fraction, b?: Fraction) => (a && b ? sameFraction(a, b) : a === b);
 
 const toward = (is: number, to: number, by: number) => (is < to ? Math.min(to, is + by) : Math.max(to, is - by));
