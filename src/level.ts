@@ -143,8 +143,23 @@ export const TURNED: readonly StageKind[] = ['serpent', 'boat', 'mouse', 'sweets
  * first the spring's, and the second the last wheel's. They keep time where a beat of the one is a beat of the other,
  * whichever way round the second goes.
  */
-export interface StagePlan extends Scaled {
+export interface StagePlan extends Boxed {
   readonly kind: StageKind;
+}
+
+/**
+ * A stamp that the spring lifts and lets down over a belt that the last wheel takes along, with a biscuit under it for each
+ * stroke. It is right only where the belt stands while the stamp is on it, so its level has a stepper, and a beat of its last
+ * wheel is a jump of the belt from one biscuit to the next (`plans/stamp.md`).
+ */
+export interface StampPlan extends Boxed {
+  readonly kind: 'stamp';
+}
+/** How many biscuits there are along the belt to a turn of the drum that takes it, and so how large that is. */
+export const ROUND_DRUM = 2;
+
+/** What is in a box let into the plate, and is worked by two axles under the floor of it. */
+export interface Boxed extends Scaled {
   /** The middle of it, as the level's holes are; and whether it is made the other way about, with the spring's player on the right. */
   readonly at: Point;
   readonly flip: boolean;
@@ -283,9 +298,11 @@ export interface DraughtsmanPlan extends Scaled, Drawn {
 export type DrawnPlan = CrankedPlan | DraughtsmanPlan;
 
 /** What a level is solved to bring into step: see `rig.ts`. The spring runs half of it, and its last wheel the other half. */
-export type RigPlan = CakesPlan | TrainsPlan | StagePlan | DrawnPlan;
+export type RigPlan = CakesPlan | TrainsPlan | StagePlan | StampPlan | DrawnPlan;
 
-export const isStage = (plan: RigPlan): plan is StagePlan => 'beats' in plan;
+/** What is in a box: a stage, or a stamp. */
+export const isBoxed = (plan: RigPlan): plan is StagePlan | StampPlan => 'beats' in plan;
+export const isStage = (plan: RigPlan): plan is StagePlan => isBoxed(plan) && plan.kind !== 'stamp';
 /** What draws with a crank, and all that draws. */
 export const isCranked = (plan: RigPlan): plan is CrankedPlan => 'cranks' in plan;
 export const isDrawn = (plan: RigPlan): plan is DrawnPlan => isCranked(plan) || plan.kind === 'draughtsman';
@@ -399,8 +416,8 @@ export function leverOf({ across, up }: DraughtsmanPlan, which: 0 | 1): Levered 
   };
 }
 
-/** Where the axles of a stage's two rods are, under it, from its middle and in wheel sizes at a scale of one. */
-export const AXLES: Readonly<Record<StageKind, readonly [Point, Point]>> = {
+/** Where the axles of a stage's two rods are, or a stamp's, under it, from its middle and in wheel sizes at a scale of one. */
+export const AXLES: Readonly<Record<StageKind | 'stamp', readonly [Point, Point]>> = {
   smiths: [
     [-0.85, -1.1],
     [0.85, -1.1],
@@ -441,6 +458,10 @@ export const AXLES: Readonly<Record<StageKind, readonly [Point, Point]>> = {
     [-1.75, -1.1],
     [1.75, -1.1],
   ],
+  stamp: [
+    [-0.1, -1.1],
+    [1.3, -1.1],
+  ],
 };
 
 /** The steps from the spring to its part of a rig, and those from the last wheel to the other; and from another last wheel, where there are two. */
@@ -475,8 +496,8 @@ export function halves(plan: RigPlan): readonly (readonly Step[])[] {
   return [step(plan.spring, a), step(plan.last, b)];
 }
 
-/** How far each axle of a stage goes for a turn of what its chain comes from. */
-export const stageTurns = ({ spring, last }: StagePlan): readonly [number, number] => [
+/** How far each axle under a box goes for a turn of what its chain comes from. */
+export const stageTurns = ({ spring, last }: StagePlan | StampPlan): readonly [number, number] => [
   spring[0] / spring[1],
   last[0] / last[1],
 ];
@@ -673,7 +694,7 @@ export const reachOf = (teeth: number, scale: number) => (teeth / 16) * scale;
  * opposite ways come to the two crossings alike. A stage's second player will have either, and `way` says which.
  */
 export function rigWants(plan: Exclude<RigPlan, DrawnPlan>, way = 1): Fraction {
-  if (isStage(plan)) {
+  if (isBoxed(plan)) {
     const { spring, last, beats } = plan;
     return fraction(way * spring[0] * last[1] * beats[0], spring[1] * last[0] * beats[1]);
   }
@@ -710,7 +731,12 @@ function readRun(raw: unknown, what: string, scale: number, refuse: Refuse): Ste
   return run;
 }
 
-function readStage(kind: StageKind, scale: number, raw: Record<string, unknown>, refuse: Refuse): StagePlan {
+function readBoxed<K extends StageKind | 'stamp'>(
+  kind: K,
+  scale: number,
+  raw: Record<string, unknown>,
+  refuse: Refuse,
+): Boxed & { readonly kind: K } {
   const [x, y] = list(raw.at);
   if (list(raw.at).length !== 2 || !Number.isFinite(x) || !Number.isFinite(y))
     refuse('its rig is a stage that is nowhere');
@@ -724,7 +750,7 @@ function readStage(kind: StageKind, scale: number, raw: Record<string, unknown>,
   const teeth = 'its rig is a stage with a wheel of fewer than 6 teeth, or not a whole number';
   const beats = two(raw.beats, 1, 'its rig is a stage with no beats to a turn of an axle, or not a whole number');
   if (kind === 'frog' && beats[0] !== 1) refuse('its rig has a rope that goes round other than once to a beat');
-  if (TURNED.includes(kind) && beats.some((n) => n !== 1))
+  if (TURNED.some((k) => k === kind) && beats.some((n) => n !== 1))
     refuse(`its rig has a ${kind} on shafts that go round other than once to a beat`);
   return {
     kind,
@@ -735,6 +761,20 @@ function readStage(kind: StageKind, scale: number, raw: Record<string, unknown>,
     last: two(raw.last, 6, teeth),
     beats,
   };
+}
+
+/**
+ * That the last wheel of a level with a stamp jumps once for each stroke of it, and takes the belt from the oven to the tin.
+ * How far each jump takes it is what `rigWants` holds.
+ */
+function inBeat({ spring, beats, flip }: StampPlan, { want, beat }: Dial, refuse: Refuse): void {
+  const strokes = fraction(spring[0] * beats[0], spring[1]);
+  if (beats[1] !== ROUND_DRUM) refuse(`its rig has a drum with ${beats[1]} biscuits round it, and one is made for 2`);
+  if (!beat || !sameFraction(beat, strokes))
+    refuse(
+      `its rig comes down ${strokes.n}/${strokes.d} times to a turn of the spring, and its belt stops ${beat ? `${beat.n}/${beat.d}` : 'at no'} times`,
+    );
+  if (flip !== want.n < 0) refuse('its rig has a belt that goes from the tin to the oven');
 }
 
 /** How far over from the middle of its easel a slate with rods is, to the side that the lever from there ends at: the opening over its roller is at the other. */
@@ -935,13 +975,14 @@ function readRig(raw: unknown, dials: readonly Dial[], middle: Point, refuse: Re
     if (!(across > 0.5 && across < 0.75))
       refuse(`its rig has two rings whose rails cross ${across.toFixed(2)} of the way out`);
   } else {
-    const stage = STAGES.find((k) => k === kind) ?? refuse('its rig is nothing there is');
-    plan = readStage(stage, scale, fields(raw), refuse);
+    const box = kind === 'stamp' ? kind : (STAGES.find((k) => k === kind) ?? refuse('its rig is nothing there is'));
+    plan = readBoxed(box, scale, fields(raw), refuse);
   }
   if (dials.length !== 1) refuse('its rig is for one wheel to bring right, and there are more');
   const { want } = dials[0],
     is = rigWants(plan, Math.sign(want.n));
   if (!sameFraction(is, want)) refuse(`its rig wants ${is.n}/${is.d} of it, and the level ${want.n}/${want.d}`);
+  if (plan.kind === 'stamp') inBeat(plan, dials[0], refuse);
   return plan;
 }
 
@@ -971,8 +1012,11 @@ export function readLevel(raw: unknown): Level {
     if (!inRoom(centre, hole, 1)) refuse(`hole ${i} is outside the plate's room`);
   });
   const ticks = readSteps(from.steps, refuse);
-  // a toy goes as its dial goes, jumps and all, and a rig has to run in step with what is steady
-  if (ticks && rig !== undefined && rig !== null) refuse('it has a stepper, and a rig');
+  // a toy goes as its dial goes, jumps and all, and a rig has to run in step with what is steady, but for the one that has to stop
+  const has = rig !== undefined && rig !== null,
+    stamps = has && fields(rig).kind === 'stamp';
+  if (ticks && has && !stamps) refuse('it has a stepper, and a rig that has to go steadily');
+  if (stamps && !ticks) refuse('it has a stamp, and no stepper for its belt to be stopped by');
   const read = readDials(dials, holes.length, ticks, refuse);
   const links = readChains(chains, refuse),
     rust = readRusted(rusted, holes.length, read, refuse);

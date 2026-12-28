@@ -301,6 +301,17 @@ const RIGS = {
     punch: 0.6,
     volume: 0.12,
   },
+  // a sifter let down on a biscuit, heard once
+  stamp: {
+    ...DEFAULT_PATCH,
+    wave: 'sine',
+    frequency: 520,
+    slide: 180,
+    attack: 0.01,
+    sustain: 0.05,
+    release: 0.3,
+    volume: 0.1,
+  },
   // the last of a line, joined to the first: a glass that is touched
   slate: {
     ...DEFAULT_PATCH,

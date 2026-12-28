@@ -7,12 +7,15 @@
  * rig's scale is one: z is nought at the back of the well and `ROOM` just
  * under the plate's face, and nothing of a machine is under the one or over the other.
  */
-import type { Mesh } from 'artshape-render/mesh/types';
+import { mergeMeshes, type Mesh } from 'artshape-render/mesh/types';
 import { darker, sheet, type Dye } from '../carve';
+import { mirrored } from '../craft';
 import type { Finish } from '../finishes';
+import type { Boxed, Level } from '../level';
 import type { Colour, Pool } from '../pool';
 import type { Rig } from '../rig';
 import type { Stage } from '../stage';
+import { inWell } from '../well';
 
 /** What is drawn of the thing itself in a frame: it is told how far round the last wheel of each half is, the spring's and then the player's. */
 export type Write = (rig: Rig, turned: readonly number[]) => void;
@@ -65,6 +68,28 @@ export interface Boards {
   ) => void;
   readonly shine: (pool: Pool, x: number, y: number, z: number, scale: number, colour: Colour, bright: number) => void;
 }
+/** Them made for one level: all of it stands on the middle of the rig, and is a mirror's picture where that is the other way about. */
+export function boardsOf(level: Level, { at, flip, scale: k }: Boxed, put: Put, pool: Make): Boards {
+  const [X, Y] = inWell(level, at),
+    s = flip ? -1 : 1,
+    about = (mesh: Mesh) => (flip ? mirrored(mesh) : mesh);
+  return {
+    set: (finish, ...meshes) => {
+      put(about(mergeMeshes(meshes)), finish, [[X, Y]]);
+    },
+    actor: (mesh, finish, most = 1, tinted = false) => pool(about(mesh), finish, most, tinted),
+    show: (to, x, y, z = 0, angle = 0, scale = 1) => {
+      to.add(X + s * x * k, Y + y * k, z * k, s * angle, k * scale);
+    },
+    pose: (to, x, y, z, ax, ay, az = 0, scale = 1) => {
+      to.pose(X + s * x * k, Y + y * k, z * k, ax, s * ay, s * az, k * scale);
+    },
+    shine: (to, x, y, z, scale, colour, bright) => {
+      to.tint(X + s * x * k, Y + y * k, z * k, 0, k * scale, colour, bright);
+    },
+  };
+}
+
 /**
  * A shaft that is turned by what is under the stage, where a rod would be lifted: it is cut in a twist, so that it is seen
  * to go round and which way, and stands about its own middle from under the boards up to `top`.

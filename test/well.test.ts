@@ -35,6 +35,7 @@ const EYED = {
   mouse: 7,
   sweets: 7,
   horse: 7,
+  stamp: 7,
   slate: 5,
   roll: 5,
   draughtsman: 6.4,

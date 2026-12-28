@@ -23,6 +23,7 @@ import { LEVELS } from '../src/levels';
 import { fromSaved, type SavedPiece } from '../src/progress';
 import type { Piece } from '../src/train';
 import { start, watch } from './game';
+import { STAMPED } from './stamping';
 
 // as many at a time as there are workers: what else the machine is at does not move a pixel
 test.describe.configure({ mode: 'parallel' });
@@ -747,6 +748,40 @@ test.describe('the page round the plate', () => {
           expect(wrong).toEqual([]);
           await expect(page.locator('#next')).toBeVisible({ visible: how === 'right' });
           await expect(page).toHaveScreenshot(`step-${how}-${width}.png`, width === 1280 ? DESKTOP_PAGE : TOLERANCE);
+          expect(problems).toEqual([]);
+        });
+    });
+
+  for (const [name, width, use] of [
+    ['the narrowest phone', 270, { viewport: { width: 270, height: 600 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true }], // prettier-ignore
+    ['a desktop', 1280, { viewport: { width: 1280, height: 800 } }],
+  ] as const)
+    test.describe(`a stamp, on ${name}`, () => {
+      test.use(use);
+
+      // a clean star on each, and with whole wheels alone a smear, on the plate that is the machine's picture and on its mirror's
+      for (const [how, at] of [
+        ['right', 0],
+        ['smeared', 0],
+        ['mirrored', 4],
+      ] as const)
+        test(how, async ({ page }) => {
+          const problems = watch(page);
+          await start(page, { paused: true, trial: 'stamp' });
+          const on = STAMPED[at][how === 'smeared' ? 'whole' : 'answer'];
+          const wrong = await page.evaluate(
+            ([at, on]) => {
+              const g = window.game!;
+              g.open(g.levels()[at].id);
+              const refused = on.map((piece) => g.place(piece)).filter(Boolean);
+              g.step(1500);
+              return [...refused, ...g.invariants()];
+            },
+            [at, on as Piece[]] as const,
+          );
+          expect(wrong).toEqual([]);
+          await expect(page.locator('#next')).toBeVisible({ visible: how !== 'smeared' });
+          await expect(page).toHaveScreenshot(`stamp-${how}-${width}.png`, width === 1280 ? DESKTOP_PAGE : TOLERANCE);
           expect(problems).toEqual([]);
         });
     });

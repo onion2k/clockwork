@@ -7,7 +7,7 @@
  * hand, over which hole, and on the plate.
  */
 import type { GameApi } from '../src/debug';
-import { SPRING_TALLY_KEY, STEP_TALLY_KEY, TALLY_KEY } from '../src/tally';
+import { SPRING_TALLY_KEY, STAMP_TALLY_KEY, STEP_TALLY_KEY, TALLY_KEY } from '../src/tally';
 
 /** How often what has happened is sent, in milliseconds, and the most lines kept while there is nowhere to send them. */
 const EVERY = 1000;
@@ -64,6 +64,13 @@ function plate(game: GameApi) {
 
 const under = (e: Event, what: string) => (e.target instanceof Element ? e.target.closest(what) : null);
 
+/** Where each set of levels being tried keeps its tally, by what the address calls it. */
+const TALLIES: Partial<Record<string, string>> = {
+  spring: SPRING_TALLY_KEY,
+  step: STEP_TALLY_KEY,
+  stamp: STAMP_TALLY_KEY,
+};
+
 function record(game: GameApi) {
   const id = `${new Date().toISOString().slice(0, 19).replace(/\D/g, '-')}-${Math.random().toString(36).slice(2, 6)}`;
   const lines = new Lines(() => performance.now());
@@ -115,7 +122,7 @@ function record(game: GameApi) {
 
   // the trial's own count of how each level went, as it keeps it: `npm run felt` reads the last there is
   const trial = new URLSearchParams(location.search).get('trial');
-  const key = trial === 'spring' ? SPRING_TALLY_KEY : trial === 'step' ? STEP_TALLY_KEY : TALLY_KEY;
+  const key = TALLIES[trial ?? ''] ?? TALLY_KEY;
   const kept = changed(() => (trial === null ? null : localStorage.getItem(key)));
   const tally = () => {
     const now = kept();

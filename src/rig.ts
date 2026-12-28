@@ -4,7 +4,8 @@
  * the other half, so that what is wrong with the train is seen in what the
  * two halves do to each other. A belt of cakes goes under hands with
  * cherries; two trains go round rings that cross; two players share a stage,
- * which is `stage.ts`.
+ * which is `stage.ts`; a stamp comes down on a belt that has to stop for it,
+ * which is `stamp.ts`.
  *
  * It is told how far the spring has gone and how fast the last wheel goes for
  * it, and tells the game nothing. It takes no chance and makes nothing as it
@@ -23,10 +24,12 @@ import {
   type Step,
   type TrainsPlan,
 } from './level';
+import type { Motion } from './motion';
 import { TEETH } from './phase';
 import { Draughtsman } from './draughtsman';
 import { Drawing } from './drawing';
 import { Stage } from './stage';
+import { Stamp } from './stamp';
 import { lampLight } from './toy';
 import { UNIT } from './view';
 import { inWell } from './well';
@@ -63,6 +66,11 @@ export interface Told {
   readonly speed: number;
   /** The speed of the other last wheel, where a level has two. */
   readonly other?: number;
+  /** How far the last wheel has really gone, which for one that jumps is not what its speed would have it, and is less than none where it goes the other way to the spring. */
+  readonly turned: number;
+  /** How many jumps it goes in to a turn of the spring, or none; and how far through a beat of them it is: see `Motion.beat`. */
+  readonly jumps: number;
+  readonly beat: number;
   readonly dt: number;
   readonly right: boolean;
   /** Whether it is lit, and so may be heard. */
@@ -509,18 +517,23 @@ export class Rig {
   cakes: CakeBelt | null = null;
   trains: TwoTrains | null = null;
   stage: Stage | null = null;
+  stamp: Stamp | null = null;
   drawing: Drawing | null = null;
   draughtsman: Draughtsman | null = null;
   /** Which it is, or null where the level has none. */
   kind: RigPlan['kind'] | null = null;
   /** How bright its lamps are, from 0 to 1. */
   lamps = 0;
-  /** Where the spring was. */
+  /** Where the spring was, and the last wheel. */
   private was = NaN;
+  private stood = NaN;
   private readonly told: { -readonly [K in keyof Told]: Told[K] } = {
     gone: 0,
     speed: 0,
     other: 0,
+    turned: 0,
+    jumps: 0,
+    beat: 0,
     dt: 0,
     right: false,
     lit: false,
@@ -534,16 +547,17 @@ export class Rig {
     this.cakes = rig?.kind === 'cakes' ? new CakeBelt(rig) : null;
     this.trains = rig?.kind === 'trains' ? new TwoTrains(rig, level) : null;
     this.stage = rig && isStage(rig) ? new Stage(rig, level) : null;
+    this.stamp = rig?.kind === 'stamp' ? new Stamp(rig, level.dials[0].want) : null;
     this.drawing = rig && isCranked(rig) ? new Drawing(rig, level) : null;
     this.draughtsman = rig?.kind === 'draughtsman' ? new Draughtsman(rig, level) : null;
     this.kind = rig?.kind ?? null;
     this.lamps = 0;
-    this.was = NaN;
+    this.was = this.stood = NaN;
   }
 
   /** Whether it has just done what it is for, and is to be heard. */
   get rang(): boolean {
-    return !!(this.cakes ?? this.trains ?? this.stage ?? this.drawing ?? this.draughtsman)?.rang;
+    return !!(this.cakes ?? this.trains ?? this.stage ?? this.stamp ?? this.drawing ?? this.draughtsman)?.rang;
   }
 
   /** Its light, so long after the plate came right: -1 where it is not. */
@@ -551,14 +565,39 @@ export class Rig {
     this.lamps = this.kind ? lampLight(solvedFor) : 0;
   }
 
-  /** How far round the spring is now, how fast the last wheel goes for it, how long the plate has stood solved, and how fast the other last wheel goes, where there are two. */
-  step(dt: number, spring: number, speed: number, solvedFor: number, other = 0) {
+  /** Goes on as the plate does. */
+  watch(dt: number, motion: Motion, solvedFor: number) {
+    this.step(
+      dt,
+      motion.spring,
+      motion.turning(0),
+      solvedFor,
+      motion.turning(1),
+      motion.dials[0].hand,
+      motion.jumpsOf(0),
+      motion.beat,
+    );
+  }
+
+  /**
+   * How far round the spring is now, how fast the last wheel goes for it, how long the plate has stood solved, and how fast the
+   * other last wheel goes, where there are two. The rest is of a last wheel that
+   * may go by jumps: how far round it is, how many of them there are to a turn of the spring, and how far through a beat it is.
+   */
+  step(dt: number, spring: number, speed: number, solvedFor: number, other = 0, hand = NaN, jumps = 0, beat = 0) {
     this.light(solvedFor);
     const { told } = this;
     // the spring only ever goes down: where it has come back up, a plate has been put back as it was, which is no turning
     told.gone = Number.isNaN(this.was) ? 0 : Math.max(0, this.was - spring);
     this.was = spring;
+    // a plate that has been put back as it was has its wheels where they would have been by now, which is no turning either
+    const most = 2 * Math.abs(speed) * told.gone;
+    told.turned =
+      Number.isNaN(this.stood) || Number.isNaN(hand) ? 0 : Math.max(-most, Math.min(most, this.stood - hand));
+    this.stood = hand;
     told.speed = speed;
+    told.jumps = jumps;
+    told.beat = beat;
     told.other = other;
     told.dt = dt;
     told.right = solvedFor >= 0;
@@ -568,6 +607,7 @@ export class Rig {
     this.cakes?.step(told);
     this.trains?.step(told);
     this.stage?.step(told);
+    this.stamp?.step(told);
     this.drawing?.step(told);
     this.draughtsman?.step(told);
   }

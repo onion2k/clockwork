@@ -7,7 +7,7 @@ from [artshape-sound](https://github.com/onion2k/artshape-sound). The README
 says what the game is; this file says how it is made. The house rules in
 `~/.claude/CLAUDE.md` apply too. `plans/clockwork.md` is what is being built,
 part by part, and `plans/chains.md`, `plans/dials.md`, `plans/flourishes.md` and `plans/mechanisms.md` what
-came after. `plans/machines.md`, `plans/more.md`, `plans/under.md`, `plans/carved.md`, `plans/chalk.md`, `plans/drawings.md`, `plans/toys.md`, `plans/trial.md`, `plans/twenty.md`, `plans/gold.md`, `plans/zen.md`, `plans/waits.md`, `plans/liked.md` and `plans/stepper.md` are what is being built now. `plans/differentials.md` is what was built, played and taken out.
+came after. `plans/machines.md`, `plans/more.md`, `plans/under.md`, `plans/carved.md`, `plans/chalk.md`, `plans/drawings.md`, `plans/toys.md`, `plans/trial.md`, `plans/twenty.md`, `plans/gold.md`, `plans/zen.md`, `plans/waits.md`, `plans/liked.md`, `plans/stepper.md` and `plans/stamp.md` are what is being built now. `plans/differentials.md` is what was built, played and taken out.
 
 ## The factory
 
@@ -62,10 +62,10 @@ which does not load is said by name, and not by every file that has it at its to
 
     npm run dev            the game at http://localhost:5210
     npm run record         the same, with each session written to sessions/ as it is played
-    npm run check:quick    formatting, types, lint, unit tests (the pre-commit hook; ~10 s)
+    npm run check:quick    formatting, types, lint, unit tests (the pre-commit hook; ~40 s)
     npm run check          all of it: check:quick, fuzz, determinism, leaks, levels, bench, smoke with perf and look (eight minutes, six and a half of them the browser)
     npm test               unit tests (Vitest, test/)
-    npm run fuzz           the game played at random; -- --seed N plays one failure again, -- --trial plays the levels being tried, -- --spring those whose spring waits, and -- --step those with a wheel that ticks
+    npm run fuzz           the game played at random; -- --seed N plays one failure again, -- --trial plays the levels being tried, -- --spring those whose spring waits, -- --step those with a wheel that ticks, and -- --stamp those where it has a stamp to stop for
     npm run make           plates that a script makes, best first; -- --level <id> for a level there is, and -- --third writes src/trial/levels.json (-- --trial and --twenty those played before it, under scripts/)
     npm run felt           what the trial's tallies say: -- sessions/phone.txt, or a recording, or both in the order they were played; --levels for every level
     npm run determinism | leaks | levels | bench | perf | look | smoke
@@ -236,8 +236,18 @@ it.
   chain is seen whatever wheels are on. `rigs.ts` draws the window, the well under it and the slots, and lets down what is
   in the well, which is written as if it stood on the plate. A link that its own slot does not show is not drawn.
   A well has two lamps of its own under the lip of its window (`lighting.ts`), which light nothing on the plate.
+- A stamp (`src/stamp.ts`) is the one rig that a wheel which ticks may turn, and has to have one: a sifter of sugar that the spring lets down on
+  a belt of biscuits, which the last wheel takes along, and which has to stand while the sifter is down. It is there because on the first levels
+  with that wheel a whole one would have done as well. So a whole one fits there, turns the belt, and smears every star, and the levels gate refuses
+  a level where no train of whole ones reaches the belt (`needless`). It is boxed as a stage is (`isBoxed`: a window, a seat, a chain to each half,
+  a mirror's picture where it goes the other way) and is not one, for a stage's two halves both go steadily. A stroke is a jump: the dial's `beat` has to be
+  the strokes to a turn, with a biscuit to each. `Rig.watch` tells it how far the last wheel has really turned, and how far through a beat it is
+  (`Motion.beat`, where 0 is the middle of a wait), since a speed says nothing of jumps. A smear is as long as the belt went while the sifter was down,
+  and is never painted on; a train that is wrong is brought round to where that is seen, and one that is right to the middle of a wait, with the
+  sifter held up meanwhile, so that nothing is spoilt after it comes right. What was spoilt before rides off, and is not mended. The line says
+  how fast and which way, and nothing of stopping until something has gone by.
 - Each machine is a file of its own in `src/machines`, and knows nothing of the others: `boards.ts` is what they are put on
-  with. They are carved in the round (`carve.ts`) and painted by the vertex, so that a figure in all its colours is one
+  with, and `bakery.ts` the oven that two of them have. They are carved in the round (`carve.ts`) and painted by the vertex, so that a figure in all its colours is one
   thing to draw, and are held to the five points in `plans/carved.md`: every thing has a form, what moves is seen to be
   moved by something, it is read at a glance on a phone, what is wrong is seen to be, and none of it is taken for the
   player's. A stage (`stages.ts`) has a raked floor, so that it is seen, and `floorAt` says how high it is.
@@ -304,8 +314,10 @@ it.
   which counts the goes as well; `fuzz -- --spring` and `smoke/waits.spec.ts` hold them. `plans/rough/waits-search.ts` found them.
   `?trial=step` is the five with a wheel that ticks (`src/trial/step.json`), with a save and a tally of their own as well, and nothing on
   them says what it is; `fuzz -- --step` and `smoke/step.spec.ts` hold them, and `plans/rough/step-search.ts` found them.
+  `?trial=stamp` is the five where that wheel has a stamp to stop for (`src/trial/stamp.json`), the same again; `fuzz -- --stamp` and
+  `smoke/stamp.spec.ts` hold them, `plans/rough/stamp-search.ts` found them and `stamp-place.ts` beside it put the machine in each.
   What a player sends is put in `sessions/` as it came, and `scripts/felt.ts` sets the pretend player's rating beside it and says of
-  each thing `plans/trial.md` asked of the sixty, `plans/twenty.md` of the twenty after them, `plans/gold.md` of the twenty that are there now, or `plans/waits.md` and `plans/stepper.md` of their five, whether it holds. A text that was cut short is refused, and until all of it is solved there are
+  each thing `plans/trial.md` asked of the sixty, `plans/twenty.md` of the twenty after them, `plans/gold.md` of the twenty that are there now, or `plans/waits.md`, `plans/stepper.md` and `plans/stamp.md` of their five, whether it holds. A text that was cut short is refused, and until all of it is solved there are
   only the figures so far.
 - The page is an app as well. `src/install.ts` asks for the service worker and keeps
   the browser's offer to install, which _Install_ in the list takes: the game never
@@ -426,6 +438,10 @@ For anything new on the plate, check what it does:
   plain 2 in the tray, and never counted as one; put beside a wheel that turns, one that stands, and one in the middle of a jump; standing
   while the wheel in its teeth turns; in a train that locks; a dial that should tick and does not, and the other way about; a jump
   that goes on through a chain, a belt and a stack; its arrows, which jump; loaded again in the middle of a jump
+- **a stamp:** a train of whole wheels, too fast, too slow and at the very speed; the wheel that ticks, too often and too seldom; the belt going back,
+  and coming on again; the wheel that ticks, or the one under it, lifted while the sifter is down and in the middle of a jump; a belt that stands, where the
+  star gets no larger; a lock, which stops the sifter too; right to wrong and back, where what was spoilt rides off; found solved, clean at once and never
+  heard; a biscuit in the air as the train stops; a slow frame; the mirror's picture; the eye turned as far as it goes
 - **a wheel that is rusted on:** pressed, dragged and tapped, saying so; on either tier, with nothing to be put
   under it; a stack over one, held to be looked into, then dragged; a chain round it; in a train that locks;
   cleared, undone and hinted round; the last thing on a plate that is otherwise bare

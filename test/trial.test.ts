@@ -4,8 +4,11 @@ import { LEVELS, PARTS, placing } from '../src/levels';
 import { solved } from '../src/train';
 import file from '../src/trial/levels.json';
 import spring from '../src/trial/spring.json';
+import stamp from '../src/trial/stamp.json';
 import step from '../src/trial/step.json';
-import { faults, idle, unfair, work } from '../scripts/levels';
+import { faults, idle, needless, unfair, work } from '../scripts/levels';
+import { ways } from '../scripts/ways';
+import type { Level } from '../src/level';
 import { answers } from '../src/solve';
 import { contentOf, type TrialFile } from '../src/trial/content';
 import { newGame } from './helpers';
@@ -140,5 +143,48 @@ describe('the levels with a wheel that ticks', () => {
 
   it('say how each should go, in words there are', () => {
     for (const { dials } of content.levels) expect(dials[0].beat).toMatchObject({ d: 1 });
+  });
+});
+
+describe('the levels with a stamp', () => {
+  const { content } = contentOf(stamp as unknown as TrialFile);
+
+  it('are five, each with a wheel that ticks and a stamp for it to stop for, and nothing that tells the player so', () => {
+    expect(content.levels).toHaveLength(5);
+    for (const level of content.levels)
+      expect([level.steps, level.rig?.kind, level.toy, level.tells], level.id).toEqual([1, 'stamp', null, '']);
+    // each its own plate, and none that is played anywhere else
+    const others = [
+      ...LEVELS,
+      ...[FILE, step as unknown as TrialFile].flatMap((file) => contentOf(file).content.levels),
+    ];
+    const ids = [...others, ...content.levels].map(({ id }) => id);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it('are what the levels gate accepts, with the one answer each came with', () => {
+    for (const level of content.levels) {
+      expect([...faults([level], [work(level)]), ...idle([level]), ...needless(level)], level.id).toEqual([]);
+      expect(content.answers[level.id], level.id).toEqual(answers(level));
+      expect(answers(level), level.id).toHaveLength(1);
+    }
+  });
+
+  it('have each a way for whole wheels to move the belt, which is in the tray and is no answer', () => {
+    for (const level of content.levels) {
+      const whole = ways(level);
+      expect(whole.length, level.id).toBeGreaterThan(1);
+      for (const { on } of whole) expect(solved(level, on), level.id).toBe(false);
+    }
+  });
+
+  it('are refused where nothing but the one that ticks could move it', () => {
+    const [level] = content.levels;
+    const bare = { ...level, tray: { kind: 'parts', sizes: [1] } } as Level;
+    expect(needless(bare)).toEqual([
+      `${level.id}: no train of whole wheels moves the belt, so that nothing shows why it should stop`,
+    ]);
+    // and a level with no stamp is asked nothing
+    expect(needless({ ...bare, rig: null })).toEqual([]);
   });
 });

@@ -64,6 +64,7 @@ describe('the game sound', () => {
       'cakes',
       'trains',
       ...STAGES,
+      'stamp',
       'slate',
       'roll',
       'draughtsman',

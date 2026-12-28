@@ -9,7 +9,8 @@
  * being tried (`src/trial`) are worked through after the game's, and held to
  * the one answer each came with: `npm run make -- --third` writes those, and
  * `spring.json` beside them is the levels whose spring waits, held as well to
- * what `unfair` asks of them. `step.json` is those with a wheel that ticks.
+ * what `unfair` asks of them. `step.json` is those with a wheel that ticks, and
+ * `stamp.json` those where it has a stamp to stop for, which `needless` asks about.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { format } from 'prettier';
@@ -17,9 +18,10 @@ import { LEVELS } from '../src/levels';
 import { contentOf, type TrialFile } from '../src/trial/content';
 import tried from '../src/trial/levels.json';
 import spring from '../src/trial/spring.json';
+import stamp from '../src/trial/stamp.json';
 import step from '../src/trial/step.json';
 import { wheelsOf } from '../src/train';
-import { changes, faults, idle, percent, unfair, work, type Answers, type Randoms } from './levels';
+import { changes, faults, idle, needless, percent, unfair, work, type Answers, type Randoms } from './levels';
 
 const ANSWERS = 'src/answers.json';
 const BASELINE = 'scripts/levels-baseline.json';
@@ -60,6 +62,7 @@ async function main() {
       ...faults(trial, found),
       ...idle(trial),
       ...trial.flatMap(unfair),
+      ...trial.flatMap(needless),
       ...trial.flatMap(({ id }, i) =>
         found[i].answers.length > 1 ? [`${id}: ${found[i].answers.length} answers`] : [],
       ),
@@ -70,9 +73,11 @@ async function main() {
     ...faults(LEVELS, figures),
     ...idle(LEVELS),
     ...LEVELS.flatMap(unfair),
+    ...LEVELS.flatMap(needless),
     ...worked(tried),
     ...worked(spring),
     ...worked(step),
+    ...worked(stamp),
   ];
   const moved = changes(LEVELS, figures, read<Answers>(ANSWERS), read<Randoms>(BASELINE));
   console.log(`(${((performance.now() - started) / 1000).toFixed(1)} s)`);

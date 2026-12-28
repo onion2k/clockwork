@@ -1,7 +1,7 @@
 # Clockwork: a wheel that ticks
 
 State: drafted on the night of 2026-12-27. On 2026-12-28 Chris said to build it, up to five levels to try, and then to put them live: they
-are at `?trial=step`, and have not been played yet. It takes the place of _The stepper_ in `plans/belts.md`, whose rules and figures it rests on.
+are at `?trial=step`. Chris played them that day. What was said, and what was done about it, is at the end. It takes the place of _The stepper_ in `plans/belts.md`, whose rules and figures it rests on.
 
 ## Context
 
@@ -44,7 +44,8 @@ only the one, so a tap is free to turn it.
 3. No chain or belt goes round it. A wheel that it turns and something else turns as well is a lock.
 4. One to a level, and never fewer than one jump to a turn of the spring, which is seven seconds: longer than that is waiting.
 5. A dial is right when its speed and its beat both are.
-6. It drives a toy and never a machine that runs in step. A toy goes just as its dial goes, so the bell, the pump and the owl will jump.
+6. It drives a toy, which goes just as its dial goes, so the bell, the pump and the owl will jump; or a machine that has to stop for something, which
+   since 2026-12-28 is the stamp (`plans/stamp.md`). It never drives one that has to go steadily.
 7. One wheel in its teeth and no more. A second is refused, whichever of the three goes on last. With two at a corner a real one would swing them
    to and fro, which is a puzzle for another day, and nothing on the plate may be shown to do what it would not.
 8. It is not counted in what is spent, as a chain is not. Taking off the wheel under it takes it too, as a wheel takes its chain.
@@ -106,3 +107,13 @@ After the levels that Chris liked (`plans/liked.md`), and after the five where t
 stepper's level waits as well is worth a thought first.
 
 **Out of scope:** two steppers; turning one round; a stepper that drives a machine; a figure that waves; new toys.
+
+## What Chris said
+
+Played on 2026-12-28: "The tick levels are good in so far as they prove the game mechanic of a partial cog, but they fall down on there being no
+reason to use the partial cog over the full cog. Either would make a working mechanism. So my feedback is that they need more work to be a useful
+next mechanic for the game, but that's definitely worth persuing."
+
+So the wheel is understood, and what it is for is not. A bell that swings by jumps is no better a bell than one that swings, and a level that asks
+for the one and refuses the other is only being particular. What it wants is work that a whole cog spoils. Two were sketched, a stamp over a belt
+and a cuckoo that has to stand out of its door for a while, and Chris chose the stamp: `plans/stamp.md`.

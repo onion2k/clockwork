@@ -711,6 +711,33 @@ describe('a dial that ticks', () => {
     expect(motion.dials[0].frame).toBe(motion.dials[0].hand);
   });
 
+  it('is told how far it is through its beat, which goes up from the middle of one wait to the middle of the next whichever way the stepper turns', () => {
+    const loops = plate({ dials: [dial(2, -1, 1, [2, 1])], chains: 1 });
+    for (const [level, placed, jumps] of [
+      [plate(), RUNS, 1],
+      [loops, [on(1, 0, 1), chain(0, 1), stepper(1)], 2],
+    ] as const) {
+      const motion = new Motion(level);
+      motion.set(placed);
+      expect(motion.jumpsOf(0)).toBeCloseTo(jumps, 9);
+      let was = motion.beat,
+        hand = motion.dials[0].hand,
+        [stood, went] = [0, 1];
+      go(motion, 20, () => {
+        const { beat } = motion,
+          on = beat - was - Math.floor(beat - was),
+          moved = Math.abs(motion.dials[0].hand - hand);
+        expect(on).toBeCloseTo((SPRING_SPEED * -DT * jumps) / TURN, 6);
+        // a frame may be half in the jump and half out of it
+        if (beat > 0.28 && beat < 0.72) went = Math.min(went, moved);
+        else if (beat < 0.22 || beat > 0.78) stood = Math.max(stood, moved);
+        [was, hand] = [beat, motion.dials[0].hand];
+      });
+      expect(stood).toBeLessThan(1e-9);
+      expect(went).toBeGreaterThan(0.005);
+    }
+  });
+
   it('has its hand where its wheel takes it', () => {
     const motion = new Motion(plate());
     motion.set(RUNS);
