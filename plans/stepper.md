@@ -1,7 +1,7 @@
 # Clockwork: a wheel that ticks
 
-State: drafted on the night of 2026-12-27. On 2026-12-28 Chris said to build it, up to five levels to try. Putting them live waits for another
-word. It takes the place of _The stepper_ in `plans/belts.md`, whose rules and figures it rests on.
+State: drafted on the night of 2026-12-27. On 2026-12-28 Chris said to build it, up to five levels to try, and then to put them live: they
+are at `?trial=step`, and have not been played yet. It takes the place of _The stepper_ in `plans/belts.md`, whose rules and figures it rests on.
 
 ## Context
 

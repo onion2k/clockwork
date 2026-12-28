@@ -37,6 +37,32 @@ const height = ({ mesh }: Pool) => {
   for (let i = 2; i < mesh.positions.length; i += 3) most = Math.max(most, mesh.positions[i]);
   return most;
 };
+/** The box each mesh is in, as its least and its most. */
+const boxes = new Map<Pool['mesh'], number[]>();
+/**
+ * Whether the box a mesh is in is, where it has been put, all under the sheet or all past the bench. What is in it is
+ * then so too, and need not be gone through a point at a time, which was a third of what this file took.
+ */
+const boxed = ({ mesh }: Pool, m: Float32Array, sheet: { x: number; y: number; w: number; h: number }) => {
+  let box = boxes.get(mesh);
+  if (!box) {
+    box = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity];
+    mesh.positions.forEach((v, i) => {
+      box![i % 3] = Math.min(box![i % 3], v);
+      box![3 + (i % 3)] = Math.max(box![3 + (i % 3)], v);
+    });
+    boxes.set(mesh, box);
+  }
+  let under = true,
+    past = true;
+  for (let c = 0; c < 8; c++) {
+    const [px, py, pz] = [box[c & 1 ? 3 : 0], box[c & 2 ? 4 : 1], box[c & 4 ? 5 : 2]],
+      at = (n: number) => m[n] * px + m[4 + n] * py + m[8 + n] * pz + m[12 + n];
+    under &&= Math.abs(at(0) - sheet.x) < sheet.w / 2 && Math.abs(at(1) - sheet.y) < sheet.h / 2 - 5;
+    past &&= at(2) < -11;
+  }
+  return under || past;
+};
 /** The least height a chain on the lower tier hangs at, which is lower than any wheel. */
 const LOWEST = (() => {
   let least = Infinity;
@@ -95,7 +121,8 @@ const counted = (pool: Pool) => {
 describe('the machine as it is drawn', LONG, () => {
   it('lies under the lowest chain wherever it is on the plate, whatever it is doing', () => {
     const dressing = new Dressing(),
-      tops = new Map<Pool, number>();
+      tops = new Map<Pool, number>(),
+      wrong: string[] = [];
     const top = (pool: Pool) => tops.get(pool) ?? tops.set(pool, height(pool)).get(pool)!;
     // a rig is not on the plate at all, as is said below
     LEVELS.filter((l) => !l.rig).forEach((level) => {
@@ -114,10 +141,11 @@ describe('the machine as it is drawn', LONG, () => {
             const m = pool.matrices.subarray(k * 16, k * 16 + 16);
             // what is round the plate is under nothing: nothing is ever put there
             if (Math.abs(m[12] - PLATE.x) > PLATE.w / 2 || Math.abs(m[13] - PLATE.y) > PLATE.h / 2) continue;
-            expect(m[14] + m[10] * top(pool), `${level.id}: ${pools.indexOf(pool)}`).toBeLessThan(LOWEST);
+            if (!(m[14] + m[10] * top(pool) < LOWEST)) wrong.push(`${level.id}: ${pools.indexOf(pool)}`);
           }
       }
     });
+    expect(wrong).toEqual([]);
   });
 
   it('has all of a rig under the plate or the easel and in an opening of it, but for the frames round them: what is on top is the player’s', () => {
@@ -126,6 +154,7 @@ describe('the machine as it is drawn', LONG, () => {
     const top = (pool: Pool) => tops.get(pool) ?? tops.set(pool, height(pool)).get(pool)!;
     let red = 0,
       over = 0;
+    const wrong: string[] = [];
     // half of them in step, and half not
     RIGGED.forEach((level, i) => {
       const { pools, openings } = rigs.still(level),
@@ -141,33 +170,37 @@ describe('the machine as it is drawn', LONG, () => {
         for (let k = 0; k < pool.count; k++) {
           const m = pool.matrices.subarray(k * 16, k * 16 + 16),
             high = m[14] + (m[2] || m[6] ? leaning(pool, m) : m[10] * top(pool)),
-            what = `${level.id}: ${pools.indexOf(pool)}, ${rigs.pools.indexOf(pool)}`;
+            must = (is: boolean, rule: string) => {
+              if (!is) wrong.push(`${level.id}: ${pools.indexOf(pool)}, ${rigs.pools.indexOf(pool)}: ${rule}`);
+            };
           // the frames are the plate's own, and lie lower than anything of the player's
           if (high > 0) {
             frames++;
-            expect(pool.finish, what).toBe(FINISH.bronze);
-            expect(high, what).toBeLessThan(1.2);
+            must(pool.finish === FINISH.bronze, 'bronze');
+            must(high < 1.2, 'low');
             continue;
           }
           // and none of it goes down past the floor of the well
-          expect(m[14], what).toBeGreaterThan(-deep(level.rig!) - 0.01);
+          must(m[14] > -deep(level.rig!) - 0.01, 'over the floor');
           // a chain that drives it is drawn at its own port and nowhere else
           if (!links.has(pool)) continue;
           if (onEasel(level)) {
             // and one that goes over to an easel, between the two, with its ends under both
             over++;
-            expect(m[12], what).toBeGreaterThan(PLATE.x + PLATE.w / 2 - 4);
-            expect(m[12], what).toBeLessThan(EASEL.x - EASEL.w / 2 + 4);
+            must(m[12] > PLATE.x + PLATE.w / 2 - 4, 'right of the plate');
+            must(m[12] < EASEL.x - EASEL.w / 2 + 4, 'left of the easel');
             continue;
           }
           red++;
           const at: Point = [m[12], m[13] + m[14] * Math.tan(TILT)];
-          expect(Math.min(...ports.map((port) => fromLine(at, port!.from, port!.to) - port!.r)), what).toBeLessThan(
-            3.4 * scale,
+          must(
+            Math.min(...ports.map((port) => fromLine(at, port!.from, port!.to) - port!.r)) < 3.4 * scale,
+            'at its port',
           );
         }
       expect(frames, level.id).toBe(openings.length);
     });
+    expect(wrong).toEqual([]);
     expect(red).toBeGreaterThan(500);
     expect(over).toBeGreaterThan(100);
   });
@@ -188,23 +221,31 @@ describe('the machine as it is drawn', LONG, () => {
         ports = dressing.still(level, i + 1, RIGGED.length).ports.map((line) => line.map(from)),
         holes = onEasel(level) ? [] : level.holes.map((_, hole) => from(holeAt(level, hole))),
         { positions: p, indices } = plate(sheet.w, sheet.h, holes, [], ports);
-      const asked = ports.flatMap((line) => {
+      const asked = ports.map((line) => {
         const [xs, ys] = [0, 1].map((k) => line.map((at) => at[k])),
           [left, low] = [Math.min(...xs), Math.min(...ys)],
           [wide, tall] = [Math.max(...xs) - left, Math.max(...ys) - low];
-        return Array.from({ length: 81 }, (_, k): Vec2 => [
+        const at = Array.from({ length: 81 }, (_, k): Vec2 => [
           left + (wide * (1 + (k % 9))) / 10,
           low + (tall * (1 + Math.floor(k / 9))) / 10,
         ]).filter(([x, y]) => inside(line, x, y));
+        return { at, left, low, right: left + wide, high: low + tall };
       });
       const side = (a: number, b: number, x: number, y: number) =>
         (p[b] - p[a]) * (y - p[a + 1]) - (p[b + 1] - p[a + 1]) * (x - p[a]);
       let over = 0;
       for (let t = 0; t < indices.length; t += 3) {
         const [a, b, c] = [0, 1, 2].map((k) => indices[t + k] * 3);
-        for (const [x, y] of asked) {
-          const [u, v, w] = [side(a, b, x, y), side(b, c, x, y), side(c, a, x, y)];
-          if ((u > 1e-4 && v > 1e-4 && w > 1e-4) || (u < -1e-4 && v < -1e-4 && w < -1e-4)) over++;
+        for (const { at, left, low, right, high } of asked) {
+          // most of the plate is nowhere near an opening
+          if (Math.max(p[a], p[b], p[c]) < left || Math.min(p[a], p[b], p[c]) > right) continue;
+          if (Math.max(p[a + 1], p[b + 1], p[c + 1]) < low || Math.min(p[a + 1], p[b + 1], p[c + 1]) > high) continue;
+          for (const [x, y] of at) {
+            const u = side(a, b, x, y),
+              v = side(b, c, x, y),
+              w = side(c, a, x, y);
+            if ((u > 1e-4 && v > 1e-4 && w > 1e-4) || (u < -1e-4 && v < -1e-4 && w < -1e-4)) over++;
+          }
         }
       }
       expect(over, level.id).toBe(0);
@@ -217,18 +258,22 @@ describe('the machine as it is drawn', LONG, () => {
       out = new Set<string>();
     for (const level of RIGGED) {
       const sheet = sheetOf(level),
-        eye = onEasel(level) ? eyes.easel : eyes.plate;
+        eye = onEasel(level) ? eyes.easel : eyes.plate,
+        // what stands still is the same at every moment of it
+        { pools } = rigs.still(level),
+        // the chains to an easel are seen to go over to it
+        chains = onEasel(level) ? 3 * seat(level)!.under.length : 0;
       // a cake is a second and a half going by, and is looked at all the way, and so is a sponge on its way off a slate
-      for (const over of level.rig!.kind === 'cakes' ? CAKES : level.rig!.kind === 'slate' ? SPONGED : [0.5, 0.8, 1]) {
-        const { pools } = rigs.still(level),
-          // the chains to an easel are seen to go over to it
-          chains = onEasel(level) ? 3 * seat(level)!.under.length : 0;
+      const moments = level.rig!.kind === 'cakes' ? CAKES : level.rig!.kind === 'slate' ? SPONGED : [0.5, 0.8, 1];
+      for (const over of moments) {
         for (const pool of rigs.pools) pool.count = 0;
         rigs.write(rigOf(level, over), -over * 9, over * 5, over * 4);
-        for (const pool of [...pools, ...rigs.pools.slice(chains)]) {
+        for (const pool of over === moments[0] ? [...pools, ...rigs.pools.slice(chains)] : rigs.pools.slice(chains)) {
           const p = pool.mesh.positions;
           for (let k = 0; k < pool.count; k++) {
             const m = pool.matrices.subarray(k * 16, k * 16 + 16);
+            // what is in a box that is all under the sheet, or all past the bench, is so too
+            if (boxed(pool, m, sheet)) continue;
             for (let i = 0; i < p.length; i += 3) {
               const at = (n: number) => m[n] * p[i] + m[4 + n] * p[i + 1] + m[8 + n] * p[i + 2] + m[12 + n];
               // past the bench it is not seen at all, and what is over the edge may be behind the plate from where the eye is

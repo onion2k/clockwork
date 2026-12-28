@@ -7,6 +7,8 @@ import { expect, test, type Page } from '@playwright/test';
 import type { Kind } from '../src/game';
 import { CHAPTERS } from '../src/levels';
 import type { Chain, Part } from '../src/train';
+import { planTray } from '../src/tray';
+import { eyeFor, holeAt, seenAt, TRAY } from '../src/view';
 import { fingers, start, watch, type At } from './game';
 
 // each has a page of its own, so they are gone through as many at a time as there are workers
@@ -208,12 +210,50 @@ test.describe('by touch', () => {
     expect(problems).toEqual([]);
   });
 
-  // a chapter at a time, which can then be gone through side by side
+  test('every target of every level is where the unit tests tap it, for 22 pixels each way', async ({ page }) => {
+    const problems = watch(page);
+    await start(page, { paused: true });
+    // the eye that test/drag.test.ts has: what the page keeps clear for its buttons does not move it on this screen
+    const eye = eyeFor(390, 844);
+    const at = (x: number, y: number): At => {
+      const [u, v] = seenAt(eye, x, y);
+      return { x: u * 390, y: v * 844 };
+    };
+    const levels = CHAPTERS.flatMap((chapter) => chapter.levels);
+    const seen = await page.evaluate(
+      (ids) =>
+        ids.map((id) => {
+          const g = window.game!,
+            holes: { x: number; y: number }[] = [];
+          g.open(id);
+          g.step(1);
+          for (let n = 0; g.where(n); n++) holes.push(g.where(n)!);
+          return { holes, cells: ([1, 2, 3, 4, 'step', 'chain'] as const).map((kind) => g.inTray(kind)) };
+        }),
+      levels.map(({ id }) => id),
+    );
+    for (const [i, level] of levels.entries()) {
+      const { cells, step: ticking, chain } = planTray(level),
+        lying = [...[1, 2, 3, 4].map((size) => cells.find((c) => c.size === size)), ticking, chain];
+      expect(seen[i].holes, level.id).toHaveLength(level.holes.length);
+      const pairs = [
+        ...seen[i].holes.map((hole, n) => [hole, at(...holeAt(level, n))] as const),
+        ...seen[i].cells.map((cell, n) => [cell, lying[n] ? at(lying[n].x, TRAY.y) : null] as const),
+      ];
+      for (const [has, should] of pairs) {
+        expect(has === null, level.id).toBe(should === null);
+        if (has && should) expect(Math.hypot(has.x - should.x, has.y - should.y), level.id).toBeLessThan(0.5);
+      }
+    }
+    expect(problems).toEqual([]);
+  });
+
+  // The first and the last of each chapter: test/drag.test.ts taps every level so, through the same hands, and this is
+  // that the page hands them the taps. A chapter at a time, which can then be gone through side by side.
   for (const { name, levels } of CHAPTERS)
     test(`every target is at least 44 pixels: each cell of the tray, and round every hole, in “${name}”`, async ({
       page,
     }) => {
-      test.setTimeout(180_000);
       const problems = watch(page);
       await start(page, { paused: true });
       const touch = await fingers(page);
@@ -224,7 +264,7 @@ test.describe('by touch', () => {
         { x, y: y - 22 },
         { x, y: y + 22 },
       ];
-      for (const { id } of levels) {
+      for (const { id } of [levels[0], levels.at(-1)!]) {
         await open(page, id);
         // asked for all at once: it is the going to and fro that takes the time, and there are thousands of taps
         const { cells, holes } = await page.evaluate(() => {
