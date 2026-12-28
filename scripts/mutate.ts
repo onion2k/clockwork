@@ -1,6 +1,7 @@
 /**
- * The mutation gate over every file, a part at a time, and then judged as one: `npm run mutate`. What is said after `--`
- * is handed on to Stryker. It stops at the first part that cannot be run, since what is judged then would be of an older run.
+ * The mutation gate over every file, a part at a time, which `npm run mutate` then judges as one. What this is given is
+ * handed on to Stryker, but npm gives what follows `--` to the judge: `node node_modules/.cache/scripts/mutate.mjs
+ * --concurrency 7`. It stops at the first part that cannot be run, since what is judged then would be of an older run.
  */
 import { spawnSync } from 'node:child_process';
 import config from '../stryker.config.mjs';
