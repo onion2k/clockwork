@@ -5,12 +5,13 @@
  * `stage.ts`, and each kind of them is drawn by a file of its own in
  * `machines`. What lifts the rods is under the floor, and is not seen.
  */
-import { mergeMeshes, type Mesh } from 'artshape-render/mesh/types';
+import type { Mesh } from 'artshape-render/mesh/types';
 import { blocked, dyed, DYE, GRAIN, lathed, metalled, shaded, shifted, tipped, VARNISH } from './carve';
-import { each, lamp, mirrored, PAINT, WARM } from './craft';
+import { each, lamp, PAINT, WARM } from './craft';
 import { AXLES, type Level, type StagePlan } from './level';
 import {
   BEFORE,
+  boardsOf,
   floorAt,
   RAKE,
   ROD,
@@ -32,7 +33,6 @@ import * as serpent from './machines/serpent';
 import * as smiths from './machines/smiths';
 import * as sweets from './machines/sweets';
 import { lift, STAGE, type Stage } from './stage';
-import { inWell } from './well';
 
 /** What a kind of stage has: who is on it, and how far up each rod comes and to which side of where it began. */
 interface Show {
@@ -108,25 +108,8 @@ const LIGHTS = 9,
   LOW = floorAt(EDGE) - 0.35;
 
 export function drawStage(level: Level, plan: StagePlan, put: Put, pool: Make): Write {
-  const { kind, flip, scale: k } = plan,
-    [X, Y] = inWell(level, plan.at),
-    s = flip ? -1 : 1;
-  const about = (mesh: Mesh) => (flip ? mirrored(mesh) : mesh);
-  const boards: Boards = {
-    set: (finish, ...meshes) => {
-      put(about(mergeMeshes(meshes)), finish, [[X, Y]]);
-    },
-    actor: (mesh, finish, most = 1, tinted = false) => pool(about(mesh), finish, most, tinted),
-    show: (to, x, y, z = 0, angle = 0, scale = 1) => {
-      to.add(X + s * x * k, Y + y * k, z * k, s * angle, k * scale);
-    },
-    pose: (to, x, y, z, ax, ay, az = 0, scale = 1) => {
-      to.pose(X + s * x * k, Y + y * k, z * k, ax, s * ay, s * az, k * scale);
-    },
-    shine: (to, x, y, z, scale, colour, bright) => {
-      to.tint(X + s * x * k, Y + y * k, z * k, 0, k * scale, colour, bright);
-    },
-  };
+  const { kind } = plan,
+    boards = boardsOf(level, plan, put, pool);
   const { set, actor, show, pose, shine } = boards,
     w = STAGE.w - 0.6,
     lip = floorAt(EDGE),
