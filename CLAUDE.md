@@ -21,8 +21,7 @@ a red gate is fixed before anything else lands, never skipped with
 `--no-verify` and never made green by moving its baseline.
 
 The three properties are bug free (`src/invariants.ts` and the fuzzer; every
-bug found becomes a test, and a rule where it is one; the tests themselves
-held by `mutate`), loads fast and draws fast (`perf`, `bench`, and a rung to
+bug found becomes a test, and a rule where it is one), loads fast and draws fast (`perf`, `bench`, and a rung to
 step down to when a feature cannot fit the budget). Nothing in the game is left
 to chance: the same things done give the same game, and the scripts that play
 it at random do so from a seed, so every failure can be played again.
@@ -32,17 +31,16 @@ it at random do so from a seed, so every failure can be played again.
 What each holds, and where its figure and its tolerance are kept. A figure
 is not copied here; read it from its file.
 
-| Gate          | Holds                                                        | Figure kept in                                     | Tolerance, in                                            |
-| ------------- | ------------------------------------------------------------ | -------------------------------------------------- | -------------------------------------------------------- |
-| `perf`        | boot, the least of 24 frames, the gzipped download           | `smoke/perf-baseline.json`                         | `smoke/judging.ts`                                       |
-| `perf`        | the same, against the budget                                 | `BUDGET` in `smoke/perf.spec.ts`                   | none: a budget is a limit                                |
-| `bench`       | a frame and a hint, against the reference arithmetic         | `scripts/bench-baseline.json`                      | `TOLERANCE`, `scripts/benching.ts`                       |
-| `levels`      | every level solvable and fair, its answers, the odds of luck | `src/answers.json`, `scripts/levels-baseline.json` | none, held exactly                                       |
-| `leaks`       | wheels, undo list, save bytes, heap, an hour of play         | ceilings in `scripts/leaks.ts`                     | the ceilings                                             |
-| `look`        | the scenes, to the pixel                                     | `smoke/screens/`                                   | `TOLERANCE`, `smoke/look.spec.ts`                        |
-| `mutate`      | surviving mutants, per logic file, held exactly              | `mutation-baseline.json`                           | none; the score floor is `break` in `stryker.config.mjs` |
-| `fuzz`        | `src/invariants.ts`, over seeds 1-12 by default              | none                                               | none                                                     |
-| `determinism` | the autopilot from a seed twice, hashed, seeds 1-6           | none                                               | none                                                     |
+| Gate          | Holds                                                        | Figure kept in                                     | Tolerance, in                      |
+| ------------- | ------------------------------------------------------------ | -------------------------------------------------- | ---------------------------------- |
+| `perf`        | boot, the least of 24 frames, the gzipped download           | `smoke/perf-baseline.json`                         | `smoke/judging.ts`                 |
+| `perf`        | the same, against the budget                                 | `BUDGET` in `smoke/perf.spec.ts`                   | none: a budget is a limit          |
+| `bench`       | a frame and a hint, against the reference arithmetic         | `scripts/bench-baseline.json`                      | `TOLERANCE`, `scripts/benching.ts` |
+| `levels`      | every level solvable and fair, its answers, the odds of luck | `src/answers.json`, `scripts/levels-baseline.json` | none, held exactly                 |
+| `leaks`       | wheels, undo list, save bytes, heap, an hour of play         | ceilings in `scripts/leaks.ts`                     | the ceilings                       |
+| `look`        | the scenes, to the pixel                                     | `smoke/screens/`                                   | `TOLERANCE`, `smoke/look.spec.ts`  |
+| `fuzz`        | `src/invariants.ts`, over seeds 1-12 by default              | none                                               | none                               |
+| `determinism` | the autopilot from a seed twice, hashed, seeds 1-6           | none                                               | none                               |
 
 A budget is what the game may cost at all; a baseline is what it cost at
 the last commit, held both ways, so a step toward a budget is noticed as
@@ -52,44 +50,33 @@ download does not wobble, so it is held to the byte: a change that adds to
 it writes the perf baseline again and says by how much, and one that
 should not have is looked into.
 
-The survivors do not wobble either, on a quiet machine: the count for each file is held
-exactly, both ways, and a change that moves it writes the baseline again
-and says why. A mutant that runs out of time is counted as caught, so a busy machine says there
-are fewer than there are, and two files were once written down 14 too few by it: a baseline is
-written with nothing else running, and a count that falls by itself is run again. The gate goes over the files in four parts
-(`scripts/mutate-parts.ts`), one after another: over all of them at once, some test always ran out of time before a fault was tried.
-A new file of logic is added to `stryker.config.mjs`, and is in the last part until it is put in another; the
-page, the picture, the browser's events and the test API are left out, as
-none of them is unit-tested.
+**The mutation gate is not one of them.** It broke the code on purpose to see whether a test noticed, took hours, and in
+over a hundred commits found gaps in the tests and no bug in the game, so Chris had it taken out on 2026-12-28. `npm run
+mutate` is still there. Nothing asks for it, `mutation-baseline.json` is what it said that day and is held by nothing,
+and it is not run without the user's word. What it was for is done by hand: see _Definition of done_.
 
-It is quick only while two things hold. **No test file works out a rule or a
-level's answers as it loads,** only inside a test: every fault that is met
-while a file loads has every test there is run for it, and one line that
-solved the levels at the top of a file made hours of minutes. The answers to a
-level are in `src/answers.json`. And **`test/loads.test.ts` runs first,** and
-loads every module inside a test: a fault that stops a module loading fails
-no test otherwise, and is counted as one let through.
+`test/loads.test.ts` runs first, and loads every module and reads every level being tried inside a test, so that one
+which does not load is said by name, and not by every file that has it at its top.
 
 ## Commands
 
     npm run dev            the game at http://localhost:5210
     npm run record         the same, with each session written to sessions/ as it is played
     npm run check:quick    formatting, types, lint, unit tests (the pre-commit hook; ~10 s)
-    npm run check          all of it: check:quick, fuzz, determinism, leaks, levels, bench, mutate, smoke with perf and look (half an hour: twenty minutes of it the mutation gate counting which test runs what, and eight the browser; hours with no mutation report yet)
+    npm run check          all of it: check:quick, fuzz, determinism, leaks, levels, bench, smoke with perf and look (eight minutes, six and a half of them the browser)
     npm test               unit tests (Vitest, test/)
     npm run fuzz           the game played at random; -- --seed N plays one failure again, -- --trial plays the levels being tried, -- --spring those whose spring waits, and -- --step those with a wheel that ticks
     npm run make           plates that a script makes, best first; -- --level <id> for a level there is, and -- --third writes src/trial/levels.json (-- --trial and --twenty those played before it, under scripts/)
     npm run felt           what the trial's tallies say: -- sessions/phone.txt, or a recording, or both in the order they were played; --levels for every level
-    npm run determinism | leaks | levels | bench | perf | look | smoke | mutate
-                           each gate on its own, as in Gates; check runs leaks:check;
-                           mutate:judge -- src/a.ts judges one file
+    npm run determinism | leaks | levels | bench | perf | look | smoke
+                           each gate on its own, as in Gates; check runs leaks:check
 
 A unit test is allowed thirty seconds, and `vitest.config.ts` says why.
 
 `smoke` runs every test but `perf` three at a time, and then `perf` alone.
 
-`--update` on `levels` or `bench`, `npm run perf:update`, `mutate:update`
-and `look:update` write a baseline again. Only through `/gate-moved`, only
+`--update` on `levels` or `bench`, `npm run perf:update` and
+`look:update` write a baseline again. Only through `/gate-moved`, only
 for a change meant to move it, and the commit says why. Look at every picture.
 The bench writes its baseline from two readings, and only where they agree:
 a baseline written while the machine is at other work fails every run after
@@ -369,11 +356,10 @@ What to copy the shape of, when building something new:
   twenty that all have a chain or belt and nothing rusted, to try the gold on (`plans/gold.md`): it is told which set to choose (`Sought`),
   and for both `scripts/alike.ts` keeps out two that look the same when they are done, and of the last
   twenty none may nearly be another, or one that was played, however it is turned or mirrored. The sets played are kept as `scripts/trial-first.json`
-  and `trial-second.json`, so that their tallies can still be read. None of it is mutated, and Stryker does not run its tests.
+  and `trial-second.json`, so that their tallies can still be read.
 - **Tools:** the fuzzer (`scripts/fuzzer.ts`), the levels gate
-  (`scripts/levels.ts`), the bench (`scripts/bench.ts`, its arithmetic in
-  `scripts/benching.ts`) and the mutation gate (`scripts/mutation-check.ts`,
-  its judgement in `scripts/mutation-judge.ts`). Each has unit tests of its
+  (`scripts/levels.ts`), and the bench (`scripts/bench.ts`, its arithmetic in
+  `scripts/benching.ts`). Each has unit tests of its
   own working parts. The bench passed a frame made thirty times slower
   until it was made to fail one on purpose: a gate is trusted once it has
   been seen to fail what it is for.
@@ -412,10 +398,9 @@ tests in `test/`, a stage in `smoke/progress.spec.ts`, an action in
 `scripts/fuzzer.ts` and a rule in `src/invariants.ts`, a size in
 `scripts/leaks.ts` for anything kept, the perf figures before and after in
 the report and within budget, `measureFrame` in any other scene touched, and
-a picture in `smoke/look.spec.ts`. New tests mutation-checked by hand, and
-the gate run over the files the change touched: `npx stryker run --force
---mutate src/a.ts,src/b.ts`, then `npm run mutate:judge -- src/a.ts
-src/b.ts`. `npm run check` green, and `npm run fuzz -- --seeds 1-24` clean.
+a picture in `smoke/look.spec.ts`. New tests mutation-checked by hand:
+the line each is for is broken, the test seen to fail, and the line put
+back. `npm run check` green, and `npm run fuzz -- --seeds 1-24` clean.
 
 ## Edge-case checklist
 
