@@ -179,6 +179,7 @@ test('every kind of rig is on some level', () => {
     'serpent',
     'slate',
     'smiths',
+    'stamp',
     'sweets',
     'trains',
   ]);
@@ -247,6 +248,16 @@ for (const third of THIRDS)
         expect([dark.gone > 0.1, dark.blue, dark.done, lit.done, lit.felt], id).toEqual([true, 0, 0, 1, 1]);
         expect(lit.off, id).toBeLessThan(1e-6);
         expect(lit.marks, id).toBeGreaterThan(200);
+      } else if (was.dark.stamp) {
+        // the sifter comes down from the start on a belt that stands, and then the belt goes by between, with one clean star to each
+        const { dark, lit } = { dark: was.dark.stamp, lit: was.lit.stamp! };
+        expect([dark.belt, dark.inStep, lit.belt > 2, lit.inStep], id).toEqual([0, false, true, true]);
+        const gone = lit.biscuits.filter(({ past }) => past > 0.5);
+        expect(gone.length, id).toBeGreaterThan(0);
+        for (const { marks } of gone) {
+          expect(marks, id).toHaveLength(1);
+          expect(marks[0], id).toBeLessThan(0.02);
+        }
       } else {
         // the spring's player is at it from the start and the other waits, and then both are
         const { a, b } = was.dark.stage!,

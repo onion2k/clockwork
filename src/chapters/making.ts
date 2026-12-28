@@ -14,6 +14,7 @@ import {
   type Size,
   type StageKind,
   type StagePlan,
+  type StampPlan,
   type Step,
   type Tier,
   type ToyKind,
@@ -28,6 +29,9 @@ interface More {
   chains?: 1;
   crossed?: true;
   rusted?: readonly Rusted[];
+  /** A wheel that ticks in the tray, and how many jumps the dial is to go in to a turn of the spring. */
+  steps?: 1;
+  beat?: number;
   tells?: string;
 }
 
@@ -62,13 +66,19 @@ export function level(
   middle: Point,
   tray: Tray,
   drives: ToyKind | Placed<RigPlan>,
-  more: More = {},
+  { beat, ...more }: More = {},
 ): Level {
   return readLevel({
     id: name.toLowerCase().replaceAll(' ', '-'),
     name,
     holes,
-    dials: dials.map(([hole, n, d, tier, size]) => ({ hole, want: { n, d }, tier, size })),
+    dials: dials.map(([hole, n, d, tier, size]) => ({
+      hole,
+      want: { n, d },
+      tier,
+      size,
+      ...(beat && { beat: { n: beat, d: 1 } }),
+    })),
     middle,
     tray,
     toy: typeof drives === 'string' ? drives : null,
@@ -79,6 +89,9 @@ export function level(
 
 export const parts = (...sizes: Size[]): Tray => ({ kind: 'parts', sizes });
 export const budget = (par: number, cap: number): Tray => ({ kind: 'budget', par, cap });
+
+/** One that ticks, so many times to a turn of the spring where the last wheel is. */
+export const ticks = (beat: number): More => ({ steps: 1, beat });
 
 /** One to a level, where there is one at all, and never both. */
 export const CHAIN: More = { chains: 1 };
@@ -102,3 +115,13 @@ export const stage = (
   beats: Pair,
   way?: 'flipped',
 ): StagePlan => ({ kind, scale, at, flip: way === 'flipped', spring, last, beats });
+
+/** A stamp, which comes down so many times to a turn of the spring's sprocket, over a belt whose drum has two biscuits round it. */
+export const stamp = (
+  scale: number,
+  at: Point,
+  spring: Pair,
+  last: Pair,
+  strokes: number,
+  way?: 'flipped',
+): StampPlan => ({ kind: 'stamp', scale, at, flip: way === 'flipped', spring, last, beats: [strokes, 2] });

@@ -7,6 +7,7 @@ import {
   faults,
   idle,
   misdrawn,
+  needless,
   loopAgainst,
   luck,
   named,
@@ -16,9 +17,11 @@ import {
   type Fits,
   type Randoms,
 } from '../scripts/levels';
-import { fraction, guideOf, isDrawn, onEasel, readLevel, type Level } from '../src/level';
+import { fraction, guideOf, isDrawn, onEasel, readLevel, type Level, type Size } from '../src/level';
 import { seeded } from '../src/random';
 import { answers } from '../src/solve';
+import { contentOf, type TrialFile } from '../src/trial/content';
+import tried from '../src/trial/stamp.json';
 import { allWheels, fits, ROOM_H, ROOM_W, solved, speeds, wheelsOf, type Piece } from '../src/train';
 import { level as plate } from './plates';
 import { LONG } from './helpers';
@@ -33,7 +36,16 @@ const file = JSON.parse(readFileSync('src/answers.json', 'utf8')) as Answers;
 const odds = JSON.parse(readFileSync('scripts/levels-baseline.json', 'utf8')) as Randoms;
 
 /** The chapters that bring a thing in, and those of made levels that Chris liked, which bring in nothing. */
-const TAUGHT = ['Wheels', 'The chain', 'Rusted on', 'The crossing', 'All together', 'First drawings', 'Zen garden'],
+const TAUGHT = [
+    'Wheels',
+    'The chain',
+    'Rusted on',
+    'The crossing',
+    'All together',
+    'Stop and start',
+    'First drawings',
+    'Zen garden',
+  ],
   LIKED = ['Small jobs', 'Steady work', 'Fiddly bits', 'Long evenings', 'Midnight oil'];
 
 describe('the levels', LONG, () => {
@@ -117,6 +129,13 @@ describe('the levels', LONG, () => {
       ['Tight corner', 1, 3],
       ['Round the houses', 1, 4],
       ['The last word', 1, 3],
+    ],
+    'Stop and start': [
+      ['Wait for it', 1, 3],
+      ['Fresh batch', 1, 4],
+      ['Take your time', 1, 3],
+      ['Piece of cake', 1, 5],
+      ['Icing on the cake', 1, 4],
     ],
     'Small jobs': [
       ['Nice and easy', 1, 3],
@@ -227,8 +246,15 @@ describe('the levels', LONG, () => {
     expect(all.map(({ name, levels }) => [name, levels.length])).toEqual(
       Object.entries(TABLE).map(([name, rows]) => [name, rows.length]),
     );
-    const [wheels, linked, rusted, crossing, together, ...rest] = all.map(({ levels }) => levels),
+    const [wheels, linked, rusted, crossing, together, stopping, ...rest] = all.map(({ levels }) => levels),
       [chalk, zen] = rest.slice(-2);
+    for (const l of all.flatMap(({ levels }) => levels)) expect(l.steps, l.id).toBe(stopping.includes(l) ? 1 : 0);
+    for (const l of stopping) {
+      expect([l.rig?.kind, l.rusted], l.id).toEqual(['stamp', []]);
+      // whole wheels go everywhere the one that ticks does and none of them will do, which was what was wrong with it before it had this to do
+      expect(needless(l), l.id).toEqual([]);
+      expect(answers({ ...l, chains: 0 }).length, l.id).toBe(l.chains ? 0 : 1);
+    }
     for (const l of [...wheels, ...linked]) expect([l.crossed, l.rusted], l.id).toEqual([false, []]);
     for (const l of wheels) expect(l.chains, l.id).toBe(0);
     for (const l of [...linked, ...crossing, ...together]) {
@@ -274,6 +300,15 @@ describe('the levels', LONG, () => {
     });
   });
 
+  it('have in the chapter that stops and starts the five that were tried and liked, the same plates in the same order', async () => {
+    const stopping = (await chapters()).find(({ name }) => name === 'Stop and start')!.levels,
+      { content } = contentOf(tried as unknown as TrialFile);
+    const plates = (levels: readonly Level[]) => levels.map((l) => ({ ...l, id: '', name: '', tells: '' }));
+    expect(plates(stopping)).toEqual(plates(content.levels));
+    // and a player who has not met it is told where it goes, once
+    expect(stopping.map(({ tells }) => tells !== '')).toEqual([true, false, false, false, false]);
+  });
+
   it('have the whole of their plate used where what they draw is on an easel, and nothing else is to go on it', async () => {
     for (const l of (await load()).filter(onEasel)) {
       const on = allWheels(l, file[l.id][0]),
@@ -289,22 +324,24 @@ describe('the levels', LONG, () => {
   });
 
   it('set something else working on each than on the one before it, and no one thing on more than six', async () => {
-    const { PARTS } = await import('../src/levels');
+    const { PARTS, CHAPTERS } = await import('../src/levels');
+    // there is one machine that has to stop for something, so the chapter for that has it on every level
+    const stopping = CHAPTERS.find(({ name }) => name === 'Stop and start')!.levels.slice(1);
     const [toys] = PARTS.map(({ chapters }) => chapters.flatMap(({ levels }) => levels)),
       what = toys.map((l) => l.toy ?? l.rig!.kind),
       often = new Map<string, number>();
     what.forEach((kind, i) => {
       often.set(kind, (often.get(kind) ?? 0) + 1);
-      expect(kind, toys[i].id).not.toBe(what[i - 1]);
+      if (!stopping.includes(toys[i])) expect(kind, toys[i].id).not.toBe(what[i - 1]);
     });
-    expect(often.size).toBe(24);
+    expect(often.size).toBe(25);
     for (const [kind, n] of often) expect(n, kind).toBeLessThanOrEqual(6);
   });
 
   it('are in two parts, the toys and what is drawn, each numbered from one by itself', async () => {
     const { PARTS, CHAPTERS, placing } = await import('../src/levels');
     expect(PARTS.map(({ name, chapters }) => [name, chapters.map((c) => c.name)])).toEqual([
-      ['Toys', [...TAUGHT.slice(0, 5), ...LIKED]],
+      ['Toys', [...TAUGHT.slice(0, 6), ...LIKED]],
       ['Drawings', ['First drawings', 'Zen garden']],
     ]);
     expect(PARTS.flatMap(({ chapters }) => chapters)).toEqual(CHAPTERS);
@@ -356,6 +393,7 @@ describe('the levels', LONG, () => {
       'crossed-over',
       'cross-as-you-like',
       'have-it-your-way',
+      'wait-for-it',
       'first-flower',
       'snowflake',
       'curiosity',
@@ -374,7 +412,8 @@ describe('the levels', LONG, () => {
     for (const { id } of LEVELS.slice(from('double-time'), from('linked'))) expect(odds[id], id).toBeLessThan(0.02);
     // and every chapter that brings something in is easy where it begins and is not where it ends
     for (const { name, levels } of (await chapters()).filter((c) => TAUGHT.includes(c.name))) {
-      expect(odds[levels[0].id], name).toBeGreaterThan(0.15);
+      // but for what stops and starts, which has no level of one or two pieces to begin with until there are more of them
+      expect(odds[levels[0].id], name).toBeGreaterThan(name === 'Stop and start' ? 0.02 : 0.15);
       expect(odds[levels.at(-1)!.id], name).toBeLessThan(0.02);
     }
   });
@@ -441,6 +480,106 @@ describe('solving by luck', () => {
     const own = LEVELS.find((l) => l.id === 'anything-goes')!;
     expect(luck({ ...own, tray: { kind: 'budget', par: 2, cap: 2 } }, 300)).toBe(0);
     expect(luck(own, 300)).toBeGreaterThan(0);
+  });
+});
+
+/** The spring at the foot, the dial six over it, which has to tick once a turn, and between them a hole for a 2 with the one that ticks on it. */
+const ticking = (...sizes: Size[]) =>
+  level({
+    holes: [
+      [0, 0],
+      [0, 6],
+      [0, 3],
+    ],
+    dials: [{ hole: 1, want: fraction(1, 2), tier: 1, size: 1, beat: fraction(1, 1) }],
+    middle: [2, 3],
+    tray: { kind: 'parts', sizes },
+    steps: 1,
+  });
+
+describe('a wheel that ticks in the gate', () => {
+  it('is put on by luck once there is a wheel for it to go on, and takes the place of a whole one', () => {
+    // the 2 below, and it can go on that; the 2 above, and there is nothing it can go on
+    expect(luck(ticking(2), 2000)).toBeCloseTo(0.5, 1);
+    // and a second 2 may be put where it should have been
+    expect(luck(ticking(2, 2), 2000)).toBeCloseTo(0.25, 1);
+    expect(luck({ ...ticking(2, 2), steps: 0 }, 200)).toBe(0);
+  });
+
+  /** The odds worked out and not tried for: every thing that will go on is as likely as the next, at every step, by the rules alone. */
+  const exactly = (l: Level, placed: readonly Piece[] = []): number => {
+    if (solved(l, placed)) return 1;
+    const wheels = wheelsOf(placed),
+      sizes = l.tray.kind === 'parts' ? l.tray.sizes : [],
+      tiers = [0, 1] as const,
+      left = (size: Size) =>
+        sizes.filter((s) => s === size).length - wheels.filter((w) => !w.ticks && w.size === size).length;
+    const goes = [
+      ...l.holes
+        .flatMap((_, hole) => tiers.flatMap((tier) => ([1, 2, 3, 4] as const).map((size) => ({ hole, tier, size }))))
+        .filter(({ size }) => left(size) > 0),
+      ...(wheels.some((w) => w.ticks)
+        ? []
+        : l.holes.map((_, hole) => ({ hole, tier: 1, size: 2, ticks: true }) as const)),
+      ...(l.chains && placed.length === wheels.length
+        ? tiers.flatMap((tier) =>
+            l.holes.flatMap((_, to) => l.holes.slice(0, to).map((_, from) => ({ tier, from, to }))),
+          )
+        : []),
+    ].filter((piece) => !fits(l, placed, piece));
+    return goes.length ? goes.reduce((sum, piece) => sum + exactly(l, [...placed, piece]), 0) / goes.length : 0;
+  };
+
+  it('is put on as often as it is likely to be, and has only what the rules would let it have', () => {
+    const plates: Level[] = [
+      ticking(2, 1),
+      // two places for the one wheel it may have in its teeth, and only one of them on the way to the dial; what is under it is rusted on, so that it may be there first
+      {
+        ...ticking(1, 1),
+        holes: [
+          [3, 0],
+          [6, 5],
+          [3, 3],
+          [6, 3],
+          [0, 3],
+        ],
+        rusted: [{ hole: 2, tier: 0, size: 2 }],
+        middle: [3, 3],
+        dials: [{ hole: 1, want: fraction(-1, 2), tier: 1, size: 1, beat: fraction(1, 1) }],
+      },
+      // and what is under it out of the spring's reach but by a chain, so that wheels go on after it is there
+      {
+        ...ticking(1, 2),
+        holes: [
+          [4, 3],
+          [0, 6],
+          [0, 3],
+          [0, 0],
+        ],
+        dials: [{ hole: 1, want: fraction(-1, 2), tier: 1, size: 1, beat: fraction(1, 1) }],
+        chains: 1,
+      },
+    ];
+    for (const plate of plates) {
+      const odds = exactly(plate);
+      expect(odds).toBeGreaterThan(0.02);
+      expect(Math.abs(luck(plate, 20_000) - odds)).toBeLessThan(0.008);
+    }
+  });
+
+  it('is told from a whole one of its size in what is held', () => {
+    const levels = [ticking(2)],
+      [lower, upper] = [
+        { hole: 2, tier: 0, size: 2 },
+        { hole: 2, tier: 1, size: 2 },
+      ] as const,
+      figures = levels.map(work);
+    expect(figures[0].answers).toEqual([[lower, { ...upper, ticks: true }]]);
+    const random = { one: figures[0].random };
+    expect(changes(levels, figures, { one: figures[0].answers }, random)).toEqual([]);
+    expect(changes(levels, figures, { one: [[lower, upper]] }, random)).toEqual([
+      'one: answers 1 -> 1, and not the same ones',
+    ]);
   });
 });
 

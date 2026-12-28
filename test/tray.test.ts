@@ -77,10 +77,10 @@ describe('the tray', () => {
 
   it('keeps everything inside the tray and off everything else, in every level', () => {
     for (const level of [...LEVELS, FULLEST]) {
-      const { cells, cups, chain } = planTray(level);
+      const { cells, cups, step, chain } = planTray(level);
       const wide = TRAY.w / 2 - 4.5,
         tall = TRAY.h / 2 - 4.5;
-      for (const { x, y, r } of cells) {
+      for (const { x, y, r } of [...cells, ...(step ? [step] : [])]) {
         expect(Math.abs(x - TRAY.x) + r, level.id).toBeLessThan(wide);
         expect(Math.abs(y - TRAY.y) + r, level.id).toBeLessThan(tall);
       }
@@ -100,11 +100,13 @@ describe('the tray', () => {
   it('gives a finger 44 pixels to each wheel on a phone', () => {
     const eye = eyeFor(390, 844);
     for (const level of [...LEVELS, FULLEST]) {
-      const { cells, chain, cellW } = planTray(level);
-      const xs = [...cells, ...(chain ? [chain] : [])].map(({ x, y }) => seenAt(eye, x, y)[0] * 390);
+      const { cells, step, chain, cellW } = planTray(level);
+      const xs = [...cells, ...(step ? [step] : []), ...(chain ? [chain] : [])].map(
+        ({ x, y }) => seenAt(eye, x, y)[0] * 390,
+      );
       for (let i = 1; i < xs.length; i++) expect(xs[i] - xs[i - 1], level.id).toBeGreaterThan(44);
       // and no two of them share a place
-      const at = [...cells, ...(chain ? [chain] : [])].map((c) => c.x);
+      const at = [...cells, ...(step ? [step] : []), ...(chain ? [chain] : [])].map((c) => c.x);
       for (let i = 1; i < at.length; i++) expect(at[i] - at[i - 1], level.id).toBeCloseTo(cellW, 9);
     }
   });

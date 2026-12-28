@@ -3,6 +3,9 @@
  * and each chapter easy again where it begins. They were found by search, and plans/dials.md and plans/more.md say what was looked for. Every one
  * goes through the reader, so that a level that will not do stops the game, and the tests, by name.
  *
+ * The wheel that ticks has a chapter after the rest are together, with the one machine there is that has to stop for something
+ * (plans/stamp.md), so it is the one chapter where the same machine comes twice running.
+ *
  * The last five chapters of the toys bring nothing in. They are the levels that a script made and Chris liked, in steps by how long each
  * took (plans/liked.md), and what is asked of a chapter that teaches is not asked of them.
  *
@@ -23,6 +26,7 @@ import { midnight } from './chapters/midnight';
 import { rusted } from './chapters/rusted';
 import { small } from './chapters/small';
 import { steady } from './chapters/steady';
+import { stopping } from './chapters/stopping';
 import { together } from './chapters/together';
 import { wheels } from './chapters/wheels';
 import { zen } from './chapters/zen';
@@ -52,6 +56,7 @@ export const PARTS: readonly Part[] = [
       { name: 'Rusted on', levels: rusted },
       { name: 'The crossing', levels: crossing },
       { name: 'All together', levels: together },
+      { name: 'Stop and start', levels: stopping },
       { name: 'Small jobs', levels: small },
       { name: 'Steady work', levels: steady },
       { name: 'Fiddly bits', levels: fiddly },

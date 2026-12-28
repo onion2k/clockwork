@@ -23,9 +23,12 @@ import { LONG } from './helpers';
 /**
  * A little over what the pipes and gauges, about 23,000, two panes and the fullest of the toys took when those were carved
  * in the round. The plate and the wheels on it are about as many again. It was 57,000 when only the rigs were, and the most
- * of it, on The long way, takes 1.12 ms a frame where Old iron, the most there was till then, takes 0.95.
+ * of it, on The long way, takes 1.12 ms a frame where Old iron, the most there was till then, takes 0.95. It was 69,000 for as
+ * long as it was held with each level's own number: every stroke of that is 420, so that five levels put in before one took it over.
  */
-const MOST_DRAWN = 69_000;
+const MOST_DRAWN = 71_000;
+/** The number with the most to draw of those there is room for on the plaque. */
+const LONGEST = 187;
 /** How high one that is turned over goes from where it is. */
 const leaning = ({ mesh: { positions: p } }: Pool, m: Float32Array) => {
   let most = -Infinity;
@@ -291,8 +294,9 @@ describe('the machine as it is drawn', LONG, () => {
 
   it('is drawn with few enough triangles for a phone, on the fullest plate there is', () => {
     const dressing = new Dressing();
+    // whatever its number comes to be, which is only how many are before it; but the first are dressed by theirs, and keep it
     const drawn = LEVELS.map((level, i) => {
-      const { pools } = dressing.still(level, i + 1, LEVELS.length);
+      const { pools } = dressing.still(level, i < 69 ? i + 1 : LONGEST, LEVELS.length);
       for (const pool of dressing.pools) pool.count = 0;
       dressing.write(new Works(), toyOf(level, 1), rigOf(level, 1), 0, 0, 0);
       return [...pools, ...dressing.pools].reduce((n, pool) => n + (pool.count * pool.mesh.indices.length) / 3, 0);

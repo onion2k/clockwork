@@ -132,7 +132,9 @@ it.
 - `src/levels.ts` is the levels by the two parts the list shows (`PARTS`), the toys and the drawings, each numbered from one by
   itself (`placeOf`), and by their chapters, each a file of data in `src/chapters`, written in the
   words of `making.ts`. A chapter brings in one thing, is easy where it begins and is not where it ends, which
-  `test/levels.test.ts` holds. The last five chapters of the toys bring in nothing: they are the made levels that Chris liked, in steps by how long each took
+  `test/levels.test.ts` holds. _Stop and start_ (`src/chapters/stopping.ts`) is the wheel that ticks, on the five levels with a stamp that Chris played
+  and had put in: it is the one chapter with the same machine on every level, there being one that has to stop, and the one that is not easy where it
+  begins, for the smallest of them has four pieces. The last five chapters of the toys bring in nothing: they are the made levels that Chris liked, in steps by how long each took
   (`plans/liked.md`), and are asked the rest and not that. `src/solve.ts` finds every answer
   to a level, and `src/hint.ts` the way from any plate to one. The levels
   gate works them through, and refuses one that has no answer, that is solved or
@@ -314,7 +316,8 @@ it.
   which counts the goes as well; `fuzz -- --spring` and `smoke/waits.spec.ts` hold them. `plans/rough/waits-search.ts` found them.
   `?trial=step` is the five with a wheel that ticks (`src/trial/step.json`), with a save and a tally of their own as well, and nothing on
   them says what it is; `fuzz -- --step` and `smoke/step.spec.ts` hold them, and `plans/rough/step-search.ts` found them.
-  `?trial=stamp` is the five where that wheel has a stamp to stop for (`src/trial/stamp.json`), the same again; `fuzz -- --stamp` and
+  `?trial=stamp` is the five where that wheel has a stamp to stop for (`src/trial/stamp.json`), the same again, and they are in the game as well, which
+  `test/levels.test.ts` holds to be the same plates; `fuzz -- --stamp` and
   `smoke/stamp.spec.ts` hold them, `plans/rough/stamp-search.ts` found them and `stamp-place.ts` beside it put the machine in each.
   What a player sends is put in `sessions/` as it came, and `scripts/felt.ts` sets the pretend player's rating beside it and says of
   each thing `plans/trial.md` asked of the sixty, `plans/twenty.md` of the twenty after them, `plans/gold.md` of the twenty that are there now, or `plans/waits.md`, `plans/stepper.md` and `plans/stamp.md` of their five, whether it holds. A text that was cut short is refused, and until all of it is solved there are
