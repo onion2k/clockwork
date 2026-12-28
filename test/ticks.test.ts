@@ -348,6 +348,20 @@ describe('what is asked of a wheel', () => {
   });
 });
 
+/** A second hole where a 2 would do to carry a stepper, in the teeth of the right one. */
+const two = (sizes: Size[]) =>
+  plate({
+    holes: [
+      [0, 0],
+      [0, 3],
+      [0, 6],
+      // clear of the right one's teeth
+      [4, 5],
+    ],
+    middle: [2, 4],
+    tray: { kind: 'parts', sizes },
+  });
+
 describe('a dead end', () => {
   it('is a dial at its speed with the wrong beat', () => {
     const level = plate({ dials: [dial(2, 1, 2, [2, 1])], tray: { kind: 'parts', sizes: [2, 1] } });
@@ -357,6 +371,20 @@ describe('a dead end', () => {
   it('is not come to while the stepper would still go on', () => {
     expect(deadEnd(DIRECT, [UNDER])).toBe(false);
     expect(deadEnd(plate({ steps: 0, dials: [dial(2, 1, 2)] }), [UNDER])).toBe(true);
+  });
+
+  it('is come to with the stepper left, where there is no wheel for it to go on', () => {
+    // the only 2 there is is on top, where nothing goes on it
+    expect(fits(two([2]), [on(3, 1, 2)], STEPPER)).toBe('nothing under');
+    expect(deadEnd(two([2]), [on(3, 1, 2)])).toBe(true);
+  });
+
+  it('is come to with the stepper on, though another would have gone on elsewhere', () => {
+    const level = two([2, 2]),
+      placed = [UNDER, on(3, 0, 2), stepper(3)];
+    expect(fits(level, placed, STEPPER)).toBe(null);
+    expect(deadEnd(level, placed)).toBe(true);
+    expect(deadEnd(level, placed.slice(0, 2))).toBe(false);
   });
 });
 
@@ -568,20 +596,6 @@ describe('the way to an answer', () => {
     ]);
   });
 
-  /** A second hole where a 2 would do to carry a stepper, in the teeth of the right one. */
-  const two = (sizes: Size[]) =>
-    plate({
-      holes: [
-        [0, 0],
-        [0, 3],
-        [0, 6],
-        // clear of the right one's teeth
-        [4, 5],
-      ],
-      middle: [2, 4],
-      tray: { kind: 'parts', sizes },
-    });
-
   it('takes a stepper off the wrong hole', () => {
     const level = two([2, 2]);
     expect(way(level, [on(3, 0, 2), stepper(3)], [[UNDER, STEPPER]])).toEqual([
@@ -595,6 +609,13 @@ describe('the way to an answer', () => {
     expect(way(two([2]), [on(3, 0, 2), stepper(3)], [[UNDER, STEPPER]])).toEqual([
       { do: 'lift', part: on(3, 0, 2) },
       { do: 'add', part: UNDER },
+      { do: 'add', part: STEPPER },
+    ]);
+  });
+
+  it('takes off the wheel that is where the stepper goes, and not one that is in nobody’s way', () => {
+    expect(way(two([2, 1, 1]), [on(3, 0, 1), UNDER, on(1, 1, 1)], [[UNDER, STEPPER]])).toEqual([
+      { do: 'lift', part: on(1, 1, 1) },
       { do: 'add', part: STEPPER },
     ]);
   });
@@ -639,7 +660,13 @@ describe('a stepper in the save', () => {
   });
 
   it('is dropped where it is the wrong shape', () => {
-    const plates = { a: [['step'], ['step', -1], ['step', 1.5], ['step', '1'], ['step', 1, 1], ['step', 2]] };
-    expect(new Progress(memoryStore(JSON.stringify({ plates }))).save.plates.a).toEqual([['step', 2]]);
+    const plates = {
+      a: [['step'], ['step', -1], ['step', 1.5], ['step', '1'], ['step', 1, 1], ['step', 0], ['step', 2]],
+    };
+    expect(new Progress(memoryStore(JSON.stringify({ plates }))).save.plates.a).toEqual([
+      // the right shape, and as a wheel there is, for the rules to refuse
+      ['step', 0],
+      ['step', 2],
+    ]);
   });
 });

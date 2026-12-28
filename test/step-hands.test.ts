@@ -407,6 +407,17 @@ describe('the hand with a stepper', () => {
     sound(game);
   });
 
+  it('is not armed by a tap where it was in the tray, once it is on the plate', () => {
+    const { game, hands } = rig();
+    put(game, on(1, 0, 2), stepper(1));
+    tap(hands, tray(game, 'step'));
+    expect(hands.armed).toBe(null);
+    // it is a tap on nothing, as one on any place that is empty is
+    tap(hands, tray(game, 2));
+    tap(hands, tray(game, 'step'));
+    expect(hands.armed).toBe(null);
+  });
+
   it('has no place in the tray to press where the level has none', () => {
     const { game } = rig('no-step');
     expect(planTray(game.level).step).toBe(null);
@@ -514,6 +525,8 @@ describe('what is said of a stepper', () => {
       const level = { ...STEP, tells: '', dials: [{ ...STEP.dials[0], beat }] };
       expect(say({ level })).toBe('Still');
     }
+    const odd = { ...STEP, tells: '', dials: [{ ...STEP.dials[0], want: fraction(7, 5) }] };
+    expect(say({ level: odd })).toBe('Still');
   });
 });
 
@@ -548,6 +561,12 @@ describe('the rules that hold of a stepper', () => {
     expect(broken('step', on(1, 0, 2), stepper(1), on(3, 0, 1), stepper(3))).toContain(
       '2 steppers, and the level has 1',
     );
+    // and one in the hand is one of them
+    const { game } = made();
+    put(game, on(1, 0, 2));
+    expect(game.take('step')).toBe(null);
+    game.placed = [on(1, 0, 2), stepper(1)];
+    expect(checkInvariants(game)).toContain('2 steppers, and the level has 1');
   });
 
   it('has each on a wheel, and on top', () => {
@@ -572,19 +591,53 @@ describe('the rules that hold of a stepper', () => {
   };
 
   it('has the wheel in its teeth in them, wherever in its jump the two are', () => {
-    const { game } = made();
-    put(game, on(1, 0, 2), stepper(1));
-    for (let i = 0; i < 400; i++) {
-      game.step(DT);
-      expect(checkInvariants(game)).toEqual([]);
+    // the dial's own is a 1 on the first, and a 2 on the other, whose teeth are half as far apart
+    const larger = plate({
+      holes: [
+        [0, 0],
+        [0, 3],
+        [0, 7],
+      ],
+      dials: [{ hole: 2, want: { n: 1, d: 4 }, tier: 1, size: 2, beat: { n: 1, d: 1 } }],
+      middle: [0, 4],
+      tray: { kind: 'parts', sizes: [2] },
+    });
+    for (const size of [1, 2]) {
+      const { game } = size === 1 ? made() : newGame(null, contentOf([larger]));
+      put(game, on(1, 0, 2), stepper(1));
+      for (let i = 0; i < 400; i++) {
+        game.step(DT);
+        expect(checkInvariants(game)).toEqual([]);
+      }
+      // a hundredth of a tooth is let by, and a tenth is not, either way
+      const tooth = (Math.PI * 2) / (16 * size);
+      expect(nudged(game, 2, 0.005 * tooth)).toEqual([]);
+      for (const by of [0.1, -0.1])
+        expect(nudged(game, 2, by * tooth)).toEqual([
+          `a ${size} at hole 2 tier 1 is 0.10 of a tooth out of its teeth with the stepper at hole 1`,
+        ]);
     }
-    // a hundredth of a tooth is let by, and a tenth is not, either way
-    const tooth = (Math.PI * 2) / 16;
-    expect(nudged(game, 2, 0.005 * tooth)).toEqual([]);
-    for (const by of [0.1, -0.1])
-      expect(nudged(game, 2, by * tooth)).toEqual([
-        'a 1 at hole 2 tier 1 is 0.10 of a tooth out of its teeth with the stepper at hole 1',
-      ]);
+  });
+
+  it('has the wheel in its teeth in them where neither turns, for that one passes no gap', () => {
+    // a 2 and the stepper on it, and a 1 in its teeth, all of them away from the spring
+    const apart = plate({
+      holes: [
+        [0, 0],
+        [0, 8],
+        [4, 3],
+        [4, 6],
+      ],
+      dials: [{ hole: 1, want: { n: 1, d: 2 }, tier: 1, size: 1 }],
+      middle: [2, 4],
+      tray: { kind: 'parts', sizes: [2, 1] },
+    });
+    const { game } = newGame(null, contentOf([apart]));
+    put(game, on(2, 0, 2), stepper(2), on(3, 1, 1));
+    expect(checkInvariants(game)).toEqual([]);
+    expect(nudged(game, 3, 0.1 * ((Math.PI * 2) / 16))).toEqual([
+      'a 1 at hole 3 tier 1 is 0.10 of a tooth out of its teeth with the stepper at hole 2',
+    ]);
   });
 
   it('has its gap toward one that turns while it does not', () => {
@@ -607,7 +660,7 @@ describe('the rules that hold of a stepper', () => {
     // from the middle of its gap to the first of its teeth is an eighth of a turn less a tooth
     const free = Math.PI / 4 - (Math.PI * 2) / 32;
     for (const way of [1, -1]) {
-      expect(nudged(game, 2, way * (free - 0.02))).toEqual([]);
+      for (const off of [-0.02, 0, 0.005]) expect(nudged(game, 2, way * (free + off)), `${off}`).toEqual([]);
       expect(nudged(game, 2, way * (free + 0.02))).toEqual(said);
       // half a turn on is its other gap
       expect(nudged(game, 2, way * Math.PI)).toEqual([]);
@@ -672,8 +725,20 @@ describe('the scripts that play it', () => {
     const { game, told } = newGame(null, contentOf([STEP]));
     const pilot = new Autopilot(game, seeded(4));
     for (let f = 0; f < 60 * 600; f++) pilot.step(DT);
-    const holes = told.filter((t) => t.startsWith('placed') && t.includes('ticks')).map((t) => t.slice(7));
+    const holes = told.filter((t) => t.startsWith('placed') && t.includes('"ticks":true')).map((t) => t.slice(7));
     expect(new Set(holes).size).toBeGreaterThan(1);
     expect(told.filter((t) => t.startsWith('refused'))).toEqual([]);
+  });
+
+  it('the autopilot never takes the place an answer has it in for a wrong one', () => {
+    // on the one the wheel it goes on is there from the start, and on the other a wrong one may be put there
+    const { game, told } = newGame(null, contentOf([RUSTED, STEP]));
+    const right = JSON.stringify(stepper(1));
+    const pilot = new Autopilot(game, seeded(4));
+    for (let f = 0; f < 60 * 1200; f++) pilot.step(DT);
+    const rounds = told.join('\n').split('opened').slice(1, -1);
+    expect(rounds.length).toBeGreaterThan(30);
+    // as a wrong one it would be put on and taken off again before the answer is played
+    for (const round of rounds) expect(round.split(`placed ${right}`)).toHaveLength(2);
   });
 });

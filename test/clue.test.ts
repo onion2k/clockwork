@@ -195,6 +195,8 @@ describe('the arrows of the wheels that are joined to one', () => {
     // the same beat told again is nothing new, and another is
     ask(10, ticks(1), false);
     expect(clues.joined[2]).toBeCloseTo(FAINT);
+    ask(CHANGES_OVER, ticks(1), false);
+    expect(clues.joined[2]).toBeCloseTo(FAINT);
     ask(CHANGES_OVER, ticks(2), false);
     expect(clues.joined[2]).toBeCloseTo(1);
     ask(10, ticks(2), false);

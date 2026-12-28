@@ -145,6 +145,40 @@ describe('the teeth of a stepper', () => {
         expect(Math.hypot(x, y)).toBeLessThan(2 * UNIT - 2 * MODULE);
   });
 
+  it('are each in its own place, where a whole wheel would have them, on a rim that goes once round and never back', () => {
+    const line = stepperOutline(),
+      way = line.map(([x, y]) => Math.atan2(y, x)),
+      far = line.map(([x, y]) => Math.hypot(x, y));
+    // five teeth of ten points, a root at either end of them, and fifteen along what is cut back, twice
+    expect(line).toHaveLength(2 * (5 * 10 + 2 + 15));
+    let round = 0;
+    for (let i = 0; i < line.length; i++) {
+      const on = wrap(way[(i + 1) % line.length] - way[i], TURN);
+      // the foot of a tooth goes straight out
+      expect(on, `${i}`).toBeGreaterThan(-1e-9);
+      round += on;
+    }
+    expect(round).toBeCloseTo(TURN, 9);
+    // the points of a tooth's tip are the same way off the middle of it, on either side
+    const tips = way.filter((_, i) => far[i] > 2 * UNIT + MODULE * 0.99);
+    for (let tooth = 0; tooth < 10; tooth++)
+      expect(wrap((tips[2 * tooth] + tips[2 * tooth + 1]) / 2 - ((tooth % 5) - 2) * pitch(2), Math.PI)).toBeCloseTo(
+        0,
+        9,
+      );
+    // the root ends a little past the last tooth, and what is cut back is the middle of the rest, evenly gone along
+    for (const half of [0, 67]) {
+      const end = 2.85 * pitch(2);
+      expect(wrap(way[half] + end, Math.PI)).toBeCloseTo(0, 9);
+      expect(wrap(way[half + 51] - end, Math.PI)).toBeCloseTo(0, 9);
+      for (let i = 0; i < 15; i++) {
+        const from = end + 0.12;
+        expect(wrap(way[half + 52 + i] - from - ((Math.PI - 2 * from) * i) / 14, Math.PI)).toBeCloseTo(0, 9);
+        expect(far[half + 52 + i]).toBeCloseTo(9, 9);
+      }
+    }
+  });
+
   it.each(SIZES)('are never in those of a %i, through a whole turn, either way round', (size) => {
     const near = 2 * UNIT,
       far = (2 + size) * UNIT;
