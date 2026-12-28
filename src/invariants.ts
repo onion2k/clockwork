@@ -3,7 +3,10 @@
  * rules that, broken, are a bug whatever the feature was.
  *
  * Every wheel fits with the others there, and the chain with them all, and
- * neither is lost or doubled between the plate, the hand and the tray.
+ * neither is lost or doubled between the plate, the hand and the tray. A
+ * stepper is counted as the chain is, is on top of a wheel, and has one wheel
+ * only in its teeth, which that one is in, or has its gap toward one that
+ * turns while it does not.
  * Locked and solved are what the rules say of the plate. Every angle is a
  * number, and on a plate that is not locked every two wheels that mesh are in
  * each other's teeth, and every two on a chain in its links, turning or not.
@@ -24,12 +27,12 @@
  * and by the unit tests. Each broken rule is a line saying what and where.
  */
 import { followChain } from './chain';
-import { UNDO_LIMIT, type Game } from './game';
+import { asItWas, UNDO_LIMIT, whole, type Game } from './game';
 import { deadEnd, holding } from './gold';
 import { has } from './hint';
 import type { Clues } from './clue';
 import { guideOf, sameFraction, type Level } from './level';
-import { follow, TEETH } from './phase';
+import { follow, gripped, lineOf, STRETCH, TEETH } from './phase';
 import { asSaved, fromSaved, type SavedPiece } from './progress';
 import {
   allWheels,
@@ -64,7 +67,9 @@ export function checkInvariants(game: Game): string[] {
   const name = (p: Piece) =>
     isChain(p)
       ? `the chain from hole ${p.from} to hole ${p.to} tier ${p.tier}`
-      : `a ${p.size} at hole ${p.hole} tier ${p.tier}`;
+      : p.ticks
+        ? `the stepper at hole ${p.hole}`
+        : `a ${p.size} at hole ${p.hole} tier ${p.tier}`;
 
   // a wheel is asked about without the chain, which would come off with it, and the chain with every wheel on
   for (const piece of game.placed) {
@@ -75,15 +80,16 @@ export function checkInvariants(game: Game): string[] {
     );
     if (why) out.push(`${name(piece)} does not fit: ${why}`);
   }
-  if (game.spent !== placed.length) out.push(`${game.spent} are spent, and ${placed.length} wheels are on the plate`);
+  const counted = whole(game.placed);
+  if (game.spent !== counted.length) out.push(`${game.spent} are spent, and ${counted.length} wheels are on the plate`);
 
   // every wheel is on the plate, in the hand or in the tray, and in only one of them
   const { tray } = level;
   const { held } = game;
   for (const size of [1, 2, 3, 4] as const) {
     const budget = tray.kind === 'budget';
-    const used = placed.filter((p) => budget || p.size === size).length,
-      inHand = held && held.size !== 'chain' && (budget || held.size === size) ? 1 : 0,
+    const used = counted.filter((p) => budget || p.size === size).length,
+      inHand = typeof held?.size === 'number' && (budget || held.size === size) ? 1 : 0,
       has = budget ? tray.cap : tray.sizes.filter((s) => s === size).length,
       left = game.left(size);
     const what = budget ? 'wheels' : `wheels of size ${size}`;
@@ -100,8 +106,24 @@ export function checkInvariants(game: Game): string[] {
     out.push(
       `${chains.length} chains on the plate, ${chainHeld} in the hand and ${game.left('chain')} left, and the tray holds ${level.chains}`,
     );
+  const steppers = placed.filter((p) => p.ticks),
+    stepHeld = held?.size === 'step' ? 1 : 0,
+    stepLeft = game.left('step');
+  if (steppers.length + stepHeld > level.steps)
+    out.push(`${steppers.length + stepHeld} steppers, and the level has ${level.steps}`);
+  else if (steppers.length + stepHeld + stepLeft !== level.steps || stepLeft < 0)
+    out.push(
+      `${steppers.length} steppers on the plate, ${stepHeld} in the hand and ${stepLeft} left, and the tray holds ${level.steps}`,
+    );
+  for (const p of steppers) {
+    const others = allWheels(level, game.placed);
+    if (p.tier !== 1) out.push(`${name(p)} is underneath`);
+    if (!others.some((w) => w.hole === p.hole && w.tier === 0)) out.push(`${name(p)} is on no wheel`);
+    const teeth = others.filter((w) => meshes(level, w, p)).length;
+    if (teeth > 1) out.push(`${name(p)} has ${teeth} wheels in its teeth`);
+  }
   // what is in the hand, as it was on the plate, and as the save still has it
-  const from: Piece | null = !held?.from ? null : held.size === 'chain' ? held.from : { ...held.from, size: held.size };
+  const from = asItWas(held);
   if (from && !isChain(from) && placed.some((p) => p.hole === from.hole && p.tier === from.tier))
     out.push(`the wheel from hole ${from.hole} tier ${from.tier} is in the hand and on the plate`);
 
@@ -121,11 +143,35 @@ export function checkInvariants(game: Game): string[] {
 
   const angle = (p: Part) => (p.hole === SPRING.hole ? motion.spring : motion.angle(p.hole, p.tier));
   const wheels = allWheels(level, game.placed);
+  /**
+   * What is wrong with how a stepper stands to the wheel in its teeth: that one is out of them, or, where that one turns and
+   * the stepper does not, the stepper has not got its gap toward it.
+   */
+  const slipped = (stepper: Part, met: Part): string | false => {
+    const at = angle(stepper),
+      line = lineOf(level, stepper, met);
+    if (turning !== 'locked' && turning[met.hole] && !turning[stepper.hole]) {
+      const off = Math.abs(at - line - Math.round((at - line) / Math.PI) * Math.PI);
+      const clear = STRETCH / 2 + TURN / (TEETH * stepper.size);
+      return off < clear - CLOSE && `${name(stepper)} has not its gap toward ${name(met)}, which turns`;
+    }
+    const pitch = TURN / (TEETH * met.size),
+      gap = follow(level, stepper, gripped(line, at), met) - angle(met),
+      off = Math.abs(gap - Math.round(gap / pitch) * pitch) / pitch;
+    return off > CLOSE && `${name(met)} is ${off.toFixed(2)} of a tooth out of its teeth with ${name(stepper)}`;
+  };
   const figures = [...wheels.map(angle), ...motion.dials.flatMap((d) => [d.hand, d.frame])];
   if (!figures.every(Number.isFinite)) out.push(`an angle is not a number: ${figures.join(', ')}`);
   else if (turning !== 'locked' && !game.locked) {
     for (const a of wheels)
       for (const b of wheels) {
+        // a stepper is asked about once, as the one that turns the other, for nothing can turn it by its teeth
+        if (b.ticks) continue;
+        if (a.ticks) {
+          const why = meshes(level, a, b) && slipped(a, b);
+          if (why) out.push(why);
+          continue;
+        }
         const on = chained(chains, a, b);
         if (!on && !meshes(level, a, b)) continue;
         const pitch = TURN / (TEETH * b.size);

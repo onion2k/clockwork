@@ -3,25 +3,30 @@
  * would be worth playing (`plans/trial.md`). It is the game with other levels in it, a save of its own, a tally of how each
  * one went and a way to send that. The game fetches it only where it is asked for.
  *
- * `?trial=spring` is the levels whose spring waits (`plans/waits.md`), with a save and a tally of their own.
+ * `?trial=spring` is the levels whose spring waits (`plans/waits.md`), and `?trial=step` those with a wheel that ticks
+ * (`plans/stepper.md`), each with a save and a tally of their own.
  */
 import type { Game, GameEvents } from '../game';
 import { placing } from '../levels';
 import { browserStore } from '../progress';
-import { SPRING_TALLY_KEY, Tally, TALLY_KEY, type Pressed } from '../tally';
+import { SPRING_TALLY_KEY, STEP_TALLY_KEY, Tally, TALLY_KEY, type Pressed } from '../tally';
 import { Asking } from './asking';
 import { contentOf, type TrialFile } from './content';
 import file from './levels.json';
 import spring from './spring.json';
+import step from './step.json';
 
 /** What each address opens: its levels, and where its save and its tally are kept. */
 const GOLD = { file, key: 'clockwork-trial-v1', tally: TALLY_KEY },
-  SPRING = { file: spring, key: 'clockwork-trial-spring-v1', tally: SPRING_TALLY_KEY };
+  SETS: Readonly<Partial<Record<string, { file: unknown; key: string; tally: string }>>> = {
+    spring: { file: spring, key: 'clockwork-trial-spring-v1', tally: SPRING_TALLY_KEY },
+    step: { file: step, key: 'clockwork-trial-step-v1', tally: STEP_TALLY_KEY },
+  };
 
-/** `which` is what the address gives `?trial`: `spring`, or anything else for the levels that have always been there. */
+/** `which` is what the address gives `?trial`: the name of one of those, or anything else for the levels that have always been there. */
 export function trial(which: string | null) {
-  const set = which === 'spring' ? SPRING : GOLD;
-  const { parts, content } = contentOf(set.file as unknown as TrialFile),
+  const set = SETS[which ?? ''] ?? GOLD;
+  const { parts, content } = contentOf(set.file as TrialFile),
     tally = new Tally(
       content.levels.map(({ id }) => id),
       browserStore(set.tally),

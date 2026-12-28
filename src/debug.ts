@@ -46,6 +46,8 @@ export interface GameState {
   /** How many of each size the tray still has, 1 to 4, and how many chains. */
   left: number[];
   chainLeft: number;
+  /** And how many steppers. */
+  stepLeft: number;
   spent: number;
   locked: boolean;
   solved: boolean;
@@ -94,7 +96,7 @@ export interface AppState {
 
 /** What the hands have going on, as they stand: see `drag.ts`. */
 export interface HandState {
-  held: { size: Size; x: number; y: number; tier: Tier } | null;
+  held: { size: Size; x: number; y: number; tier: Tier; ticks: boolean } | null;
   /** The chain in the hand, and the two wheels it is drawn round, which it goes round if it is let go. */
   heldChain: { x: number; y: number; on: Chain | null } | null;
   /** The hole the wheel in the hand is drawn over, which it goes in if it is let go. */
@@ -265,7 +267,8 @@ export interface DebugHost {
 
 export function createApi(host: DebugHost): GameApi {
   const { game } = host;
-  const wheel = ({ hole, tier, size }: Part): Part => ({ hole, tier, size });
+  const wheel = ({ hole, tier, size, ticks }: Part): Part =>
+    ticks ? { hole, tier, size, ticks } : { hole, tier, size };
   const link = ({ tier, from, to }: Chain): Chain => ({ tier, from, to });
   const copy = (piece: Piece): Piece => (isChain(piece) ? link(piece) : wheel(piece));
   return {
@@ -296,6 +299,7 @@ export function createApi(host: DebugHost): GameApi {
         chain: chain ? link(chain) : null,
         left: [1, 2, 3, 4].map((s) => game.left(s as Size)),
         chainLeft: game.left('chain'),
+        stepLeft: game.left('step'),
         spent: game.spent,
         locked: game.locked,
         solved: game.solved,

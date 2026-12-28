@@ -209,9 +209,10 @@ export function fuzz(seed: number, frames: number, content?: Content): FuzzResul
     const point = (carried = false): [number, number] => {
       const { width, height, touch } = screen;
       if (random() < 0.15) return [random() * width, random() * height];
-      const { cells, chain } = planTray(game.level);
+      const { cells, step, chain } = planTray(game.level);
       const inTray = random() < (carried ? 0.15 : 0.4);
-      const cell = pick(chain ? [...cells, chain] : cells);
+      const lying = step ? [...cells, step] : cells;
+      const cell = pick(chain ? [...lying, chain] : lying);
       // a chain is taken by a run of it, and carried to between two wheels
       const chained = chain && !inTray && (hands.heldChain || random() < 0.4) ? byChain(carried) : null;
       const [x, y] = inTray ? [cell.x, TRAY.y] : holeAt(game.level, int(game.level.holes.length));
@@ -223,10 +224,13 @@ export function fuzz(seed: number, frames: number, content?: Content): FuzzResul
       return [u * width + (random() - 0.5) * loose, v * height + below + (random() - 0.5) * loose];
     };
     const note = () => {
-      if (game.held) count(happened, game.held.size === 'chain' ? 'chain taken' : 'taken');
-      if (hands.armed) count(happened, hands.armed === 'chain' ? 'chain armed' : 'armed');
+      if (game.held) count(happened, named(game.held.size, 'taken'));
+      if (hands.armed) count(happened, named(hands.armed, 'armed'));
       if (hands.peek) count(happened, 'peeked');
     };
+    /** A thing done, as it is counted: the chain's and the stepper's by themselves, so that each is seen to be had. */
+    const named = (kind: unknown, what: string) =>
+      kind === 'chain' ? `chain ${what}` : kind === 'step' ? `stepper ${what}` : what;
     /** Each thing done with the hands is followed by the rules, and the hands are noted. */
     const finger = (what: string, about: unknown, go: () => void): string | void => {
       const held = game.held;
@@ -252,7 +256,9 @@ export function fuzz(seed: number, frames: number, content?: Content): FuzzResul
       if (!fingers.length && random() < 0.1) onScreen(pick(SCREENS));
       fingers.length = 0;
       fingers.push({ id, x, y });
-      return finger('press', [x, y], () => hands.down(id, x, y, screen.touch));
+      return finger('press', [x, y], () => {
+        hands.down(id, x, y, screen.touch);
+      });
     };
     const letGo = (what: 'letgo' | 'unheard' | 'offscreen') => {
       const off = what === 'offscreen';
@@ -272,7 +278,7 @@ export function fuzz(seed: number, frames: number, content?: Content): FuzzResul
         // now and then the up is late, or never heard
         if (what === 'unheard') hands.gone(at.id);
         else hands.up(at.id, x, y);
-        if (game.undoDepth > depth) count(happened, size === 'chain' ? 'chain dropped' : 'dropped');
+        if (game.undoDepth > depth) count(happened, named(size, 'dropped'));
       });
       // what is drawn over a hole goes in it, and a chain round the wheels it is drawn round, once the finger that has
       // it is the one that is up
@@ -285,7 +291,9 @@ export function fuzz(seed: number, frames: number, content?: Content): FuzzResul
       if (over === null) return;
       count(happened, 'let go over a hole');
       // and on the tier it was shown to go to, with the wheels lit that it now meets
-      const there = wheelsOf(game.placed).find((p) => p.hole === over && p.tier === going && p.size === size);
+      const there = wheelsOf(game.placed).find(
+        (p) => p.hole === over && p.tier === going && (size === 'step' ? p.ticks : !p.ticks && p.size === size),
+      );
       if (!there)
         return `a ${size} let go where it was drawn over hole ${over}, tier ${going}, did not go in it: ${JSON.stringify(game.placed)}`;
       const met = game.links(there);
@@ -369,10 +377,10 @@ export function fuzz(seed: number, frames: number, content?: Content): FuzzResul
           : (game.take('chain') ?? game.drop(part))
         : what === 'lift'
           ? game.lift(part.hole, part.tier)
-          : (game.take(part.size) ?? game.drop(part.hole));
+          : (game.take(part.ticks ? 'step' : part.size) ?? game.drop(part.hole));
       if (why) return `the hint to ${what} ${JSON.stringify(part)} was refused: ${why}`;
       if (what === 'lift') return;
-      count(done, isChain(part) ? 'chain hint by hand' : 'hint by hand');
+      count(done, named(isChain(part) ? 'chain' : part.ticks ? 'step' : null, 'hint by hand'));
       if (!game.placed.some((p) => same(p, part)))
         return `the hint to add ${JSON.stringify(part)} landed elsewhere: ${JSON.stringify(game.placed)}`;
     };
@@ -530,6 +538,100 @@ export function fuzz(seed: number, frames: number, content?: Content): FuzzResul
         },
       ],
     ];
+    // Added only where some level has a stepper, so that the levels with none are played from a seed just as they were.
+    if (game.levels.some((l) => l.steps)) {
+      /** A stepper, mostly over a wheel there is and mostly on top, which is where one may go. */
+      const anyStepper = (): Part => {
+        const under = wheelsOf(game.placed).filter((p) => p.tier === 0);
+        const hole = under.length && random() < 0.8 ? pick(under).hole : int(game.level.holes.length + 1);
+        return { hole, tier: random() < 0.9 ? 1 : 0, size: 2, ticks: true };
+      };
+      const on = () => wheelsOf(game.placed).find((p) => p.ticks);
+      actions.push(
+        [
+          8,
+          () => {
+            if (!game.level.steps && random() < 0.9) return;
+            const part = anyStepper();
+            game.place(part);
+            did('stepper', JSON.stringify(part));
+          },
+        ],
+        [
+          2,
+          () => {
+            const part = on();
+            if (!part) return;
+            game.lift(part.hole, part.tier);
+            did('lift stepper');
+          },
+        ],
+        [
+          3,
+          () => {
+            const part = on();
+            if (!part) return;
+            const to = anyStepper();
+            game.move(part, to);
+            did('move stepper', JSON.stringify(to));
+          },
+        ],
+        [
+          2,
+          () => {
+            const part = on();
+            if (!part) return;
+            const why = game.lift(part.hole, 0);
+            did('lift from under');
+            if (!why && on()) return 'a stepper stayed with nothing under it';
+          },
+        ],
+      );
+      // and what a finger does with one, told from what it does with a wheel
+      handled.push(
+        [
+          2,
+          () => {
+            const part = on();
+            if (!part) return;
+            fingers.length = 0;
+            const [u, v] = seenAt(eye, ...holeAt(game.level, part.hole), TIER_Z[1]);
+            const at = { id: 1, x: u * screen.width, y: v * screen.height };
+            // what was in the hand goes back first, and is no doing of the tap's
+            hands.cancel();
+            const before = JSON.stringify(game.placed);
+            return finger('tap stepper', null, () => {
+              hands.down(at.id, at.x, at.y, screen.touch);
+              hands.up(at.id, at.x, at.y);
+              if (hands.said === 'stepper low') {
+                count(happened, 'stepper tapped on');
+                if (JSON.stringify(game.placed) !== before) throw new Error('a tap moved a stepper');
+              }
+            });
+          },
+        ],
+        [
+          2,
+          () => {
+            const part = on();
+            if (!part) return;
+            fingers.length = 0;
+            const [u, v] = seenAt(eye, ...holeAt(game.level, part.hole), TIER_Z[1]);
+            const at = { id: 1, x: u * screen.width, y: v * screen.height };
+            fingers.push(at);
+            hands.cancel();
+            return finger('hold stepper', null, () => {
+              hands.down(at.id, at.x, at.y, screen.touch);
+              for (let f = 0; f < 30; f++) {
+                game.step(DT);
+                hands.step(DT);
+              }
+              if (hands.peek?.hole === part.hole) count(happened, 'stepper peeked');
+            });
+          },
+        ],
+      );
+    }
     const oneOf = (from: [number, () => string | void][]) => {
       let at = random() * from.reduce((n, [w]) => n + w, 0);
       for (const [w, go] of from) if ((at -= w) < 0) return go();

@@ -6,11 +6,13 @@
  * A wheel's angle is kept as where it was when its speed last changed, and
  * how far the spring has turned since times its speed. Added up a frame at a
  * time, two wheels in each other's teeth would drift apart over an hour; said
- * this way they cannot.
+ * this way they cannot. What a stepper turns goes by another count, which is
+ * how far the spring would have turned it by now, and is worked out from the
+ * stepper's own angle: a jump, a wait, a jump.
  */
-import type { Level } from './level';
+import { sameFraction, type Fraction, type Level } from './level';
 import { followChain } from './chain';
-import { follow, TEETH } from './phase';
+import { follow, gripped, jumped, lineOf, STRETCH, TEETH } from './phase';
 import {
   chained,
   chainsOf,
@@ -23,13 +25,16 @@ import {
   type Part,
   type Piece,
   type Tier,
+  type Turning,
 } from './train';
 import { holeAt } from './view';
 
 /** How fast the spring turns, in radians a second: clockwise, which is down, angles being counter-clockwise. */
 export const SPRING_SPEED = -0.9;
 
-export type Reading = 'right' | 'still' | 'backwards' | 'slow' | 'fast' | 'locked';
+/** The last four are of a dial at its right speed that has not its right beat: it goes steadily, it ticks, or it does so too often or too seldom. */
+export type Reading =
+  'right' | 'still' | 'backwards' | 'slow' | 'fast' | 'locked' | 'steady' | 'ticking' | 'often' | 'seldom';
 
 export interface DialMotion {
   readonly hole: number;
@@ -54,7 +59,27 @@ const SHAKE = TURN / TEETH / 3,
 /** A difference brought within half a period either way. */
 const wrap = (value: number, period: number) => value - Math.round(value / period) * period;
 
+/** The wheel in a stepper's teeth, if there is one: there is never a second. */
+const inTeethOf = (level: Level, placed: readonly Part[], stepper: Part) =>
+  placed.find((p) => p !== stepper && meshes(level, p, stepper));
+
 const keyOf = (hole: number, tier: Tier) => hole * 2 + tier;
+
+/** Half a tooth of nothing: how far a wheel may be from its place and be in it. */
+const NEAR = 1e-9;
+
+/** How many jumps this makes for that one's one; both of them tick. */
+const against = (a: Fraction, b: Fraction) => (a.n * b.d) / (a.d * b.n);
+
+/** What is wrong with how a dial goes, or nothing, its speed before its beat. */
+function read({ want, beat }: Level['dials'][number], goes: Turning | null): Reading {
+  if (!goes) return 'still';
+  if (Math.sign(goes.n) !== Math.sign(want.n)) return 'backwards';
+  if (!sameFraction(goes, want)) return Math.abs(goes.n) * want.d < Math.abs(want.n) * goes.d ? 'slow' : 'fast';
+  if (!goes.beat) return beat ? 'steady' : 'right';
+  if (!beat) return 'ticking';
+  return sameFraction(goes.beat, beat) ? 'right' : against(goes.beat, beat) < 1 ? 'seldom' : 'often';
+}
 
 /** Everything that follows from a plate, kept so that it can be put back as though the plate had never changed. */
 export interface Snapshot {
@@ -81,6 +106,20 @@ export class Motion {
   private readonly handSpeed: number[] = [];
   private readonly handBase: number[] = [];
   private readonly handSince: number[] = [];
+  /**
+   * Whether what is in each place, and each dial's hand, goes by the stepper's count and not the spring's: 1 where it does;
+   * and what that count was as it was set going.
+   */
+  private readonly ticks: number[];
+  private readonly handTicks: number[] = [];
+  private readonly began: number[];
+  private readonly handBegan: number[] = [];
+  /** The place of the stepper that turns another wheel, the line from it to that wheel, and its speed: of use only where something ticks. */
+  private readonly stepping: number[] = [0, 0, 1];
+  /** How far a spring that never stood would have turned, which is what the dials' frames tick by: of use only where one does. */
+  private asked = 0;
+  /** Whether anything on this level could tick. On nearly every one nothing can. */
+  private readonly jumps: boolean;
   // one place for a wheel to each hole and tier, sized once; a size of 0 is no wheel there
   private readonly size: number[];
   private readonly base: number[];
@@ -95,9 +134,12 @@ export class Motion {
     this.base = Array<number>(places).fill(0);
     this.since = Array<number>(places).fill(0);
     this.speed = Array<number>(places).fill(0);
+    this.ticks = Array<number>(places).fill(0);
+    this.began = Array<number>(places).fill(0);
     this.inTrain = Array<boolean>(places).fill(false);
     this.dials = level.dials.map(({ hole }) => ({ hole, hand: 0, frame: 0 }));
     this.held = level.waits;
+    this.jumps = level.steps > 0 || level.dials.some(({ beat }) => beat);
     // the level's own wheels are there before anything is put on
     this.set([]);
   }
@@ -124,13 +166,47 @@ export class Motion {
     this.numbers().forEach((n, i) => n.splice(0, n.length, ...was.numbers[i]));
     this.inTrain.splice(0, this.inTrain.length, ...was.inTrain);
     this.readings.splice(0, this.readings.length, ...was.readings);
+    if (this.jumps) this.keepBeat();
     this.dials.forEach((dial, i) => {
-      dial.hand = this.handBase[i] + this.handSpeed[i] * (this.spring - this.handSince[i]);
+      dial.hand = this.handAt(i);
     });
   }
 
   private numbers(): number[][] {
-    return [this.size, this.base, this.since, this.speed, this.handBase, this.handSpeed, this.handSince];
+    return [
+      this.size,
+      this.base,
+      this.since,
+      this.speed,
+      this.ticks,
+      this.began,
+      this.handBase,
+      this.handSpeed,
+      this.handSince,
+      this.handTicks,
+      this.handBegan,
+      this.stepping,
+    ];
+  }
+
+  /** How far the spring has turned, as what a stepper turns has it: it goes on while there are teeth there, twice as fast. */
+  private get beaten(): number {
+    const [k, line, speed] = this.stepping;
+    return (2 * gripped(line, this.base[k] + speed * (this.spring - this.since[k]))) / speed;
+  }
+
+  /**
+   * All that a stepper turns, put where its count has it, by moving on when it began as the spring gets ahead of that. It is done
+   * here once a frame, and not asked of each wheel as its angle is, which made every frame of every level a third longer.
+   */
+  private keepBeat(): void {
+    const ahead = this.spring - this.beaten;
+    for (let k = 0; k < this.ticks.length; k++) if (this.ticks[k]) this.since[k] = this.began[k] + ahead;
+    for (let i = 0; i < this.dials.length; i++) if (this.handTicks[i]) this.handSince[i] = this.handBegan[i] + ahead;
+  }
+
+  private handAt(i: number): number {
+    return this.handBase[i] + this.handSpeed[i] * (this.spring - this.handSince[i]);
   }
 
   /** The angle of the wheel at this hole and tier. */
@@ -168,10 +244,12 @@ export class Motion {
     this.locked = turning === 'locked';
     if (!this.locked) this.lockedFor = 0;
 
-    // each wheel's angle is taken as it stands before anything about it changes
+    // Each wheel's angle is taken as it stands before anything about it changes, and all of them before any is written
+    // down, since what a stepper turns is known by the stepper's.
+    const stood = placed.map(({ hole, tier }) => this.angle(hole, tier));
     const here = new Set<number>(),
       fresh = new Set<number>();
-    for (const { hole, tier, size } of placed) {
+    placed.forEach(({ hole, tier, size }, i) => {
       const k = keyOf(hole, tier);
       here.add(k);
       if (this.size[k] !== size) {
@@ -179,38 +257,42 @@ export class Motion {
         this.rest(k, 0);
         this.inTrain[k] = false;
         fresh.add(k);
-      } else this.rest(k, this.angle(hole, tier));
-    }
+      } else this.rest(k, stood[i]);
+    });
     // what is put here next is new, whatever its size
     for (let k = 0; k < this.size.length; k++) if (!here.has(k)) this.size[k] = 0;
 
-    this.align(placed, chainsOf(pieces), fresh);
-    if (turning !== 'locked')
-      for (const { hole, tier } of placed) {
-        const speed = turning[hole];
-        const k = keyOf(hole, tier);
-        this.speed[k] = speed ? speed.n / speed.d : 0;
-        this.inTrain[k] = speed !== null;
-      }
+    this.align(placed, chainsOf(pieces), fresh, turning);
+    if (turning !== 'locked') this.turn(placed, turning);
 
-    this.level.dials.forEach(({ hole, want }, i) => {
-      const dial = this.dials[i];
-      const speed = turning === 'locked' ? null : turning[hole];
-      this.handBase[i] = dial.hand;
+    this.level.dials.forEach((asks, i) => {
+      const goes = turning === 'locked' ? null : turning[asks.hole];
+      this.handBase[i] = this.dials[i].hand;
+      this.handSpeed[i] = goes ? goes.n / goes.d : 0;
       this.handSince[i] = this.spring;
-      this.handSpeed[i] = speed ? speed.n / speed.d : 0;
-      let reading: Reading = 'right';
-      if (turning === 'locked') reading = 'locked';
-      else if (!speed) reading = 'still';
-      else if (Math.sign(speed.n) !== Math.sign(want.n)) reading = 'backwards';
-      else {
-        const is = Math.abs(speed.n) * want.d,
-          should = Math.abs(want.n) * speed.d;
-        if (is < should) reading = 'slow';
-        else if (is > should) reading = 'fast';
-      }
-      this.readings[i] = reading;
+      this.handTicks[i] = goes?.beat ? 1 : 0;
+      if (goes?.beat) this.handBegan[i] = this.beaten;
+      this.readings[i] = turning === 'locked' ? 'locked' : read(asks, goes);
     });
+  }
+
+  /** Every wheel, which has been stood in its place, set going as its axle does. */
+  private turn(placed: readonly Part[], turning: readonly (Turning | null)[]) {
+    for (const part of placed) {
+      const goes = turning[part.hole],
+        k = keyOf(part.hole, part.tier);
+      this.speed[k] = goes ? goes.n / goes.d : 0;
+      this.inTrain[k] = goes !== null;
+      const met = goes && part.ticks && inTeethOf(this.level, placed, part);
+      if (met) this.stepping.splice(0, 3, k, lineOf(this.level, part, met), this.speed[k]);
+    }
+    // only once the stepper is going is there a count for what it turns to be told from
+    for (const { hole, tier } of placed)
+      if (turning[hole]?.beat) {
+        const k = keyOf(hole, tier);
+        this.ticks[k] = 1;
+        this.began[k] = this.beaten;
+      }
   }
 
   /** `dt` seconds on. A locked train stands, spring and all; the frames go round regardless. */
@@ -218,13 +300,25 @@ export class Motion {
     if (this.held) return;
     if (this.locked) this.lockedFor += dt;
     else this.spring += SPRING_SPEED * dt;
+    const asked = this.asked;
+    if (this.jumps) {
+      this.asked += SPRING_SPEED * dt;
+      this.keepBeat();
+    }
     for (let i = 0; i < this.dials.length; i++) {
       const dial = this.dials[i];
-      const before = dial.frame === dial.hand;
-      dial.hand = this.handBase[i] + this.handSpeed[i] * (this.spring - this.handSince[i]);
-      const want = this.level.dials[i].want;
-      dial.frame += ((SPRING_SPEED * want.n) / want.d) * dt;
-      if (this.readings[i] !== 'right') continue;
+      const before = dial.frame === dial.hand,
+        was = dial.hand;
+      dial.hand = this.handAt(i);
+      const asks = this.level.dials[i],
+        { want } = asks,
+        beat = this.jumps && asks.beat,
+        right = this.readings[i] === 'right';
+      if (!beat) dial.frame += ((SPRING_SPEED * want.n) / want.d) * dt;
+      // one that ticks goes when its hand does, once that is right, or the two would take turns to jump and never meet
+      else if (right) dial.frame += dial.hand - was;
+      else dial.frame += (want.n / want.d) * (jumped(this.asked, beat) - jumped(asked, beat));
+      if (!right) continue;
       const gap = wrap(dial.hand - dial.frame, TURN);
       if (this.calm || before || Math.abs(gap) < ON) dial.frame = dial.hand;
       else dial.frame += gap * (1 - Math.exp(-EASE * dt));
@@ -236,6 +330,7 @@ export class Motion {
     this.base[k] = angle;
     this.since[k] = this.spring;
     this.speed[k] = 0;
+    this.ticks[k] = 0;
   }
 
   /**
@@ -257,14 +352,27 @@ export class Motion {
    *
    * A ring of an odd number that nothing turns is a third thing: it meets one
    * way and no other, so the whole group is then turned to that.
+   *
+   * A stepper has one wheel in its teeth and no more. Where it turns, that wheel and all beyond it are set by it, as by
+   * the spring; and where it does not, it is stood last, by that wheel.
    */
-  private align(placed: readonly Part[], chains: readonly Chain[], fresh: ReadonlySet<number>): void {
+  private align(
+    placed: readonly Part[],
+    chains: readonly Chain[],
+    fresh: ReadonlySet<number>,
+    turning: ReturnType<typeof speeds>,
+  ): void {
+    const stepper = placed.find((p) => p.ticks),
+      drives =
+        !!stepper &&
+        (turning === 'locked' ? this.inTrain[keyOf(stepper.hole, stepper.tier)] : turning[stepper.hole] !== null);
     const rank = ({ hole, tier }: Part) => {
       const k = keyOf(hole, tier);
       return this.inTrain[k] ? 0 : fresh.has(k) ? 2 : 1;
     };
-    const rest = [...placed].sort((a, b) => rank(a) - rank(b));
+    const rest = placed.filter((p) => !p.ticks).sort((a, b) => rank(a) - rank(b));
     const settled: Part[] = [SPRING];
+    if (stepper && drives) settled.push(stepper);
     // where in the settled the group being walked begins
     let begun = 0;
     // the settled are in the order they were reached, so the first that meshes is the one nearest the spring
@@ -281,6 +389,32 @@ export class Motion {
       settled.push(part);
     }
     this.closeRing(settled.slice(begun));
+    if (!stepper || drives) return;
+    const met = inTeethOf(this.level, placed, stepper);
+    if (met) this.stand(stepper, met, turning !== 'locked' && turning[met.hole] !== null);
+  }
+
+  /**
+   * A stepper that nothing turns, stood by the wheel in its teeth. One that `goes` has pushed it round to the middle of a
+   * gap, unless it was well into one, and passes it by. One that stands has it turned to the nearest place where the two are as
+   * they would be if it had been turning: with its teeth in the other's, or with that one's gap toward it.
+   */
+  private stand(stepper: Part, met: Part, goes: boolean): void {
+    const k = keyOf(stepper.hole, stepper.tier),
+      line = lineOf(this.level, stepper, met),
+      off = wrap(this.base[k] - line, 2 * STRETCH),
+      half = STRETCH / 2,
+      pitch = TURN / (TEETH * stepper.size);
+    if (goes) {
+      // the last tooth of a stretch is only just out of the way of a wheel that stands, and would catch on one that turns
+      if (Math.abs(off) < half + pitch) this.base[k] += wrap(STRETCH - off, 2 * STRETCH);
+      return;
+    }
+    if (Math.abs(this.turnInto(stepper, met)) < NEAR) return;
+    const near = Math.max(-half, Math.min(half, off));
+    let to = near + wrap(follow(this.level, met, this.angleOf(met), stepper) - line - near, pitch);
+    if (Math.abs(to) > half) to -= Math.sign(to) * pitch;
+    this.base[k] += to - off;
   }
 
   /**
@@ -313,10 +447,16 @@ export class Motion {
     return part.hole === SPRING.hole ? this.spring : this.angle(part.hole, part.tier);
   }
 
+  /** The angle of this wheel as that one has it, which for a stepper is not how far it has gone. */
+  private angleTo(driver: Part, driven: Part): number {
+    const at = this.angleOf(driver);
+    return driver.ticks ? gripped(lineOf(this.level, driver, driven), at) : at;
+  }
+
   /** The least turn that puts `driven`'s teeth in `driver`'s gaps, or on its chain: never more than half a tooth. */
   private turnInto(driver: Part, driven: Part): number {
     const { level } = this;
-    const at = this.angleOf(driver);
+    const at = this.angleTo(driver, driven);
     const to = meshes(level, driver, driven)
       ? follow(level, driver, at, driven)
       : followChain(

@@ -6,6 +6,7 @@
  */
 import { expect, type CDPSession, type Page } from '@playwright/test';
 import type { GameApi } from '../src/debug';
+import type { Kind } from '../src/game';
 import type { Save } from '../src/progress';
 import type { Piece } from '../src/train';
 
@@ -35,7 +36,7 @@ export function watch(page: Page): string[] {
  */
 export async function start(
   page: Page,
-  options: { save?: Partial<Save>; paused?: boolean; trial?: boolean | 'spring' } = {},
+  options: { save?: Partial<Save>; paused?: boolean; trial?: boolean | 'spring' | 'step' } = {},
 ) {
   const { save, paused, trial } = options;
   if (save)
@@ -110,7 +111,8 @@ export async function hinted(page: Page) {
 
 /** A wheel or the chain taken from the tray by a finger and let go where it is to be, and what is then on the plate. */
 export async function dragged(page: Page, touch: Awaited<ReturnType<typeof fingers>>, piece: Piece) {
-  const from = await page.evaluate((s) => window.game!.inTray(s), 'from' in piece ? ('chain' as const) : piece.size);
+  const kind: Kind = 'from' in piece ? 'chain' : piece.ticks ? 'step' : piece.size;
+  const from = await page.evaluate((k) => window.game!.inTray(k), kind);
   const to = await page.evaluate((t) => window.game!.where(t), 'from' in piece ? piece : piece.hole);
   await touch.drag(from!, to!);
   await page.evaluate(() => window.game!.step(2));

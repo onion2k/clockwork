@@ -11,6 +11,7 @@ import {
   golden,
   kinds,
   knownOf,
+  liked,
   mostWrong,
   rating,
   read,
@@ -866,5 +867,68 @@ describe('the first go', () => {
     tally.ran();
     tally.solved();
     expect(read(tally.text(), known)).toMatchObject([{ id: known[0].id, goes: 1 }]);
+  });
+});
+
+/** Five with a wheel that ticks, and how each was tapped. */
+const TICKS: Known[] = SPRING.map(({ waits: _, ...level }) => ({ ...level, ticks: true as const }));
+const tapped = (more: (place: number) => Partial<Line> | null) =>
+  together(
+    [
+      TICKS.flatMap(({ place }) => {
+        const its = more(place);
+        return its ? [line(place, { felt: 'good', ...its })] : [];
+      }),
+    ],
+    TICKS,
+  ).rows;
+
+describe('whether a wheel that ticks was liked', () => {
+  it('holds where four of the five were tapped Good', () => {
+    expect(
+      liked(
+        tapped((p) => (p === 2 ? { felt: 'hard' } : {})),
+        5,
+      ),
+    ).toEqual({ verdict: 'holds', n: 4 });
+    expect(
+      liked(
+        tapped((p) => (p < 3 ? { felt: 'easy' } : {})),
+        5,
+      ),
+    ).toEqual({ verdict: 'does not hold', n: 3 });
+    expect(
+      liked(
+        tapped((p) => (p < 3 ? { felt: null } : {})),
+        5,
+      ),
+    ).toEqual({ verdict: 'does not hold', n: 3 });
+  });
+
+  it('is not said before all are solved', () => {
+    expect(
+      liked(
+        tapped((p) => (p === 5 ? { solved: false } : {})),
+        5,
+      ).verdict,
+    ).toBe('cannot say yet');
+    expect(
+      liked(
+        tapped((p) => (p === 5 ? null : {})),
+        5,
+      ).verdict,
+    ).toBe('cannot say yet');
+  });
+
+  it('is all that the report asks of them', () => {
+    const said = report(TICKS, [TICKS.map(({ place }) => line(place, { felt: 'good' }))], true).join('\n');
+    expect(said).toContain('Liked: holds. 5 of the 5 were tapped Good; holds at 4 at least with all solved.');
+    expect(said).not.toMatch(/Rating|Kind:|Slow ones|Steps:|First go/);
+  });
+
+  it('is asked of the levels that have one, which say so', async () => {
+    const known = knownOf((await import('../src/trial/step.json')).default as unknown as TrialFile);
+    expect(known.length).toBeGreaterThan(0);
+    for (const { ticks, has } of known) expect([ticks, has]).toEqual([true, expect.stringContaining('ticks')]);
   });
 });

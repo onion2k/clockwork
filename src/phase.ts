@@ -5,7 +5,7 @@
  * see that no plate can be laid whose teeth would have to pass through each
  * other.
  */
-import type { Level, Size } from './level';
+import type { Fraction, Level, Size } from './level';
 import { allWheels, meshes, type Part } from './train';
 
 /** Teeth to each size. */
@@ -16,13 +16,43 @@ const CLOSE = 0.01;
 
 const TURN = Math.PI * 2;
 
+/** Which way it is from the one of these to the other, as an angle. */
+export function lineOf(level: Level, from: Part, to: Part): number {
+  const [ax, ay] = level.holes[from.hole];
+  const [bx, by] = level.holes[to.hole];
+  return Math.atan2(by - ay, bx - ax);
+}
+
 /** The phase that puts `driven`'s teeth in the gaps of `driver`'s, which stands at `phase`. */
 export function follow(level: Level, driver: Part, phase: number, driven: Part): number {
-  const [ax, ay] = level.holes[driver.hole];
-  const [bx, by] = level.holes[driven.hole];
-  const a = Math.atan2(by - ay, bx - ax);
+  const a = lineOf(level, driver, driven);
   return a + Math.PI + ((a - phase) * TEETH * driver.size - Math.PI) / (TEETH * driven.size);
 }
+
+/** How far round a stepper goes with its teeth in the next wheel's, and then with none there, by turns. */
+export const STRETCH = TURN / 4;
+/** How many jumps it gives that to a turn of its own, having two stretches of teeth. */
+const TWICE: Fraction = { n: 2, d: 1 };
+
+/**
+ * An angle that goes steadily, as it is of a thing that ticks `beat` times to each turn of it: twice as fast for the
+ * first half of a beat, and then not at all, so that the two are as far on at the end of every one.
+ */
+export function jumped(angle: number, { n, d }: Fraction): number {
+  const beat = (TURN * d) / n,
+    into = angle / beat,
+    whole = Math.floor(into);
+  return beat * (whole + Math.min(1, 2 * (into - whole)));
+}
+
+/**
+ * How far round a stepper is as the wheel in its teeth has it, which lies along `line` from it: its own angle, less all
+ * that it has gone with no tooth there. A stretch has hold from an eighth of a turn before that line to an eighth after,
+ * which is eight teeth, so that the wheel is left with a gap toward it each time and the next stretch finds it there. It
+ * is for `follow`, which asks for no more than where a tooth would be.
+ */
+export const gripped = (line: number, angle: number) =>
+  line - STRETCH / 2 + jumped(angle - line + STRETCH / 2, TWICE) / 2;
 
 /** An angle as a count of the teeth of a wheel this size, and back. */
 const inTeeth = (angle: number, size: Size) => (angle / TURN) * TEETH * size;

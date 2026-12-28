@@ -4,8 +4,8 @@
  * the finger is read by it, so the two cannot disagree.
  *
  * In a tray of parts, the cups under a wheel are the wheels of that size, a
- * stud in each one that is still there, and the chain lies past the biggest
- * with a cup of its own. In a budget any wheel may be taken
+ * stud in each one that is still there. Past the biggest lie the stepper and
+ * then the chain, each with a cup of its own. In a budget any wheel may be taken
  * any number of times, and one row of cups is the most that may be spent: a
  * stud goes in for each wheel on the plate, and a bar stands across the row
  * at par.
@@ -24,22 +24,24 @@ export interface Cell {
 export interface Cup {
   readonly x: number;
   readonly y: number;
-  /** What it counts: a size, the chain, or any wheel where it is null. */
-  readonly size: Size | 'chain' | null;
+  /** What it counts: a size, the chain, the stepper, or any wheel where it is null. */
+  readonly size: Size | 'chain' | 'step' | null;
 }
 
 export interface TrayPlan {
   readonly cells: readonly Cell[];
   /** Where the chain lies, on a level that has one, and how much smaller than it is it is drawn there. */
   readonly chain: { readonly x: number; readonly y: number; readonly scale: number } | null;
-  /** How wide each cell is, the chain's among them. */
+  /** Where the stepper lies, on a level that has one: it is as large as a 2 is drawn. */
+  readonly step: { readonly x: number; readonly y: number; readonly r: number } | null;
+  /** How wide each cell is, the chain's and the stepper's among them. */
   readonly cellW: number;
   readonly cups: readonly Cup[];
   /** Where the bar at par stands; null in a tray of parts. */
   readonly par: { readonly x: number; readonly y: number } | null;
 }
 
-/** Room for four wheels side by side, which is every size there is; a chain as well has them stand closer. */
+/** Room for four wheels side by side, which is every size there is; a chain or a stepper as well has them stand closer. */
 const CELL_W = 21,
   CELLS_W = 4 * CELL_W;
 export const WHEEL_Y = TRAY.y + 4,
@@ -48,24 +50,22 @@ export const WHEEL_Y = TRAY.y + 4,
 export function planTray(level: Level): TrayPlan {
   const { tray } = level;
   const sizes: Size[] = tray.kind === 'budget' ? [1, 2, 3, 4] : [...new Set(tray.sizes)].sort((a, b) => a - b);
-  const things = sizes.length + level.chains,
+  const things = sizes.length + level.steps + level.chains,
     cellW = Math.min(CELL_W, CELLS_W / things);
   const at = (i: number) => TRAY.x + (i - (things - 1) / 2) * cellW;
-  const cells = sizes.map((size, i): Cell => ({
-    size,
-    x: at(i),
-    y: WHEEL_Y,
-    r: ((3.5 + 1.5 * size) * cellW) / CELL_W,
-  }));
-  const chain = level.chains ? { x: at(sizes.length), y: WHEEL_Y, scale: (0.74 * cellW) / CELL_W } : null;
+  const reach = (size: Size) => ((3.5 + 1.5 * size) * cellW) / CELL_W;
+  const cells = sizes.map((size, i): Cell => ({ size, x: at(i), y: WHEEL_Y, r: reach(size) }));
+  const step = level.steps ? { x: at(sizes.length), y: WHEEL_Y, r: reach(2) } : null;
+  const chain = level.chains ? { x: at(sizes.length + level.steps), y: WHEEL_Y, scale: (0.74 * cellW) / CELL_W } : null;
   if (tray.kind === 'budget') {
     // the cups before par stand a little apart from those past it, with the bar between
-    const step = Math.min(8.6, 74 / tray.cap),
-      across = (tray.cap - 1) * step;
-    const cup = (i: number) => TRAY.x - across / 2 + i * step + (i < tray.par ? -1.2 : 1.2);
+    const apart = Math.min(8.6, 74 / tray.cap),
+      across = (tray.cap - 1) * apart;
+    const cup = (i: number) => TRAY.x - across / 2 + i * apart + (i < tray.par ? -1.2 : 1.2);
     return {
       cells,
       chain,
+      step,
       cellW,
       cups: Array.from({ length: tray.cap }, (_, i) => ({ x: cup(i), y: CUP_Y, size: null })),
       par: { x: (cup(tray.par - 1) + cup(tray.par)) / 2, y: CUP_Y },
@@ -75,10 +75,12 @@ export function planTray(level: Level): TrayPlan {
     const n = tray.sizes.filter((s) => s === size).length;
     return Array.from({ length: n }, (_, i) => ({ x: x + (i - (n - 1) / 2) * 4.4, y: CUP_Y, size }));
   });
+  if (step) cups.push({ x: step.x, y: CUP_Y, size: 'step' });
   if (chain) cups.push({ x: chain.x, y: CUP_Y, size: 'chain' });
   return {
     cells,
     chain,
+    step,
     cellW,
     cups,
     par: null,

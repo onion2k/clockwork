@@ -55,8 +55,8 @@ export interface Place {
   readonly tier: Tier;
 }
 
-/** What lies in the tray: wheels by their size, and a chain. */
-export type Kind = Size | 'chain';
+/** What lies in the tray: wheels by their size, a chain, and a stepper, which is a 2 but is no answer to being asked for one. */
+export type Kind = Size | 'chain' | 'step';
 
 /** A wheel in the hand, and where on the plate it came from: null for the tray. */
 export interface HeldWheel {
@@ -68,7 +68,12 @@ export interface HeldChain {
   readonly size: 'chain';
   readonly from: Chain | null;
 }
-export type Held = HeldWheel | HeldChain;
+/** The stepper in the hand, and where it came off. */
+export interface HeldStep {
+  readonly size: 'step';
+  readonly from: Place | null;
+}
+export type Held = HeldWheel | HeldChain | HeldStep;
 
 /** What happens, for whoever shows it. Every one may be left out. */
 export interface GameEvents {
@@ -119,11 +124,27 @@ const at =
 
 const isPlace = (from: Place | Chain): from is Place => 'hole' in from;
 
+/** A stepper in this hole, which is always a 2 and always on top. */
+const stepper = (hole: number): Part => ({ hole, tier: 1, size: 2, ticks: true });
+
+/** The wheels that are wheels of their size: a stepper is counted by itself, as a chain is. */
+export const whole = (pieces: readonly Piece[]): Part[] => wheelsOf(pieces).filter((p) => !p.ticks);
+
+/** How many steppers are on. */
+const steppers = (pieces: readonly Piece[]) => wheelsOf(pieces).length - whole(pieces).length;
+
+/** What is held, as it was on the plate; null for what came from the tray. */
+export function asItWas(held: Held | null): Piece | null {
+  if (!held?.from) return null;
+  if (held.size === 'chain') return held.from;
+  return held.size === 'step' ? stepper(held.from.hole) : { ...held.from, size: held.size };
+}
+
 export class Game {
   level: Level;
   /** What is on the plate, in the order it went on, so that a chain always comes after its wheels. */
   placed: readonly Piece[] = [];
-  /** How many of it are wheels, which is what is spent: a chain is not counted. */
+  /** How many of it are wheels, which is what is spent: neither a chain nor a stepper is counted. */
   spent = 0;
   /** Game time, in seconds. */
   t = 0;
@@ -281,6 +302,7 @@ export class Game {
   /** A wheel has been let go in this hole on this tier: whether it would go on the other is worked out, to be said. */
   letGo(place: Place) {
     const there = this.placed.find(at(place));
+    // a stepper is never offered anything: the wheel under it has the only other tier
     if (!there || !this.tiered) return;
     const other: Part = { hole: there.hole, tier: there.tier ? 0 : 1, size: there.size };
     if (this.refusal(without(this.placed, there), other)) return;
@@ -329,20 +351,22 @@ export class Game {
 
   /**
    * How many of this the tray still has; in a budget, for a wheel, what is left of the cap, whatever its size. What
-   * is in the hand is gone from it. A chain comes back to it as soon as a wheel it was on is taken up.
+   * is in the hand is gone from it. A chain comes back to it as soon as a wheel it was on is taken up, and a stepper as
+   * soon as the wheel under it is.
    */
   left(kind: Kind): number {
-    const { tray, chains } = this.level;
+    const { tray, chains, steps: most } = this.level;
     const inHand = this.held?.size;
-    if (kind === 'chain') return chains - (this.placed.length - this.spent) - (inHand === 'chain' ? 1 : 0);
-    if (tray.kind === 'budget') return tray.cap - this.spent - (inHand && inHand !== 'chain' ? 1 : 0);
+    if (kind === 'chain') return chains - chainsOf(this.placed).length - (inHand === 'chain' ? 1 : 0);
+    if (kind === 'step') return most - steppers(this.placed) - (inHand === 'step' ? 1 : 0);
+    if (tray.kind === 'budget') return tray.cap - this.spent - (typeof inHand === 'number' ? 1 : 0);
     let left = inHand === kind ? -1 : 0;
     for (const size of tray.sizes) if (size === kind) left++;
-    for (const p of this.placed) if (!isChain(p) && p.size === kind) left--;
+    for (const p of whole(this.placed)) if (p.size === kind) left--;
     return left;
   }
 
-  /** A wheel, or the chain, taken into the hand from the tray; null, or why not. */
+  /** A wheel, the chain or the stepper, taken into the hand from the tray; null, or why not. */
   take(size: Kind): Refused | null {
     this.putBack();
     if (!(this.left(size) > 0)) return this.refuse('none left');
@@ -359,7 +383,8 @@ export class Game {
     this.putBack();
     const there = this.placed.find(at({ hole, tier }));
     if (!there) return this.refuse('nothing there');
-    this.takeUp(there, { size: there.size, from: { hole, tier } });
+    const from = { hole, tier };
+    this.takeUp(there, there.ticks ? { size: 'step', from } : { size: there.size, from });
     return null;
   }
 
@@ -420,7 +445,8 @@ export class Game {
     if (held.size === 'chain') return typeof over === 'number' ? 'no wheels' : (this.whyNot(over) ?? over);
     if (typeof over !== 'number') return 'no hole';
     const tier = this.landing(held.size, over);
-    return typeof tier === 'string' ? tier : { hole: over, tier, size: held.size };
+    if (typeof tier === 'string') return tier;
+    return held.size === 'step' ? stepper(over) : { hole: over, tier, size: held.size };
   }
 
   /** What is held back where it came from, as though it had never been taken. */
@@ -434,19 +460,26 @@ export class Game {
     this.locked = !this.waiting && this.motion.locked;
     this.solved = !this.waiting && before.solved;
     this.gild();
-    this.events.placed?.(held.size === 'chain' ? held.from : { ...held.from, size: held.size });
+    this.events.placed?.(asItWas(held)!);
     this.tellTrain(was);
   }
 
   /**
    * The tier a wheel not on the plate would take in this hole: of those it fits, the one where it would mesh with the
    * most wheels, the level's own included, and the lower where that is as many; a hint being shown for this size in this
-   * hole says instead. Where it fits on neither, why.
+   * hole says instead. Where it fits on neither, why. A stepper has only the upper to go to.
    */
-  landing(size: Size, hole: number): Tier | Refused {
+  landing(size: Size | 'step', hole: number): Tier | Refused {
+    if (size === 'step') return this.refusal(this.placed, stepper(hole)) ?? 1;
     // a step being hinted says which tier, so that one who does what it shows is not taken elsewhere
     const step = this.shown;
-    if (step?.do === 'add' && !isChain(step.part) && step.part.hole === hole && step.part.size === size)
+    if (
+      step?.do === 'add' &&
+      !isChain(step.part) &&
+      !step.part.ticks &&
+      step.part.hole === hole &&
+      step.part.size === size
+    )
       if (!this.refusal(this.placed, step.part)) return step.part.tier;
     const lower: Part = { hole, tier: 0, size },
       upper: Part = { hole, tier: 1, size };
@@ -466,7 +499,7 @@ export class Game {
   /** The fewest wheels any answer to a level has, which is what a record is held to: a chain is not counted. */
   fewest(id: string): number | undefined {
     const best = this.answers[id]?.[0];
-    return best && wheelsOf(best).length;
+    return best && whole(best).length;
   }
 
   /**
@@ -560,7 +593,8 @@ export class Game {
     if (!there) return this.refuse('nothing there');
     if (from.hole === to.hole && from.tier === to.tier) return null;
     const rest = without(this.placed, there);
-    const part = { hole: to.hole, tier: to.tier, size: there.size };
+    // as it is, so that one that ticks does so still
+    const part: Part = { ...there, hole: to.hole, tier: to.tier };
     const why = this.refusal(rest, part);
     if (why) return this.refuse(why);
     this.commit([...rest, part]);
@@ -644,10 +678,12 @@ export class Game {
     const { tier, size }: { tier: number; size: number } = part;
     if (tier !== 0 && tier !== 1) return 'no hole';
     if (![1, 2, 3, 4].includes(size)) return 'none left';
+    // as with a chain: a level with no stepper has none left, whatever wheels there are for one
+    if (part.ticks) return steppers(placed) < this.level.steps ? fits(this.level, placed, part) : 'none left';
     const why = fits(this.level, placed, part);
     if (why) return why;
     const { tray } = this.level;
-    const held = wheelsOf(placed).filter((p) => tray.kind === 'budget' || p.size === part.size).length;
+    const held = whole(placed).filter((p) => tray.kind === 'budget' || p.size === part.size).length;
     const most = tray.kind === 'budget' ? tray.cap : tray.sizes.filter((s) => s === part.size).length;
     return held < most ? null : 'none left';
   }
@@ -678,8 +714,9 @@ export class Game {
     this.shown = null;
     this.persist();
     const gone = was.filter((p) => !has(next, p));
-    // a chain that goes with anything goes because its wheel does, and was not thrown away, whatever was known of it
-    for (const p of gone) this.events.lifted?.(p, has(gold, p) && !(isChain(p) && gone.length > 1));
+    // a chain or a stepper that goes with anything goes because its wheel does, and was not thrown away, whatever was
+    // known of it
+    for (const p of gone) this.events.lifted?.(p, has(gold, p) && !((isChain(p) || p.ticks) && gone.length > 1));
     for (const p of next) if (!was.some((q) => same(p, q))) this.events.placed?.(p);
     this.tellTrain(wasLocked);
     if (ended) this.events.ended?.(this.gold.length);
@@ -694,7 +731,7 @@ export class Game {
   private lay(next: readonly Piece[]) {
     this.placed = next;
     this.offer = null;
-    this.spent = wheelsOf(next).length;
+    this.spent = whole(next).length;
   }
 
   /** The plate set, and everything that follows from it; the save is not touched. */

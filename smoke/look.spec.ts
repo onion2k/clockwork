@@ -44,6 +44,8 @@ const TOLERANCE = { maxDiffPixels: 0, threshold: 0.02 };
  */
 const DESKTOP_PAGE = { ...TOLERANCE, maxDiffPixels: 1 };
 
+/** Which of the levels with a wheel that ticks is pictured: the third, whose jumps go on through a chain. */
+const TICKS_AT = 2;
 /** The levels whose spring waits, as they were made. */
 const spring = JSON.parse(readFileSync('src/trial/spring.json', 'utf8')) as {
   steps: { name: string; levels: object[] }[];
@@ -717,6 +719,34 @@ test.describe('the page round the plate', () => {
           expect(said, 'the way was laid').toEqual([]);
           await expect(page.locator(how === 'right' ? '#next' : '#run')).toBeVisible();
           await expect(page).toHaveScreenshot(`spring-${how}-${width}.png`, width === 1280 ? DESKTOP_PAGE : TOLERANCE);
+          expect(problems).toEqual([]);
+        });
+    });
+
+  for (const [name, width, use] of [
+    ['the narrowest phone', 270, { viewport: { width: 270, height: 600 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true }], // prettier-ignore
+    ['a desktop', 1280, { viewport: { width: 1280, height: 800 } }],
+  ] as const)
+    test.describe(`a wheel that ticks, on ${name}`, () => {
+      test.use(use);
+
+      for (const how of ['bare', 'right'] as const)
+        test(how, async ({ page }) => {
+          const problems = watch(page);
+          await start(page, { paused: true, trial: 'step' });
+          const wrong = await page.evaluate(
+            ([at, on]) => {
+              const g = window.game!;
+              g.open(g.levels()[at].id);
+              if (on) for (const piece of g.answers()[0]) g.place(piece);
+              g.step(on ? 400 : 60);
+              return g.invariants();
+            },
+            [TICKS_AT, how === 'right'] as const,
+          );
+          expect(wrong).toEqual([]);
+          await expect(page.locator('#next')).toBeVisible({ visible: how === 'right' });
+          await expect(page).toHaveScreenshot(`step-${how}-${width}.png`, width === 1280 ? DESKTOP_PAGE : TOLERANCE);
           expect(problems).toEqual([]);
         });
     });
