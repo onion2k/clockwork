@@ -56,7 +56,9 @@ The survivors do not wobble either, on a quiet machine: the count for each file 
 exactly, both ways, and a change that moves it writes the baseline again
 and says why. A mutant that runs out of time is counted as caught, so a busy machine says there
 are fewer than there are, and two files were once written down 14 too few by it: a baseline is
-written with nothing else running, and a count that falls by itself is run again. A new file of logic is added to `stryker.config.mjs`; the
+written with nothing else running, and a count that falls by itself is run again. The gate goes over the files in four parts
+(`scripts/mutate-parts.ts`), one after another: over all of them at once, some test always ran out of time before a fault was tried.
+A new file of logic is added to `stryker.config.mjs`, and is in the last part until it is put in another; the
 page, the picture, the browser's events and the test API are left out, as
 none of them is unit-tested.
 
@@ -73,7 +75,7 @@ no test otherwise, and is counted as one let through.
     npm run dev            the game at http://localhost:5210
     npm run record         the same, with each session written to sessions/ as it is played
     npm run check:quick    formatting, types, lint, unit tests (the pre-commit hook; ~10 s)
-    npm run check          all of it: check:quick, fuzz, determinism, leaks, levels, bench, mutate, smoke with perf and look (a quarter of an hour: ten minutes of it the mutation gate counting which test runs what, and four the browser; hours with no mutation report yet)
+    npm run check          all of it: check:quick, fuzz, determinism, leaks, levels, bench, mutate, smoke with perf and look (half an hour: twenty minutes of it the mutation gate counting which test runs what, and eight the browser; hours with no mutation report yet)
     npm test               unit tests (Vitest, test/)
     npm run fuzz           the game played at random; -- --seed N plays one failure again, -- --trial plays the levels being tried, and -- --spring those whose spring waits
     npm run make           plates that a script makes, best first; -- --level <id> for a level there is, and -- --third writes src/trial/levels.json (-- --trial and --twenty those played before it, under scripts/)

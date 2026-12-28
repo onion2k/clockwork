@@ -32,12 +32,16 @@ export default {
     '!src/finishes.ts',
     '!src/lighting.ts',
     '!src/debug.ts',
-    '!src/trial/{index,asking}.ts',
+    // in two, since a list given to Stryker by hand is split at its commas
+    '!src/trial/index.ts',
+    '!src/trial/asking.ts',
     '!src/sw.ts',
   ],
   incremental: true,
   // every line of the solver is counted in the first run of the tests, which is forty times as slow for it
   dryRunTimeoutMinutes: 20,
+  // a mutant that runs out of time is counted as caught, so on a busy machine five seconds of grace caught some that nothing does
+  timeoutMS: 30_000,
   reporters: ['clear-text', 'progress', 'json'],
   thresholds: { high: 80, low: 60, break: 50 },
 };
