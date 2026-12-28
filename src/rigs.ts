@@ -40,6 +40,10 @@ import { cut } from './sheet';
 import { drawStage } from './stages';
 import { drawHen } from './machines/hen';
 import { drawMilk } from './machines/milk';
+import { drawSew } from './machines/sew';
+import { drawBread } from './machines/bread';
+import { drawStation } from './machines/station';
+import { drawWheel } from './machines/wheel';
 import { drawShow } from './machines/show';
 import { drawStamp } from './machines/stamp';
 import { EASEL, PLATE, TILT } from './view';
@@ -159,6 +163,10 @@ const HALTING: Readonly<Record<HaltKind, typeof drawStamp>> = {
   show: drawShow,
   hen: drawHen,
   milk: drawMilk,
+  sew: drawSew,
+  bread: drawBread,
+  wheel: drawWheel,
+  station: drawStation,
 };
 
 export class Rigs {

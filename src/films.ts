@@ -143,6 +143,59 @@ const snowman = (left: number, over: number): Cel[] => {
     ...moved(of(0x33303a, box(0, 0, 8.4, 1.2), box(0, 2.6, 5.2, 5)), over * 1.4, head + high * 0.8, -over * 0.16),
   ];
 };
+/** A rabbit's head, looking out at us, with its ears as far up as this. */
+const rabbit = (ears: number): Cel[] => [
+  ...of(0xe9e4dc, limb([-1.7, 2], [-2.5, 2 + 7 * ears], 2.3, 1.8), limb([1.7, 2], [2.5, 2 + 7 * ears], 2.3, 1.8)),
+  ...of(0xf0a3ae, limb([-1.8, 3], [-2.4, 1.4 + 6.6 * ears], 1, 0.8), limb([1.8, 3], [2.4, 1.4 + 6.6 * ears], 1, 0.8)),
+  ...of(0xf7f3ec, oval(0, 0, 7.6, 6.8)),
+  ...of(INK, oval(-1.7, 0.8, 1.1, 1.5), oval(1.7, 0.8, 1.1, 1.5)),
+  ...of(0xf0a3ae, oval(0, -0.8, 1.4, 1)),
+  ...of(0xffffff, box(0, -2.4, 1.4, 1.5)),
+];
+/** A fish with its nose to the right, as long as this from that to its tail, and its mouth as wide as it is told. */
+const fish = (hex: number, fin: number, long: number, open: number): Cel[] => {
+  const k = long / 12;
+  return moved(
+    [
+      ...of(fin, [[-4, 0], [-8, 3.6], [-6.8, 0], [-8, -3.6]], soft([-1, 2.4], [-2.4, 5.4], [2.4, 3])), // prettier-ignore
+      ...of(hex, open ? [[0, 0.4], [5, 0.4 + open], [2.4, 3.6], [-1.6, 3.9], [-5, 0.8], [-5, -0.8], [-1.6, -3.9], [2.4, -3.6], [5, 0.4 - open]] : soft([5.6, 0], [2.4, 3.4], [-2, 3.6], [-5.4, 0], [-2, -3.6], [2.4, -3.4])), // prettier-ignore
+      ...of(0xfffdf2, oval(1.7, 1.7, 2)),
+      ...of(INK, oval(2, 1.7, 1)),
+    ],
+    0,
+    0,
+    0,
+    k,
+  );
+};
+/** A penguin on its feet, with its back to the left. */
+const penguin = (): Cel[] => [
+  ...of(0xf2a02c, oval(-1, -6.6, 3, 1.2), oval(1.6, -6.6, 3, 1.2)),
+  ...of(0x26303f, soft([0, 7], [2.8, 4.6], [3, -2], [1.6, -6.2], [-2.2, -6.2], [-3.8, -2], [-2.8, 4.6])),
+  ...of(0xf9f7f0, soft([1, 3.4], [2.6, 1], [2.4, -3.6], [0.8, -5.6], [-0.8, -4], [-0.6, 1])),
+  ...of(0xf2a02c, [[2.4, 5.4], [5.6, 4.4], [2.4, 3.6]]), // prettier-ignore
+  ...of(0xffffff, oval(1.1, 5, 1.6)),
+  ...of(INK, oval(1.4, 5, 0.8)),
+  ...of(0x1a2230, limb([-1.6, 1.6], [-2.8, -3.2], 1.9, 0.9)),
+];
+/** A gull, with its feet on nought. */
+const gull = (up: number): Cel[] => [
+  ...of(0xf2a02c, box(-0.6, 0.7, 0.5, 1.5), box(0.6, 0.7, 0.5, 1.5)),
+  ...of(0xffffff, oval(0, 2.7, 6, 3.4), oval(2.6, 4.8, 2.7)),
+  ...of(0x8b98a8, up ? [[1, 2.8], [-2.6, 7.4], [-2.4, 2.6]] : soft([1.2, 3.4], [-4, 2.8], [-1, 1.8])), // prettier-ignore
+  ...of(0xf2a02c, [[3.7, 5.2], [6, 4.5], [3.7, 4.2]]), // prettier-ignore
+  ...of(INK, oval(3, 5.1, 0.8)),
+];
+/** A butterfly with its wings as wide as this. */
+const wings = (k: number): Cel[] =>
+  [
+    ...[-1, 1].flatMap((s) => [
+      ...of(0x3a2a6e, soft([0, 1], [s * 5, 9.6], [s * 13, 9], [s * 12.4, 2], [s * 6, -0.6]), soft([0, 0], [s * 7, -0.4], [s * 9.6, -6], [s * 5, -9.6], [s * 1.4, -5])), // prettier-ignore
+      ...of(0x4f88ec, soft([s * 1.4, 1.6], [s * 5.4, 8.2], [s * 11.6, 7.8], [s * 11, 2.8], [s * 6, 0.6]), soft([s * 1.2, -1], [s * 6.6, -1.4], [s * 8.4, -5.6], [s * 5, -8.2], [s * 2, -4.6])), // prettier-ignore
+      ...of(0xffd34a, oval(s * 8, 5.2, 3.2), oval(s * 5.4, -4.6, 2.6)),
+    ]),
+    ...of(INK, oval(0, 0, 2, 11), limb([-0.4, 5], [-2.6, 9.4], 0.5), limb([0.4, 5], [2.6, 9.4], 0.5)),
+  ].map(({ line, dye }) => ({ line: line.map(([x, y]): Vec2 => [x * k, y * (0.6 + 0.4 * k)]), dye }));
 const sun = (x: number, y: number, r: number) => of(0xffc83a, star(x, y, r * 1.5, 12, 0.72), oval(x, y, r * 2));
 
 const LEAP: readonly (readonly [number, number, number, readonly (readonly [number, number])[]])[] = [
@@ -252,6 +305,133 @@ const MADE: Readonly<Record<FilmKind, (i: number) => Cel[]>> = {
           ...of(0xffd34a, oval(-13, -6, 1.7)),
           ...of(0x3f8a3a, limb([-13, -7.8], [-13, -11], 0.8)),
         ]),
+  ],
+  butterfly: (i) => [
+    ...sky([0xdff0d2, 0xe6ecd0, 0xf6ecc6, 0xbfe3ee][i]),
+    // the twig that all of it is on, but for the last
+    ...(i < 3 ? of(0x7a5230, limb([-20, 9.6], [20, 7.4], 1.6, 1.2)) : []),
+    ...(i === 0
+      ? [
+          ...of(0x4d9c3f, soft([-17, -4], [-6, 3], [8, 2.6], [17, -3], [6, -8.4], [-7, -8.6])),
+          ...of(0xdff0d2, oval(11.6, 1.4, 6), oval(6, 4, 4.4)),
+          ...of(0x3f7a33, limb([-16, -4.2], [14, -4], 0.6)),
+          ...of(0xb7d433, ...[-11, -7.4, -3.8, -0.2].map((x, k) => oval(x, -0.8 + (k % 2) * 1.4, 5))),
+          ...of(0xf0a12c, oval(4, 1, 6)),
+          ...of(INK, limb([3, 3.4], [2, 6.6], 0.6), limb([5, 3.4], [6.4, 6.4], 0.6), oval(3.4, 1.6, 1, 1.4), oval(5.8, 1.6, 1, 1.4)), // prettier-ignore
+        ]
+      : []),
+    ...(i === 1 ? [...of(0x7a5230, limb([0, 9], [0, 6], 0.6)), ...of(0x8aa63a, soft([0, 7], [4.4, 3], [4, -4], [0, -9], [-4, -4], [-4.4, 3])), ...of(0x6d8a2a, limb([-3.8, 3], [3.8, 1.6], 0.8), limb([-3.9, -1], [3.9, -2.4], 0.8), limb([-3, -4.8], [3, -6], 0.8))] : []), // prettier-ignore
+    ...(i === 2 ? [...of(0x7a5230, limb([0, 9], [0, 6], 0.6)), ...moved(wings(0.42), 0, -2.4), ...of(0x8aa63a, soft([0, 7], [3.4, 4], [2.6, 1], [-2.6, 1], [-3.4, 4]))] : []), // prettier-ignore
+    ...(i === 3 ? [...sun(-15, 9, 2.6), ...moved(wings(1), 1, 0, -0.16)] : []),
+  ],
+  rabbit: (i) => [
+    ...sky([0x241a3d, 0x3c2b57, 0x4a2f63, 0x6d3a6e][i]),
+    ...of(0x5a4279, [[0, 13.5], [-15, -8], [15, -8]]), // prettier-ignore
+    ...ground(0x8a4a2c, -8),
+    ...(i === 3 ? of(0xffd34a, ...[[-14, 6], [-10, -2], [13, 8], [15, 0], [9, -4]].map(([x, y]) => star(x, y, 1.9, 5, 0.45))) : []), // prettier-ignore
+    ...(i ? moved(rabbit([0, 1, 1, 1][i]), 0, [0, -4.6, 0.4, 5.4][i], 0, [1, 1, 1, 1.12][i]) : []),
+    // its paws are over the brim of the hat, and then all of it is out
+    ...(i === 3 ? of(0xf7f3ec, oval(0, -1.4, 7, 7), limb([-3, 0.6], [-7.4, 3.6], 1.9), limb([3, 0.6], [7.4, 3.6], 1.9)) : []), // prettier-ignore
+    ...of(0x17141f, [[-5, -3.4], [5, -3.4], [4.2, -11.4], [-4.2, -11.4]], box(0, -3.4, 14, 1.6)), // prettier-ignore
+    ...of(0xc23a28, [[-4.9, -4.6], [4.9, -4.6], [4.7, -6.4], [-4.7, -6.4]]), // prettier-ignore
+    ...(i === 2 ? of(0xf7f3ec, oval(-3.4, -2.6, 2.6, 2), oval(3.4, -2.6, 2.6, 2)) : []),
+    // a wand, that taps the hat to begin with
+    ...(i < 2 ? moved([...of(INK, box(0, 0, 9, 1)), ...of(0xf7f3ec, box(-4.6, 0, 1.6, 1.1))], [-9, 12][i], [1.8, 5][i], [2.4, 1][i]) : []), // prettier-ignore
+  ],
+  whale: (i) => {
+    const up = [0, 2.6, 3.4, 3.4][i];
+    return [
+      ...sky([0xcfe9f4, 0xcfe9f4, 0xb8e0f0, 0xffe2a8][i]),
+      ...sun([-14, -14, -14, 14][i], [8, 8, 8, 6][i], 2.6),
+      // an island with a gull on it, and then it is seen what it is an island of
+      ...(i > 1 ? of(0xe6f6fb, limb([0, 0], [0, [0, 0, 4.4, 7][i]], 2.2, 3), oval(-3, [0, 0, 4.4, 7][i], 5, 3), oval(3, [0, 0, 4.4, 7][i], 5, 3)) : []), // prettier-ignore
+      ...(i ? of(0x355c8c, [[-10, -5 + up], [-17, 3.4 + up], [-12.6, 2 + up], [-10.4, 5 + up], [-7, -4 + up]]) : []), // prettier-ignore
+      ...of(0x3f6ea6, oval(0, -8 + up, 24, 13)),
+      ...(i ? [...of(0xffffff, oval(7.4, -5.8 + up, 2.6)), ...of(INK, oval(7.8, -5.8 + up, 1.3)), ...of(0x26476f, limb([6, -9.6 + up], [11, -8.4 + up], 0.8))] : []), // prettier-ignore
+      ...moved(gull(i > 1 ? 1 : 0), 0, [-1.7, 0.9, 5, 7.6][i], 0, [1, 1, 1, 0.92][i]),
+      ...of(0x2f86a8, soft([-24, -7], [-14, -6], [-6, -7.4], [4, -6], [13, -7.4], [24, -6], [24, -16], [-24, -16])),
+    ];
+  },
+  castle: (i) => [
+    ...sky([0xc4eadd, 0xc4eadd, 0xa4cdc8, 0xf7dfae][i]),
+    ...sun(-14, [9, 8, 7, 5][i], 2.4),
+    ...of(0x4aa3c4, box(0, -4.6, 40, 4)),
+    ...ground(0xeccf8e, -6),
+    ...(i === 0
+      ? [
+          ...of(0xd8b46a, soft([-9, -7], [-4, 0.4], [2, -1], [6, -7], [3, -9.4], [-7, -9.4])),
+          ...of(0xd2452f, [[8.4, -1], [16, -1], [14.8, -9.6], [9.6, -9.6]]), // prettier-ignore
+          ...of(0xffd34a, box(12.2, -1, 8.6, 1.4)),
+          ...of(0x3f78d8, limb([-3, 0], [-6, 7], 1.1), box(-6.8, 8.4, 3.6, 2)),
+        ]
+      : []),
+    ...(i === 1 || i === 2
+      ? moved(
+          [
+            ...of(0xd8b46a, box(0, -4.8, 17, 8), box(-6.6, 0.6, 5.6, 7), box(6.6, 0.6, 5.6, 7), box(0, 2.4, 6, 9)),
+            ...of(0xd8b46a, ...[-8.6, -4.6, 4.6, 8.6].map((x) => box(x, 4.7, 1.5, 1.8)), box(-2.2, 7.6, 1.5, 1.8), box(2.2, 7.6, 1.5, 1.8)), // prettier-ignore
+            ...of(0x8a6432, soft([-1.7, -8.6], [-1.7, -4], [0, -2.6], [1.7, -4], [1.7, -8.6]), box(0, 3, 1.4, 2.4)),
+            ...of(0x6d6a70, box(0, 9.4, 0.5, 4)),
+            ...of(0xd2452f, [[0.2, 11.4], [4, 10.2], [0.2, 9]]), // prettier-ignore
+          ],
+          i === 2 ? -4 : 0,
+          -0.6,
+        )
+      : []),
+    // a wave that is as high as that, and curls over it
+    ...(i === 2 ? [...of(0x2f86a8, soft([22, -12], [8.4, -10], [9, -2], [7.4, 4], [2.8, 6.4], [7, 10.4], [14, 10], [22, 6])), ...of(0xf7fbfb, oval(3.6, 6.6, 4, 3), oval(7, 9.6, 5, 3), oval(12, 10.2, 5, 3))] : []), // prettier-ignore
+    ...(i === 3
+      ? [
+          ...of(0xd8b46a, soft([-12, -8], [-5, -4.6], [4, -5], [10, -8], [4, -10.4], [-6, -10.4])),
+          ...of(0xa9d5e6, oval(-2, -10.8, 22, 2.2)),
+          ...of(0xe0562f, oval(0, -2.6, 8.4, 5), limb([-4, -2], [-7.4, 1.4], 1.3), limb([4, -2], [7.4, 1.4], 1.3), oval(-8, 2.6, 3.4), oval(8, 2.6, 3.4), limb([-2.8, -4], [-5.6, -6.8], 1, 0.6), limb([2.8, -4], [5.6, -6.8], 1, 0.6), box(-1.6, 0.6, 0.6, 2.4), box(1.6, 0.6, 0.6, 2.4)), // prettier-ignore
+          ...of(0xffffff, oval(-1.6, 2, 1.9), oval(1.6, 2, 1.9)),
+          ...of(INK, oval(-1.4, 2, 0.9), oval(1.8, 2, 0.9)),
+          ...of(0x6d6a70, moved(of(0, box(0, 0, 0.5, 6)), 10, 5, -0.2)[0].line),
+          ...of(0xd2452f, [[10.6, 8], [14.6, 7.6], [11, 5.4]]), // prettier-ignore
+        ]
+      : []),
+  ],
+  penguin: (i) => [
+    ...sky([0xbfd9ee, 0xbfd9ee, 0xcfe4f2, 0xf6d9b8][i]),
+    ...(i > 1 ? sun([0, 0, 13, -14][i], 8, 2.4) : []),
+    ...of(0xa9c6dc, [[-20, 2], [-12, 10], [-5, 0], [4, 7], [12, -2], [20, 3], [20, -8], [-20, -8]]), // prettier-ignore
+    ...of(0x2f86a8, box(0, -11, 40, 6)),
+    ...of(0xf6fafc, i < 2 ? [[-20, 1.4], [-11, 1.4], [-2, -5.6], [9, -8], [9, -11], [-20, -13.5]] : [[-20, 1.4], [-15, 1.4], [-11, -8], [-10, -11], [-20, -13.5]]), // prettier-ignore
+    ...(i === 0 ? moved(penguin(), -14, 7, 0, 0.82) : []),
+    ...(i === 1 ? moved(penguin(), 0.6, -1.8, -1.9, 0.9) : []),
+    ...(i === 2
+      ? [
+          ...of(0x26303f, limb([3, -7], [1.6, 1.6], 5, 2.8)),
+          ...of(0xf2a02c, oval(-0.2, 3, 3, 1.7), oval(3.4, 3.2, 3, 1.7)),
+          ...of(
+            0xe6f6fb,
+            star(3, -8.4, 10, 9, 0.5, 0.2),
+            oval(-7, 2, 1.8, 2.4),
+            oval(12, 3, 2, 2.6),
+            oval(8, 7, 1.6, 2),
+          ),
+          ...of(0x2f86a8, box(0, -12, 40, 4.4)),
+        ]
+      : []),
+    ...(i === 3
+      ? [
+          ...moved(penguin(), 0, 1.2, 0, 1.4),
+          ...moved(fish(0xf08a24, 0xd2652f, 8, 0), 9.6, 7.4, 1.2),
+          ...of(0x2f86a8, soft([-24, -4.4], [-12, -3.6], [-2, -5], [8, -3.8], [24, -5], [24, -16], [-24, -16])),
+        ]
+      : []),
+  ],
+  fish: (i) => [
+    ...sky([0x9bd8dc, 0x86cbd6, 0x6db6cb, 0x4f97b8][i]),
+    ...ground(0xe6cf95, -10.4),
+    ...of(0x4d9c3f, limb([-15, -11], [-16.6, 0], 1.6, 0.6), limb([-12.6, -11], [-11.8, -4], 1.4, 0.5), limb([16, -11], [17, -2], 1.6, 0.6)), // prettier-ignore
+    // the little one, one that has it, and then one that has that
+    ...(i < 2 ? moved(fish(0xf08a24, 0xd2652f, 9, 0), [-2, 11.6][i], [1, 1][i]) : []),
+    ...(i === 1 ? moved(fish(0x6cbb35, 0x3f8a3a, 22, 2.6), -6, 0.6) : []),
+    ...(i === 2 ? [...moved(fish(0x3f6ea6, 0x26476f, 44, 2.9), -16, 0), ...moved(fish(0x6cbb35, 0x3f8a3a, 20, 0), 9.4, 1, 0, 1, 1.12)] : []), // prettier-ignore
+    ...(i === 3 ? moved(fish(0x3f6ea6, 0x26476f, 30, 0), 1.6, 0.4, 0, 1, 1.25) : []),
+    ...of(0xe6f6fb, ...[0, 1, 2].map((k) => oval([14, -8, 16, -15][i] + k * 0.7, [4, 9, 6, 6][i] + k * 2.6, 1.2 + k * 0.4))), // prettier-ignore
   ],
 };
 

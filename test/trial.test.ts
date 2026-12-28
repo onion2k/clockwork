@@ -8,6 +8,7 @@ import { faults, idle, needless, unfair, work } from '../scripts/levels';
 import { ways } from '../scripts/ways';
 import type { Level } from '../src/level';
 import { answers } from '../src/solve';
+import { beside, level as made, parts } from '../src/chapters/making';
 import { contentOf, type TrialFile } from '../src/trial/content';
 import { newGame } from './helpers';
 
@@ -133,5 +134,29 @@ describe('the levels with a stamp', () => {
     ]);
     // and a level with no stamp is asked nothing
     expect(needless({ ...bare, rig: null })).toEqual([]);
+  });
+
+  it('is refused a machine that whole wheels turn, and only ever the wrong way: it would be put right for that, and not for never stopping', () => {
+    const level = made(
+      'Backwards',
+      [
+        [3, 0],
+        [4, 6],
+        [0, 0],
+        [0, 3],
+        [4, 3],
+        [2, 3],
+        [0, 6],
+      ],
+      [[1, 1, 1, 1, 1]],
+      [2, 2.5],
+      parts(1, 1, 1, 2, 2),
+      beside('bread'),
+      { steps: 1, beat: 2 },
+    );
+    expect(ways(level).length).toBeGreaterThan(0);
+    expect(needless(level)).toEqual([
+      `${level.id}: whole wheels only ever turn it the wrong way, so that nothing shows why it should stop`,
+    ]);
   });
 });

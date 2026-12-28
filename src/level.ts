@@ -152,10 +152,23 @@ export interface StagePlan extends Boxed {
  * stroke. It is right only where the belt stands while the stamp is on it, so its level has a stepper, and a beat of its last
  * wheel is a jump of the belt from one biscuit to the next (`plans/stamp.md`).
  */
-export const HALTS = ['stamp', 'show', 'hen', 'milk'] as const;
+export const HALTS = ['stamp', 'show', 'hen', 'milk', 'sew', 'bread', 'wheel', 'station'] as const;
 export type HaltKind = (typeof HALTS)[number];
 /** What is on the film of a picture show: see `films.ts`. */
-export const FILMS = ['horse', 'flower', 'rocket', 'balloon', 'frog', 'snowman'] as const;
+export const FILMS = [
+  'horse',
+  'flower',
+  'rocket',
+  'balloon',
+  'frog',
+  'snowman',
+  'butterfly',
+  'rabbit',
+  'whale',
+  'castle',
+  'penguin',
+  'fish',
+] as const;
 export type FilmKind = (typeof FILMS)[number];
 /** What the spring's half does its work on a stroke at a time, and the last wheel's has to stand still for: see `halts.ts`. */
 export interface HaltPlan extends Boxed {
@@ -164,7 +177,16 @@ export interface HaltPlan extends Boxed {
   readonly film?: FilmKind;
 }
 /** How many things go by to a turn of the axle that takes them, and so how large what is on it is. */
-export const ROUND: Readonly<Record<HaltKind, number>> = { stamp: 2, show: 4, hen: 4, milk: 4 };
+export const ROUND: Readonly<Record<HaltKind, number>> = {
+  stamp: 2,
+  show: 4,
+  hen: 4,
+  milk: 4,
+  sew: 4,
+  bread: 4,
+  wheel: 4,
+  station: 2,
+};
 
 /** What is in a box let into the plate, or into an easel, and is worked by two axles under the floor of it. */
 export interface Boxed extends Scaled {
@@ -509,6 +531,22 @@ export const AXLES: Readonly<Record<StageKind | HaltKind, readonly [Point, Point
   milk: [
     [-1.5, -1.7],
     [1.1, -1.7],
+  ],
+  sew: [
+    [-1.5, -1.7],
+    [1.1, -1.7],
+  ],
+  bread: [
+    [-1.5, -1.7],
+    [1.1, -1.7],
+  ],
+  wheel: [
+    [1.02, -1.94],
+    [-0.66, -0.69],
+  ],
+  station: [
+    [-0.4, -1.7],
+    [1.3, -1.7],
   ],
 };
 

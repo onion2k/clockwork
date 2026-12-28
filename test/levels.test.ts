@@ -62,10 +62,25 @@ const TAUGHT = [
     'The hen',
     'The milk round',
     'The stamp',
+    'The sewing room',
+    'The bread knife',
+    'The big wheel',
+    'The late show',
+    'The station',
   ],
   LIKED = ['Small jobs', 'Long evenings'],
   /** Those with a wheel that ticks, and what it has to stop in each. */
-  STOPS = { 'The picture show': 'show', 'The hen': 'hen', 'The milk round': 'milk', 'The stamp': 'stamp' },
+  STOPS = {
+    'The picture show': 'show',
+    'The hen': 'hen',
+    'The milk round': 'milk',
+    'The stamp': 'stamp',
+    'The sewing room': 'sew',
+    'The bread knife': 'bread',
+    'The big wheel': 'wheel',
+    'The late show': 'show',
+    'The station': 'station',
+  },
   DRAWN = ['Doodles', 'Clean slate', 'Steady hand', 'Flourishes', 'Fine lines', 'Finishing touches'];
 
 describe('the levels', LONG, () => {
@@ -277,6 +292,46 @@ describe('the levels', LONG, () => {
       ['Piece of cake', 1, 5],
       ['Icing on the cake', 1, 4],
     ],
+    'The sewing room': [
+      ['Running stitch', 1, 3],
+      ['Loose thread', 1, 3],
+      ['Hemmed in', 1, 3],
+      ['Seam by seam', 1, 4],
+      ['Tailor made', 1, 4],
+      ['A stitch in time', 1, 4],
+    ],
+    'The bread knife': [
+      ['Fresh loaf', 1, 3],
+      ['Thick or thin', 1, 3],
+      ['Upper crust', 1, 4],
+      ['Daily bread', 1, 4],
+      ['Not a crumb', 1, 4],
+      ['Sliced bread', 1, 4],
+    ],
+    'The big wheel': [
+      ['Roll up', 1, 4],
+      ['Up she goes', 1, 4],
+      ['One at a time', 1, 5],
+      ['Head for heights', 1, 5],
+      ['Round again', 1, 5],
+      ['Top of the world', 1, 5],
+    ],
+    'The late show': [
+      ['Matinee', 1, 3],
+      ['Second house', 1, 3],
+      ['Silent film', 1, 4],
+      ['Intermission', 1, 5],
+      ['Cliffhanger', 1, 4],
+      ['Happy ending', 1, 4],
+    ],
+    'The station': [
+      ['Mind the gap', 1, 4],
+      ['Right on time', 1, 4],
+      ['Branch line', 1, 6],
+      ['All aboard', 1, 6],
+      ['Change here', 1, 5],
+      ['End of the line', 1, 5],
+    ],
   };
   const ROWS = Object.values(TABLE).flat();
 
@@ -284,7 +339,7 @@ describe('the levels', LONG, () => {
     const LEVELS = await load();
     expect(LEVELS.map((l) => l.name)).toEqual(ROWS.map(([name]) => name));
     expect(LEVELS[0].id).toBe('the-gap');
-    expect(LEVELS.at(-1)!.id).toBe('icing-on-the-cake');
+    expect(LEVELS.at(-1)!.id).toBe('end-of-the-line');
     for (const level of LEVELS) expect(readLevel(level)).toEqual(level);
     expect(LEVELS.filter((l) => l.tray.kind === 'budget').map((l) => l.name)).toEqual([
       'Anything goes',
@@ -315,7 +370,7 @@ describe('the levels', LONG, () => {
     // wheels alone come first there, then a chain, and then a belt
     expect([its('The picture show'), its('The hen'), its('The milk round')].map((all) => new Set(all.map((l) => l.chains && (l.crossed ? 'belt' : 'chain'))))).toEqual([new Set([0]), new Set(['chain']), new Set(['belt'])]); // prettier-ignore
     // and no film is shown twice
-    const films = its('The picture show').map((l) => (l.rig as HaltPlan).film);
+    const films = its('The picture show', 'The late show').map((l) => (l.rig as HaltPlan).film);
     expect(new Set(films).size).toBe(films.length);
     for (const l of [...wheels, ...linked]) expect([l.crossed, l.rusted], l.id).toEqual([false, []]);
     for (const l of wheels) expect(l.chains, l.id).toBe(0);
@@ -518,8 +573,14 @@ describe('the levels', LONG, () => {
     for (const { id } of LEVELS.slice(from('double-time'), from('linked'))) expect(odds[id], id).toBeLessThan(0.02);
     // and every chapter that brings something in is easy where it begins and is not where it ends
     for (const { name, levels } of (await chapters()).filter((c) => TAUGHT.includes(c.name))) {
-      // but in the part that stops and starts it is the first chapter that is, and those after it only begin with fewer pieces than they end with
-      const least = !(name in STOPS) || name === 'The picture show' ? 0.15 : name === 'The stamp' ? 0.02 : 0.08;
+      // but in the part that stops and starts it is the first chapter that is, and the two after it nearly; those behind the stamp bring in a machine
+      // and nothing that goes on the plate, so all that is asked of them is what is asked of every one there, that no level is fewer pieces than the one before
+      const least = !(name in STOPS) || name === 'The picture show' ? 0.15 : name === 'The stamp' ? 0.02 : ['The hen', 'The milk round'].includes(name) ? 0.08 : 0; // prettier-ignore
+      if (name in STOPS && name !== 'The stamp') {
+        const pieces = levels.map(({ id }) => file[id][0].length);
+        expect(pieces, name).toEqual([...pieces].sort((a, b) => a - b));
+        expect(pieces[0], name).toBeLessThan(pieces.at(-1)!);
+      }
       expect(odds[levels[0].id], name).toBeGreaterThan(least);
       expect(odds[levels.at(-1)!.id], name).toBeLessThan(0.02);
     }

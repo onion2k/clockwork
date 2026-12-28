@@ -124,7 +124,7 @@ for (const { kind, levels } of HALTED) {
       expect((await state(page)).solved, id).toBe(false);
       const { want } = level.dials[0];
       if (turns.n === want.n && turns.d === want.d)
-        await expect(line(page)).toHaveText(/^Blue wheel: should stop for (the stamp|each (picture|egg|bottle))$/);
+        await expect(line(page)).toHaveText(/^Blue wheel: should stop (for|at) (the|each) [a-z]+$/);
       expect(await page.evaluate(() => window.game!.rig().lamps), id).toBe(0);
       expect(await broken(page), id).toEqual([]);
     }

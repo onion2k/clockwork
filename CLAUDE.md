@@ -130,12 +130,12 @@ it.
   want one (`Dial.beat`), and is right when both are. It has one wheel in its teeth and no chain round it, nothing turns it by them, and a
   level has one at most. It is counted by itself, as a chain is: `whole` gives the wheels without it.
 - `src/levels.ts` is the levels by the three parts the list shows (`PARTS`), the toys, the drawings and those that stop and start, each numbered
-  from one by itself (`placeOf`). There are to be as many of each (`plans/full.md`): seventy-two of the first two, and twenty-four so far of the last.
+  from one by itself (`placeOf`). There are to be as many of each (`plans/full.md`): seventy-two of the first two, and fifty-four so far of the last.
   They are in chapters, each a file of data in `src/chapters`, written in the
   words of `making.ts`. A chapter brings in one thing, is easy where it begins and is not where it ends, which
   `test/levels.test.ts` holds. The part that stops and starts is the wheel that ticks, a chapter to each machine that has to stop, from few pieces to
   many: the picture show with wheels alone, the hen with chains, the milk round with belts, and then the stamp (`stopping.ts`), five of whose levels
-  Chris played and had put in. Each of its chapters has the one machine on every level, and a film of the show is on one. The last two chapters of the toys, and all of the drawings but the first and the gardens, bring in nothing: they are the made levels that
+  Chris played and had put in. Behind that are a sewing room, a bread knife, a big wheel, a late show and a station. Each of its chapters has the one machine on every level, and a film of the show is on one. The last two chapters of the toys, and all of the drawings but the first and the gardens, bring in nothing: they are the made levels that
   Chris liked, in steps by how long each took (`plans/liked.md`), and are asked the rest and not that. Sixty of the drawings were toys: each kept its
   id, its tray and its speed, so that what was solved is solved, and some have a roomier plate for the same puzzle. No two levels draw the same
   thing, there are never more than three of a sort running, and each toy and machine is on two to four levels. `src/solve.ts` finds every answer
@@ -252,12 +252,17 @@ it.
   sifter held up meanwhile, so that nothing is spoilt after it comes right. What was spoilt before rides off, and is not mended. The line says
   how fast and which way, and nothing of stopping until something has gone by.
 - The others that have to stop stand on a board beside the plate, as an easel does, for a window in it left too few puzzles that were not the same
-  one: a picture show, whose light is let on a film; a hen over a box of eggs; and a tap over bottles. `WAYS` in `halts.ts` is where they differ: when
+  one: a picture show, whose light is let on a film; a hen over a box of eggs; a tap over bottles; a needle over cloth; a knife over a loaf; and a big wheel
+  and a train, which have to stop for anybody to get on. `WAYS` in `halts.ts` is where they differ: when
   the stroke is down, how far a thing may have gone and still be under it, how wide the box is. Their rows have no end, so that there is something to
   spoil whichever way they go. Each is drawn by a file of its own in `src/machines`, with what they share in `shafts.ts`: the shafts under the bench, the
   cam and what rides on it, and a row that is put together out of short pieces (`along`), or the last of it is seen past the edge of the board. The films are flat shapes in
   `films.ts`, four pictures to each, drawn on the screen and on the page's button from the same lines; a smear is a dozen of a picture, thin, under the walls
   beside the screen. The button (`latest.ts`) has the last thing made, as it should be or spoilt.
+  Where somebody gets on (`boards` in `WAYS`) nothing is done to what is under the stroke: `Thing.who` is who is on it, by their place in the line, which has no end,
+  and `NOBODY` while it is empty. Whoever is first steps on as it stands, and they alone are gone from the line; what goes by is left empty, and is no worse for
+  being stood at twice, so what is right is asked of `Halt.good` and never of the marks. `machines/folk.ts` has the animals, eight of them, so that nobody gets off as
+  their double gets on.
 - Each machine is a file of its own in `src/machines`, and knows nothing of the others: `boards.ts` is what they are put on
   with, and `bakery.ts` the oven that two of them have. They are carved in the round (`carve.ts`) and painted by the vertex, so that a figure in all its colours is one
   thing to draw, and are held to the five points in `plans/carved.md`: every thing has a form, what moves is seen to be
@@ -457,6 +462,8 @@ For anything new on the plate, check what it does:
 - **a machine that has to stop, on its board:** all that a stamp is asked, and the row going back, which has things on it from the far side; a stroke that falls between
   two things; its button before anything has been made, after something spoilt, and as another level opens; the first thing made on a bare plate, which is
   as it should be, and the next on the same one, which is not; nothing past the edge of the board at any moment; a film with two pictures that could be taken for each other
+- **one that somebody gets on:** a seat that stands for two strokes, where nobody else does; the gate that comes down as it goes by; the line, which goes up by one for
+  each that got on and by none for the rest; the train changed with somebody half on; found solved, with all on already; the wheel going back, whose riders got on at the far side
 - **a wheel that is rusted on:** pressed, dragged and tapped, saying so; on either tier, with nothing to be put
   under it; a stack over one, held to be looked into, then dragged; a chain round it; in a train that locks;
   cleared, undone and hinted round; the last thing on a plate that is otherwise bare

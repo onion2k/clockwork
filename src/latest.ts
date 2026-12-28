@@ -8,7 +8,7 @@
  */
 import type { Dye } from './carve';
 import { PICTURE, pictureOf, pictures } from './films';
-import { isWell, type Halt } from './halts';
+import type { Halt } from './halts';
 import type { HaltKind, HaltPlan } from './level';
 
 type To = CanvasRenderingContext2D;
@@ -31,7 +31,28 @@ const oval = (to: To, colour: string, x: number, y: number, w: number, h = w, le
   to.fill();
 };
 
+/** A line of so much through these, round at its ends. */
+const line = (to: To, colour: string, wide: number, through: Line) => {
+  to.strokeStyle = colour;
+  to.lineWidth = wide;
+  to.lineCap = to.lineJoin = 'round';
+  to.beginPath();
+  for (const [x, y] of through) to.lineTo(x, y);
+  to.stroke();
+};
+const box = (x: number, y: number, w: number, h: number): Line => [[x - w / 2, y - h / 2], [x + w / 2, y - h / 2], [x + w / 2, y + h / 2], [x - w / 2, y + h / 2]]; // prettier-ignore
+/** Somebody who is glad to be on it. */
+const face = (to: To, x: number, y: number, fur: string, nose: string) => {
+  oval(to, fur, x, y, 0.46, 0.42);
+  for (const side of [-1, 1]) oval(to, DARK, x + side * 0.17, y + 0.08, 0.06, 0.08);
+  oval(to, nose, x, y - 0.08, 0.13, 0.09);
+};
+
 const BLUE = '#3f78d8',
+  THREAD = '#d3176f',
+  CRUST = '#a8622a',
+  CRUMB = '#f6dfa8',
+  BRASS = '#d9a94e',
   SHADE = '#2450a0',
   SHELL = '#ecc79c',
   WHITE = '#f7f3e8',
@@ -51,6 +72,75 @@ const DRAW: Readonly<Record<Exclude<HaltKind, 'show' | 'stamp'>, (to: To, made: 
     for (const side of [-1, 1]) oval(to, SHELL, side * 0.62, 0.24, 0.2, 0.3, side * 0.7);
     shape(to, WHITE, [[-0.72, 0.02], [-0.4, 0.24], [0.4, 0.24], [0.74, 0], [0.56, -0.6], [0.4, -0.2], [0.2, -0.24], [0.04, -0.8], [-0.16, -0.24], [-0.4, -0.2], [-0.54, -0.5]]); // prettier-ignore
     oval(to, YOLK, 0, 0.12, 0.27, 0.24);
+  },
+  sew: (to, made, well) => {
+    shape(to, made && !well ? '#b99a68' : '#f0dcb2', box(0, 0.12, 2, 1.36));
+    if (made && !well) {
+      // the folds of it, that all run to where it was caught
+      for (let i = 0; i < 9; i++) {
+        const a = (i / 9) * 2 * Math.PI + 0.3;
+        shape(to, '#f3e2bd', [[0, 0.1], [1.5 * Math.cos(a), 0.1 + Math.sin(a) * 0.8], [1.5 * Math.cos(a + 0.34), 0.1 + Math.sin(a + 0.34) * 0.8]]); // prettier-ignore
+      }
+      line(to, THREAD, 0.13, [[-1, -0.3], [-0.72, 0.62], [-0.2, 0.66], [0, 0.1], [0.16, -0.5], [0.66, -0.44], [0.6, 0.3], [1, 0.4]]); // prettier-ignore
+    }
+    if (made && well)
+      for (const x of [-0.98, 0, 0.98])
+        line(to, THREAD, 0.17, [
+          [x - 0.32, 0.1],
+          [x + 0.32, 0.1],
+        ]);
+    shape(to, BLUE, box(0, -0.74, 2, 0.4));
+  },
+  bread: (to, made, well) => {
+    const loaf = made && !well;
+    oval(to, CRUST, 0, 0.1, 0.82, 0.72);
+    // a loaf that is whole yet, a clean end to one, or one that has been torn
+    if (!made)
+      for (const x of [-0.44, 0, 0.44])
+        line(to, '#e0a458', 0.13, [
+          [x - 0.12, 0.3],
+          [x + 0.14, 0.62],
+        ]);
+    else if (!loaf) oval(to, CRUMB, 0, 0.1, 0.66, 0.57);
+    else {
+      shape(to, CRUMB, [[-0.6, 0.5], [-0.3, 0.3], [-0.1, 0.62], [0.12, 0.24], [0.5, 0.56], [0.4, 0.1], [0.74, -0.1], [0.3, -0.2], [0.36, -0.56], [0, -0.26], [-0.26, -0.56], [-0.3, -0.14], [-0.74, -0.1], [-0.36, 0.12]]); // prettier-ignore
+      for (const [x, y] of [[-0.8, -0.52], [0.84, -0.5], [0.62, -0.62], [-0.5, -0.64]]) oval(to, CRUMB, x, y, 0.11); // prettier-ignore
+    }
+    if (made && well) for (const [x, y] of [[-0.3, 0.3], [0.2, 0.36], [0.32, -0.1], [-0.1, -0.16]]) oval(to, '#c99f5f', x, y, 0.08, 0.06); // prettier-ignore
+    shape(to, BLUE, box(0, -0.82, 2, 0.26));
+  },
+  wheel: (to, made, well) => {
+    to.save();
+    if (made && !well) to.rotate(0.3);
+    if (made && well) face(to, 0, 0, '#f0a49a', '#d7776d');
+    shape(to, BLUE, [[-0.84, -0.1], [0.84, -0.1], [0.72, -0.62], [0.5, -0.84], [-0.5, -0.84], [-0.72, -0.62]]); // prettier-ignore
+    shape(to, BRASS, box(0, -0.14, 1.8, 0.14));
+    for (const x of [-0.78, 0.78])
+      line(to, BRASS, 0.08, [
+        [x, -0.1],
+        [x, 0.5],
+      ]);
+    for (let i = -2; i <= 2; i++) shape(to, i % 2 ? WHITE : '#a02c6c', [[(i - 0.5) * 0.4, 0.44], [(i + 0.5) * 0.4, 0.44], [(i + 0.5) * 0.06, 0.95], [(i - 0.5) * 0.06, 0.95]]); // prettier-ignore
+    to.restore();
+  },
+  station: (to, made, well) => {
+    if (made && well) {
+      for (const x of [-0.17, 0.17]) oval(to, WHITE, x, 0.7, 0.11, 0.3, -x);
+      face(to, 0, 0.14, WHITE, '#e08a84');
+    }
+    // nobody is on it, and it has not stopped
+    if (made && !well)
+      for (const y of [0.5, 0.26, 0.02])
+        line(to, WHITE, 0.07, [
+          [-0.9, y],
+          [0.3 + y, y],
+        ]);
+    shape(to, BLUE, [[-0.94, -0.18], [0.94, -0.18], [0.78, -0.72], [-0.78, -0.72]]); // prettier-ignore
+    shape(to, BRASS, box(0, -0.2, 1.96, 0.14));
+    for (const x of [-0.46, 0.46]) {
+      oval(to, '#d5dbe2', x, -0.76, 0.21);
+      oval(to, DARK, x, -0.76, 0.13);
+    }
   },
   milk: (to, made, well) => {
     const glass: Line = [[-0.5, -0.72], [0.5, -0.72], [0.5, 0.08], [0.24, 0.5], [0.24, 0.86], [-0.24, 0.86], [-0.24, 0.5], [-0.5, 0.08]]; // prettier-ignore
@@ -73,12 +163,12 @@ export class Latest {
       : [];
   }
 
-  draw(to: To, { last }: Halt) {
+  draw(to: To, { last, good }: Halt) {
     const { kind, flip } = this.plan;
     if (kind === 'stamp') return;
     if (flip) to.scale(-1, 1);
     if (kind !== 'show') {
-      DRAW[kind](to, last.marks > 0, isWell(last));
+      DRAW[kind](to, last.marks > 0, good);
       return;
     }
     const { w, h } = PICTURE,

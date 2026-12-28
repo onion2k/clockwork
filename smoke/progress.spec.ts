@@ -159,15 +159,16 @@ test('every level’s toy set going by its dials, lit and heard, and dark again 
   expect(problems).toEqual([]);
 });
 
-/** The levels with a rig, which take longer to go through than a test may, now that there are so many: a third at a time. */
+/** The levels with a rig, which take longer to go through than a test may, now that there are so many: a sixth at a time. */
 const RIGGED = LEVELS.filter((l) => l.rig),
-  THIRDS = [0, 1, 2];
+  SHARES = [0, 1, 2, 3, 4, 5];
 
 test('every kind of rig is on some level', () => {
   expect(RIGGED.length).toBeGreaterThan(50);
   expect([...new Set(RIGGED.map((l) => l.rig!.kind))].sort()).toEqual([
     'bears',
     'boat',
+    'bread',
     'cakes',
     'cuckoo',
     'draughtsman',
@@ -179,22 +180,25 @@ test('every kind of rig is on some level', () => {
     'roll',
     'seals',
     'serpent',
+    'sew',
     'show',
     'slate',
     'smiths',
     'stamp',
+    'station',
     'sweets',
     'trains',
+    'wheel',
   ]);
 });
 
-for (const third of THIRDS)
-  test(`every level’s rig, ${third + 1} of ${THIRDS.length}: the spring’s half of it going from the start, all of it in step once it is solved, and out again`, async ({
+for (const share of SHARES)
+  test(`every level’s rig, ${share + 1} of ${SHARES.length}: the spring’s half of it going from the start, all of it in step once it is solved, and out again`, async ({
     page,
   }) => {
     const problems = watch(page);
     await start(page, { paused: true });
-    for (const { id, rig } of RIGGED.filter((_, i) => i % THIRDS.length === third)) {
+    for (const { id, rig } of RIGGED.filter((_, i) => i % SHARES.length === share)) {
       const was = await page.evaluate((level) => {
         const g = window.game!;
         g.open(level);
@@ -255,7 +259,8 @@ for (const third of THIRDS)
         // the spring's half is at it from the start on a row that stands, and then the row goes by between, with one clean stroke to each
         const { dark, lit } = { dark: was.dark.halt, lit: was.lit.halt! };
         expect([dark.gone, dark.inStep, lit.gone > 2, lit.inStep], id).toEqual([0, false, true, true]);
-        const gone = lit.things.filter(({ past }) => past > 0.5);
+        // the seats of a big wheel are longer in going round than this has run for
+        const gone = lit.things.filter(({ past }) => past > 0.5 && past < 2.5);
         expect(gone.length, id).toBeGreaterThan(0);
         for (const { marks } of gone) {
           expect(marks, id).toHaveLength(1);
