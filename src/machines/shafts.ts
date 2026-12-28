@@ -84,14 +84,15 @@ export const LIFT = 4.4,
 /** How far a rod is up, so far through a stroke, by what its machine does then. */
 export const lifted = ({ down, high }: Way, strokes: number): number =>
   1 - rise(down, high, Math.abs(strokes - Math.round(strokes)));
-/** A cam that lifts what rides on it once in a turn, as its machine wants: its high side is up at nought. */
-export function cam(way: Way, dye: Dye = DYE.red): Mesh {
+/** A cam that lifts what rides on it once in a turn, as its machine wants: its high side is up at nought. One that `drops` it holds it up, and has its low side there. */
+export function cam(way: Way, drops = false, dye: Dye = DYE.red): Mesh {
   const n = 40;
   return mergeMeshes([
     dyed(
       carved(
         Array.from({ length: n }, (_, i): Vec2 => {
-          const r = CAM + LIFT * lifted(way, i / n),
+          const high = lifted(way, i / n),
+            r = CAM + LIFT * (drops ? 1 - high : high),
             a = Math.PI / 2 - (i / n) * TAU;
           return [r * Math.cos(a), r * Math.sin(a)];
         }),

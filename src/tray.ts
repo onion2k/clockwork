@@ -75,9 +75,12 @@ export function planTray(level: Level): TrayPlan {
   }
   const cups: Cup[] = cells.flatMap(({ size, x }) => {
     const n = tray.sizes.filter((s) => s === size).length,
-      // five at the end of the row stand a little closer, or the first of them is over the edge of the tray
-      apart = Math.min(4.4, (2 * (CUPS_TO - Math.abs(x - TRAY.x))) / (n - 1));
-    return Array.from({ length: n }, (_, i) => ({ x: x + (i - (n - 1) / 2) * apart, y: CUP_Y, size }));
+      // five at the end of the row stand a little closer, or the first of them is over the edge of the tray; and six, which could
+      // stand no closer than this and be told apart, a little to the side of what they are for
+      apart = Math.min(4.4, Math.max(3.5, (2 * (CUPS_TO - Math.abs(x - TRAY.x))) / (n - 1))),
+      room = CUPS_TO - (apart * (n - 1)) / 2,
+      middle = TRAY.x + Math.max(-room, Math.min(room, x - TRAY.x));
+    return Array.from({ length: n }, (_, i) => ({ x: middle + (i - (n - 1) / 2) * apart, y: CUP_Y, size }));
   });
   if (step) cups.push({ x: step.x, y: CUP_Y, size: 'step' });
   if (chain) cups.push({ x: chain.x, y: CUP_Y, size: 'chain' });

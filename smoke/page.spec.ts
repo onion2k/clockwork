@@ -21,7 +21,11 @@ const line = (page: Page) => page.locator('#line');
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const next = (page: Page) => page.locator('#next');
 const list = (page: Page) => page.locator('#levels');
-const row = (page: Page, name: string) => list(page).locator('li button', { hasText: name });
+/** By all of its name, for one level’s may be in another’s. */
+const row = (page: Page, name: string) =>
+  list(page)
+    .locator('li button')
+    .filter({ has: page.getByText(name, { exact: true }) });
 /** A chapter's heading in the list, and those of them that are open. */
 const chapter = (page: Page, name: string) => list(page).locator('summary', { hasText: name });
 const opened = (page: Page) => list(page).locator('details[open] summary .name:visible');

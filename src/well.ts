@@ -36,6 +36,10 @@ const EYES: Readonly<Record<RigPlan['kind'], number>> = {
   show: 5,
   hen: 6,
   milk: 6,
+  sew: 6,
+  bread: 6,
+  wheel: 6,
+  station: 6,
   // the face of what is drawn on
   slate: 5,
   roll: 5,

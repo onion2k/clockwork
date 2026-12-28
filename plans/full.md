@@ -131,6 +131,20 @@ more, _Sugar rush_. It begins with a puzzle of two pieces now.
 - The first two pictures of the frog were all but the same. It crouches in the second.
 - The download is 350,763 bytes, 14,391 more, of 409,600.
 
+**Stage 4, a sewing room, a bread knife, a big wheel and a station, and six more films.** _Stop and start_ has 54 levels, in nine chapters. The new ones are _The
+sewing room_ with a chain, _The bread knife_ with a belt, _The big wheel_ with wheels alone, _The late show_ (a rabbit, a fish, a butterfly, a penguin, a whale
+and a castle) and _The station_ with all three.
+
+- On the wheel and the train nothing is made: somebody gets on, or nobody does. Who waits, and who is on, is counted by the rules of the machine and not by its picture.
+- Three of the thirty that were chosen could be turned by whole wheels only the wrong way, so that a player would have put them right for that and never seen why
+  the row should stop. The levels gate had asked only that whole wheels move it. It asks that they move it the way it should go now, and the three were changed.
+- The five chapters behind the stamp bring in a machine and no piece, so they are not as easy to begin with as those before it. Each goes from few pieces to more.
+- Six cups for one size of wheel stood closer in the tray than they may, on _Sliced bread_. They stand a little to the side now.
+- The same rabbit got off the big wheel as it waited to get on. There are eight sorts of animal now, where there were six.
+- A whole wheel that goes as fast as the right one left a sliver of a stitch on the next, as short as a clean one. The needle and the knife come down a little sooner on
+  a row that never waits, so that a stroke is all on one thing.
+- The download is 363,826 bytes, 13,063 more, of 409,600.
+
 ## Edge cases
 
 - A save with a switched level open, half done, or solved; a plate from before in a level that has a roomier one.

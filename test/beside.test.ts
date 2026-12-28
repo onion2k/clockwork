@@ -85,7 +85,8 @@ describe.each(KINDS)('%s', (kind) => {
       for (const want of [1, -1]) {
         const bench = new Bench(strokes, want, kind),
           speed = (want * strokes) / ROUND[kind];
-        bench.run(4, speed, strokes, { right: true });
+        // until all that is in the row has been by since it came right
+        bench.run(4 + WAYS[kind].ahead, speed, strokes, { right: true });
         let seen = 0;
         bench.run(10, speed, strokes, {
           right: true,
@@ -123,6 +124,18 @@ describe.each(KINDS)('%s', (kind) => {
       // there is something to be spoilt whichever way it goes: the row has no end to it
       expect(done, `${speed}`).toBeGreaterThan(100);
     }
+  });
+
+  it('has nothing on it that was only just touched, where a whole wheel goes as fast as the right one does', () => {
+    const bench = new Bench(2, 1, kind),
+      speed = 2 / ROUND[kind];
+    bench.run(8, speed, 0);
+    bench.run(8, speed, 0, {
+      each: (halt) => {
+        // a mark as short as a clean one is taken for one, though it is at the edge of a thing: it was the end of a stroke to the one before
+        if (halt.up > 0) for (const one of lying(halt)) for (const mark of marksOf(one)) expect(mark.to - mark.from).toBeGreaterThan(0.02); // prettier-ignore
+      },
+    });
   });
 
   it('spoils some where it stops too often or too seldom', () => {
@@ -185,7 +198,7 @@ describe.each(KINDS)('%s', (kind) => {
         null,
       );
     expect(say('still')).toBe('Blue wheel: the same way, half as fast');
-    expect(say('steady')).toMatch(/^Blue wheel: should stop for each [a-z]+$/);
+    expect(say('steady')).toMatch(/^Blue wheel: should stop (for each|at the) [a-z]+$/);
     expect(say('often')).toBe('Blue wheel: stops too often');
   });
 
@@ -282,6 +295,87 @@ describe.each(KINDS)('%s', (kind) => {
         }
       expect(fullest).toBeLessThan(MOST);
     }
+  });
+});
+
+describe('who gets on', () => {
+  it('is the next in the line at every stroke, where what they get on to stands for it, and each only once', () => {
+    for (const kind of ['wheel', 'station'] as const) {
+      const bench = new Bench(2, 1, kind);
+      bench.run(6, 2 / ROUND[kind], 2, { right: true });
+      const from = bench.halt.served;
+      bench.run(10, 2 / ROUND[kind], 2, {
+        right: true,
+        each: (halt) => {
+          const on = lying(halt).flatMap(({ who }) => (who >= 0 ? [who] : []));
+          // the furthest along got on first, and there is one to each that has been by
+          expect(on).toEqual(Array.from(on, (_, i) => on[0] - i));
+          expect(on[0], kind).toBeLessThanOrEqual(halt.served);
+          for (const one of lying(halt)) if (one.past > 0.5) expect(one.who).toBeGreaterThanOrEqual(0);
+        },
+      });
+      expect(bench.halt.served - from, kind).toBe(20);
+    }
+  });
+
+  it('is nobody at all where it never waits, and the same one is first in the line', () => {
+    const bench = new Bench(2, 1, 'station');
+    bench.run(3, 1, 0);
+    const { served } = bench.halt;
+    bench.run(8, 1, 0, {
+      each: (halt) => {
+        expect(halt.served).toBe(served);
+        if (halt.up > 0) expect(halt.good).toBe(false);
+        // one may set out for what is there as the gate goes down, and has to think again
+        for (const one of lying(halt)) if (one.past > 0.1 || one.past < -0.1) expect(one.who).toBe(-1);
+      },
+    });
+  });
+
+  it('is nobody else while one is on already: what stands is taken, however often the gate goes down', () => {
+    const bench = new Bench(2, 1, 'station');
+    bench.run(6, 1, 2, { right: true });
+    const { served } = bench.halt,
+      aboard = lying(bench.halt).find(({ past }) => Math.abs(past) < 0.02)?.who ?? -1;
+    bench.run(4, 0, 0);
+    expect(bench.halt.served - served).toBeLessThanOrEqual(1);
+    // which is no worse than it was, where an egg that is laid on another is
+    expect(isWell(bench.halt.last)).toBe(false);
+    expect(bench.halt.good).toBe(true);
+    const hen = new Bench(2, 1, 'hen');
+    hen.run(6, 0.5, 2, { right: true });
+    expect(hen.halt.good).toBe(true);
+    hen.run(4, 0, 0);
+    expect(hen.halt.good).toBe(false);
+    if (aboard >= 0) expect(lying(bench.halt).find(({ past }) => Math.abs(past) < 0.02)!.who).toBe(aboard);
+  });
+
+  it('comes up to the front once the one before is on, and not before, nor again', () => {
+    const bench = new Bench(2, 1, 'wheel');
+    bench.run(6, 0.5, 2, { right: true });
+    let was = bench.halt.coming,
+      times = 0;
+    bench.run(5, 0.5, 2, {
+      right: true,
+      each: ({ coming, up }) => {
+        if (coming < was) {
+          times++;
+          expect(coming).toBeLessThan(0.1);
+        }
+        // there is somebody at the gate whenever it goes down
+        if (up < 0.5 && up > 0) expect(coming === 1 || coming < 0.4).toBe(true);
+        was = coming;
+      },
+    });
+    expect(times).toBe(10);
+  });
+
+  it('is on already where the plate was found right, and each of those is another', () => {
+    const { halt } = new Bench(2, 1, 'wheel');
+    halt.step({ gone: 0, speed: 0.5, other: 0, turned: 0, jumps: 2, beat: 0, dt: 1 / 60, right: true, lit: true, atOnce: true, calm: false }); // prettier-ignore
+    const on = lying(halt).flatMap(({ past, who }) => (past > 0.5 ? [who] : []));
+    expect(on.length).toBeGreaterThanOrEqual(4);
+    expect(on).toEqual(on.map((_, i) => halt.served - on.length + i).reverse());
   });
 });
 

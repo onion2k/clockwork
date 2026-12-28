@@ -37,6 +37,8 @@ export interface Way {
   /** A stroke is at work from so far before the middle of it to so far after, in strokes, and is as high as it goes from so far. */
   readonly down: number;
   readonly high: number;
+  /** Whether somebody gets on at a stroke, and nothing is done to what is under it. */
+  readonly boards?: true;
 }
 /** How far out a biscuit goes and a star, where it is one from each biscuit to the next. */
 export const BISCUIT = 0.41,
@@ -65,6 +67,14 @@ export const WAYS: Readonly<Record<HaltKind, Way>> = {
   hen: { ...BESIDE, on: 0.5, meets: 0.4, down: 0.1, high: 0.32 },
   // the milk runs all the while the tap is open
   milk: { ...BESIDE, on: 0.5, meets: 0.35, down: 0.2, high: 0.3 },
+  // the needle is through the cloth for as long as this, and draws it along
+  sew: { ...BESIDE, on: 0.5, meets: 0.35, down: 0.12, high: 0.34 },
+  // a knife is in the loaf, which is pushed on into it
+  bread: { ...BESIDE, on: 0.5, meets: 0.34, down: 0.14, high: 0.34 },
+  // six seats, that are seen the whole way round: from the one before the step to the one before that again
+  wheel: { ...BESIDE, behind: 1, ahead: 5.5, on: 0.5, meets: 0.4, down: 0.2, high: 0.3, boards: true },
+  // a truck is as long as two of anything else
+  station: { ...BESIDE, behind: 2, ahead: 1.6, on: 0.5, meets: 0.4, down: 0.2, high: 0.3, boards: true },
 };
 /** How many marks there may be on one thing: a fourth is drawn into the nearest. */
 export const MARKS = 3;
@@ -96,6 +106,8 @@ export interface Thing {
   fell: number;
   marks: number;
   readonly mark: readonly Mark[];
+  /** Who has got on it, by their place in the line from the first there was; or nobody, below nought. */
+  who: number;
 }
 
 /** The figure under the fraction that this is, near enough. */
@@ -116,6 +128,11 @@ export const isClean = ({ from, to }: Pick<Mark, 'from' | 'to'>): boolean =>
 export const isWell = ({ marks, mark }: Pick<Thing, 'marks' | 'mark'>): boolean =>
   marks === 1 && mark[0].times === 1 && isClean(mark[0]);
 
+/** Who is not there. */
+const NOBODY = -1;
+/** How soon after somebody has got on the next of the line is at the front of it, in strokes: while the row goes by to another. */
+const COMES = 0.45;
+
 /** What a stroke leaves where all is well. */
 const WELL: Mark = { from: 0, to: 0, at: 0, times: 1 };
 
@@ -133,10 +150,14 @@ export class Halt {
     past: 0,
     fell: 0,
     marks: 0,
+    who: NOBODY,
     mark: Array.from({ length: MARKS }, () => ({ from: 0, to: 0, at: 0, times: 0 })),
   }));
   /** The last that a stroke has been at, for as long as there is not another: which of the row it was, counted from the first, and the mark. */
-  readonly last = { which: 0, marks: 0, mark: [{ from: 0, to: 0, at: 0, times: 0 }] };
+  readonly last = { which: 0, marks: 0, who: NOBODY, mark: [{ from: 0, to: 0, at: 0, times: 0 }] };
+  /** Who is first in the line of those that wait to get on, and how far they have come to the front of it. There are always some on already. */
+  served = 8;
+  coming = 1;
   /** Whether the first clean mark has just been made since the plate came right, and is to be heard. */
   rang = false;
   /** Whether a mark was made that was not a clean one, once the two were in step: it never is. */
@@ -172,6 +193,7 @@ export class Halt {
     one.live = true;
     one.past = past;
     one.fell = one.marks = 0;
+    one.who = NOBODY;
     return one;
   }
 
@@ -195,6 +217,7 @@ export class Halt {
     let stood = jumpsBy(began);
     for (let i = 0; i < parts; i++) {
       this.a += a / parts;
+      this.coming = Math.min(1, this.coming + a / parts / COMES);
       const by = jumpsBy(began + ((beat - began) * (i + 1)) / parts);
       this.along(leapt > 1e-9 ? (b * (by - stood)) / leapt : b / parts);
       stood = by;
@@ -207,6 +230,7 @@ export class Halt {
       for (const one of this.things)
         if (one.live && one.past > 0.5) {
           one.marks = 1;
+          one.who = this.served - Math.round(one.past);
           Object.assign(one.mark[0], WELL);
           if (one.past < 1.5) this.keep(one, one.mark[0]);
         }
@@ -243,6 +267,7 @@ export class Halt {
     this.up = Math.max(rise(works, high, u), rise(0, 1, this.aside));
     const down = u <= works && this.aside === 0;
     if (!down) {
+      if (this.down) this.off();
       this.down = false;
       this.under = this.making = -1;
       return;
@@ -252,6 +277,7 @@ export class Halt {
     if (i !== this.under || !this.down) {
       this.under = i;
       this.making = i < 0 ? -1 : this.begin(this.things[i]);
+      if (i >= 0 && this.things[i].who < 0 && !this.down) this.things[i].who = this.served;
     }
     this.down = true;
     if (i < 0) return;
@@ -260,15 +286,25 @@ export class Halt {
       at = -one.past;
     if (at < mark.from) mark.from = at;
     if (at > mark.to) mark.to = at;
+    // nobody gets on what is on the move
+    if (one.who === this.served && !isClean(mark)) one.who = NOBODY;
     this.keep(one, mark);
   }
 
+  /** A stroke is over: whoever set out while it was down is on, and the next of them comes up. */
+  private off() {
+    if (this.under < 0 || this.things[this.under].who !== this.served) return;
+    this.served++;
+    this.coming = 0;
+  }
+
   /** What has just been done, kept for what is to show it after it has gone by. */
-  private keep({ past }: Thing, { from, to, at, times }: Mark) {
+  private keep({ past, who }: Thing, { from, to, at, times }: Mark) {
     const { last } = this,
       [mark] = last.mark;
     last.which = Math.round(this.b - past);
     last.marks = 1;
+    last.who = who;
     mark.from = from;
     mark.to = to;
     mark.at = at;
@@ -327,6 +363,11 @@ export class Halt {
     this.a += late * by;
     this.shift(-amiss * by);
     this.inStep ||= right && by === 1;
+  }
+
+  /** Whether the last that a stroke was at is as it should be: somebody is on it, where that is what it was for, and it is no worse for another stroke. */
+  get good(): boolean {
+    return this.way.boards ? this.last.who >= 0 : isWell(this.last);
   }
 
   /** The row slips on what takes it along, and all that is in it goes with it. */

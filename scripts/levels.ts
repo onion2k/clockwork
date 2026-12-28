@@ -334,13 +334,19 @@ export function missed(level: Level): string[] {
 
 /**
  * What is wrong with a level whose rig has to stop: the wheel that stops is only wanted there because a whole one in its place
- * smears what it makes. So some train of whole ones has to move the belt, or there is nothing to see that by, and the wheel
- * that ticks is again one that might as well be any other (`plans/stamp.md`).
+ * spoils what it makes. So some train of whole ones has to move the row, and the way that it should go, or there is nothing to
+ * see that by, and the wheel that ticks is again one that might as well be any other (`plans/stamp.md`).
  */
-export const needless = (level: Level): string[] =>
-  !level.rig || !isHalt(level.rig) || ways(level).length
+export function needless(level: Level): string[] {
+  if (!level.rig || !isHalt(level.rig)) return [];
+  const [{ want }] = level.dials,
+    all = ways(level);
+  if (!all.length)
+    return [`${level.id}: no train of whole wheels moves the belt, so that nothing shows why it should stop`];
+  return all.some(({ turns }) => Math.sign(turns.n) === Math.sign(want.n))
     ? []
-    : [`${level.id}: no train of whole wheels moves the belt, so that nothing shows why it should stop`];
+    : [`${level.id}: whole wheels only ever turn it the wrong way, so that nothing shows why it should stop`];
+}
 
 /** The fewest ways there may be of reaching the blue wheel where the spring waits, and the most of them that may be right: one in this many. */
 export const WAYS = 5,

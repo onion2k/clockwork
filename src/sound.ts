@@ -345,6 +345,51 @@ const RIGS = {
     release: 0.2,
     volume: 0.1,
   },
+  // a thread drawn tight
+  sew: {
+    ...DEFAULT_PATCH,
+    wave: 'triangle',
+    frequency: 900,
+    slide: -260,
+    attack: 0.005,
+    sustain: 0.02,
+    release: 0.12,
+    volume: 0.09,
+  },
+  // a slice that comes down on the board
+  bread: {
+    ...DEFAULT_PATCH,
+    wave: 'sine',
+    frequency: 300,
+    slide: -140,
+    attack: 0.002,
+    sustain: 0.03,
+    release: 0.14,
+    punch: 0.4,
+    volume: 0.12,
+  },
+  // somebody who is on the big wheel, and is glad of it
+  wheel: {
+    ...DEFAULT_PATCH,
+    wave: 'triangle',
+    frequency: 560,
+    slide: 480,
+    attack: 0.02,
+    sustain: 0.06,
+    release: 0.24,
+    volume: 0.09,
+  },
+  // two pipes of a whistle
+  station: {
+    ...DEFAULT_PATCH,
+    wave: 'sine',
+    frequency: 740,
+    slide: 60,
+    attack: 0.03,
+    sustain: 0.12,
+    release: 0.2,
+    volume: 0.09,
+  },
   // the last of a line, joined to the first: a glass that is touched
   slate: {
     ...DEFAULT_PATCH,

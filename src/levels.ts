@@ -26,6 +26,11 @@ import { finishing } from './chapters/finishing';
 import { flourishes } from './chapters/flourishes';
 import { hand } from './chapters/hand';
 import { hen } from './chapters/hen';
+import { bread } from './chapters/bread';
+import { fair } from './chapters/fair';
+import { late } from './chapters/late';
+import { sewing } from './chapters/sew';
+import { station } from './chapters/station';
 import { milk } from './chapters/milk';
 import { rusted } from './chapters/rusted';
 import { show } from './chapters/show';
@@ -84,6 +89,11 @@ export const PARTS: readonly Part[] = [
       { name: 'The hen', levels: hen },
       { name: 'The milk round', levels: milk },
       { name: 'The stamp', levels: stopping },
+      { name: 'The sewing room', levels: sewing },
+      { name: 'The bread knife', levels: bread },
+      { name: 'The big wheel', levels: fair },
+      { name: 'The late show', levels: late },
+      { name: 'The station', levels: station },
     ],
   },
 ];
