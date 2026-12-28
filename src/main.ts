@@ -84,6 +84,9 @@ main().catch((err: unknown) => {
   console.error(err);
 });
 
+/** What was tried at an address of its own and is in the game now: whoever still has the address is given the game. */
+const SETTLED = ['step', 'stamp'];
+
 async function main() {
   // ---- the renderer ----
 
@@ -98,7 +101,8 @@ async function main() {
 
   // levels that are being tried, which are not the game's and are not fetched with it: only this address asks for them
   const address = new URLSearchParams(location.search),
-    trial = address.has('trial') ? (await import('./trial')).trial(address.get('trial')) : null,
+    tried = address.get('trial'),
+    trial = tried !== null && !SETTLED.includes(tried) ? (await import('./trial')).trial(tried) : null,
     parts = trial?.parts ?? PARTS,
     placeOf = trial?.placeOf ?? placing(PARTS);
   const progress = new Progress(trial?.store);

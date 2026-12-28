@@ -36,7 +36,7 @@ export function watch(page: Page): string[] {
  */
 export async function start(
   page: Page,
-  options: { save?: Partial<Save>; paused?: boolean; trial?: boolean | 'spring' | 'step' | 'stamp' } = {},
+  options: { save?: Partial<Save>; paused?: boolean; trial?: boolean | 'spring' } = {},
 ) {
   const { save, paused, trial } = options;
   if (save)

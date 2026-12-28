@@ -3,15 +3,20 @@ import {
   readLevel,
   type Crank,
   type CrankedPlan,
+  type DraughtsmanPlan,
   type DrawnPlan,
   type Garden,
+  type Lever,
   type Level,
   type Pen,
+  type PictureKind,
   type Stone,
   type Point,
   type RigPlan,
+  type RollPlan,
   type Rusted,
   type Size,
+  type SlatePlan,
   type StageKind,
   type StagePlan,
   type StampPlan,
@@ -42,13 +47,13 @@ type Placed<T> = T extends DrawnPlan
       ({ readonly at: Point; readonly easel?: false } | { readonly easel: true })
   : T;
 /**
- * A slate is chalked on, or it is a bed of sand and is raked, by the one word: it has what each wants, whichever it is, so
- * that a level can go from the one to the other and back and lose nothing.
+ * A slate is chalked on, or it is a bed of sand and is raked, by the one word. The first of them have what each wants,
+ * whichever it is, so that they can go from the one to the other and back and lose nothing; the rest are raked and have their rakes alone.
  */
 interface Gardened {
   readonly made?: 'chalk' | 'sand';
   readonly cranks: readonly (Omit<Crank, 'pens'> & {
-    readonly pens: readonly Omit<Pen, 'wide'>[];
+    readonly pens?: readonly Omit<Pen, 'wide'>[];
     readonly rakes?: readonly (Pick<Pen, 'swing' | 'wide'> & { readonly across?: true })[];
   })[];
   readonly garden?: {
@@ -125,3 +130,85 @@ export const stamp = (
   strokes: number,
   way?: 'flipped',
 ): StampPlan => ({ kind: 'stamp', scale, at, flip: way === 'flipped', spring, last, beats: [strokes, 2] });
+
+/** What a last wheel has over the sand: the teeth of its chain and of the one along its arm, where the arm comes from, and how far out its crank is. */
+type Raker = [chain: Pair, arm: Pair, toward: number, out: number];
+/** How far from the middle of the crank a rake hangs, how wide it is, and whether it is on the far side of it. */
+type Rake = [swing: number, wide: number, across?: true];
+type Stones = [x: number, y: number, r: number][];
+
+const cranked = ([chain, arm, toward, out]: Raker, rakes: Rake[]) => [
+  {
+    chain,
+    arm,
+    toward,
+    out,
+    rakes: rakes.map(([swing, wide, across]) => ({ swing, wide, ...(across && { across }) })),
+  },
+];
+const stood = (stones: Stones): Stone[] => stones.map(([x, y, r]) => ({ x, y, r }));
+
+/** A round bed of sand on the easel: the teeth that turn it, and from where; where the sponge would be; its rakes; and what stands in it. */
+export const round = (
+  scale: number,
+  spring: Pair,
+  [teeth, toward, by]: [teeth: number, toward: number, by: number | null],
+  sponge: number,
+  crank: Raker,
+  rakes: Rake[],
+  stones: Stones,
+  middle?: [Garden['middle'], reach: number],
+): Placed<SlatePlan> => ({
+  kind: 'slate',
+  scale,
+  easel: true,
+  spring,
+  rim: { teeth, toward, by },
+  sponge,
+  made: 'sand',
+  garden: { stones: stood(stones), ...(middle && { middle: middle[0], reach: middle[1] }) },
+  cranks: cranked(crank, rakes),
+});
+
+/** A long bed of it, that goes by under the rake: how far along it the pinion is, and that wheel's teeth. */
+export const long = (
+  scale: number,
+  spring: Pair,
+  along: number,
+  pinion: number,
+  crank: Raker,
+  rakes: Rake[],
+  stones: Stones,
+): Placed<RollPlan> => ({
+  kind: 'roll',
+  scale,
+  easel: true,
+  spring,
+  wide: 76,
+  tall: 32,
+  along,
+  pinion,
+  made: 'sand',
+  garden: { stones: stood(stones) },
+  cranks: cranked(crank, rakes),
+});
+
+/** A lever that pushes a rod: the side it is on, how long and how short its arms are, how it is bent, where its pin is, and its chain. */
+type Push = [from: 1 | -1, long: number, short: number, bent: number, off: number, chain: Pair];
+const lever = ([from, reach, short, bent, off, chain]: Push): Lever => ({ from, long: reach, short, bent, off, chain });
+
+/** A picture that is drawn on the easel in one line, across by the spring and up and down by the last wheel. */
+export const picture = (
+  name: PictureKind,
+  dye: DraughtsmanPlan['dye'],
+  across: Push,
+  up: Push,
+): Placed<DraughtsmanPlan> => ({
+  kind: 'draughtsman',
+  scale: 1.25,
+  easel: true,
+  picture: name,
+  dye,
+  across: lever(across),
+  up: lever(up),
+});

@@ -7,7 +7,7 @@
  * hand, over which hole, and on the plate.
  */
 import type { GameApi } from '../src/debug';
-import { SPRING_TALLY_KEY, STAMP_TALLY_KEY, STEP_TALLY_KEY, TALLY_KEY } from '../src/tally';
+import { SPRING_TALLY_KEY, TALLY_KEY } from '../src/tally';
 
 /** How often what has happened is sent, in milliseconds, and the most lines kept while there is nowhere to send them. */
 const EVERY = 1000;
@@ -67,8 +67,6 @@ const under = (e: Event, what: string) => (e.target instanceof Element ? e.targe
 /** Where each set of levels being tried keeps its tally, by what the address calls it. */
 const TALLIES: Partial<Record<string, string>> = {
   spring: SPRING_TALLY_KEY,
-  step: STEP_TALLY_KEY,
-  stamp: STAMP_TALLY_KEY,
 };
 
 function record(game: GameApi) {

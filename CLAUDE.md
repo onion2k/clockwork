@@ -7,7 +7,7 @@ from [artshape-sound](https://github.com/onion2k/artshape-sound). The README
 says what the game is; this file says how it is made. The house rules in
 `~/.claude/CLAUDE.md` apply too. `plans/clockwork.md` is what is being built,
 part by part, and `plans/chains.md`, `plans/dials.md`, `plans/flourishes.md` and `plans/mechanisms.md` what
-came after. `plans/machines.md`, `plans/more.md`, `plans/under.md`, `plans/carved.md`, `plans/chalk.md`, `plans/drawings.md`, `plans/toys.md`, `plans/trial.md`, `plans/twenty.md`, `plans/gold.md`, `plans/zen.md`, `plans/waits.md`, `plans/liked.md`, `plans/stepper.md` and `plans/stamp.md` are what is being built now. `plans/differentials.md` is what was built, played and taken out.
+came after. `plans/machines.md`, `plans/more.md`, `plans/under.md`, `plans/carved.md`, `plans/chalk.md`, `plans/drawings.md`, `plans/toys.md`, `plans/trial.md`, `plans/twenty.md`, `plans/gold.md`, `plans/zen.md`, `plans/waits.md`, `plans/liked.md`, `plans/stepper.md`, `plans/stamp.md` and `plans/full.md` are what is being built now. `plans/differentials.md` is what was built, played and taken out.
 
 ## The factory
 
@@ -65,7 +65,7 @@ which does not load is said by name, and not by every file that has it at its to
     npm run check:quick    formatting, types, lint, unit tests (the pre-commit hook; ~40 s)
     npm run check          all of it: check:quick, fuzz, determinism, leaks, levels, bench, smoke with perf and look (eight minutes, six and a half of them the browser)
     npm test               unit tests (Vitest, test/)
-    npm run fuzz           the game played at random; -- --seed N plays one failure again, -- --trial plays the levels being tried, -- --spring those whose spring waits, -- --step those with a wheel that ticks, and -- --stamp those where it has a stamp to stop for
+    npm run fuzz           the game played at random; -- --seed N plays one failure again, -- --trial plays the levels being tried, -- --spring those whose spring waits, and -- --stop the game's own that have a wheel that ticks, which a seed seldom comes to
     npm run make           plates that a script makes, best first; -- --level <id> for a level there is, and -- --third writes src/trial/levels.json (-- --trial and --twenty those played before it, under scripts/)
     npm run felt           what the trial's tallies say: -- sessions/phone.txt, or a recording, or both in the order they were played; --levels for every level
     npm run determinism | leaks | levels | bench | perf | look | smoke
@@ -129,13 +129,16 @@ it.
   for the next, so that wheel and all beyond it go by jumps: a speed has a `beat`, so many jumps to a turn of the spring, and a dial may
   want one (`Dial.beat`), and is right when both are. It has one wheel in its teeth and no chain round it, nothing turns it by them, and a
   level has one at most. It is counted by itself, as a chain is: `whole` gives the wheels without it.
-- `src/levels.ts` is the levels by the two parts the list shows (`PARTS`), the toys and the drawings, each numbered from one by
-  itself (`placeOf`), and by their chapters, each a file of data in `src/chapters`, written in the
+- `src/levels.ts` is the levels by the three parts the list shows (`PARTS`), the toys, the drawings and those that stop and start, each numbered
+  from one by itself (`placeOf`). There are to be as many of each (`plans/full.md`): seventy-two of the first two, and five so far of the last.
+  They are in chapters, each a file of data in `src/chapters`, written in the
   words of `making.ts`. A chapter brings in one thing, is easy where it begins and is not where it ends, which
   `test/levels.test.ts` holds. _Stop and start_ (`src/chapters/stopping.ts`) is the wheel that ticks, on the five levels with a stamp that Chris played
   and had put in: it is the one chapter with the same machine on every level, there being one that has to stop, and the one that is not easy where it
-  begins, for the smallest of them has four pieces. The last five chapters of the toys bring in nothing: they are the made levels that Chris liked, in steps by how long each took
-  (`plans/liked.md`), and are asked the rest and not that. `src/solve.ts` finds every answer
+  begins, for the smallest of them has four pieces. The last two chapters of the toys, and all of the drawings but the first and the gardens, bring in nothing: they are the made levels that
+  Chris liked, in steps by how long each took (`plans/liked.md`), and are asked the rest and not that. Sixty of the drawings were toys: each kept its
+  id, its tray and its speed, so that what was solved is solved, and some have a roomier plate for the same puzzle. No two levels draw the same
+  thing, there are never more than three of a sort running, and each toy and machine is on two to four levels. `src/solve.ts` finds every answer
   to a level, and `src/hint.ts` the way from any plate to one. The levels
   gate works them through, and refuses one that has no answer, that is solved or
   has a dial turning with nothing on it, that has a hole nothing can go in or one partly under a wheel nobody can lift, or
@@ -262,18 +265,18 @@ it.
   than 70% of its drawing (`likeness`), or a wheel that is wrong looks right: the levels gate asks the solver which there are.
   The chalk is as fine as a hair and the paint hardly there, by the user's word: neither is made bolder to be sure it is seen.
 - What is cranked may be a bed of sand and not a slate, by one word in its plan (`made: 'sand'`), and is then raked: every level that is
-  has its chalks written too (`pens`, beside `rakes`), so that it goes back by the same word. `machines/sand.ts` draws it. Stones stand in
+  has its chalks written too (`pens`, beside `rakes`), so that it goes back by the same word: the first of them only, for what has been made since has rakes alone. `machines/sand.ts` draws it. Stones stand in
   it (`garden`) where the right rake leaves room, and the levels gate refuses one that it would touch (`inTheWay` in `seat.ts`), so that a
   pattern that is right goes round every stone and a wrong one is lifted over them (`up`) and leaves nothing there. What is pressed in the
   sand cannot be brought round to the rake, for the stones stand in it: the rake is lifted, and its crank comes round to that (`slip`). A rake
   is `wide`, hangs by a pin, and is drawn round after it (`ways`); a newer pass covers an older one, so the marks go down in their order. The
-  stones of a long bed come round again every other loop. The one that draws a picture is chalk: a cat was tried in sand, and could not be made out. A garden
+  stones of a long bed come round again every other loop. A bed is made with `round` or `long` in `making.ts`. What draws a picture is chalk: a cat was tried in sand, and could not be made out. A garden
   says what its player has to go by (`guide`): `pressed`, its pattern with the arrows and the words, as it is where nothing is
   written; `arrows`, those and no pattern; or `stones`, and nothing else at all. The stones that a wrong rake has been all the way up
   on since the train changed are marked, for the line and the button. The levels gate refuses a garden with no pattern that has
   something in its middle, more than three wrong speeds, or one that can go a whole turn of the bed round every stone (`missed`).
 - The other that draws is the draughtsman: a chalk where two rods cross, the red one put across by the spring's cam and the
-  blue one up and down by the last wheel's, so that it draws a picture, a cat, in one turn of the two. `pictures.ts` is
+  blue one up and down by the last wheel's, so that it draws a picture, a cat or a teapot, in one turn of the two. `pictures.ts` is
   the lines, as places the chalk goes through, and the pace it goes at, which is what makes a wheel that turns backwards
   draw something else. `draughtsman.ts` cuts a cam to each half of a line (`camOf`) and is what the machine is doing: a felt
   goes over the slate at the end of each turn until the plate is right, and the blue cam comes round to its place while it does,
@@ -314,11 +317,10 @@ it.
   and `smoke/trial.spec.ts` hold these levels to what the game's are held to, and to one answer each.
   `?trial=spring` is the levels whose spring waits (`src/trial/spring.json`), in the same page with a save and a tally of their own,
   which counts the goes as well; `fuzz -- --spring` and `smoke/waits.spec.ts` hold them. `plans/rough/waits-search.ts` found them.
-  `?trial=step` is the five with a wheel that ticks (`src/trial/step.json`), with a save and a tally of their own as well, and nothing on
-  them says what it is; `fuzz -- --step` and `smoke/step.spec.ts` hold them, and `plans/rough/step-search.ts` found them.
-  `?trial=stamp` is the five where that wheel has a stamp to stop for (`src/trial/stamp.json`), the same again, and they are in the game as well, which
-  `test/levels.test.ts` holds to be the same plates; `fuzz -- --stamp` and
-  `smoke/stamp.spec.ts` hold them, `plans/rough/stamp-search.ts` found them and `stamp-place.ts` beside it put the machine in each.
+  `?trial=step` and `?trial=stamp`, the five with a wheel that ticks and the five where it has a stamp to stop for, are played and settled, and
+  open the game (`SETTLED` in `main.ts`). Their plates are kept as `scripts/trial-step.json` and `trial-stamp.json`, so that their tallies can still be
+  read. The second five are in the game, which `test/levels.test.ts` holds to be the same plates; `fuzz -- --stop` and `smoke/stamp.spec.ts` hold them,
+  `plans/rough/stamp-search.ts` found them and `stamp-place.ts` beside it put the machine in each.
   What a player sends is put in `sessions/` as it came, and `scripts/felt.ts` sets the pretend player's rating beside it and says of
   each thing `plans/trial.md` asked of the sixty, `plans/twenty.md` of the twenty after them, `plans/gold.md` of the twenty that are there now, or `plans/waits.md`, `plans/stepper.md` and `plans/stamp.md` of their five, whether it holds. A text that was cut short is refused, and until all of it is solved there are
   only the figures so far.
@@ -491,7 +493,7 @@ For anything new on the plate, check what it does:
 - **a level's toy:** its dial still, slow, the wrong way and right; two dials with one of them right;
   a lock; a level opened solved, where it is lit at once and not heard for it; a wheel or a chain
   over it, right or wrong; less motion asked for, where it stands and its lamps say it all; muted
-- **a level's rig:** its kind on no more than six levels and never on two running; nothing on the plate; its last wheel slow, fast, the wrong way and right; a lock, which stops the
+- **a level's rig:** its kind on two to four levels and never on two running; nothing on the plate; its last wheel slow, fast, the wrong way and right; a lock, which stops the
   spring's half too; a wheel lifted with a train in the middle of a crossing, one that was put in step there with it; a
   level opened solved, in step at once and not heard for it; a chain over its ports, and no wheel ever; the biggest wheel there could be beside its window; less motion asked for,
   where it goes, being the game, and nothing flies or puffs; a stage the other way about, with the spring's player on

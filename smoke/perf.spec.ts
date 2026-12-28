@@ -64,14 +64,17 @@ test('boots, draws and downloads within budget, and as it did before', { tag: '@
   const bundle = bundleBytes();
   await start(page, { paused: true });
   const boot = await page.evaluate(() => window.game!.bootMs);
-  // the standard view: the last level solved, which is the most there is on a plate
-  await page.evaluate(() => {
+  // the standard view: one level solved, with a bed of sand on its easel. It is named, for it was whichever came last, and when
+  // that was another the frame got quicker with nothing done to it
+  const seen = await page.evaluate(() => {
     const g = window.game!;
-    g.open(g.levels().at(-1)!.id);
+    g.open('the-long-shore');
     g.restart();
     for (const part of g.answers()[0]) g.place(part);
     g.step(90);
+    return g.state();
   });
+  expect([seen.level, seen.solved]).toEqual(['the-long-shore', true]);
   // Another program at work on the GPU doubles a frame for seconds at a time, and nothing ever makes one quicker than
   // it is. So one that reads slow is measured again, a little later, and the least is what it costs: a frame that has
   // truly grown slower reads slow every time.

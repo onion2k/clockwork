@@ -297,7 +297,7 @@
     font-size: 19px;
     font-weight: 400;
   }
-  /* the two parts of the game side by side, the one that is shown lit */
+  /* the three parts of the game side by side, the one that is shown lit: how many are done goes under the name, for there is no room beside it on a phone */
   #parts {
     display: grid;
     grid-auto-columns: 1fr;
@@ -307,17 +307,19 @@
   }
   #parts button {
     display: flex;
+    flex-direction: column;
     justify-content: center;
-    align-items: baseline;
-    gap: 9px;
-    min-height: 48px;
-    padding: 0 6px;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+    min-height: 58px;
+    padding: 6px 3px;
     border: 1px solid #c9a05a2e;
     border-radius: 8px;
     background: none;
     color: var(--dim);
-    font-size: 18px;
-    line-height: 46px;
+    font-size: clamp(14px, 5.4vw, 17px);
+    line-height: 1.1;
   }
   #parts .of {
     font-size: 14px;
@@ -577,7 +579,7 @@
         </button>
       </div>
     </div>
-    <div id="parts" role="group" aria-label="Toys or drawings"></div>
+    <div id="parts" role="group" aria-label="Parts of the game"></div>
     <div id="chapters"></div>
     <p class="key">
       <span><i class="mark on"></i>Solved</span><span><i class="mark par on"></i>Under par</span>

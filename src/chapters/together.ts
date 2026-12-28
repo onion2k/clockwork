@@ -1,6 +1,6 @@
 /** What came one at a time, together: wheels that will not come off, and a chain or a belt. */
 import type { Level } from '../level';
-import { BELT, CHAIN, budget, chain, level, parts, rust, stage } from './making';
+import { BELT, budget, CHAIN, chain, level, parts, rust, stage } from './making';
 
 export const together: readonly Level[] = [
   level(
@@ -27,22 +27,6 @@ export const together: readonly Level[] = [
     { ...BELT, rusted: [rust(2, 0, 1)] },
   ),
   level(
-    'Full house',
-    [
-      [2, 5],
-      [2, 3],
-      [7, 5],
-      [2, 1],
-      [4, 3],
-      [4, 5],
-    ],
-    [[1, 1, 2, 1, 1]],
-    [5, 2.5],
-    parts(1, 1, 1, 2),
-    stage('cuckoo', 1.15, [6.4, -0.3], [16, 6], [16, 6], [1, 2]),
-    { ...BELT, rusted: [rust(2, 0, 1), rust(3, 0, 1)] },
-  ),
-  level(
     'Back to front',
     [
       [6, 6],
@@ -57,37 +41,6 @@ export const together: readonly Level[] = [
     parts(1, 1, 1, 2),
     stage('boat', 1.2, [4.4, -1.4], [16, 6], [8, 6], [1, 1], 'flipped'),
     { ...BELT, rusted: [rust(2, 0, 1), rust(3, 1, 1)] },
-  ),
-  level(
-    'Short cut',
-    [
-      [7, 1],
-      [7, 3],
-      [1, 3],
-      [4, 1],
-      [1, 1],
-    ],
-    [[1, 1, 1, 1, 1]],
-    [4, -1],
-    parts(1, 1, 2),
-    stage('horse', 1.2, [4, -4], [12, 6], [12, 6], [1, 1], 'flipped'),
-    { ...BELT, rusted: [rust(2, 0, 1)] },
-  ),
-  level(
-    'Odd job',
-    [
-      [5, 0],
-      [0, 5],
-      [3, 3],
-      [5, 3],
-      [3, 5],
-      [5, 5],
-    ],
-    [[1, 1, 2, 0, 2]],
-    [2, 3],
-    parts(1, 1, 1, 1),
-    stage('seals', 0.95, [1.74, -0.19], [8, 6], [16, 6], [2, 2]),
-    { ...BELT, rusted: [rust(2, 1, 1)] },
   ),
   level(
     'Hand in hand',
@@ -144,23 +97,6 @@ export const together: readonly Level[] = [
     { ...CHAIN, rusted: [rust(2, 0, 2)] },
   ),
   level(
-    'Three of a kind',
-    [
-      [3, 3],
-      [4, 0],
-      [7, 8],
-      [6, 6],
-      [2, 0],
-      [6, 0],
-      [6, 3],
-    ],
-    [[1, -2, 1, 1, 1]],
-    [4, 4],
-    parts(1, 1, 2),
-    stage('sweets', 1, [2.2, 5.8], [8, 6], [6, 9], [1, 1]),
-    { ...BELT, rusted: [rust(2, 0, 1), rust(3, 1, 1), rust(4, 0, 1)] },
-  ),
-  level(
     'Tight corner',
     [
       [5, 6],
@@ -173,22 +109,6 @@ export const together: readonly Level[] = [
     [3, 6],
     parts(1, 1, 1, 2),
     stage('bears', 1.2, [3, 8.4], [8, 6], [16, 6], [2, 2]),
-    { ...BELT, rusted: [rust(2, 0, 1)] },
-  ),
-  level(
-    'Round the houses',
-    [
-      [1, 6],
-      [6, 0],
-      [6, 4],
-      [3, 6],
-      [6, 2],
-      [3, 4],
-    ],
-    [[1, 2, 1, 1, 1]],
-    [3, 2.5],
-    parts(1, 1, 1, 2),
-    stage('frog', 1.1, [1.4, -0.3], [12, 6], [6, 6], [1, 1]),
     { ...BELT, rusted: [rust(2, 0, 1)] },
   ),
   level(

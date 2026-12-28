@@ -30,7 +30,7 @@
     "perf": "playwright test smoke/perf.spec.ts",
     "perf:update": "PERF_UPDATE=1 playwright test smoke/perf.spec.ts",
     "check:quick": "prettier --check . --log-level warn && npm run --silent typecheck && eslint . && vitest run --reporter dot",
-    "check": "npm run --silent check:quick && npm run --silent fuzz && npm run --silent fuzz -- --trial && npm run --silent fuzz -- --spring && npm run --silent fuzz -- --step && npm run --silent fuzz -- --stamp && npm run --silent determinism && npm run --silent leaks:check && npm run --silent levels && npm run --silent bench && npm run --silent smoke",
+    "check": "npm run --silent check:quick && npm run --silent fuzz && npm run --silent fuzz -- --trial && npm run --silent fuzz -- --spring && npm run --silent fuzz -- --stop && npm run --silent determinism && npm run --silent leaks:check && npm run --silent levels && npm run --silent bench && npm run --silent smoke",
     "prepare": "git config core.hooksPath .githooks"
   },
   "dependencies": {

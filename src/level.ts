@@ -263,7 +263,32 @@ export interface RollPlan extends Scaled, Drawn {
 }
 export type CrankedPlan = SlatePlan | RollPlan;
 
-export const PICTURES = ['boat', 'cat', 'fish', 'key', 'snail', 'bird'] as const;
+export const PICTURES = [
+  'boat',
+  'cat',
+  'fish',
+  'key',
+  'snail',
+  'bird',
+  'duck',
+  'whale',
+  'rabbit',
+  'elephant',
+  'house',
+  'umbrella',
+  'teapot',
+  'apple',
+  'moon',
+  'anchor',
+  'tulip',
+  'giraffe',
+  'dog',
+  'knight',
+  'candle',
+  'cactus',
+  'penguin',
+  'turtle',
+] as const;
 export type PictureKind = (typeof PICTURES)[number];
 
 /**

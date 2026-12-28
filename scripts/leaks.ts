@@ -19,6 +19,7 @@ import { Game, UNDO_LIMIT } from '../src/game';
 import { LEVELS } from '../src/levels';
 import { Progress, memoryStore } from '../src/progress';
 import { seeded } from '../src/random';
+import { chainsOf } from '../src/train';
 import { Tally } from '../src/tally';
 
 const DT = 1 / 60;
@@ -31,15 +32,16 @@ const DT = 1 / 60;
 export const WATCH: Partial<Record<string, { ceiling: number; steady?: boolean }>> = {
   // two tiers to each of the most holes a level is drawn with
   wheels: { ceiling: 18 },
-  // one to a level that has one
+  // one to a level that has one, and so with a wheel that ticks
   chains: { ceiling: 1 },
+  steppers: { ceiling: 1 },
   // what is known to be right is part of one answer, and is on the plate
   gold: { ceiling: 19 },
   undo: { ceiling: UNDO_LIMIT },
   // every level's plate full, and its record
   'save bytes': { ceiling: 4_000 },
-  // a line to every level, however long it is played: what a trial keeps
-  'tally bytes': { ceiling: 12_000 },
+  // a line to every level, however long it is played: what a trial keeps. So it is held by the level, and more levels may have more
+  'tally bytes': { ceiling: 160 * LEVELS.length },
   // the catch-all for what is leaking and has no name here; noisy, so it is given a lot of room
   'heap MB': { ceiling: 300, steady: true },
 };
@@ -48,7 +50,8 @@ export const WATCH: Partial<Record<string, { ceiling: number; steady?: boolean }
 export function sizes(game: Game): Record<string, number> {
   return {
     wheels: game.spent,
-    chains: game.placed.length - game.spent,
+    chains: chainsOf(game.placed).length,
+    steppers: game.placed.length - game.spent - chainsOf(game.placed).length,
     gold: game.gold.length,
     undo: game.undoDepth,
     'save bytes': JSON.stringify(game.progress.save).length,

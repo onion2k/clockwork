@@ -927,7 +927,7 @@ describe('whether a wheel that ticks was liked', () => {
   });
 
   it('is asked of the levels that have one, which say so', async () => {
-    const known = knownOf((await import('../src/trial/step.json')).default as unknown as TrialFile);
+    const known = knownOf((await import('../scripts/trial-step.json')).default as unknown as TrialFile);
     expect(known.length).toBeGreaterThan(0);
     for (const { ticks, has } of known) expect([ticks, has]).toEqual([true, expect.stringContaining('ticks')]);
   });

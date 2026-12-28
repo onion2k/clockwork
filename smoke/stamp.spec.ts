@@ -1,10 +1,11 @@
 /**
- * The levels with a stamp (`?trial=stamp`, `plans/stamp.md`): whole wheels move the belt and smear what is on it, the one that
+ * The levels with a stamp (`plans/stamp.md`): whole wheels move the belt and smear what is on it, the one that
  * ticks stops it for each stroke, and that is seen on the biscuits and said in the line.
  */
 import { expect, test, type Page } from '@playwright/test';
-import type { Piece } from '../src/train';
-import { dragged, fingers, hinted, start, watch } from './game';
+import { LEVELS } from '../src/levels';
+import { wheelsOf, type Piece } from '../src/train';
+import { dragged, fingers, hinted, ready, start, watch } from './game';
 import { STAMPED } from './stamping';
 
 const line = (page: Page) => page.locator('#line');
@@ -40,26 +41,29 @@ const put = (page: Page, id: string, on: readonly Piece[]) =>
     [id, on as Piece[]] as const,
   );
 
-test('is nowhere, and not fetched, but at its own address, with a save and a tally of its own', async ({ page }) => {
+test('are the game’s own, and the addresses where they were tried open the game', async ({ page }) => {
   const asked: string[] = [];
   page.on('request', (r) => asked.push(r.url()));
+  for (const which of ['step', 'stamp']) {
+    await page.goto(`/?paused=1&trial=${which}`);
+    await ready(page);
+    expect(
+      asked.filter((url) => /\/trial\//.test(url)),
+      which,
+    ).toEqual([]);
+    expect((await page.evaluate(() => window.game!.levels())).map(({ id }) => id)).toEqual(LEVELS.map(({ id }) => id));
+  }
+});
+
+test('one that was left right is there again, in step from the first, with nothing heard for it', async ({ page }) => {
   await start(page, { paused: true });
-  expect(asked.filter((url) => /trial|stamp\.json/.test(url))).toEqual([]);
-
-  await start(page, { paused: true, trial: 'stamp' });
-  expect((await page.evaluate(() => window.game!.levels())).map(({ id }) => id)).toEqual(STAMPED.map(({ id }) => id));
+  expect(await put(page, STAMPED[0].id, STAMPED[0].answer)).toEqual([]);
   await page.evaluate(() => {
-    const g = window.game!;
-    for (const piece of g.answers()[0]) g.place(piece);
-    g.save();
-    g.step(1);
+    window.game!.save();
+    window.game!.step(1);
   });
-  const kept = await page.evaluate(() => Object.keys(localStorage).sort());
-  expect(kept).toEqual(expect.arrayContaining(['clockwork-trial-stamp-tally-v1', 'clockwork-trial-stamp-v1']));
-  expect(kept.filter((key) => /^clockwork-trial-(v1|tally-v1|spring|step)/.test(key))).toEqual([]);
-
-  // it is there again, in step from the first, with clean biscuits on the belt already and nothing heard for it
-  await start(page, { paused: true, trial: 'stamp' });
+  await start(page, { paused: true });
+  expect(await state(page)).toMatchObject({ level: STAMPED[0].id, solved: true, stepLeft: 0 });
   const rig = await page.evaluate(() => {
     const g = window.game!;
     g.wake();
@@ -67,6 +71,7 @@ test('is nowhere, and not fetched, but at its own address, with a save and a tal
     g.step(1);
     return g.rig();
   });
+  // clean biscuits are on the belt already
   expect(rig.stamp).toMatchObject({ inStep: true });
   expect(rig.stamp!.biscuits.filter(({ past }) => past > 0.5).map(({ marks }) => marks)).toEqual([[0]]);
   await page.evaluate(() => window.game!.step(900));
@@ -76,7 +81,7 @@ test('is nowhere, and not fetched, but at its own address, with a save and a tal
 
 test('each is solved by its answer, with one clean star to every biscuit', async ({ page }) => {
   const problems = watch(page);
-  await start(page, { paused: true, trial: 'stamp' });
+  await start(page, { paused: true });
   for (const { id, level, answer } of STAMPED) {
     expect(await put(page, id, answer), id).toEqual([]);
     const seen = await passing(page, 900, 5);
@@ -93,7 +98,7 @@ test('each is solved by its answer, with one clean star to every biscuit', async
 });
 
 test('each has a way for whole wheels to move its belt, which leaves no clean star on it', async ({ page }) => {
-  await start(page, { paused: true, trial: 'stamp' });
+  await start(page, { paused: true });
   for (const { id, level, whole, turns } of STAMPED) {
     expect(await put(page, id, whole), id).toEqual([]);
     const seen = await passing(page, 900, 6);
@@ -118,14 +123,15 @@ for (const [name, width, height] of [
 
     test('every one is solved by touch, and its machine is all in sight', async ({ page }) => {
       const problems = watch(page);
-      await start(page, { paused: true, trial: 'stamp' });
+      await start(page, { paused: true });
       const touch = await fingers(page);
       for (const { id, level, answer } of STAMPED) {
         expect(await put(page, id, []), id).toEqual([]);
         await page.evaluate(() => window.game!.step(1));
         const { want } = level.dials[0];
         await expect(line(page)).toHaveText(
-          new RegExp(`^Blue wheel: the ${want.n > 0 ? 'same' : 'other'} way, [a-z ]+$`),
+          // the first of them says where the wheel that ticks goes, until something is on the plate
+          level.tells || new RegExp(`^Blue wheel: the ${want.n > 0 ? 'same' : 'other'} way, [a-z ]+$`),
         );
         const { box, plate } = await page.evaluate(() => ({
           box: window.game!.toyBox()!,
@@ -146,8 +152,29 @@ for (const [name, width, height] of [
       expect(problems).toEqual([]);
     });
 
+    test('the wheel that ticks goes on a wheel and nowhere else, and stays there when it is tapped', async ({
+      page,
+    }) => {
+      const problems = watch(page);
+      await start(page, { paused: true });
+      const [{ id, answer }] = STAMPED,
+        [ticks] = wheelsOf(answer).filter((p) => p.ticks);
+      expect(await put(page, id, [])).toEqual([]);
+      const touch = await fingers(page);
+      await page.evaluate(() => window.game!.step(1));
+      // a hole with nothing on it will not have it
+      expect((await dragged(page, touch, ticks)).filter(Boolean), 'it went back').toEqual([]);
+      expect((await state(page)).stepLeft).toBe(1);
+      expect(await put(page, id, answer)).toEqual([]);
+      const { x, y } = await page.evaluate((hole) => window.game!.where(hole)!, ticks.hole);
+      await page.touchscreen.tap(x, y);
+      await page.evaluate(() => window.game!.step(1));
+      expect((await state(page)).placed, 'a tap leaves it there').toContainEqual(ticks);
+      expect(problems).toEqual([]);
+    });
+
     test('all that is in the tray can be pressed, and nothing is over anything', async ({ page }) => {
-      await start(page, { paused: true, trial: 'stamp' });
+      await start(page, { paused: true });
       for (const { id, level } of STAMPED) {
         const kinds = [
           ...new Set(level.tray.kind === 'parts' ? [...level.tray.sizes].sort() : []),
