@@ -19,6 +19,7 @@ export default defineConfig({
       ...(process.env.STRYKER_MUTATOR_WORKER ? ['test/{maker,pool,steps,alike,grade,twenty,made,felt}.test.ts'] : []),
     ],
     environment: 'node',
+    setupFiles: ['test/breath.ts'],
     sequence: { sequencer: LoadsFirst },
     // A test is timed out only so that one which never ends is caught: how fast the game steps is the bench's to
     // hold, not this. Vitest's own five seconds failed tests at random in three games copied from here, each a test
