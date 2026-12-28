@@ -13,10 +13,11 @@ the answers are. Later on there is a chain, which joins two wheels however far
 apart and turns them the same way, where teeth can only reach the next wheel
 and turn it the other way. After it come wheels that are rusted on, which are in
 the way and will not come off, and can be driven all the same; and a belt that
-crosses over itself between its two wheels, and turns them opposite ways. Last is a wheel
-with half its teeth gone, which goes on top of another and turns the next by jumps.
+crosses over itself between its two wheels, and turns them opposite ways. In a part of
+their own are the levels with a wheel that has half its teeth gone, which goes on top of
+another and turns the next by jumps.
 
-On most levels there is no dial, and a machine on the plate is what is solved.
+On more than half of the toys there is no dial, and a machine on the plate is what is solved.
 The spring runs half of it from the start, and your wheels run the other half, by
 the wheel with the blue stone, which has to keep step. There are thirteen: a hand to
 put a cherry on each cake as it goes by, a blue train that crosses a red one's
@@ -35,15 +36,17 @@ In the second part of the game the machine draws. The spring turns a bed of sand
 takes a long one along, under a rake that your last wheel swings round; the pattern
 is pressed in the sand already, hardly to be seen, and stones stand where it leaves
 room for them. The right speed rakes a flower round every one of them, and any other
-runs into them and has to be lifted over. On one it draws a cat in chalk: the spring
-takes that from side to side, and your wheel up and down.
+runs into them and has to be lifted over. On the others it draws a picture in chalk, all
+in one line, a cat or a teapot or a giraffe: the spring takes the chalk from side to
+side, and your wheel up and down. No two levels draw the same thing.
 
-The last three are gardens with nothing pressed in the sand. There is no arrow on the
+The last three of those are gardens with nothing pressed in the sand. There is no arrow on the
 plate, and nothing is said of how fast or which way: there are only the stones, and
 the right wheel is the one that rakes a way round them.
 
-There are a hundred and forty-six levels in two parts, a hundred and thirty-seven with a toy or
-a machine and nine that draw, each part in chapters and all of it open from the start. Play them at
+There are a hundred and forty-nine levels in three parts, seventy-two with a toy or a
+machine, seventy-two that draw, and five so far that stop and start, each part in
+chapters and all of it open from the start. Play them at
 https://onion2k.github.io/clockwork/, on a phone or a desktop with WebGPU, or
 with `npm run dev`:
 
@@ -69,7 +72,7 @@ with `npm run dev`:
   is locked, which tier a wheel goes to and that a tap would move it, why a
   thing would not go on, or that it is solved; _Next_ once it is; undo, and
   clear the plate.
-- **In the list:** the two parts, _Toys_ and _Drawings_, one shown at a time and each numbered from I; its chapters, one of them open at a time, and how many of the
+- **In the list:** the three parts, _Toys_, _Drawings_ and _Stop and start_, one shown at a time and each numbered from I; its chapters, one of them open at a time, and how many of the
   levels in each are solved; in the one that is open, a gold mark for a level solved, a ruby for one solved with
   fewer wheels than its par, the sound, on or off, and _Install_ where the
   browser offers it.

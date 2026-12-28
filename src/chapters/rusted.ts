@@ -1,6 +1,6 @@
 /** With wheels that are rusted on: they are in the way, and the train can go through them. */
 import type { Level } from '../level';
-import { CHAIN, budget, chain, level, parts, rust, stage, teeth } from './making';
+import { budget, CHAIN, level, parts, rust, stage } from './making';
 
 export const rusted: readonly Level[] = [
   level(
@@ -58,21 +58,6 @@ export const rusted: readonly Level[] = [
     parts(1, 1, 2),
     stage('serpent', 1.2, [3.2, 9], [8, 6], [16, 6], [1, 1]),
     { ...CHAIN, rusted: [rust(2, 0, 1)] },
-  ),
-  level(
-    'In the way',
-    [
-      [2, 5],
-      [5, 5],
-      [6, 7],
-      [5, 2],
-      [2, 2],
-    ],
-    [[1, -2, 1, 1, 1]],
-    [3.5, 5],
-    parts(1, 2, 2),
-    stage('cuckoo', 0.85, [2.93, 8.62], [12, 8], [12, 8], [2, 1]),
-    { rusted: [rust(2, 0, 1)] },
   ),
   level(
     'Dead weight',
@@ -150,46 +135,6 @@ export const rusted: readonly Level[] = [
     [3, 7],
     parts(1, 1, 2),
     stage('mouse', 1.2, [3, 9], [12, 6], [6, 6], [1, 1], 'flipped'),
-    { ...CHAIN, rusted: [rust(2, 0, 1)] },
-  ),
-  level(
-    'Three to one',
-    [
-      [6, 6],
-      [6, 2],
-      [1, 6],
-      [4, 6],
-      [4, 4],
-    ],
-    [[1, 1, 1, 1, 1]],
-    [3, 3.5],
-    parts(1, 1, 1),
-    {
-      kind: 'cakes',
-      scale: 0.95,
-      hands: 6,
-      apart: 3,
-      sprocket: 8,
-      long: 8,
-      belt: [chain(12, 8, [0.31, -0.66])],
-      star: [chain(8, 12, [1.1, 2.46]), teeth(8, 8, [1.6, 1.65])],
-    },
-    { ...CHAIN, rusted: [rust(2, 0, 2)] },
-  ),
-  level(
-    'Rough company',
-    [
-      [1, 3],
-      [6, 3],
-      [6, 7],
-      [6, 5],
-      [1, 6],
-      [4, 3],
-    ],
-    [[1, -1, 2, 0, 1]],
-    [3, 7],
-    parts(1, 1, 1, 2, 2),
-    stage('serpent', 1.15, [3, 9.6], [8, 6], [16, 6], [1, 1], 'flipped'),
     { ...CHAIN, rusted: [rust(2, 0, 1)] },
   ),
   level(

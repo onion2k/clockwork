@@ -1,13 +1,11 @@
 /**
- * The levels, in the order they are played: the toys and then the drawings, a chapter to each thing that is brought in,
- * and each chapter easy again where it begins. They were found by search, and plans/dials.md and plans/more.md say what was looked for. Every one
- * goes through the reader, so that a level that will not do stops the game, and the tests, by name.
+ * The levels, in the order they are played: the toys, the drawings, and those with a wheel that ticks, in plans/full.md, a
+ * chapter to each thing that is brought in, and each of those chapters easy again where it begins. They were found by search, and plans/dials.md and
+ * plans/more.md say what was looked for. Every one goes through the reader, so that a level that will not do stops the game, and the tests, by name.
  *
- * The wheel that ticks has a chapter after the rest are together, with the one machine there is that has to stop for something
- * (plans/stamp.md), so it is the one chapter where the same machine comes twice running.
- *
- * The last five chapters of the toys bring nothing in. They are the levels that a script made and Chris liked, in steps by how long each
- * took (plans/liked.md), and what is asked of a chapter that teaches is not asked of them.
+ * The last two chapters of the toys bring nothing in, and nor do the six of the drawings between the first of them and the gardens. They are levels
+ * that a script made and Chris liked (plans/liked.md), or that had a toy until there were as many drawings as toys, and go from few pieces to many.
+ * What is asked of a chapter that teaches is not asked of them.
  *
  * Each sets something going: a rig, half of which the spring drives and half the last wheel, by plans/machines.md and
  * plans/more.md; or a toy, which its dials drive, by plans/mechanisms.md. Where a rig stands was found by search too,
@@ -19,13 +17,16 @@
 import type { Level } from './level';
 import { linked } from './chapters/chain';
 import { chalk } from './chapters/chalk';
+import { clean } from './chapters/clean';
 import { crossing } from './chapters/crossing';
+import { doodles } from './chapters/doodles';
 import { evenings } from './chapters/evenings';
-import { fiddly } from './chapters/fiddly';
-import { midnight } from './chapters/midnight';
+import { fine } from './chapters/fine';
+import { finishing } from './chapters/finishing';
+import { flourishes } from './chapters/flourishes';
+import { hand } from './chapters/hand';
 import { rusted } from './chapters/rusted';
 import { small } from './chapters/small';
-import { steady } from './chapters/steady';
 import { stopping } from './chapters/stopping';
 import { together } from './chapters/together';
 import { wheels } from './chapters/wheels';
@@ -44,8 +45,8 @@ export interface Part {
 }
 
 /**
- * The two parts of the game: the levels that set a toy or a machine going, and those that draw, in sand or in chalk, which
- * are a thing apart. Neither is shut, and no chapter of them is: a player who is stuck on one can go on to the next.
+ * The three parts of the game: the levels that set a toy or a machine going; those that draw, in sand or in chalk; and those
+ * whose machine has to stop for something. None is shut, and no chapter of them is: a player who is stuck on one can go on to the next.
  */
 export const PARTS: readonly Part[] = [
   {
@@ -56,21 +57,24 @@ export const PARTS: readonly Part[] = [
       { name: 'Rusted on', levels: rusted },
       { name: 'The crossing', levels: crossing },
       { name: 'All together', levels: together },
-      { name: 'Stop and start', levels: stopping },
       { name: 'Small jobs', levels: small },
-      { name: 'Steady work', levels: steady },
-      { name: 'Fiddly bits', levels: fiddly },
       { name: 'Long evenings', levels: evenings },
-      { name: 'Midnight oil', levels: midnight },
     ],
   },
   {
     name: 'Drawings',
     chapters: [
       { name: 'First drawings', levels: chalk },
+      { name: 'Doodles', levels: doodles },
+      { name: 'Clean slate', levels: clean },
+      { name: 'Steady hand', levels: hand },
+      { name: 'Flourishes', levels: flourishes },
+      { name: 'Fine lines', levels: fine },
+      { name: 'Finishing touches', levels: finishing },
       { name: 'Zen garden', levels: zen },
     ],
   },
+  { name: 'Stop and start', chapters: [{ name: 'The stamp', levels: stopping }] },
 ];
 
 export const CHAPTERS: readonly Chapter[] = PARTS.flatMap(({ chapters }) => chapters);

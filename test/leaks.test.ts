@@ -7,6 +7,8 @@
  */
 import { describe, expect, it } from 'vitest';
 import { WATCH, grew, leakRun, sizes, trouble } from '../scripts/leaks';
+import { LEVELS } from '../src/levels';
+import { answers } from '../src/solve';
 import { newGame, on } from './helpers';
 
 describe('what must stay bounded', () => {
@@ -23,6 +25,16 @@ describe('what must stay bounded', () => {
     expect(then.wheels).toBe(1);
     expect(then.undo).toBe(1);
     expect(then['save bytes']).toBeGreaterThan(now['save bytes']);
+  });
+
+  it('counts a wheel that ticks by itself, and not as a chain', () => {
+    // one that has both: they were counted together, and came to more chains than a level may have
+    const level = LEVELS.find((l) => l.steps && l.chains)!,
+      { game } = newGame(null, { levels: [level], answers: {} });
+    for (const piece of answers(level)[0]) game.place(piece);
+    expect(game.solved).toBe(true);
+    expect(sizes(game)).toMatchObject({ wheels: game.spent, chains: 1, steppers: 1 });
+    expect(trouble({ steppers: [1, 2] }).join()).toMatch(/steppers went to 2/);
   });
 
   it('plays the autopilot and finds nothing growing in a few minutes', () => {

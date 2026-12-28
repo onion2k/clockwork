@@ -99,15 +99,9 @@ test.describe('as it is built', () => {
     await expect(page.locator('h1')).toHaveText(`I${steps[0].name}`);
     await expect(page.locator('#send')).toHaveCount(1);
     // and the levels that are tried by themselves are of the same build
-    for (const [which, name] of [
-      ['spring', 'The spring waits'],
-      ['step', 'A wheel that ticks'],
-      ['stamp', 'The stamp'],
-    ]) {
-      await page.goto(`${home}?paused=1&trial=${which}`);
-      await ready(page);
-      await expect(page.locator('h1')).toHaveText(`I${name}`);
-    }
+    await page.goto(`${home}?paused=1&trial=spring`);
+    await ready(page);
+    await expect(page.locator('h1')).toHaveText('IThe spring waits');
     await context.setOffline(false);
     expect(problems).toEqual([]);
   });

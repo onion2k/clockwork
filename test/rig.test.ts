@@ -142,7 +142,7 @@ describe('what a rig wants', () => {
   });
 
   it('is on every level that has one the speed that solves it', () => {
-    expect(LEVELS.filter((l) => l.rig).length).toBe(86);
+    expect(LEVELS.filter((l) => l.rig).length).toBe(120);
     const rigged = LEVELS.filter((l) => l.rig);
     // every kind there is
     expect(new Set(rigged.map((l) => l.rig!.kind)).size).toBe(16);

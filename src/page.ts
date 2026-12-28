@@ -133,7 +133,7 @@ export class Page {
 
   /**
    * The list of levels opened, at the part and the chapter that have the one being played, which is marked and focused.
-   * The other part has open the first of its chapters that there is something left to do in.
+   * Each of the others has open the first of its chapters that there is something left to do in.
    */
   list(marks: readonly Mark[], parts: readonly Part[], current: string) {
     const span = (className: string, content = '') => {

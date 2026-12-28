@@ -11,11 +11,11 @@ import { readFileSync } from 'node:fs';
 import type { TrialFile } from '../src/trial/content';
 import made from '../src/trial/levels.json';
 import spring from '../src/trial/spring.json';
-import stamp from '../src/trial/stamp.json';
-import step from '../src/trial/step.json';
 import { knownOf, read, report, whose } from './felt';
 import first from './trial-first.json';
 import second from './trial-second.json';
+import stamp from './trial-stamp.json';
+import step from './trial-step.json';
 
 const USAGE = 'usage: npm run felt -- <tally.txt or session.jsonl> [more, in the order played] [--levels]';
 

@@ -6,8 +6,7 @@
  *   npm run fuzz -- --seed 17            one seed again, with what was done before it went wrong
  *   npm run fuzz -- --trial              the levels being tried (`src/trial`), and not the game's
  *   npm run fuzz -- --spring             those of them whose spring waits
- *   npm run fuzz -- --step               those with a wheel that ticks
- *   npm run fuzz -- --stamp              and those where it has a stamp to stop for
+ *   npm run fuzz -- --stop               the game's own that have a wheel that ticks
  *
  * Fails, and says how to play the failure again, if any seed breaks a rule
  * or throws. Says how much of each thing was done and happened, so a monkey
@@ -15,19 +14,24 @@
  */
 import { availableParallelism } from 'node:os';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
+import answers from '../src/answers.json';
+import type { Content } from '../src/game';
+import { LEVELS } from '../src/levels';
 import { contentOf, type TrialFile } from '../src/trial/content';
 import tried from '../src/trial/levels.json';
 import spring from '../src/trial/spring.json';
-import stamp from '../src/trial/stamp.json';
-import step from '../src/trial/step.json';
 import { fuzz, type FuzzResult } from './fuzzer';
 
 /** Which levels a seed plays, by the flag that asks for them; the game's where there is none. */
-const SETS: Readonly<Record<string, unknown>> = { trial: tried, spring, step, stamp };
+const SETS: Readonly<Record<string, () => Content>> = {
+  trial: () => contentOf(tried as unknown as TrialFile).content,
+  spring: () => contentOf(spring as unknown as TrialFile).content,
+  stop: () => ({ levels: LEVELS.filter(({ steps }) => steps), answers: answers as unknown as Content['answers'] }),
+};
 
 if (!isMainThread) {
   const { seed, frames, set } = workerData as { seed: number; frames: number; set: string };
-  parentPort!.postMessage(fuzz(seed, frames, set ? contentOf(SETS[set] as TrialFile).content : undefined));
+  parentPort!.postMessage(fuzz(seed, frames, set ? SETS[set]() : undefined));
 } else {
   await main();
 }

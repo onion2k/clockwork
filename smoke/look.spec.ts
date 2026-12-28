@@ -45,8 +45,6 @@ const TOLERANCE = { maxDiffPixels: 0, threshold: 0.02 };
  */
 const DESKTOP_PAGE = { ...TOLERANCE, maxDiffPixels: 1 };
 
-/** Which of the levels with a wheel that ticks is pictured: the third, whose jumps go on through a chain. */
-const TICKS_AT = 2;
 /** The levels whose spring waits, as they were made. */
 const spring = JSON.parse(readFileSync('src/trial/spring.json', 'utf8')) as {
   steps: { name: string; levels: object[] }[];
@@ -419,7 +417,7 @@ test.describe('on a phone', () => {
 
   test('wheels that are rusted on, among those that are not', async ({ page }) => {
     const problems = watch(page);
-    await scene(page, 'three-of-a-kind');
+    await scene(page, 'tight-corner');
     await expect(page.locator('#view')).toHaveScreenshot('rusted-phone.png', TOLERANCE);
     expect(problems).toEqual([]);
   });
@@ -470,7 +468,7 @@ test.describe('on a phone', () => {
   });
 
   for (const [loop, id, on, picture] of [
-    ['chain', 'night-shift', { tier: 1, from: 1, to: 4 }, 'held-chain-phone.png'],
+    ['chain', 'the-long-way', { tier: 1, from: 1, to: 5 }, 'held-chain-phone.png'],
     ['belt', 'crossed-over', { tier: 0, from: 0, to: 1 }, 'held-belt-phone.png'],
   ] as const)
     test(`a ${loop} in the hand, round the two wheels it would go on`, async ({ page }) => {
@@ -728,34 +726,6 @@ test.describe('the page round the plate', () => {
     ['the narrowest phone', 270, { viewport: { width: 270, height: 600 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true }], // prettier-ignore
     ['a desktop', 1280, { viewport: { width: 1280, height: 800 } }],
   ] as const)
-    test.describe(`a wheel that ticks, on ${name}`, () => {
-      test.use(use);
-
-      for (const how of ['bare', 'right'] as const)
-        test(how, async ({ page }) => {
-          const problems = watch(page);
-          await start(page, { paused: true, trial: 'step' });
-          const wrong = await page.evaluate(
-            ([at, on]) => {
-              const g = window.game!;
-              g.open(g.levels()[at].id);
-              if (on) for (const piece of g.answers()[0]) g.place(piece);
-              g.step(on ? 400 : 60);
-              return g.invariants();
-            },
-            [TICKS_AT, how === 'right'] as const,
-          );
-          expect(wrong).toEqual([]);
-          await expect(page.locator('#next')).toBeVisible({ visible: how === 'right' });
-          await expect(page).toHaveScreenshot(`step-${how}-${width}.png`, width === 1280 ? DESKTOP_PAGE : TOLERANCE);
-          expect(problems).toEqual([]);
-        });
-    });
-
-  for (const [name, width, use] of [
-    ['the narrowest phone', 270, { viewport: { width: 270, height: 600 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true }], // prettier-ignore
-    ['a desktop', 1280, { viewport: { width: 1280, height: 800 } }],
-  ] as const)
     test.describe(`a stamp, on ${name}`, () => {
       test.use(use);
 
@@ -767,17 +737,17 @@ test.describe('the page round the plate', () => {
       ] as const)
         test(how, async ({ page }) => {
           const problems = watch(page);
-          await start(page, { paused: true, trial: 'stamp' });
+          await start(page, { paused: true });
           const on = STAMPED[at][how === 'smeared' ? 'whole' : 'answer'];
           const wrong = await page.evaluate(
-            ([at, on]) => {
+            ([id, on]) => {
               const g = window.game!;
-              g.open(g.levels()[at].id);
+              g.open(id);
               const refused = on.map((piece) => g.place(piece)).filter(Boolean);
               g.step(1500);
               return [...refused, ...g.invariants()];
             },
-            [at, on as Piece[]] as const,
+            [STAMPED[at].id, on as Piece[]] as const,
           );
           expect(wrong).toEqual([]);
           await expect(page.locator('#next')).toBeVisible({ visible: how !== 'smeared' });

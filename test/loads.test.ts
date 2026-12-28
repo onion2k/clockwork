@@ -5,7 +5,7 @@
  * stops every test file that has it at its top, and a file that does not load fails no test: the gate gives up there
  * and counts the fault as let through. A hundred and fifty were, until each was loaded inside a test, and that one first.
  *
- * The levels that are being tried are read here too. Some have what none of the game's own has, as a wheel that ticks was,
+ * The levels that are being tried are read here too. Some have what none of the game's own has, as a spring that waits,
  * and a fault in reading that stopped the files that read one at their top, and nothing here.
  */
 import { describe, expect, it } from 'vitest';
@@ -35,7 +35,7 @@ describe('the levels being tried', () => {
     expect(content.levels.length).toBeGreaterThan(0);
   });
 
-  it('have the wheel that ticks among them, and the stamp', () => {
-    expect(Object.keys(TRIED)).toEqual(expect.arrayContaining(['../src/trial/step.json', '../src/trial/stamp.json']));
+  it('have the spring that waits among them', () => {
+    expect(Object.keys(TRIED)).toContain('../src/trial/spring.json');
   });
 });

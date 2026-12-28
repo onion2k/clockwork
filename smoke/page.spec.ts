@@ -184,11 +184,11 @@ test.describe('on a phone', () => {
     expect(problems).toEqual([]);
   });
 
-  test('the list is in two parts, the toys and the drawings: the one being played is shown, each numbered from one', async ({
+  test('the list is in three parts: the one being played is shown, each numbered from one, and all three can be pressed', async ({
     page,
   }) => {
     const problems = watch(page);
-    const [toys, drawings] = PARTS.map(({ chapters }) => chapters.flatMap(({ levels }) => levels));
+    const [toys, drawings, stopping] = PARTS.map(({ chapters }) => chapters.flatMap(({ levels }) => levels));
     const first = toys.slice(0, PARTS[0].chapters[0].levels.length);
     await start(page, { save: { at: 'the-gap', solved: Object.fromEntries(first.map(({ id }) => [id, best(id)])) } });
     await button(page, 'Levels').tap();
@@ -196,9 +196,26 @@ test.describe('on a phone', () => {
     await expect(list(page).locator('#parts .of')).toHaveText([
       `${first.length} of ${toys.length}`,
       `0 of ${drawings.length}`,
+      `0 of ${stopping.length}`,
     ]);
     await expect(opened(page)).toHaveText(['Wheels']);
-    // the other is gone over to and come back from, and neither forgets which chapter was open
+    // side by side, each large enough for a finger, with its name all in it
+    const boxes = await list(page)
+      .locator('#parts button')
+      .evaluateAll((all) =>
+        all.map((b) => {
+          const { top, width, height } = b.getBoundingClientRect(),
+            name = b.querySelector('.name')!.getBoundingClientRect().width;
+          return { top, width, height, spare: width - name };
+        }),
+      );
+    for (const { top, width, height, spare } of boxes) {
+      expect(top).toBe(boxes[0].top);
+      expect(Math.min(width, height)).toBeGreaterThanOrEqual(44);
+      expect(height).toBeLessThan(80);
+      expect(spare).toBeGreaterThanOrEqual(6);
+    }
+    // another is gone over to and come back from, and neither forgets which chapter was open
     await part(page, 'Drawings').tap();
     await expect(shown(page)).toHaveText('Drawings');
     await expect(opened(page)).toHaveText(['First drawings']);
@@ -217,6 +234,9 @@ test.describe('on a phone', () => {
     await expect(row(page, 'Widdershins')).toBeFocused();
     await part(page, 'Toys').tap();
     await expect(opened(page)).toHaveText(['The chain']);
+    await part(page, 'Stop and start').tap();
+    await expect(opened(page)).toHaveText(['The stamp']);
+    await expect(row(page, 'Wait for it')).toHaveText('IWait for it');
     expect(problems).toEqual([]);
   });
 
@@ -224,7 +244,7 @@ test.describe('on a phone', () => {
     page,
   }) => {
     const problems = watch(page);
-    await start(page, { save: { at: 'linked', solved: { linked: 0, 'low-road': 2, 'the-gap': 1 } } });
+    await start(page, { save: { at: 'linked', solved: { linked: 0, 'high-wire': 2, 'the-gap': 1 } } });
     await button(page, 'Levels').tap();
     await expect(opened(page)).toHaveText(['The chain']);
     await expect(chapter(page, 'The chain').locator('.of')).toHaveText(`2 of ${CHAPTERS[1].levels.length}`);

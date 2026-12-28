@@ -17,11 +17,24 @@ import {
   type Fits,
   type Randoms,
 } from '../scripts/levels';
-import { fraction, guideOf, isDrawn, onEasel, readLevel, type Level, type Size } from '../src/level';
+import { Drawing } from '../src/drawing';
+import {
+  fraction,
+  guideOf,
+  isDrawn,
+  loopsOf,
+  onEasel,
+  readLevel,
+  STAGES,
+  TOYS,
+  type DrawnPlan,
+  type Level,
+  type Size,
+} from '../src/level';
 import { seeded } from '../src/random';
 import { answers } from '../src/solve';
 import { contentOf, type TrialFile } from '../src/trial/content';
-import tried from '../src/trial/stamp.json';
+import tried from '../scripts/trial-stamp.json';
 import { allWheels, fits, ROOM_H, ROOM_W, solved, speeds, wheelsOf, type Piece } from '../src/train';
 import { level as plate } from './plates';
 import { LONG } from './helpers';
@@ -35,18 +48,19 @@ const file = JSON.parse(readFileSync('src/answers.json', 'utf8')) as Answers;
 /** The odds of solving each by luck, as the levels gate has worked them out and holds them, exactly. */
 const odds = JSON.parse(readFileSync('scripts/levels-baseline.json', 'utf8')) as Randoms;
 
-/** The chapters that bring a thing in, and those of made levels that Chris liked, which bring in nothing. */
+/** The chapters that bring a thing in, and those of made levels that Chris liked, which bring in nothing, and nor do those that are drawn after the first. */
 const TAUGHT = [
     'Wheels',
     'The chain',
     'Rusted on',
     'The crossing',
     'All together',
-    'Stop and start',
     'First drawings',
     'Zen garden',
+    'The stamp',
   ],
-  LIKED = ['Small jobs', 'Steady work', 'Fiddly bits', 'Long evenings', 'Midnight oil'];
+  LIKED = ['Small jobs', 'Long evenings'],
+  DRAWN = ['Doodles', 'Clean slate', 'Steady hand', 'Flourishes', 'Fine lines', 'Finishing touches'];
 
 describe('the levels', LONG, () => {
   /** Each level's name, how many answers it has, and the wheels in the best of them. */
@@ -73,15 +87,10 @@ describe('the levels', LONG, () => {
     'The chain': [
       ['Linked', 1, 0],
       ['High wire', 1, 2],
-      ['Low road', 1, 2],
       ['Quick step', 1, 3],
       ['Long reach', 1, 4],
       ['Two for one', 1, 3],
-      ['Full tilt', 1, 4],
-      ['Odd one out', 1, 4],
       ['Second helping', 1, 4],
-      ['Far and wide', 1, 4],
-      ['Night shift', 1, 4],
       ['The long way', 1, 5],
       ['Tight line', 1, 5],
       ['Last of all', 1, 6],
@@ -91,124 +100,56 @@ describe('the levels', LONG, () => {
       ['On top of it', 1, 2],
       ['Old iron', 1, 2],
       ['Set in its ways', 1, 2],
-      ['In the way', 1, 3],
       ['Dead weight', 1, 3],
       ['Any old how', 2, 3],
       ['Red dust', 1, 4],
       ['Cold shoulder', 1, 3],
       ['Hold still', 1, 3],
-      ['Three to one', 1, 3],
-      ['Rough company', 1, 4],
       ['Left out in the rain', 1, 4],
     ],
     'The crossing': [
       ['Crossed over', 1, 0],
       ['The other way about', 1, 3],
       ['Figure of eight', 1, 2],
-      ['Cross purposes', 1, 2],
-      ['Twist', 1, 3],
       ['Half a mind', 1, 3],
       ['Cross as you like', 2, 2],
-      ['Three times over', 1, 4],
-      ['Double cross', 1, 4],
-      ['Crooked mile', 1, 4],
-      ['Change of heart', 1, 3],
       ['Tangle', 1, 5],
       ['Star crossed', 1, 4],
     ],
     'All together': [
       ['Old and new', 1, 2],
-      ['Full house', 1, 4],
       ['Back to front', 1, 3],
-      ['Short cut', 1, 3],
-      ['Odd job', 1, 4],
       ['Hand in hand', 1, 2],
       ['Have it your way', 2, 3],
       ['Both sides', 1, 4],
-      ['Three of a kind', 1, 3],
       ['Tight corner', 1, 3],
-      ['Round the houses', 1, 4],
       ['The last word', 1, 3],
     ],
-    'Stop and start': [
-      ['Wait for it', 1, 3],
-      ['Fresh batch', 1, 4],
-      ['Take your time', 1, 3],
-      ['Piece of cake', 1, 5],
-      ['Icing on the cake', 1, 4],
-    ],
     'Small jobs': [
-      ['Nice and easy', 1, 3],
-      ['Daisy chain', 1, 3],
       ['Fork in the road', 1, 4],
       ['Lend a hand', 1, 4],
       ['Side by side', 1, 3],
       ['This and that', 1, 4],
-      ['Old friend', 1, 5],
       ['Left and right', 1, 4],
-      ['Catch up', 1, 4],
-      ['Stepping up', 1, 4],
       ['Hop along', 1, 3],
-      ['Pass it on', 1, 3],
       ['Four square', 1, 4],
-    ],
-    'Steady work': [
       ['Bit by bit', 1, 4],
-      ['Stay put', 1, 4],
-      ['Cross country', 1, 4],
-      ['Turn about', 1, 5],
-      ['Over and under', 1, 4],
-      ['Long haul', 1, 4],
-      ['Next in line', 1, 4],
-      ['Belt and braces', 1, 4],
       ['Tried and true', 1, 4],
-      ['Weathered', 1, 5],
-      ['Slow and steady', 1, 3],
-      ['Strap in', 1, 4],
       ['Pull together', 1, 4],
-    ],
-    'Fiddly bits': [
       ['Loose ends', 1, 4],
-      ['Sidewinder', 1, 5],
-      ['Stiff joints', 1, 4],
-      ['Hourglass', 1, 5],
-      ['Close shave', 1, 3],
-      ['Bow tie', 1, 4],
-      ['Round the bend', 1, 5],
-      ['Slip knot', 1, 5],
-      ['Sore thumb', 1, 4],
-      ['Corkscrew', 1, 4],
-      ['Two birds', 1, 3],
-      ['Wrong foot', 1, 4],
-      ['Even handed', 1, 4],
     ],
     'Long evenings': [
+      ['Hourglass', 1, 5],
+      ['Corkscrew', 1, 4],
+      ['Two birds', 1, 3],
+      ['Even handed', 1, 4],
       ['Slow burn', 1, 3],
-      ['Criss cross', 1, 5],
-      ['Down the line', 1, 4],
-      ['Twice shy', 1, 5],
       ['Further afield', 1, 4],
       ['Barn door', 1, 4],
-      ['Middle distance', 1, 4],
-      ['Rust and ruin', 1, 4],
       ['Scenic route', 1, 4],
-      ['High road', 1, 3],
-      ['Inside out', 1, 5],
       ['Near miss', 1, 3],
-    ],
-    'Midnight oil': [
       ['Out on a limb', 1, 3],
       ['Tied in knots', 1, 5],
-      ['Lights out', 1, 4],
-      ['Last legs', 1, 5],
-      ['Small hours', 1, 3],
-      ['Sleight of hand', 1, 4],
-      ['Hard bargain', 1, 4],
-      ['Dead of night', 1, 4],
-      ['Long shot', 1, 3],
-      ['Tooth and nail', 1, 5],
-      ['By candlelight', 1, 4],
-      ['Cold start', 1, 4],
     ],
     'First drawings': [
       ['First flower', 1, 2],
@@ -218,10 +159,92 @@ describe('the levels', LONG, () => {
       ['Curiosity', 1, 3],
       ['Garland', 1, 4],
     ],
+    Doodles: [
+      ['In the way', 1, 3],
+      ['Nice and easy', 1, 3],
+      ['Stay put', 1, 4],
+      ['Low road', 1, 2],
+      ['Cross purposes', 1, 2],
+      ['High road', 1, 3],
+      ['Close shave', 1, 3],
+      ['Twist', 1, 3],
+      ['Three to one', 1, 3],
+      ['Pass it on', 1, 3],
+    ],
+    'Clean slate': [
+      ['Cold start', 1, 4],
+      ['Stepping up', 1, 4],
+      ['Daisy chain', 1, 3],
+      ['Slow and steady', 1, 3],
+      ['Change of heart', 1, 3],
+      ['Short cut', 1, 3],
+      ['Long shot', 1, 3],
+      ['Small hours', 1, 3],
+      ['Three of a kind', 1, 3],
+    ],
+    'Steady hand': [
+      ['Full house', 1, 4],
+      ['Strap in', 1, 4],
+      ['Middle distance', 1, 4],
+      ['Wrong foot', 1, 4],
+      ['Odd job', 1, 4],
+      ['Catch up', 1, 4],
+      ['Down the line', 1, 4],
+      ['Bow tie', 1, 4],
+      ['Stiff joints', 1, 4],
+      ['Over and under', 1, 4],
+      ['Hard bargain', 1, 4],
+      ['Dead of night', 1, 4],
+    ],
+    Flourishes: [
+      ['Full tilt', 1, 4],
+      ['Belt and braces', 1, 4],
+      ['Rust and ruin', 1, 4],
+      ['Sore thumb', 1, 4],
+      ['Sleight of hand', 1, 4],
+      ['By candlelight', 1, 4],
+      ['Next in line', 1, 4],
+      ['Crooked mile', 1, 4],
+      ['Blank page', 1, 4],
+      ['Long haul', 1, 4],
+      ['Three times over', 1, 4],
+      ['Double cross', 1, 4],
+    ],
+    'Fine lines': [
+      ['Weathered', 1, 5],
+      ['Old friend', 1, 5],
+      ['Round the houses', 1, 4],
+      ['Idle hands', 1, 4],
+      ['Lights out', 1, 4],
+      ['Cross country', 1, 4],
+      ['Far and wide', 1, 4],
+      ['Rough company', 1, 4],
+      ['Second thoughts', 1, 4],
+      ['Night shift', 1, 4],
+      ['Odd one out', 1, 4],
+    ],
+    'Finishing touches': [
+      ['Turn about', 1, 5],
+      ['Round the bend', 1, 5],
+      ['Last legs', 1, 5],
+      ['Slip knot', 1, 5],
+      ['Inside out', 1, 5],
+      ['Tooth and nail', 1, 5],
+      ['Criss cross', 1, 5],
+      ['Sidewinder', 1, 5],
+      ['Twice shy', 1, 5],
+    ],
     'Zen garden': [
       ['Stepping stones', 1, 3],
       ['Still water', 1, 3],
       ['The long shore', 1, 4],
+    ],
+    'The stamp': [
+      ['Wait for it', 1, 3],
+      ['Fresh batch', 1, 4],
+      ['Take your time', 1, 3],
+      ['Piece of cake', 1, 5],
+      ['Icing on the cake', 1, 4],
     ],
   };
   const ROWS = Object.values(TABLE).flat();
@@ -230,7 +253,7 @@ describe('the levels', LONG, () => {
     const LEVELS = await load();
     expect(LEVELS.map((l) => l.name)).toEqual(ROWS.map(([name]) => name));
     expect(LEVELS[0].id).toBe('the-gap');
-    expect(LEVELS.at(-1)!.id).toBe('the-long-shore');
+    expect(LEVELS.at(-1)!.id).toBe('icing-on-the-cake');
     for (const level of LEVELS) expect(readLevel(level)).toEqual(level);
     expect(LEVELS.filter((l) => l.tray.kind === 'budget').map((l) => l.name)).toEqual([
       'Anything goes',
@@ -246,8 +269,10 @@ describe('the levels', LONG, () => {
     expect(all.map(({ name, levels }) => [name, levels.length])).toEqual(
       Object.entries(TABLE).map(([name, rows]) => [name, rows.length]),
     );
-    const [wheels, linked, rusted, crossing, together, stopping, ...rest] = all.map(({ levels }) => levels),
-      [chalk, zen] = rest.slice(-2);
+    const [wheels, linked, rusted, crossing, together] = all.map(({ levels }) => levels),
+      its = (...names: string[]) => all.filter(({ name }) => names.includes(name)).flatMap(({ levels }) => levels),
+      stopping = its('The stamp'),
+      zen = its('Zen garden');
     for (const l of all.flatMap(({ levels }) => levels)) expect(l.steps, l.id).toBe(stopping.includes(l) ? 1 : 0);
     for (const l of stopping) {
       expect([l.rig?.kind, l.rusted], l.id).toEqual(['stamp', []]);
@@ -271,37 +296,36 @@ describe('the levels', LONG, () => {
       ).toEqual([]);
     }
     for (const l of [...rusted, ...together]) expect(l.rusted.length, l.id).toBeGreaterThan(0);
-    // every one of the last two draws, on an easel, and no other does either; and what loop it has is needed
-    const drawn = [...chalk, ...zen];
+    // every one of the second part draws, on an easel, and no other does either; and what loop it has is needed
+    const drawn = its('First drawings', ...DRAWN, 'Zen garden');
     for (const l of all.flatMap(({ levels }) => levels))
       expect([l.rig !== null && isDrawn(l.rig), onEasel(l)], l.id).toEqual([drawn.includes(l), drawn.includes(l)]);
-    for (const l of drawn.slice(1)) expect(answers({ ...l, chains: 0 }), l.id).toEqual([]);
+    for (const l of drawn.filter(({ chains }) => chains)) expect(answers({ ...l, chains: 0 }), l.id).toEqual([]);
     // the gardens have only their stones to go by, and no other level does without its picture
     for (const l of drawn) expect(guideOf(l), l.id).toBe(zen.includes(l) ? 'stones' : 'pressed');
     // and both kinds of loop are in what brings them together
     expect(new Set(together.map((l) => l.crossed))).toEqual(new Set([true, false]));
   });
 
-  it('have five chapters of made levels, that bring in nothing, each with its loop needed and none nearly another', async () => {
-    const liked = (await chapters()).filter((c) => LIKED.includes(c.name)).flatMap(({ levels }) => levels);
-    expect(liked).toHaveLength(63);
-    for (const l of liked) {
+  it('have chapters that bring in nothing, each level of them with its loop needed and none nearly another', async () => {
+    const all = (await chapters()).flatMap(({ name, levels }) =>
+        levels.map((l) => ({ l, name, done: finished(l, file[l.id][0]) })),
+      ),
+      made = (name: string) => [...LIKED, ...DRAWN].includes(name);
+    expect(all.filter(({ name }) => made(name))).toHaveLength(22 + 63);
+    all.forEach(({ l, name, done }, i) => {
+      if (!made(name)) return;
       expect([l.tray.kind, l.tells], l.id).toEqual(['parts', '']);
       if (l.chains) expect(answers({ ...l, chains: 0 }), l.id).toEqual([]);
-    }
-    // nor is one the same as any of the game's when it is done, however it is turned, or nearly the same as one just before it
-    const all = (await load()).map((l) => ({ l, done: finished(l, file[l.id][0]) })),
-      at = all.findIndex(({ l }) => l === liked[0]);
-    all.slice(at, at + 63).forEach(({ l, done }, i) => {
-      all.slice(0, at + i).forEach((was, j) => {
-        const same = alike(done, was.done, true);
-        expect(same, `${l.id} and ${was.l.id}`).toBeLessThan(at + i - j < 7 ? 0.8 : 0.9);
+      // nor is one the same as any before it when it is done, however it is turned, or nearly the same as one just before it
+      all.slice(0, i).forEach((was, j) => {
+        expect(alike(done, was.done, true), `${l.id} and ${was.l.id}`).toBeLessThan(i - j < 7 ? 0.8 : 0.9);
       });
     });
   });
 
   it('have in the chapter that stops and starts the five that were tried and liked, the same plates in the same order', async () => {
-    const stopping = (await chapters()).find(({ name }) => name === 'Stop and start')!.levels,
+    const stopping = (await chapters()).find(({ name }) => name === 'The stamp')!.levels,
       { content } = contentOf(tried as unknown as TrialFile);
     const plates = (levels: readonly Level[]) => levels.map((l) => ({ ...l, id: '', name: '', tells: '' }));
     expect(plates(stopping)).toEqual(plates(content.levels));
@@ -323,33 +347,71 @@ describe('the levels', LONG, () => {
     }
   });
 
-  it('set something else working on each than on the one before it, and no one thing on more than six', async () => {
-    const { PARTS, CHAPTERS } = await import('../src/levels');
-    // there is one machine that has to stop for something, so the chapter for that has it on every level
-    const stopping = CHAPTERS.find(({ name }) => name === 'Stop and start')!.levels.slice(1);
-    const [toys] = PARTS.map(({ chapters }) => chapters.flatMap(({ levels }) => levels)),
+  it('set something else working on each toy than on the one before it, and each thing on two to four of them', async () => {
+    const { PARTS } = await import('../src/levels'),
+      toys = PARTS[0].chapters.flatMap(({ levels }) => levels),
       what = toys.map((l) => l.toy ?? l.rig!.kind),
       often = new Map<string, number>();
     what.forEach((kind, i) => {
       often.set(kind, (often.get(kind) ?? 0) + 1);
-      if (!stopping.includes(toys[i])) expect(kind, toys[i].id).not.toBe(what[i - 1]);
+      expect(kind, toys[i].id).not.toBe(what[i - 1]);
     });
-    expect(often.size).toBe(25);
-    for (const [kind, n] of often) expect(n, kind).toBeLessThanOrEqual(6);
+    // every one there is, so that none is lost
+    expect([...often.keys()].sort()).toEqual([...TOYS, 'cakes', 'trains', ...STAGES].sort());
+    for (const [kind, n] of often) {
+      expect(n, kind).toBeGreaterThanOrEqual(2);
+      expect(n, kind).toBeLessThanOrEqual(4);
+    }
   });
 
-  it('are in two parts, the toys and what is drawn, each numbered from one by itself', async () => {
+  it('draw something else on every one that draws, and are never more than three running drawn on the same thing', async () => {
+    const { PARTS } = await import('../src/levels'),
+      drawn = PARTS[1].chapters.flatMap(({ levels }) => levels),
+      sorts: string[] = [],
+      seen = new Map<string, string>();
+    for (const l of drawn) {
+      const rig = l.rig as DrawnPlan;
+      // a picture by its name, and a pattern by how many loops there are in it and what makes them
+      const what =
+        rig.kind === 'draughtsman'
+          ? rig.picture
+          : JSON.stringify([
+              rig.kind,
+              ...rig.cranks.map((crank, i) => [
+                rig.kind === 'slate'
+                  ? loopsOf(rig, crank, l.dials[i].want).n
+                  : Math.round(new Drawing(rig, l).cranks[i].again),
+                Math.round(rig.kind === 'slate' ? crank.out : 0),
+                ...crank.pens.map(({ swing, across }) => [Math.round(swing), across]),
+              ]),
+            ]);
+      expect(seen.get(what), `${l.id} draws ${what}`).toBe(undefined);
+      seen.set(what, l.id);
+      sorts.push(rig.kind);
+    }
+    expect(new Set(sorts)).toEqual(new Set(['slate', 'roll', 'draughtsman']));
+    // the first four came one after another, before there was any other sort
+    sorts.slice(4).forEach((kind, i, all) => {
+      if (i > 2) expect(new Set(all.slice(i - 3, i + 1)).size, `${drawn[i + 4].id}, ${kind}`).toBeGreaterThan(1);
+    });
+  });
+
+  it('are in three parts, the toys and what is drawn and what stops, each numbered from one by itself', async () => {
     const { PARTS, CHAPTERS, placing } = await import('../src/levels');
     expect(PARTS.map(({ name, chapters }) => [name, chapters.map((c) => c.name)])).toEqual([
-      ['Toys', [...TAUGHT.slice(0, 6), ...LIKED]],
-      ['Drawings', ['First drawings', 'Zen garden']],
+      ['Toys', [...TAUGHT.slice(0, 5), ...LIKED]],
+      ['Drawings', ['First drawings', ...DRAWN, 'Zen garden']],
+      ['Stop and start', ['The stamp']],
     ]);
     expect(PARTS.flatMap(({ chapters }) => chapters)).toEqual(CHAPTERS);
-    const [toys, drawings] = PARTS.map(({ chapters }) => chapters.flatMap(({ levels }) => levels));
+    const [toys, drawings, stopping] = PARTS.map(({ chapters }) => chapters.flatMap(({ levels }) => levels));
+    // as many of the one as of the other; what stops and starts is to come up to them, in plans/full.md
+    expect([toys.length, drawings.length]).toEqual([72, 72]);
     // each sets something working that is not a drawing, or else is one
     for (const l of toys) expect(l.toy !== null || (l.rig !== null && !isDrawn(l.rig)), l.id).toBe(true);
     for (const l of drawings) expect(l.rig !== null && isDrawn(l.rig), l.id).toBe(true);
-    for (const its of [toys, drawings])
+    for (const l of stopping) expect(l.steps, l.id).toBe(1);
+    for (const its of [toys, drawings, stopping])
       expect(its.map(placing(PARTS))).toEqual(its.map((_, i) => ({ number: i + 1, of: its.length })));
   });
 
@@ -393,10 +455,10 @@ describe('the levels', LONG, () => {
       'crossed-over',
       'cross-as-you-like',
       'have-it-your-way',
-      'wait-for-it',
       'first-flower',
       'snowflake',
       'curiosity',
+      'wait-for-it',
     ]);
     // as many letters as the longest thing said of two dials, which the page is measured with
     for (const { id, tells } of LEVELS) expect(tells.length, id).toBeLessThanOrEqual(44);
@@ -413,7 +475,7 @@ describe('the levels', LONG, () => {
     // and every chapter that brings something in is easy where it begins and is not where it ends
     for (const { name, levels } of (await chapters()).filter((c) => TAUGHT.includes(c.name))) {
       // but for what stops and starts, which has no level of one or two pieces to begin with until there are more of them
-      expect(odds[levels[0].id], name).toBeGreaterThan(name === 'Stop and start' ? 0.02 : 0.15);
+      expect(odds[levels[0].id], name).toBeGreaterThan(name === 'The stamp' ? 0.02 : 0.15);
       expect(odds[levels.at(-1)!.id], name).toBeLessThan(0.02);
     }
   });
