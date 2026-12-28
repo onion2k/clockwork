@@ -5,7 +5,7 @@
  * two halves do to each other. A belt of cakes goes under hands with
  * cherries; two trains go round rings that cross; two players share a stage,
  * which is `stage.ts`; a stamp comes down on a belt that has to stop for it,
- * which is `stamp.ts`.
+ * which is `halts.ts`.
  *
  * It is told how far the spring has gone and how fast the last wheel goes for
  * it, and tells the game nothing. It takes no chance and makes nothing as it
@@ -14,6 +14,7 @@
 import { followChain, LINK } from './chain';
 import {
   isCranked,
+  isHalt,
   isStage,
   TRACK,
   turnsOf,
@@ -28,8 +29,8 @@ import type { Motion } from './motion';
 import { TEETH } from './phase';
 import { Draughtsman } from './draughtsman';
 import { Drawing } from './drawing';
+import { Halt } from './halts';
 import { Stage } from './stage';
-import { Stamp } from './stamp';
 import { lampLight } from './toy';
 import { UNIT } from './view';
 import { inWell } from './well';
@@ -517,7 +518,7 @@ export class Rig {
   cakes: CakeBelt | null = null;
   trains: TwoTrains | null = null;
   stage: Stage | null = null;
-  stamp: Stamp | null = null;
+  halt: Halt | null = null;
   drawing: Drawing | null = null;
   draughtsman: Draughtsman | null = null;
   /** Which it is, or null where the level has none. */
@@ -547,7 +548,7 @@ export class Rig {
     this.cakes = rig?.kind === 'cakes' ? new CakeBelt(rig) : null;
     this.trains = rig?.kind === 'trains' ? new TwoTrains(rig, level) : null;
     this.stage = rig && isStage(rig) ? new Stage(rig, level) : null;
-    this.stamp = rig?.kind === 'stamp' ? new Stamp(rig, level.dials[0].want) : null;
+    this.halt = rig && isHalt(rig) ? new Halt(rig, level.dials[0].want) : null;
     this.drawing = rig && isCranked(rig) ? new Drawing(rig, level) : null;
     this.draughtsman = rig?.kind === 'draughtsman' ? new Draughtsman(rig, level) : null;
     this.kind = rig?.kind ?? null;
@@ -557,7 +558,7 @@ export class Rig {
 
   /** Whether it has just done what it is for, and is to be heard. */
   get rang(): boolean {
-    return !!(this.cakes ?? this.trains ?? this.stage ?? this.stamp ?? this.drawing ?? this.draughtsman)?.rang;
+    return !!(this.cakes ?? this.trains ?? this.stage ?? this.halt ?? this.drawing ?? this.draughtsman)?.rang;
   }
 
   /** Its light, so long after the plate came right: -1 where it is not. */
@@ -607,7 +608,7 @@ export class Rig {
     this.cakes?.step(told);
     this.trains?.step(told);
     this.stage?.step(told);
-    this.stamp?.step(told);
+    this.halt?.step(told);
     this.drawing?.step(told);
     this.draughtsman?.step(told);
   }

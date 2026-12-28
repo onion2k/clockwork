@@ -1,11 +1,11 @@
 /** The stamp: what a level with one has to have, and what is seen on the biscuits for whatever is put on the plate. */
 import { describe, expect, it } from 'vitest';
-import { rigWants, readLevel, type Level, type StampPlan } from '../src/level';
+import { rigWants, readLevel, type HaltPlan, type Level } from '../src/level';
 import { drawStamp } from '../src/machines/stamp';
 import { jumped } from '../src/phase';
 import { Pool } from '../src/pool';
 import { Rig } from '../src/rig';
-import { BISCUIT, isClean, MARKS, Stamp, STAR, type Biscuit } from '../src/stamp';
+import { BISCUIT, Halt, isClean, MARKS, STAR, type Thing } from '../src/halts';
 import type { Piece } from '../src/train';
 import { SPRING_SPEED } from '../src/motion';
 import { newGame } from './helpers';
@@ -40,7 +40,7 @@ describe('a level with a stamp', () => {
   it('is read, with the speed at which there is a biscuit to each stroke', () => {
     const { rig } = plate();
     expect(rig).toMatchObject(RIG);
-    expect(rigWants(rig as StampPlan)).toEqual({ n: 1, d: 2 });
+    expect(rigWants(rig as HaltPlan)).toEqual({ n: 1, d: 2 });
     // two strokes to a turn, and a wheel that goes the other way for a machine that is made the other way about
     expect(plate({ dials: dial(1, 1, 2), rig: { ...RIG, beats: [2, 2] } }).rig).toBeTruthy();
     expect(plate({ dials: dial(1, 1, 2), rig: { ...RIG, spring: [12, 6] } }).rig).toBeTruthy();
@@ -51,13 +51,16 @@ describe('a level with a stamp', () => {
     const bad = (more: object, why: RegExp) => {
       expect(() => plate(more), JSON.stringify(more)).toThrow(why);
     };
-    bad({ steps: 0, dials: dial(1, 2, null) }, /^level stamped: it has a stamp, and no stepper for its belt/);
+    bad(
+      { steps: 0, dials: dial(1, 2, null) },
+      /^level stamped: it has a stamp, and no stepper for it to be stopped by/,
+    );
     bad({ dials: dial(1, 2, null) }, /comes down 1\/1 times .* stops at no times/);
     bad({ dials: dial(1, 2, 2) }, /comes down 1\/1 times .* stops 2\/1 times/);
     bad({ dials: dial(1, 1, 1) }, /wants 1\/2 .* 1\/1/);
-    bad({ rig: { ...RIG, flip: true } }, /from the tin to the oven/);
-    bad({ dials: dial(-1, 2, 1) }, /from the tin to the oven/);
-    bad({ rig: { ...RIG, beats: [1, 1], last: [24, 12] } }, /1 biscuits round it/);
+    bad({ rig: { ...RIG, flip: true } }, /is a stamp that goes backwards/);
+    bad({ dials: dial(-1, 2, 1) }, /is a stamp that goes backwards/);
+    bad({ rig: { ...RIG, beats: [1, 1], last: [24, 12] } }, /1 to a turn of its last axle, and a stamp is made for 2/);
     bad({ rig: { ...RIG, at: [1] } }, /nowhere/);
     bad({ rig: { ...RIG, spring: [5, 5] } }, /teeth/);
   });
@@ -70,24 +73,24 @@ describe('a level with a stamp', () => {
 });
 
 /** All there is on the belt, from the oven on. */
-const lying = (stamp: Stamp) => stamp.biscuits.filter(({ live }) => live).sort((a, b) => a.past - b.past);
-const marksOf = ({ mark, marks }: Biscuit) => mark.slice(0, marks);
-const long = (one: Biscuit) => Math.max(0, ...marksOf(one).map(({ from, to }) => to - from));
+const lying = (stamp: Halt) => stamp.things.filter(({ live }) => live).sort((a, b) => a.past - b.past);
+const marksOf = ({ mark, marks }: Thing) => mark.slice(0, marks);
+const long = (one: Thing) => Math.max(0, ...marksOf(one).map(({ from, to }) => to - from));
 
 /** A stamp that is let go so often a turn, over a belt whose wheel goes at a speed and in so many jumps. */
 class Bench {
-  readonly stamp: Stamp;
+  readonly stamp: Halt;
   private spring = 0;
   rang = 0;
   constructor(strokes: number, want = 1) {
-    this.stamp = new Stamp({ ...RIG, flip: want < 0, beats: [strokes, 2] } as unknown as StampPlan, { n: want });
+    this.stamp = new Halt({ ...RIG, flip: want < 0, beats: [strokes, 2] } as unknown as HaltPlan, { n: want });
   }
   /** On for so many turns of the spring, a sixtieth of a second at a time unless it is told; `late` is how far through a beat it began. */
   run(
     turns: number,
     speed: number,
     jumps: number,
-    more: Parameters<typeof told>[0] & { each?: (s: Stamp) => void } = {},
+    more: Parameters<typeof told>[0] & { each?: (s: Halt) => void } = {},
   ) {
     const { dt = 1 / 60, each, ...rest } = more,
       gone = -SPRING_SPEED * dt,
@@ -146,8 +149,8 @@ describe('what is seen on the biscuits', () => {
           bench.run(4, speed, strokes, { right: true });
           for (let n = 0; n < 40; n++) {
             bench.run(0.13, speed, strokes, { right: true });
-            const { biscuits } = bench.run(1e-9, speed, strokes, { right: true, dt: late });
-            for (const { live, marks, mark } of biscuits)
+            const { things } = bench.run(1e-9, speed, strokes, { right: true, dt: late });
+            for (const { live, marks, mark } of things)
               if (live && marks) expect(isClean(mark[0]), `${strokes} ${want} ${late}`).toBe(true);
           }
         }
@@ -189,8 +192,8 @@ describe('what is seen on the biscuits', () => {
     const bench = new Bench(2);
     bench.run(8, 0.5, 0);
     bench.run(6, 0.5, 0, {
-      each: ({ biscuits }) => {
-        for (const one of biscuits)
+      each: ({ things }) => {
+        for (const one of things)
           if (one.live && one.past > 0.6)
             for (const { from, to } of marksOf(one)) expect(to - from).toBeGreaterThan(0.15);
       },
@@ -205,8 +208,8 @@ describe('what is seen on the biscuits', () => {
     bench.run(6, 2, 0);
     const seen: number[] = [];
     bench.run(6, 2, 0, {
-      each: ({ biscuits }) => {
-        for (const one of biscuits)
+      each: ({ things }) => {
+        for (const one of things)
           if (one.live && one.past > 0.6) seen.push(...marksOf(one).map(({ from, to }) => to - from));
       },
     });
@@ -276,13 +279,13 @@ describe('what is seen on the biscuits', () => {
   it('goes into the tin, however many are going over at once, and there is always one to come out of the oven', () => {
     const bench = new Bench(2);
     bench.run(1, 60, 0, {
-      each: ({ biscuits }) => {
-        expect(biscuits.filter(({ live, fell }) => live && !fell).length).toBeGreaterThan(2);
+      each: ({ things }) => {
+        expect(things.filter(({ live, fell }) => live && !fell).length).toBeGreaterThan(2);
       },
     });
     // and one that has gone over is soon gone
     bench.run(0.2, 0, 0);
-    expect(bench.stamp.biscuits.filter(({ live, fell }) => live && fell)).toEqual([]);
+    expect(bench.stamp.things.filter(({ live, fell }) => live && fell)).toEqual([]);
   });
 
   it('is never off the edge of one, nor in more places than there is room for', () => {
@@ -290,8 +293,8 @@ describe('what is seen on the biscuits', () => {
       for (const jumps of [0, 1, 2, 3, 6]) {
         const bench = new Bench(2);
         bench.run(2, speed, jumps, {
-          each: ({ biscuits }) => {
-            for (const one of biscuits) {
+          each: ({ things }) => {
+            for (const one of things) {
               expect(one.marks).toBeLessThanOrEqual(MARKS);
               for (const { from, to } of marksOf(one)) {
                 expect(Math.abs(from) + STAR).toBeLessThanOrEqual(BISCUIT + 1e-9);
@@ -316,7 +319,7 @@ describe('the stamp and the belt', () => {
         right: true,
         each: (stamp) => {
           steps++;
-          for (const one of stamp.biscuits) if (!one.live || !one.marks) spoilt.delete(one);
+          for (const one of stamp.things) if (!one.live || !one.marks) spoilt.delete(one);
           for (const one of lying(stamp))
             if (!spoilt.has(one))
               for (const mark of marksOf(one)) expect(isClean(mark), `${from} at ${steps}`).toBe(true);
@@ -368,8 +371,8 @@ describe('the stamp and the belt', () => {
       bench.run(6, 1, 2, {
         right: true,
         lit: true,
-        each: ({ rang, inStep, up, biscuits }) => {
-          const on = biscuits.find(({ live, past }) => live && Math.abs(past) < 0.01);
+        each: ({ rang, inStep, up, things }) => {
+          const on = things.find(({ live, past }) => live && Math.abs(past) < 0.01);
           if (inStep && !up && on && !(on.marks === 1 && isClean(on.mark[0]))) met++;
           if (rang) expect(marksOf(on!).map(isClean)).toEqual([true]);
         },
@@ -391,16 +394,16 @@ describe('the stamp and the belt', () => {
   it('say so where one of them is nowhere, or has spoilt a biscuit that it should not have', () => {
     const put = (more: object) => Object.assign(new Bench(2).stamp, more).amiss();
     expect(put({})).toEqual([]);
-    expect(put({ b: NaN })).toEqual(['the stamp or its belt is nowhere']);
-    expect(put({ a: Infinity })).toEqual(['the stamp or its belt is nowhere']);
-    expect(put({ up: 1.1 })).toEqual(['the stamp is 1.1 of the way up']);
-    expect(put({ up: NaN })).toEqual(['the stamp is NaN of the way up']);
-    expect(put({ spoilt: true })).toEqual(['the stamp is in step, and has spoilt a biscuit']);
+    expect(put({ b: NaN })).toEqual(['the stroke or the row under it is nowhere']);
+    expect(put({ a: Infinity })).toEqual(['the stroke or the row under it is nowhere']);
+    expect(put({ up: 1.1 })).toEqual(['the stroke is 1.1 of the way up']);
+    expect(put({ up: NaN })).toEqual(['the stroke is NaN of the way up']);
+    expect(put({ spoilt: true })).toEqual(['the two are in step, and a thing was spoilt']);
     const { stamp } = new Bench(2);
-    stamp.biscuits[0].past = 7;
-    stamp.biscuits[1].marks = 1;
-    stamp.biscuits[1].mark[0].to = 0.4;
-    expect(stamp.amiss()).toEqual(['a biscuit is 7 past the stamp', 'there is sugar off a biscuit']);
+    stamp.things[0].past = 7;
+    stamp.things[1].marks = 1;
+    stamp.things[1].mark[0].to = 0.4;
+    expect(stamp.amiss()).toEqual(['a thing is 7 past the stroke', 'there is a mark off the edge of a thing']);
   });
 });
 
@@ -420,9 +423,9 @@ describe('on a plate', () => {
         for (let t = 0; t < seconds; t += 1 / 60) {
           game.step(1 / 60);
           rig.watch(1 / 60, game.motion, game.solvedFor);
-          expect(rig.stamp!.amiss()).toEqual([]);
+          expect(rig.halt!.amiss()).toEqual([]);
         }
-        return lying(rig.stamp!).filter(({ past }) => past > 0.5);
+        return lying(rig.halt!).filter(({ past }) => past > 0.5);
       },
     };
   };
@@ -439,7 +442,7 @@ describe('on a plate', () => {
     expect(game.place(PARTIAL)).toBe(null);
     expect(game.solved).toBe(true);
     go(40);
-    expect(rig.stamp!.inStep).toBe(true);
+    expect(rig.halt!.inStep).toBe(true);
     for (const one of go(4)) expect(marksOf(one).map(isClean)).toEqual([true]);
   });
 
@@ -451,13 +454,13 @@ describe('on a plate', () => {
     let moved = 0,
       stood = 0;
     for (let i = 0; i < 60 * 14; i++) {
-      const was = rig.stamp!.b;
+      const was = rig.halt!.b;
       go(1 / 61);
-      if (rig.stamp!.b === was) {
+      if (rig.halt!.b === was) {
         stood++;
       } else {
         moved++;
-        expect(rig.stamp!.up).toBeGreaterThan(0.05);
+        expect(rig.halt!.up).toBeGreaterThan(0.05);
       }
     }
     expect(moved / (moved + stood)).toBeCloseTo(0.5, 1);
@@ -467,9 +470,9 @@ describe('on a plate', () => {
     const rig = new Rig();
     rig.opened(plate());
     const step = (i: number, hand: number) => {
-      const was = rig.stamp!.b;
+      const was = rig.halt!.b;
       rig.step(1 / 60, i * (SPRING_SPEED / 60), 0.5, -1, 0, hand, 0, 0);
-      return rig.stamp!.b - was;
+      return rig.halt!.b - was;
     };
     step(0, 3);
     // a turn of it is two biscuits; and the belt is brought round to where it is seen to be wrong, a little at a time
@@ -496,7 +499,7 @@ describe('the picture of it', () => {
   it('is all in its well, under the plate’s face and over the floor, whatever is on the plate and whichever way about', () => {
     for (const flip of [false, true]) {
       const level = flip ? plate({ dials: dial(-1, 1, 2), rig: { ...RIG, beats: [2, 2], flip } }) : plate(),
-        plan = level.rig as StampPlan,
+        plan = level.rig as HaltPlan,
         still: Pool[] = [],
         moving: Pool[] = [];
       const write = drawStamp(
@@ -543,7 +546,7 @@ describe('the picture of it', () => {
       ])
         for (let n = 0; n < 12; n++) {
           for (const pool of moving) pool.count = 0;
-          write({ stamp: bench.run(0.13, speed, jumps), lamps: 1 } as unknown as Rig, [0, 0]);
+          write({ halt: bench.run(0.13, speed, jumps), lamps: 1 } as unknown as Rig, [0, 0]);
           moving.forEach((pool, i) => {
             expect(pool.count, `what moves ${i}`).toBeLessThanOrEqual(pool.most);
             if (pool.count) held(pool, `what moves ${i}`);

@@ -19,7 +19,7 @@ import {
   type SlatePlan,
   type StageKind,
   type StagePlan,
-  type StampPlan,
+  type HaltPlan,
   type Step,
   type Tier,
   type ToyKind,
@@ -129,7 +129,7 @@ export const stamp = (
   last: Pair,
   strokes: number,
   way?: 'flipped',
-): StampPlan => ({ kind: 'stamp', scale, at, flip: way === 'flipped', spring, last, beats: [strokes, 2] });
+): HaltPlan => ({ kind: 'stamp', scale, at, flip: way === 'flipped', spring, last, beats: [strokes, 2] });
 
 /** What a last wheel has over the sand: the teeth of its chain and of the one along its arm, where the arm comes from, and how far out its crank is. */
 type Raker = [chain: Pair, arm: Pair, toward: number, out: number];

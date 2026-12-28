@@ -18,7 +18,7 @@ const passing = (page: Page, frames: number, turns: number) =>
       const g = window.game!;
       g.step(frames);
       const seen: number[][] = [];
-      const by = () => g.rig().stamp!.biscuits.find(({ past }) => past > 0.7 && past < 1.4);
+      const by = () => g.rig().halt!.things.find(({ past }) => past > 0.7 && past < 1.4);
       let was = by()?.past ?? 0;
       for (const from = g.state().spring; Math.abs(g.state().spring - from) < Math.PI * 2 * turns;) {
         g.step(6);
@@ -72,8 +72,8 @@ test('one that was left right is there again, in step from the first, with nothi
     return g.rig();
   });
   // clean biscuits are on the belt already
-  expect(rig.stamp).toMatchObject({ inStep: true });
-  expect(rig.stamp!.biscuits.filter(({ past }) => past > 0.5).map(({ marks }) => marks)).toEqual([[0]]);
+  expect(rig.halt).toMatchObject({ inStep: true });
+  expect(rig.halt!.things.filter(({ past }) => past > 0.5).map(({ marks }) => marks)).toEqual([[0]]);
   await page.evaluate(() => window.game!.step(900));
   expect((await page.evaluate(() => window.game!.events())).filter((e) => e.startsWith('sound'))).toEqual([]);
   expect(await broken(page)).toEqual([]);

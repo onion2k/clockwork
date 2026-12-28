@@ -241,7 +241,7 @@ it.
   chain is seen whatever wheels are on. `rigs.ts` draws the window, the well under it and the slots, and lets down what is
   in the well, which is written as if it stood on the plate. A link that its own slot does not show is not drawn.
   A well has two lamps of its own under the lip of its window (`lighting.ts`), which light nothing on the plate.
-- A stamp (`src/stamp.ts`) is the one rig that a wheel which ticks may turn, and has to have one: a sifter of sugar that the spring lets down on
+- A stamp (`src/halts.ts`) is the one rig that a wheel which ticks may turn, and has to have one: a sifter of sugar that the spring lets down on
   a belt of biscuits, which the last wheel takes along, and which has to stand while the sifter is down. It is there because on the first levels
   with that wheel a whole one would have done as well. So a whole one fits there, turns the belt, and smears every star, and the levels gate refuses
   a level where no train of whole ones reaches the belt (`needless`). It is boxed as a stage is (`isBoxed`: a window, a seat, a chain to each half,

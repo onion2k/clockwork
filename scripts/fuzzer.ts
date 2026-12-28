@@ -681,7 +681,7 @@ export function fuzz(seed: number, frames: number, content?: Content): FuzzResul
       if (rig.rang) count(happened, 'rig');
       if ((rig.trains?.stopped ?? -1) >= 0) count(happened, 'stopped');
       if (rig.stage?.jolted) count(happened, 'knocked');
-      if (rig.stamp?.inStep) count(happened, 'stamped');
+      if (rig.halt?.inStep) count(happened, 'halted');
       for (const rang of toy.rang) if (rang) count(happened, 'toy');
       if (acted || frame % CHECK_EVERY === 0) {
         const problems = [

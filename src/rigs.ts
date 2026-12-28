@@ -13,7 +13,7 @@ import type { Mesh } from 'artshape-render/mesh/types';
 import { dyed, faded, POURED, shaded, walled, type Dye } from './carve';
 import { wire } from './cogs';
 import { FINISH, finished, type Finish } from './finishes';
-import { halves, isBoxed, isCranked, isStage, onEasel, type Level, type Point, type Step } from './level';
+import { halves, isBoxed, isCranked, isHalt, isStage, onEasel, type Level, type Point, type Step } from './level';
 import type { Make, Put, Write } from './machines/boards';
 import { drawCakes } from './machines/cakes';
 import { drawDraughtsman } from './machines/draughtsman';
@@ -222,7 +222,7 @@ export class Rigs {
     this.thing =
       plan.kind === 'cakes'
         ? drawCakes(at.cakes!, plan, put, pool)
-        : plan.kind === 'stamp'
+        : isHalt(plan)
           ? drawStamp(level, plan, put, pool)
           : isStage(plan)
             ? drawStage(level, plan, put, pool)

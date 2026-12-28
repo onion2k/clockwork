@@ -6,7 +6,7 @@ import { answers } from '../../src/solve';
 import { readLevel, type Level, type Point } from '../../src/level';
 import { amiss } from '../../src/seat';
 import { seen } from '../../src/stand';
-import { BOX } from '../../src/stamp';
+import { WAYS } from '../../src/halts';
 import { fits, type Piece } from '../../src/train';
 import { entryOf } from '../../scripts/trial';
 
@@ -32,7 +32,7 @@ export function placed(level: Level, answer: readonly Piece[], coarse = false, l
     for (const { at, room } of there)
       for (let y = at.middle[1] - 4.4; y <= at.middle[1] + 4.4; y += coarse ? 0.4 : 0.2)
         for (let x = at.middle[0] - 3; x <= at.middle[0] + 3; x += coarse ? 0.4 : 0.2) {
-          const w = (BOX.w / 20) * scale, h = ((BOX.top - BOX.foot) / 20) * scale, X = (x - at.middle[0]) * 10, Y = (y - at.middle[1]) * 10 + 25 + ((BOX.top + BOX.foot) / 2) * scale;
+          const w = (WAYS.stamp.box.w / 20) * scale, h = ((WAYS.stamp.box.top - WAYS.stamp.box.foot) / 20) * scale, X = (x - at.middle[0]) * 10, Y = (y - at.middle[1]) * 10 + 25 + ((WAYS.stamp.box.top + WAYS.stamp.box.foot) / 2) * scale;
           if ([-1, -0.5, 0, 0.5, 1].some((u) => [-1, 0, 1].some((v) => room.round(X + u * w * 10, Y + v * h * 10) < -1))) continue;
           for (const spring of RATIOS[1]) for (const last of RATIOS[turns]) {
             const level = readLevel({ ...at, name: 'Stamp', rig: { kind: 'stamp', scale: +scale.toFixed(2), at: [+x.toFixed(2), +y.toFixed(2)], flip: want.n < 0, spring, last, beats: [beat!.n, 2] } });
