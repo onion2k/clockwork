@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { WALL } from '../src/machines/show';
 import { beside, level as made, parts } from '../src/chapters/making';
 import { FILMS, HALTS, onEasel, readLevel, ROUND, type HaltKind, type HaltPlan, type Level } from '../src/level';
-import { isWell, WAYS } from '../src/halts';
+import { isHit, isWell, WAYS } from '../src/halts';
 import { Pool } from '../src/pool';
 import { Rig } from '../src/rig';
 import { Rigs } from '../src/rigs';
@@ -198,7 +198,7 @@ describe.each(KINDS)('%s', (kind) => {
         null,
       );
     expect(say('still')).toBe('Blue wheel: the same way, half as fast');
-    expect(say('steady')).toMatch(/^Blue wheel: should stop (for each|at the) [a-z]+$/);
+    expect(say('steady')).toMatch(/^Blue wheel: should stop (for|at) (each|the) [a-z]+$/);
     expect(say('often')).toBe('Blue wheel: stops too often');
   });
 
@@ -300,7 +300,7 @@ describe.each(KINDS)('%s', (kind) => {
 
 describe('who gets on', () => {
   it('is the next in the line at every stroke, where what they get on to stands for it, and each only once', () => {
-    for (const kind of ['wheel', 'station'] as const) {
+    for (const kind of HALTS.filter((kind) => WAYS[kind].boards)) {
       const bench = new Bench(2, 1, kind);
       bench.run(6, 2 / ROUND[kind], 2, { right: true });
       const from = bench.halt.served;
@@ -376,6 +376,51 @@ describe('who gets on', () => {
     const on = lying(halt).flatMap(({ past, who }) => (past > 0.5 ? [who] : []));
     expect(on.length).toBeGreaterThanOrEqual(4);
     expect(on).toEqual(on.map((_, i) => halt.served - on.length + i).reverse());
+  });
+});
+
+describe('a duck', () => {
+  /** How many of so many carts hit one, with the row going at this speed and in so many jumps. */
+  const hits = (speed: number, jumps: number, right = false, from = 0) => {
+    const bench = new Bench(2, 1, 'ducks');
+    // from wherever the train before this one left them
+    bench.run(from, 1, 0);
+    bench.run(8, speed, jumps, { right });
+    let at = Math.round(bench.halt.a),
+      hit = 0;
+    bench.run(6, speed, jumps, {
+      right,
+      each: (halt) => {
+        if (halt.up < 1 || Math.round(halt.a) === at) return;
+        at = Math.round(halt.a);
+        if (isHit(halt.last)) hit++;
+        expect(halt.good).toBe(!isHit(halt.last));
+      },
+    });
+    return hit;
+  };
+
+  it('is never under a cart where they stand for each, nor where they stand and go nowhere', () => {
+    expect(hits(0.5, 2, true)).toBe(0);
+    expect(hits(0, 0)).toBe(0);
+  });
+
+  it('is under every one of them where they never wait, however fast they walk, and whichever way', () => {
+    for (const speed of [1, 0.5, -0.5, -1]) expect(hits(speed, 0), `${speed}`).toBeGreaterThanOrEqual(11);
+    for (const speed of [0.25, 2]) expect(hits(speed, 0), `${speed}`).toBeGreaterThanOrEqual(5);
+  });
+
+  it('is under some of them where they wait too often, though there is time for them all to have crossed, or too seldom', () => {
+    for (const from of [0, 0.1, 0.2, 0.35])
+      for (const [speed, jumps] of [
+        [1, 4],
+        [0.5, 4],
+        [-0.5, 4],
+        [0.5, 3],
+        [0.5, 1],
+        [0.25, 1],
+      ])
+        expect(hits(speed, jumps, false, from), `${speed}@${jumps} from ${from}`).toBeGreaterThanOrEqual(3);
   });
 });
 

@@ -13,6 +13,7 @@
  * The types are shared with the smoke tests, so a test that calls something
  * that is not here does not compile.
  */
+import { isHit } from './halts';
 import type { Clues } from './clue';
 import type { Gilding } from './gilding';
 import type { Hands } from './drag';
@@ -114,6 +115,8 @@ export interface HandState {
 export interface Halted {
   past: number;
   marks: number[];
+  /** Whether it is a duck’s, and she was not clear of what went by. */
+  hit: boolean;
 }
 
 /** What the level's rig is doing. */
@@ -362,7 +365,11 @@ export function createApi(host: DebugHost): GameApi {
           things: halt.things
             .filter(({ live, fell }) => live && !fell)
             .sort((a, b) => a.past - b.past)
-            .map(({ past, marks, mark }) => ({ past, marks: mark.slice(0, marks).map(({ from, to }) => to - from) })),
+            .map((thing) => ({
+              past: thing.past,
+              marks: thing.mark.slice(0, thing.marks).map(({ from, to }) => to - from),
+              hit: halt.plan.kind === 'ducks' && isHit(thing),
+            })),
         },
         drawing: drawing && {
           gone: drawing.gone,

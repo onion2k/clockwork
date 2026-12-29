@@ -49,6 +49,7 @@ const face = (to: To, x: number, y: number, fur: string, nose: string) => {
 };
 
 const BLUE = '#3f78d8',
+  RED = '#cf3326',
   THREAD = '#d3176f',
   CRUST = '#a8622a',
   CRUMB = '#f6dfa8',
@@ -141,6 +142,65 @@ const DRAW: Readonly<Record<Exclude<HaltKind, 'show' | 'stamp'>, (to: To, made: 
       oval(to, '#d5dbe2', x, -0.76, 0.21);
       oval(to, DARK, x, -0.76, 0.13);
     }
+  },
+  hoist: (to, made, well) => {
+    shape(to, '#0d0b0e', box(0, 0, 1.64, 1.9));
+    if (made && well) {
+      shape(to, '#f0b45e', box(0, 0, 1.5, 1.76));
+      for (const side of [-1, 1]) oval(to, '#7a431d', side * 0.36, 0.16, 0.17);
+      shape(to, '#2f6b3c', [[-0.5, -0.88], [0.5, -0.88], [0.36, -0.3], [-0.36, -0.3]]); // prettier-ignore
+      face(to, 0, -0.14, '#8a4d22', DARK);
+    }
+    // the gate is drawn back on nothing but the ropes, and the roof of a car that has gone by
+    if (made && !well) {
+      for (const x of [-0.14, 0.14]) line(to, '#8b8178', 0.06, [[x, 0.95], [x, -0.6]]); // prettier-ignore
+      shape(to, BLUE, box(0, -0.78, 1.5, 0.34));
+    }
+    for (let i = 0; i < 4; i++) shape(to, RED, box(made ? 0.5 + i * 0.13 : -0.7 + i * 0.467, 0, made ? 0.08 : 0.13, 1.9)); // prettier-ignore
+  },
+  ducks: (to, made, well) => {
+    shape(to, '#565459', box(0, 0.1, 2, 0.9));
+    shape(to, BLUE, box(0, 0, 1.3, 2));
+    if (!made) {
+      for (let i = -2; i <= 2; i++) shape(to, SHADE, box(0, i * 0.4, 1.3, 0.07));
+      return;
+    }
+    to.save();
+    if (!well) to.rotate(-0.5);
+    for (const side of [-1, 1])
+      oval(to, '#e6a51c', side * 0.6, well ? -0.42 : -0.1, 0.2, 0.36, side * (well ? 0.2 : -1));
+    oval(to, '#ffc93a', 0, -0.44, 0.62, 0.5);
+    oval(to, '#ffc93a', 0, 0.3, 0.52, 0.5);
+    for (const side of [-1, 1])
+      if (well) oval(to, DARK, side * 0.2, 0.42, 0.08, 0.11);
+      else for (const k of [-1, 1]) line(to, DARK, 0.06, [[side * 0.22 - 0.09, 0.42 - k * 0.09], [side * 0.22 + 0.09, 0.42 + k * 0.09]]); // prettier-ignore
+    oval(to, '#f07a1a', 0, 0.16, 0.28, well ? 0.12 : 0.19);
+    if (!well) oval(to, '#8c2f0c', 0, 0.14, 0.17, 0.09);
+    to.restore();
+    if (!well) for (const [x, y] of [[-0.7, 0.72], [-0.1, 0.9], [0.62, 0.7]]) shape(to, '#fff0a8', [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => [x + (i % 2 ? 0.07 : 0.17) * Math.sin((i * Math.PI) / 5), y + (i % 2 ? 0.07 : 0.17) * Math.cos((i * Math.PI) / 5)])); // prettier-ignore
+  },
+  heron: (to, made, well) => {
+    shape(to, '#1d5450', box(0, -0.55, 2, 0.9));
+    const swims = (x: number, y: number, lean: number) => {
+      to.save();
+      to.translate(x, y);
+      to.rotate(lean);
+      shape(to, '#d3541a', [[-0.36, 0], [-0.76, 0.32], [-0.66, 0], [-0.76, -0.32]]); // prettier-ignore
+      oval(to, '#ff8420', 0, 0, 0.52, 0.3);
+      oval(to, WHITE, 0.28, 0.07, 0.1);
+      oval(to, DARK, 0.3, 0.07, 0.05);
+      to.restore();
+    };
+    if (!made || !well) line(to, BLUE, 0.14, [[made ? 0.66 : 0, -1], [made ? 0.66 : 0, -0.5]]); // prettier-ignore
+    if (!made) return swims(0, -0.3, 0);
+    if (!well) swims(0.62, -0.42, 0);
+    // she looks down it, from the top of the picture
+    oval(to, '#d9d6d0', -0.3, 0.72, 0.46, 0.4);
+    oval(to, DARK, -0.42, 0.92, 0.42, 0.2, 0.3);
+    oval(to, well ? DARK : '#7a2a1c', -0.16, 0.68, 0.09, well ? 0.12 : 0.06);
+    shape(to, '#f3a31c', [[-0.02, 0.62], [-0.4, 0.4], [well ? -0.12 : -0.3, well ? -0.2 : -0.36]]); // prettier-ignore
+    if (well) swims(-0.06, -0.16, 0.12);
+    else for (const [x, y] of [[-0.3, -0.52], [-0.52, -0.3], [-0.06, -0.3]]) oval(to, '#d6efe8', x, y, 0.07, 0.1); // prettier-ignore
   },
   milk: (to, made, well) => {
     const glass: Line = [[-0.5, -0.72], [0.5, -0.72], [0.5, 0.08], [0.24, 0.5], [0.24, 0.86], [-0.24, 0.86], [-0.24, 0.5], [-0.5, 0.08]]; // prettier-ignore

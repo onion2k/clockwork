@@ -46,6 +46,9 @@ const EYED = {
   bread: 6,
   wheel: 6,
   station: 6,
+  hoist: 6,
+  ducks: 5,
+  heron: 6,
 } as const;
 
 describe('the well a rig is in', () => {
@@ -79,7 +82,7 @@ describe('the well a rig is in', () => {
       expect(Math.abs(v - y), level.id).toBeLessThan(1.2);
       kinds.add(plan.kind);
     }
-    expect(kinds.size).toBe(23);
+    expect(kinds.size).toBe(26);
   });
 
   it('is a little up the plate from where its plan has it, and no way to the side', () => {

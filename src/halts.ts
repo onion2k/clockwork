@@ -37,8 +37,10 @@ export interface Way {
   /** A stroke is at work from so far before the middle of it to so far after, in strokes, and is as high as it goes from so far. */
   readonly down: number;
   readonly high: number;
-  /** Whether somebody gets on at a stroke, and nothing is done to what is under it. */
+  /** Whether somebody gets on at a stroke, or is taken off, and nothing is done to what is under it. */
   readonly boards?: true;
+  /** Whether what goes by between two strokes would come to no harm: a row that waits too often is met in the middle of a jump then, where it does. */
+  readonly crosses?: true;
 }
 /** How far out a biscuit goes and a star, where it is one from each biscuit to the next. */
 export const BISCUIT = 0.41,
@@ -75,6 +77,12 @@ export const WAYS: Readonly<Record<HaltKind, Way>> = {
   wheel: { ...BESIDE, behind: 1, ahead: 5.5, on: 0.5, meets: 0.4, down: 0.2, high: 0.3, boards: true },
   // a truck is as long as two of anything else
   station: { ...BESIDE, behind: 2, ahead: 1.6, on: 0.5, meets: 0.4, down: 0.2, high: 0.3, boards: true },
+  // a car is a floor from the next, and they come by from under the lowest that is seen to over the highest
+  hoist: { ...BESIDE, behind: 2, ahead: 2.2, on: 0.5, meets: 0.4, down: 0.18, high: 0.34, boards: true },
+  // it is the space between two ducks that a cart goes through, and one that is on the move has a duck in it
+  ducks: { ...BESIDE, behind: 2, ahead: 2, on: 0.5, meets: 0.3, down: 0.05, high: 0.3, crosses: true },
+  // she has a fish off its stalk, and that goes on without it
+  heron: { ...BESIDE, on: 0.5, meets: 0.4, down: 0.1, high: 0.36, boards: true },
 };
 /** How many marks there may be on one thing: a fourth is drawn into the nearest. */
 export const MARKS = 3;
@@ -89,6 +97,8 @@ const EASE = 4,
 const CLEAN = 0.02;
 /** Where in a wait the first of two strokes comes that fall to one jump: soon enough for the second to have the row moving under it. */
 const EARLY = -0.15;
+/** Where in a jump a stroke comes that has to find somebody part of the way over: not in the very middle, which is as near to the next of them. */
+const CROSSING = 0.4;
 
 /** What a stroke did to a thing: from here to here, off its middle and the way the row goes. The two are one where the row stood. */
 export interface Mark {
@@ -127,6 +137,14 @@ export const isClean = ({ from, to }: Pick<Mark, 'from' | 'to'>): boolean =>
 /** Whether a thing is just as it should be: one stroke to it, and that a clean one. */
 export const isWell = ({ marks, mark }: Pick<Thing, 'marks' | 'mark'>): boolean =>
   marks === 1 && mark[0].times === 1 && isClean(mark[0]);
+
+/** Whether the space between two ducks was no longer where a stroke was: she who comes after it was. */
+export const isHit = ({ marks, mark }: Pick<Thing, 'marks' | 'mark'>): boolean => {
+  for (let i = 0; i < marks; i++) if (mark[i].from < -HIT) return true;
+  return false;
+};
+/** How far one may have set out over the road, and not be under what goes along it. */
+const HIT = 0.12;
 
 /** Who is not there. */
 const NOBODY = -1;
@@ -356,9 +374,18 @@ export class Halt {
     }
     const share = jumps / strokes,
       hop = each / jumps,
-      late = astray(beat - share * a - (share < 1 ? EARLY : 0), under(share)) / share,
+      late =
+        astray(beat - share * a - (share < 1 ? EARLY : share > 1 && this.way.crosses ? CROSSING : 0), under(share)) /
+        share,
       rest = b - hop * jumpedBy(beat),
-      amiss = astray(rest - (Math.abs(hop) < 1 ? 0.25 : 0), under(hop));
+      amiss =
+        share > 1 && Math.abs(hop) < 1 && this.way.crosses
+          ? // two short jumps make a whole one, and it is not the harmless one of them that the stroke has to come in
+            astray(
+              b - hop * (jumpsBy(share * a + CROSSING) - jumpedBy(CROSSING)) - this.way.meets,
+              under(each / strokes),
+            )
+          : astray(rest - (Math.abs(hop) < 1 ? 0.25 : 0), under(hop));
     this.inStep = right && Math.abs(late) < NEAR && Math.abs(amiss) < NEAR;
     this.a += late * by;
     this.shift(-amiss * by);
@@ -367,7 +394,7 @@ export class Halt {
 
   /** Whether the last that a stroke was at is as it should be: somebody is on it, where that is what it was for, and it is no worse for another stroke. */
   get good(): boolean {
-    return this.way.boards ? this.last.who >= 0 : isWell(this.last);
+    return this.way.boards ? this.last.who >= 0 : this.way.crosses ? !isHit(this.last) : isWell(this.last);
   }
 
   /** The row slips on what takes it along, and all that is in it goes with it. */

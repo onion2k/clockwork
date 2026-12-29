@@ -31,6 +31,9 @@ import { fair } from './chapters/fair';
 import { late } from './chapters/late';
 import { sewing } from './chapters/sew';
 import { station } from './chapters/station';
+import { lift } from './chapters/lift';
+import { ducks } from './chapters/ducks';
+import { heron } from './chapters/heron';
 import { milk } from './chapters/milk';
 import { rusted } from './chapters/rusted';
 import { show } from './chapters/show';
@@ -94,6 +97,9 @@ export const PARTS: readonly Part[] = [
       { name: 'The big wheel', levels: fair },
       { name: 'The late show', levels: late },
       { name: 'The station', levels: station },
+      { name: 'The lift', levels: lift },
+      { name: 'The duck crossing', levels: ducks },
+      { name: 'The heron', levels: heron },
     ],
   },
 ];

@@ -67,6 +67,9 @@ const TAUGHT = [
     'The big wheel',
     'The late show',
     'The station',
+    'The lift',
+    'The duck crossing',
+    'The heron',
   ],
   LIKED = ['Small jobs', 'Long evenings'],
   /** Those with a wheel that ticks, and what it has to stop in each. */
@@ -80,6 +83,9 @@ const TAUGHT = [
     'The big wheel': 'wheel',
     'The late show': 'show',
     'The station': 'station',
+    'The lift': 'hoist',
+    'The duck crossing': 'ducks',
+    'The heron': 'heron',
   },
   DRAWN = ['Doodles', 'Clean slate', 'Steady hand', 'Flourishes', 'Fine lines', 'Finishing touches'];
 
@@ -332,6 +338,30 @@ describe('the levels', LONG, () => {
       ['Change here', 1, 5],
       ['End of the line', 1, 5],
     ],
+    'The lift': [
+      ['Going up', 1, 6],
+      ['Doors closing', 1, 6],
+      ['Room for one more', 1, 6],
+      ['Mind your step', 1, 6],
+      ['Top floor', 1, 6],
+      ['Up on the roof', 1, 6],
+    ],
+    'The duck crossing': [
+      ['In a row', 1, 5],
+      ['Look both ways', 1, 5],
+      ['Quack of dawn', 1, 5],
+      ['Ugly duckling', 1, 5],
+      ['Water off a duck', 1, 6],
+      ['Safe across', 1, 6],
+    ],
+    'The heron': [
+      ['First light', 1, 5],
+      ['Early bird', 1, 5],
+      ['Slippery', 1, 6],
+      ['Big fish', 1, 6],
+      ['The one that got away', 1, 6],
+      ['Catch of the day', 1, 6],
+    ],
   };
   const ROWS = Object.values(TABLE).flat();
 
@@ -339,7 +369,7 @@ describe('the levels', LONG, () => {
     const LEVELS = await load();
     expect(LEVELS.map((l) => l.name)).toEqual(ROWS.map(([name]) => name));
     expect(LEVELS[0].id).toBe('the-gap');
-    expect(LEVELS.at(-1)!.id).toBe('end-of-the-line');
+    expect(LEVELS.at(-1)!.id).toBe('catch-of-the-day');
     for (const level of LEVELS) expect(readLevel(level)).toEqual(level);
     expect(LEVELS.filter((l) => l.tray.kind === 'budget').map((l) => l.name)).toEqual([
       'Anything goes',
@@ -504,8 +534,8 @@ describe('the levels', LONG, () => {
     ]);
     expect(PARTS.flatMap(({ chapters }) => chapters)).toEqual(CHAPTERS);
     const [toys, drawings, stopping] = PARTS.map(({ chapters }) => chapters.flatMap(({ levels }) => levels));
-    // as many of the one as of the other; what stops and starts is to come up to them, in plans/full.md
-    expect([toys.length, drawings.length]).toEqual([72, 72]);
+    // as many of each, by plans/full.md
+    expect([toys.length, drawings.length, stopping.length]).toEqual([72, 72, 72]);
     // each sets something working that is not a drawing, or else is one
     for (const l of toys) expect(l.toy !== null || (l.rig !== null && !isDrawn(l.rig)), l.id).toBe(true);
     for (const l of drawings) expect(l.rig !== null && isDrawn(l.rig), l.id).toBe(true);

@@ -47,13 +47,14 @@ In the third part your half of the machine has to stand still while the spring's
 work, and go on again after, and only the wheel with half its teeth gone turns it so. A film
 has to stop for the light to be on each picture, a box for a hen to lay an egg in each cup,
 bottles for a tap to fill them, cloth for each stitch, a loaf for each slice, and biscuits
-for a star of sugar to come down on them. A big wheel and a train have to stop for anybody
-to get on. A whole wheel turns all of these as well, and blurs the picture, breaks the eggs,
-spills the milk, tangles the thread, tears the bread, smears the star, and goes by with
-nobody on it.
+for a star of sugar to come down on them. A big wheel, a train and a lift have to stop for
+anybody to get on, ducks for a cart to go by, and fish for a heron to have one. A whole wheel
+turns all of these as well, and blurs the picture, breaks the eggs, spills the milk, tangles
+the thread, tears the bread, smears the star, goes by with nobody on it, bumps the ducks, and
+leaves the heron with nothing.
 
-There are a hundred and ninety-eight levels in three parts, seventy-two with a toy or a
-machine, seventy-two that draw, and fifty-four so far that stop and start, each part in
+There are two hundred and sixteen levels in three parts, seventy-two with a toy or a
+machine, seventy-two that draw, and seventy-two that stop and start, each part in
 chapters and all of it open from the start. Play them at
 https://onion2k.github.io/clockwork/, on a phone or a desktop with WebGPU, or
 with `npm run dev`:

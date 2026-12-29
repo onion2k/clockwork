@@ -152,7 +152,19 @@ export interface StagePlan extends Boxed {
  * stroke. It is right only where the belt stands while the stamp is on it, so its level has a stepper, and a beat of its last
  * wheel is a jump of the belt from one biscuit to the next (`plans/stamp.md`).
  */
-export const HALTS = ['stamp', 'show', 'hen', 'milk', 'sew', 'bread', 'wheel', 'station'] as const;
+export const HALTS = [
+  'stamp',
+  'show',
+  'hen',
+  'milk',
+  'sew',
+  'bread',
+  'wheel',
+  'station',
+  'hoist',
+  'ducks',
+  'heron',
+] as const;
 export type HaltKind = (typeof HALTS)[number];
 /** What is on the film of a picture show: see `films.ts`. */
 export const FILMS = [
@@ -186,6 +198,9 @@ export const ROUND: Readonly<Record<HaltKind, number>> = {
   bread: 4,
   wheel: 4,
   station: 2,
+  hoist: 2,
+  ducks: 4,
+  heron: 4,
 };
 
 /** What is in a box let into the plate, or into an easel, and is worked by two axles under the floor of it. */
@@ -547,6 +562,18 @@ export const AXLES: Readonly<Record<StageKind | HaltKind, readonly [Point, Point
   station: [
     [-0.4, -1.7],
     [1.3, -1.7],
+  ],
+  hoist: [
+    [-1.34, -1.7],
+    [1.2984, -1.7],
+  ],
+  ducks: [
+    [1.34, -1.544],
+    [-1.034, -1.544],
+  ],
+  heron: [
+    [-1.54, -1.7],
+    [1.1, -1.7],
   ],
 };
 
