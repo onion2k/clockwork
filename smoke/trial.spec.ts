@@ -31,7 +31,7 @@ const saved = (page: Page, key: string) => page.evaluate((k) => localStorage.get
 
 test('has levels of its own, by their steps, and leaves the game and its save as they were', async ({ page }) => {
   const problems = watch(page);
-  await start(page, { paused: true, save: { at: 'round-about', solved: { 'the-gap': 1 } } });
+  await start(page, { paused: true, save: { at: 'odd-and-even', solved: { 'the-gap': 1 } } });
   await page.evaluate(() => {
     window.game!.place(window.game!.answers()[0][0]);
     window.game!.save();
@@ -51,7 +51,7 @@ test('has levels of its own, by their steps, and leaves the game and its save as
 
   await page.goto('/?paused=1');
   await ready(page);
-  expect(await page.evaluate(() => window.game!.state().level)).toBe('round-about');
+  expect(await page.evaluate(() => window.game!.state().level)).toBe('odd-and-even');
   expect(await page.evaluate(() => window.game!.state().placed.length)).toBe(1);
   expect(problems).toEqual([]);
 });

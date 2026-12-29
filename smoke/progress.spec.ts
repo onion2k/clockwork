@@ -97,12 +97,12 @@ test('the first level solved, another locked, freed and solved, and one with a c
     expect(told).toContain(what);
 
   // the chain: put on, turning, off with a wheel it is on, back by one undo, and in the save
-  await page.evaluate(() => window.game!.open('high-wire'));
+  await page.evaluate(() => window.game!.open('set-in-its-ways'));
   await play(page, 30, 'opening a level with a chain');
   for (const part of (await page.evaluate(() => window.game!.answers()))[0]) expect(await place(page, part)).toBe(null);
   await play(page, 90, 'solving with a chain');
   expect((await state(page)).solved).toBe(true);
-  expect(await events(page)).toContain('solved high-wire 2 best');
+  expect(await events(page)).toContain('solved set-in-its-ways 2 best');
   await page.evaluate(() => window.game!.lift(2, 1));
   await play(page, 30, 'the chain off with its wheel');
   expect((await state(page)).chain).toBe(null);
@@ -110,7 +110,7 @@ test('the first level solved, another locked, freed and solved, and one with a c
   await play(page, 30, 'the chain back');
   expect((await state(page)).chain).toEqual({ tier: 1, from: 1, to: 2 });
   const saved = JSON.parse(await page.evaluate(() => window.game!.save())) as Save;
-  expect(saved.plates['high-wire']).toContainEqual(['chain', 1, 1, 2]);
+  expect(saved.plates['set-in-its-ways']).toContainEqual(['chain', 1, 1, 2]);
   await info.attach('solved', { body: await page.screenshot(), contentType: 'image/png' });
   expect(problems).toEqual([]);
 });
@@ -190,6 +190,7 @@ test('every kind of rig is on some level', () => {
     'stamp',
     'station',
     'sweets',
+    'theatre',
     'trains',
     'wheel',
   ]);

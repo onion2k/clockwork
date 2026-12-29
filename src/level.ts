@@ -164,29 +164,22 @@ export const HALTS = [
   'hoist',
   'ducks',
   'heron',
+  'theatre',
 ] as const;
 export type HaltKind = (typeof HALTS)[number];
 /** What is on the film of a picture show: see `films.ts`. */
-export const FILMS = [
-  'horse',
-  'flower',
-  'rocket',
-  'balloon',
-  'frog',
-  'snowman',
-  'butterfly',
-  'rabbit',
-  'whale',
-  'castle',
-  'penguin',
-  'fish',
-] as const;
+export const FILMS = ['train', 'balloon', 'pie'] as const;
 export type FilmKind = (typeof FILMS)[number];
+/** What the puppets put on in a theatre: see `machines/plays.ts`. */
+export const PLAYS = ['sausages', 'dragon', 'ghost'] as const;
+export type PlayKind = (typeof PLAYS)[number];
 /** What the spring's half does its work on a stroke at a time, and the last wheel's has to stand still for: see `halts.ts`. */
 export interface HaltPlan extends Boxed {
   readonly kind: HaltKind;
   /** What a picture show shows, and no other has. */
   readonly film?: FilmKind;
+  /** What is on at a theatre, and no other has. */
+  readonly play?: PlayKind;
 }
 /** How many things go by to a turn of the axle that takes them, and so how large what is on it is. */
 export const ROUND: Readonly<Record<HaltKind, number>> = {
@@ -201,6 +194,7 @@ export const ROUND: Readonly<Record<HaltKind, number>> = {
   hoist: 2,
   ducks: 4,
   heron: 4,
+  theatre: 2,
 };
 
 /** What is in a box let into the plate, or into an easel, and is worked by two axles under the floor of it. */
@@ -536,8 +530,8 @@ export const AXLES: Readonly<Record<StageKind | HaltKind, readonly [Point, Point
     [1.3, -1.1],
   ],
   show: [
-    [0, -1.42],
-    [1.65, -1.95],
+    [-1.9, 0.78],
+    [-0.5, -1.7],
   ],
   hen: [
     [-1.5, -1.7],
@@ -574,6 +568,10 @@ export const AXLES: Readonly<Record<StageKind | HaltKind, readonly [Point, Point
   heron: [
     [-1.54, -1.7],
     [1.1, -1.7],
+  ],
+  theatre: [
+    [-1.22, -1.68],
+    [1.24, -1.604],
   ],
 };
 
@@ -1097,6 +1095,11 @@ function readRig(raw: unknown, dials: readonly Dial[], middle: Point, refuse: Re
     if (plan.kind === 'show') {
       const film = FILMS.find((f) => f === fields(raw).film) ?? refuse('its rig shows a film that nobody has made');
       plan = { ...plan, film };
+    }
+    if (plan.kind === 'theatre') {
+      const play =
+        PLAYS.find((p) => p === fields(raw).play) ?? refuse('its rig puts on a play that nobody has written');
+      plan = { ...plan, play };
     }
   }
   if (dials.length !== 1) refuse('its rig is for one wheel to bring right, and there are more');

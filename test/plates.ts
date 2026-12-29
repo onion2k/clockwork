@@ -4,6 +4,16 @@
  * puzzle without a test of the rules having anything to say about it. Each has
  * what the solver finds for its answers, worked out when it is first asked for.
  */
+import {
+  BELT,
+  budget as budgetOf,
+  CHAIN,
+  chain,
+  level as made,
+  parts as tray,
+  stage,
+  teeth,
+} from '../src/chapters/making';
 import type { Answers, Content } from '../src/game';
 import { readLevel, type Guide, type Level, type Point, type Size, type Tier, type Tray } from '../src/level';
 import { answers } from '../src/solve';
@@ -40,6 +50,86 @@ export const PLATES: readonly Level[] = [
   plate('upstairs', [[1, 2], [1, 8], [1, 5], [4, 2]], [[1, -1, 4, 1, 2]], [2.5, 5], parts(1, 2), 1),
   plate('two-ways-at-once', [[0, 7], [0, 4], [3, 4], [3, 7], [0, 1]], [[1, -1, 1, 1, 1], [2, 1, 1, 0, 1]], [1.5, 4], parts(2, 2), 1),
 ];
+
+/**
+ * Levels that were cut from the game (plans/fewer.md) and that a test still wants, for where their rigs stand: what each
+ * port had to give up to the other, or two rings that are half off the plate when they are slid. They are kept as they were.
+ */
+export const GONE: readonly Level[] = [
+  made(
+    'High wire',
+    [
+      [-7, 2],
+      [-1, 2],
+      [-4, 2],
+    ],
+    [[1, -1, 2, 1, 1]],
+    [-4, -1],
+    tray(1, 2),
+    {
+      kind: 'trains',
+      scale: 1.1,
+      red: [chain(8, 8, [-6.63, -2.05]), teeth(14, 24, [-4.86, -3.97])],
+      blue: [chain(12, 6, [-1.24, -3.73]), teeth(14, 24, [-3.67, -2.78])],
+    },
+    { ...CHAIN, tells: 'A chain can go on the upper wheels' },
+  ),
+  made(
+    'Long reach',
+    [
+      [1, 4],
+      [5, 4],
+      [5, 7],
+      [1, 7],
+      [3, 4],
+    ],
+    [[1, 2, 1, 0, 1]],
+    [3, 8],
+    tray(1, 2, 2, 2),
+    stage('smiths', 1, [3.05, 11.34], [12, 8], [12, 8], [2, 1], 'flipped'),
+    CHAIN,
+  ),
+  made(
+    'Tight line',
+    [
+      [5, 5],
+      [0, 5],
+      [3, 2],
+      [3, 5],
+      [5, 3],
+      [0, 2],
+      [5, 1],
+    ],
+    [[1, -1, 1, 0, 1]],
+    [2, 5],
+    tray(1, 1, 1, 2, 2),
+    stage('bears', 1.1, [2, 8.2], [8, 6], [8, 6], [2, 2]),
+    CHAIN,
+  ),
+  made(
+    'Cross as you like',
+    [
+      [6, 4],
+      [5, 6],
+      [2, 6],
+      [3, 4],
+      [0, 4],
+      [0, 6],
+    ],
+    [[1, 1, 1, 1, 1]],
+    [3, 3],
+    budgetOf(3, 6),
+    stage('boat', 1.2, [2.6, -0.4], [14, 6], [14, 6], [1, 1]),
+    { ...BELT, tells: 'Any wheels you like, as few as you can' },
+  ),
+];
+
+/** One of those by its id; a test that names one that is not there is wrong. */
+export function gone(id: string): Level {
+  const there = GONE.find((l) => l.id === id);
+  if (!there) throw new Error(`no level that was cut is called ${id}`);
+  return there;
+}
 
 /** Levels with what the solver finds for each, found when it is asked for. */
 export function contentOf(levels: readonly Level[]): Content {

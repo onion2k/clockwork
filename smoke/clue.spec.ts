@@ -23,7 +23,7 @@ const solve = (page: Page) =>
 test('the arrows are bright for a moment, then faint, and go out when the wheel is right', async ({ page }) => {
   const problems = watch(page);
   await start(page, { paused: true });
-  await open(page, 'tight-line', 120);
+  await open(page, 'the-long-way', 120);
   expect(await clues(page)).toEqual({ each: [1], spring: 1, joined: {} });
   await page.evaluate(() => window.game!.step(120));
   expect((await clues(page)).each[0]).toBeCloseTo(0.25);
@@ -46,15 +46,15 @@ test('the arrows are bright for a moment, then faint, and go out when the wheel 
 
 test('each of two wheels has its own, and a level opened solved has none', async ({ page }) => {
   await start(page, { paused: true });
-  await open(page, 'two-at-once', 240);
+  await open(page, 'half-and-whole', 240);
   const { each, spring } = await clues(page);
   expect(each).toHaveLength(2);
   expect([...each, spring].map((v) => +v.toFixed(2))).toEqual([0.25, 0.25, 0.25]);
   await solve(page);
   await page.evaluate(() => {
     const g = window.game!;
-    g.open('tight-line');
-    g.open('two-at-once');
+    g.open('the-long-way');
+    g.open('half-and-whole');
     g.step(30);
   });
   expect(await clues(page)).toEqual({ each: [0, 0], spring: 0, joined: {} });
@@ -95,10 +95,12 @@ test('a wheel joined to the blue one has an arrow of its own until the spring tu
 
 test('two dials joined so that they can never agree are said to be', async ({ page }) => {
   await start(page, { paused: true });
-  await open(page, 'two-at-once', 60);
+  await open(page, 'half-and-whole', 60);
   const line = await page.evaluate(() => {
     const g = window.game!;
-    g.place({ hole: 7, tier: 1, size: 1 });
+    g.place({ hole: 4, tier: 1, size: 1 });
+    g.place({ hole: 5, tier: 0, size: 1 });
+    g.place({ hole: 4, tier: 0, size: 2 });
     g.place({ hole: 5, tier: 1, size: 2 });
     g.step(1);
     return document.querySelector('#line')!.textContent;

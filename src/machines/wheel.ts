@@ -180,7 +180,9 @@ export function drawWheel(level: Level, plan: HaltPlan, put: Put, pool: Make): W
     cams = actor(cam(WAY, true), VARNISH),
     riders = actor(rider(STEP - SHAFTS - (CAM + LIFT) * CUT - 1.15), VARNISH),
     gates = actor(gate(), VARNISH),
-    folk = [true, false].map((glad) => FOLK.map((who) => actor(trimmed(figure(who, glad)), MATT, glad ? 4 : 2)));
+    folk = (['glad', 'sorry'] as const).map((mood) =>
+      FOLK.map((who) => actor(trimmed(figure(who, mood)), MATT, mood === 'glad' ? 4 : 2)),
+    );
 
   const stand = (who: number, glad: boolean, x: number, y: number, z: number, lean = 0) => {
     if (Math.abs(x) < REACH + 3) show(folk[glad ? 0 : 1][((who % FOLK.length) + FOLK.length) % FOLK.length], x, y, z, lean, GROWN); // prettier-ignore

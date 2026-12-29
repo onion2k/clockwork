@@ -5,7 +5,7 @@
  */
 import type { Vec3 } from 'artshape-render/geom/types';
 import { mergeMeshes, type Mesh } from 'artshape-render/mesh/types';
-import { ball, darker, DYE, dyed, limb, mixed, shifted, tipped, type Dye } from '../carve';
+import { ball, carved, darker, DYE, dyed, limb, mixed, shifted, tipped, type Dye } from '../carve';
 
 export const FOLK = ['mouse', 'bear', 'rabbit', 'pig', 'cat', 'badger', 'dog', 'panda'] as const;
 export type Folk = (typeof FOLK)[number];
@@ -32,7 +32,12 @@ const COAT: Readonly<Record<Folk, Dye>> = {
   panda: [0.42, 0.42, 0.08],
 };
 const WHITE: Dye = [0.95, 0.94, 0.9],
-  PINK: Dye = [0.84, 0.4, 0.36];
+  PINK: Dye = [0.84, 0.4, 0.36],
+  GULLET: Dye = [0.12, 0.01, 0.015];
+/** What is seen of how it is going, by its face and by what its hands do: a thing that is as it should be, one that is not, and the two that somebody is brought to by a story. */
+export type Mood = 'glad' | 'sorry' | 'startled' | 'laughing';
+export const MOODS = ['glad', 'sorry', 'startled', 'laughing'] as const satisfies readonly Mood[];
+
 /** How high the middle of a head is over its feet. */
 export const HEAD = 7;
 
@@ -75,14 +80,38 @@ export function half({ positions, normals, uvs, indices, ...more }: Mesh, side: 
   return { ...more, positions: p, normals, uvs, indices: Uint32Array.from(kept) };
 }
 /** All of one, on its feet. */
-export const figure = (kind: Folk, glad: boolean): Mesh =>
-  mergeMeshes([body(kind, glad), shifted(head(kind, glad), 0, HEAD)]);
+export const figure = (kind: Folk, mood: Mood): Mesh =>
+  mergeMeshes([body(kind, mood), shifted(head(kind, mood), 0, HEAD)]);
 
-/** A head, about its own middle. */
-export function head(kind: Folk, glad: boolean): Mesh {
-  const fur = FUR[kind],
-    pale = kind === 'pig' ? darker(fur, 0.86) : mixed(fur, [1, 0.94, 0.84], kind === 'badger' ? 1 : 0.6),
-    bend = glad ? -0.5 : 0.45;
+/** Two eyes, and the brows over them where those say anything. */
+const eyes = (mood: Mood): Mesh[] =>
+  [-1, 1].flatMap((s) => {
+    // one that laughs has them shut
+    if (mood === 'laughing') return [dyed(limb([[s * 1.95, 0.5, 2.15], [s * 1.25, 1.15, 2.35], [s * 0.55, 0.5, 2.45]], 0.2, 6), DYE.ink)]; // prettier-ignore
+    const wide = mood === 'startled' ? 1.3 : 1;
+    return [
+      dyed(shifted(ball(0.72 * wide, 0.85 * wide, 0.4, 12), s * 1.2, 0.62, 2.1), WHITE, { rough: 0.6 }),
+      dyed(shifted(ball(0.4 / wide, 0.5 / wide, 0.3, 10), s * 1.12, mood === 'sorry' ? 0.4 : 0.62, 2.42), DYE.ink, { rough: 0.3 }), // prettier-ignore
+      // the brows of one that is sorry go up in the middle, and of one that is startled as far as they will
+      ...(mood === 'sorry' ? [dyed(limb([[s * 1.9, 1.45, 2], [s * 0.7, 2.05, 2.15]], 0.17, 5), DYE.ink)] : []), // prettier-ignore
+      ...(mood === 'startled' ? [dyed(limb([[s * 1.9, 1.95, 1.75], [s * 1.2, 2.3, 1.75], [s * 0.6, 2.05, 1.9]], 0.17, 5), DYE.ink)] : []), // prettier-ignore
+    ];
+  });
+/** A mouth: a line that goes up or down at its ends, or one that is open. */
+const mouth = (mood: Mood): Mesh[] => {
+  if (mood === 'startled') return [dyed(shifted(ball(0.62, 0.85, 0.35, 12), 0, -1.75, 2.55), GULLET)];
+  if (mood === 'laughing')
+    return [
+      dyed(shifted(carved([[-1.25, 0.35], [1.25, 0.35], [0.95, -0.55], [0, -1], [-0.95, -0.55]], 0, 0.3, { edge: 0.15, swell: 0.05, steps: 2 }), 0, -1.45, 2.6), GULLET), // prettier-ignore
+      dyed(shifted(ball(0.55, 0.3, 0.2, 8), 0, -2.02, 2.9), PINK),
+    ];
+  const bend = mood === 'glad' ? -0.5 : 0.45;
+  return [dyed(limb([[-0.8, -1.45 - bend * 0.5, 2.75], [0, -1.45 + bend * 0.4, 2.95], [0.8, -1.45 - bend * 0.5, 2.75]], 0.16, 5), DYE.ink)]; // prettier-ignore
+};
+
+/** A head, about its own middle, in its own fur unless it is told of another. */
+export function head(kind: Folk, mood: Mood, fur: Dye = FUR[kind]): Mesh {
+  const pale = kind === 'pig' ? darker(fur, 0.86) : mixed(fur, [1, 0.94, 0.84], kind === 'badger' ? 1 : 0.6);
   return mergeMeshes([
     ...ears(kind, fur),
     dyed(ball(3, 2.8, 2.6, 20), fur),
@@ -91,24 +120,34 @@ export function head(kind: Folk, glad: boolean): Mesh {
     ...(kind === 'panda' ? [-1, 1].map((s) => dyed(shifted(tipped(ball(0.95, 1.3, 0.5, 12), 2, s * -0.4), s * 1.3, 0.5, 1.95), DYE.ink)) : []), // prettier-ignore
     dyed(shifted(ball(1.35, 1, 0.9, 14), 0, -0.95, 2.05), pale),
     dyed(shifted(ball(kind === 'pig' ? 0.8 : 0.45, kind === 'pig' ? 0.6 : 0.36, 0.35, 10), 0, -0.5, 2.85), kind === 'pig' || kind === 'rabbit' ? darker(PINK, 0.75) : DYE.ink), // prettier-ignore
-    ...[-1, 1].flatMap((s) => [
-      dyed(shifted(ball(0.72, 0.85, 0.4, 12), s * 1.2, 0.62, 2.1), WHITE, { rough: 0.6 }),
-      dyed(shifted(ball(0.4, 0.5, 0.3, 10), s * 1.12, glad ? 0.62 : 0.4, 2.42), DYE.ink, { rough: 0.3 }),
-      // the brows of one that is not go up in the middle
-      ...(glad ? [] : [dyed(limb([[s * 1.9, 1.45, 2], [s * 0.7, 2.05, 2.15]], 0.17, 5), DYE.ink)]), // prettier-ignore
-    ]),
-    dyed(limb([[-0.8, -1.45 - bend * 0.5, 2.75], [0, -1.45 + bend * 0.4, 2.95], [0.8, -1.45 - bend * 0.5, 2.75]], 0.16, 5), DYE.ink), // prettier-ignore
+    ...eyes(mood),
+    ...mouth(mood),
   ]);
 }
+/** Where its arm goes on its right side, from the shoulder to the hand, and where that is. */
+const ARMS: Readonly<Record<Mood, readonly [arm: readonly Vec3[], hand: Vec3]>> = {
+  glad: [[[1.8, 4, 0.4], [3.4, 4.6, 0.7], [4.2, 6.4, 0.9]], [4.3, 6.8, 1]], // prettier-ignore
+  sorry: [[[1.8, 4, 0.4], [2.8, 2.8, 0.8], [2.6, 1.6, 1]], [2.6, 1.2, 1]], // prettier-ignore
+  startled: [[[1.8, 4, 0.4], [3.6, 5.2, 0.5], [4, 7.8, 0.6]], [4, 8.4, 0.7]], // prettier-ignore
+  // it holds its sides
+  laughing: [[[1.8, 4, 0.4], [3.3, 3, 1], [1.8, 2.4, 2]], [1.4, 2.4, 2.2]], // prettier-ignore
+};
 /** All the rest of it, on its feet, with its hands up where it is glad and by its sides where it is not. */
-export function body(kind: Folk, glad: boolean): Mesh {
+export function body(kind: Folk, mood: Mood): Mesh {
   const fur = FUR[kind],
     coat = COAT[kind];
   return mergeMeshes([
     ...[-1, 1].flatMap((s) => [
       dyed(shifted(ball(1.05, 0.6, 1.4, 12), s * 1.15, 0.55, 0.5), darker(fur, 0.8)),
-      dyed(limb(glad ? [[s * 1.8, 4, 0.4], [s * 3.4, 4.6, 0.7], [s * 4.2, 6.4, 0.9]] : [[s * 1.8, 4, 0.4], [s * 2.8, 2.8, 0.8], [s * 2.6, 1.6, 1]], [0.85, 0.7, 0.55], 10), darker(coat, 0.85)), // prettier-ignore
-      dyed(shifted(ball(0.75, 0.75, 0.7, 10), s * (glad ? 4.3 : 2.6), glad ? 6.8 : 1.2, 1), fur),
+      dyed(
+        limb(
+          ARMS[mood][0].map(([x, y, z]): Vec3 => [s * x, y, z]),
+          [0.85, 0.7, 0.55],
+          10,
+        ),
+        darker(coat, 0.85),
+      ),
+      dyed(shifted(ball(0.75, 0.75, 0.7, 10), s * ARMS[mood][1][0], ARMS[mood][1][1], ARMS[mood][1][2]), fur),
     ]),
     dyed(shifted(ball(2.3, 2.7, 1.9, 20), 0, 2.9), coat),
     ...[2, 3.4].map((y) => dyed(shifted(ball(0.3, 0.3, 0.25, 8), 0, y, 1.85), DYE.brass)),

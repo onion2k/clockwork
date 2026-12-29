@@ -26,26 +26,6 @@ export const wheels: readonly Level[] = [
     { tells: 'Drag the wheel into the hole' },
   ),
   level(
-    'Round about',
-    [
-      [3, -4],
-      [5, -1],
-      [5, -4],
-      [1, -1],
-      [1, -4],
-    ],
-    [[1, -1, 2, 0, 2]],
-    [3, -4.25],
-    parts(1, 2),
-    {
-      kind: 'trains',
-      scale: 0.9,
-      red: [chain(8, 8, [0.2, -6.83]), teeth(16, 22, [2.08, -7.85])],
-      blue: [chain(12, 6, [5.31, -7.78]), teeth(16, 22, [3.25, -7.21])],
-    },
-    { tells: 'Neither train should have to stop' },
-  ),
-  level(
     'Odd and even',
     [
       [6, -2],
@@ -136,20 +116,6 @@ export const wheels: readonly Level[] = [
     { tells: 'Any wheels you like, as few as you can' },
   ),
   level(
-    'Half measures',
-    [
-      [2, 7],
-      [4, 4],
-      [0, 4],
-      [4, 7],
-      [0, 7],
-    ],
-    [[1, 1, 2, 1, 2]],
-    [2, 7],
-    parts(1, 1, 2),
-    stage('frog', 0.9, [2.43, 10.53], [16, 6], [16, 6], [1, 2], 'flipped'),
-  ),
-  level(
     'Opposite ways',
     [
       [3, 2],
@@ -188,21 +154,6 @@ export const wheels: readonly Level[] = [
     { tells: 'There is more here than you need' },
   ),
   level(
-    'Upper hand',
-    [
-      [2, 3],
-      [0, 4],
-      [4, 4],
-      [0, 1],
-      [4, 1],
-      [2, 1],
-    ],
-    [[1, 2, 1, 1, 1]],
-    [2, 4],
-    parts(1, 1, 2, 2),
-    stage('cuckoo', 1, [2.2, 7.34], [8, 6], [8, 6], [2, 1], 'flipped'),
-  ),
-  level(
     'Double time',
     [
       [2, 2],
@@ -216,26 +167,6 @@ export const wheels: readonly Level[] = [
     [2, 1],
     parts(1, 1, 2, 2, 3),
     'pump',
-  ),
-  level(
-    'Two at once',
-    [
-      [5, 0],
-      [5, 7],
-      [2, 5],
-      [0, 3],
-      [2, 7],
-      [5, 3],
-      [0, 7],
-      [2, 3],
-    ],
-    [
-      [1, -1, 2, 1, 2],
-      [2, -1, 1, 1, 1],
-    ],
-    [3, 4],
-    parts(1, 1, 1, 2, 2),
-    'fish',
   ),
   level(
     'Five in hand',

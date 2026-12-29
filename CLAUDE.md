@@ -7,7 +7,7 @@ from [artshape-sound](https://github.com/onion2k/artshape-sound). The README
 says what the game is; this file says how it is made. The house rules in
 `~/.claude/CLAUDE.md` apply too. `plans/clockwork.md` is what is being built,
 part by part, and `plans/chains.md`, `plans/dials.md`, `plans/flourishes.md` and `plans/mechanisms.md` what
-came after. `plans/machines.md`, `plans/more.md`, `plans/under.md`, `plans/carved.md`, `plans/chalk.md`, `plans/drawings.md`, `plans/toys.md`, `plans/trial.md`, `plans/twenty.md`, `plans/gold.md`, `plans/zen.md`, `plans/waits.md`, `plans/liked.md`, `plans/stepper.md`, `plans/stamp.md` and `plans/full.md` are what is being built now. `plans/differentials.md` is what was built, played and taken out.
+came after. `plans/machines.md`, `plans/more.md`, `plans/under.md`, `plans/carved.md`, `plans/chalk.md`, `plans/drawings.md`, `plans/toys.md`, `plans/trial.md`, `plans/twenty.md`, `plans/gold.md`, `plans/zen.md`, `plans/waits.md`, `plans/liked.md`, `plans/stepper.md`, `plans/stamp.md`, `plans/full.md` and `plans/fewer.md` are what is being built now. `plans/differentials.md` is what was built, played and taken out.
 
 ## The factory
 
@@ -130,15 +130,16 @@ it.
   want one (`Dial.beat`), and is right when both are. It has one wheel in its teeth and no chain round it, nothing turns it by them, and a
   level has one at most. It is counted by itself, as a chain is: `whole` gives the wheels without it.
 - `src/levels.ts` is the levels by the three parts the list shows (`PARTS`), the toys, the drawings and those that stop and start, each numbered
-  from one by itself (`placeOf`). There are as many of each, which is seventy-two (`plans/full.md`).
+  from one by itself (`placeOf`). There were seventy-two of each (`plans/full.md`), and the machines were too often the same: there are
+  forty-eight, seventy-two and thirty-six now (`plans/fewer.md`), where a toy or a machine of the first part is on two levels, six apart at the least, and one that has to stop is on three.
   They are in chapters, each a file of data in `src/chapters`, written in the
   words of `making.ts`. A chapter brings in one thing, is easy where it begins and is not where it ends, which
-  `test/levels.test.ts` holds. The part that stops and starts is the wheel that ticks, a chapter to each machine that has to stop, from few pieces to
-  many: the picture show with wheels alone, the hen with chains, the milk round with belts, and then the stamp (`stopping.ts`), five of whose levels
-  Chris played and had put in. Behind that are a sewing room, a bread knife, a big wheel, a late show, a station, a lift, a duck crossing and a heron. Each of its chapters has the one machine on every level, and a film of the show is on one. The last two chapters of the toys, and all of the drawings but the first and the gardens, bring in nothing: they are the made levels that
+  `test/levels.test.ts` holds. The part that stops and starts is the wheel that ticks, from few pieces to
+  many. It is in three shifts, _early_, _day_ and _late_, and each has every one of the twelve machines once: a picture show, a theatre, a hen, a milk round,
+  a sewing room, a bread knife, a stamp, a big wheel, a station, a lift, a duck crossing and a heron. Five of the stamp's levels were played by Chris, who had them put in, and two of those are there still. The last two chapters of the toys, and all of the drawings but the first and the gardens, bring in nothing: they are the made levels that
   Chris liked, in steps by how long each took (`plans/liked.md`), and are asked the rest and not that. Sixty of the drawings were toys: each kept its
   id, its tray and its speed, so that what was solved is solved, and some have a roomier plate for the same puzzle. No two levels draw the same
-  thing, there are never more than three of a sort running, and each toy and machine is on two to four levels. `src/solve.ts` finds every answer
+  thing, and there are never more than three of a sort running. `src/solve.ts` finds every answer
   to a level, and `src/hint.ts` the way from any plate to one. The levels
   gate works them through, and refuses one that has no answer, that is solved or
   has a dial turning with nothing on it, that has a hole nothing can go in or one partly under a wheel nobody can lift, or
@@ -252,13 +253,16 @@ it.
   sifter held up meanwhile, so that nothing is spoilt after it comes right. What was spoilt before rides off, and is not mended. The line says
   how fast and which way, and nothing of stopping until something has gone by.
 - The others that have to stop stand on a board beside the plate, as an easel does, for a window in it left too few puzzles that were not the same
-  one: a picture show, whose light is let on a film; a hen over a box of eggs; a tap over bottles; a needle over cloth; a knife over a loaf; a big wheel,
+  one: a picture show, whose light is let on a film; a theatre, whose curtain goes up on a scene; a hen over a box of eggs; a tap over bottles; a needle over cloth; a knife over a loaf; a big wheel,
   a train and a lift, which have to stop for anybody to get on; ducks over a road, which have to stop for each cart; and fish, for a heron to have one. `WAYS` in `halts.ts` is where they differ: when
   the stroke is down, how far a thing may have gone and still be under it, how wide the box is. Their rows have no end, so that there is something to
   spoil whichever way they go. Each is drawn by a file of its own in `src/machines`, with what they share in `shafts.ts`: the shafts under the bench, the
   cam and what rides on it, and a row that is put together out of short pieces (`along`), or the last of it is seen past the edge of the board. The films are flat shapes in
-  `films.ts`, four pictures to each, drawn on the screen and on the page's button from the same lines; a smear is a dozen of a picture, thin, under the walls
-  beside the screen. The button (`latest.ts`) has the last thing made, as it should be or spoilt.
+  `films.ts`, four pictures to each, drawn on the screen and on the page's button from the same lines; a smear is a dozen of a picture, thin, each cut off at the edge
+  of the screen as it is made. The plays are puppets in `machines/plays.ts`, four scenes to each, on a belt behind the front wall, and `machines/theatre.ts` is the rest of the
+  house. Both are a story in four parts, whose third is a fright and whose last is a joke, and `story.ts` says what whoever is watching makes of it (`moodOf`): glad,
+  startled, laughing, or sorry where it cannot be made out. A film or a play is on one level and no more, and three are all there are of each.
+  What stands on a board is drawn with no more than 40,000 triangles, which `test/beside.test.ts` holds of every film and play: `trimmed` takes off what has its back to us. The button (`latest.ts`) has the last thing made, as it should be or spoilt.
   A lift is `hoist` there, for `lift` is what is heard of a wheel that comes off.
   Of the ducks (`crosses`) a thing is the space before one of them, which a cart goes through, so that she is hit (`isHit`) where the space had gone on; a row that
   waits too often is met in the middle of a jump, or all of them would be over the road between two carts with a wheel that is wrong.
@@ -334,7 +338,7 @@ it.
   which counts the goes as well; `fuzz -- --spring` and `smoke/waits.spec.ts` hold them. `plans/rough/waits-search.ts` found them.
   `?trial=step` and `?trial=stamp`, the five with a wheel that ticks and the five where it has a stamp to stop for, are played and settled, and
   open the game (`SETTLED` in `main.ts`). Their plates are kept as `scripts/trial-step.json` and `trial-stamp.json`, so that their tallies can still be
-  read. The second five are in the game, which `test/levels.test.ts` holds to be the same plates; `fuzz -- --stop` and `smoke/halts.spec.ts` hold them, with the others that
+  read. Two of the second five are still in the game, which `test/levels.test.ts` holds to be the same plates; `fuzz -- --stop` and `smoke/halts.spec.ts` hold them, with the others that
   stop. `plans/rough/stamp-search.ts` found them and those, `stamp-place.ts` beside it put the stamp in the five, and `beside-choose.ts` chose the rest.
   What a player sends is put in `sessions/` as it came, and `scripts/felt.ts` sets the pretend player's rating beside it and says of
   each thing `plans/trial.md` asked of the sixty, `plans/twenty.md` of the twenty after them, `plans/gold.md` of the twenty that are there now, or `plans/waits.md`, `plans/stepper.md` and `plans/stamp.md` of their five, whether it holds. A text that was cut short is refused, and until all of it is solved there are
@@ -464,7 +468,8 @@ For anything new on the plate, check what it does:
   heard; a biscuit in the air as the train stops; a slow frame; the mirror's picture; the eye turned as far as it goes
 - **a machine that has to stop, on its board:** all that a stamp is asked, and the row going back, which has things on it from the far side; a stroke that falls between
   two things; its button before anything has been made, after something spoilt, and as another level opens; the first thing made on a bare plate, which is
-  as it should be, and the next on the same one, which is not; nothing past the edge of the board at any moment; a film with two pictures that could be taken for each other
+  as it should be, and the next on the same one, which is not; nothing past the edge of the board at any moment; a film with two pictures that could be taken for each other;
+  who is watching, who start at the third part and at no other, and are sorry for as long as nothing can be made out; a curtain that comes down on a scene that has gone on
 - **one that somebody gets on:** a seat that stands for two strokes, where nobody else does; the gate that comes down as it goes by; the line, which goes up by one for
   each that got on and by none for the rest; the train changed with somebody half on; found solved, with all on already; the wheel going back, whose riders got on at the far side
 - **what is crossed by a stroke, and not worked on:** ducks who wait twice as often as they should, and three times to two, from wherever the train before left them; who
@@ -515,7 +520,7 @@ For anything new on the plate, check what it does:
 - **a level's toy:** its dial still, slow, the wrong way and right; two dials with one of them right;
   a lock; a level opened solved, where it is lit at once and not heard for it; a wheel or a chain
   over it, right or wrong; less motion asked for, where it stands and its lamps say it all; muted
-- **a level's rig:** its kind on two to four levels and never on two running; nothing on the plate; its last wheel slow, fast, the wrong way and right; a lock, which stops the
+- **a level's rig:** its kind on two levels, or three where it has to stop, and never on two running; nothing on the plate; its last wheel slow, fast, the wrong way and right; a lock, which stops the
   spring's half too; a wheel lifted with a train in the middle of a crossing, one that was put in step there with it; a
   level opened solved, in step at once and not heard for it; a chain over its ports, and no wheel ever; the biggest wheel there could be beside its window; less motion asked for,
   where it goes, being the game, and nothing flies or puffs; a stage the other way about, with the spring's player on

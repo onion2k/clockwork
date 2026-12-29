@@ -56,7 +56,7 @@ describe('where the game starts', () => {
       const save = { at, solved: { 'the-gap': 1, [at]: 2 }, plates: { [at]: [[2, 0, 1]] }, muted: false, volume: 1 };
       const store = memoryStore(JSON.stringify(save)),
         game = new Game(new Progress(store));
-      expect(game.level.id).toBe('round-about');
+      expect(game.level.id).toBe('odd-and-even');
       expect(game.placed).toEqual([]);
       game.open('the-gap');
       expect(JSON.parse(store.json!)).toMatchObject({ solved: save.solved, plates: save.plates });

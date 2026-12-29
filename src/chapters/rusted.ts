@@ -32,20 +32,6 @@ export const rusted: readonly Level[] = [
     { rusted: [rust(2, 0, 2)] },
   ),
   level(
-    'Old iron',
-    [
-      [2, 5],
-      [3, 8],
-      [5, 8],
-      [5, 5],
-    ],
-    [[1, -1, 1, 1, 1]],
-    [3.5, 8],
-    parts(1, 2),
-    stage('smiths', 1.1, [3.5, 11.2], [8, 6], [8, 6], [2, 2]),
-    { rusted: [rust(2, 0, 1)] },
-  ),
-  level(
     'Set in its ways',
     [
       [3, 6],
@@ -57,21 +43,6 @@ export const rusted: readonly Level[] = [
     [3, 7],
     parts(1, 1, 2),
     stage('serpent', 1.2, [3.2, 9], [8, 6], [16, 6], [1, 1]),
-    { ...CHAIN, rusted: [rust(2, 0, 1)] },
-  ),
-  level(
-    'Dead weight',
-    [
-      [6, 3],
-      [6, 6],
-      [3, 6],
-      [1, 6],
-      [3, 3],
-    ],
-    [[1, -1, 1, 1, 1]],
-    [3, 2],
-    parts(1, 1, 2),
-    stage('horse', 1.2, [3, -1.6], [12, 6], [12, 6], [1, 1]),
     { ...CHAIN, rusted: [rust(2, 0, 1)] },
   ),
   level(
@@ -119,22 +90,6 @@ export const rusted: readonly Level[] = [
     [3, 2],
     parts(1, 1, 2, 2),
     stage('seals', 1.1, [3, -2], [8, 6], [8, 6], [2, 1], 'flipped'),
-    { ...CHAIN, rusted: [rust(2, 0, 1)] },
-  ),
-  level(
-    'Hold still',
-    [
-      [0, 6],
-      [6, 6],
-      [6, 4],
-      [0, 4],
-      [3, 4],
-      [4, 6],
-    ],
-    [[1, 2, 1, 1, 1]],
-    [3, 7],
-    parts(1, 1, 2),
-    stage('mouse', 1.2, [3, 9], [12, 6], [6, 6], [1, 1], 'flipped'),
     { ...CHAIN, rusted: [rust(2, 0, 1)] },
   ),
   level(

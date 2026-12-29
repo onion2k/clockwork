@@ -36,6 +36,7 @@ import { hides, holeAt, PLATE, THICK, TIER_Z, TILT, UNIT } from '../src/view';
 import { inWell } from '../src/well';
 import { beyond, outside } from '../src/window';
 import { LONG } from './helpers';
+import { gone, GONE } from './plates';
 import { IN_PLATE } from './drawn';
 import { jams } from './jams';
 
@@ -56,7 +57,7 @@ const seat = (level: Level): Seat | null => {
   if (!seats.has(level)) seats.set(level, seatOf(level));
   return seats.get(level)!;
 };
-const HIGH = LEVELS.find((level) => level.id === 'high-wire')!;
+const HIGH = gone('high-wire');
 const GAP = LEVELS.find((level) => level.id === 'the-gap')!;
 const SMITHS = LEVELS.find((level) => level.id === 'up-and-over')!;
 
@@ -117,7 +118,7 @@ describe('where a rig stands', LONG, () => {
               expect(out([x, y + up]) - size * UNIT, what).toBeGreaterThanOrEqual(-0.5);
             }
     }
-    expect(tried).toBeGreaterThan(1000);
+    expect(tried).toBeGreaterThan(900);
   });
 
   it('has every hole of the plate well clear of what is open, so that nothing is taken for one', () => {
@@ -616,12 +617,12 @@ describe('the ports that its chains are seen through', LONG, () => {
         expect(least, `${level.id}, ${half}`).toBeLessThan(1e-9);
       });
     }
-    expect(nearer).toBeGreaterThan(40);
+    expect(nearer).toBeGreaterThan(30);
   });
 
   it('are cut whichever way about leaves the shorter the longer: each of these takes the other’s room, cut first', () => {
     const long = (id: string) =>
-      seat(RIGGED.find((l) => l.id === id)!)!.ports.map((port) => Math.round(sized(port) * 10));
+      seat([...RIGGED, ...GONE].find((l) => l.id === id)!)!.ports.map((port) => Math.round(sized(port) * 10));
     // the spring's first, and the last wheel's has none, or less than it might
     expect(long('odd-and-even')).toEqual([55, 70]);
     expect(long('cross-as-you-like')).toEqual([30, 55]);

@@ -77,7 +77,7 @@ test.describe('by touch', () => {
     const problems = watch(page);
     await start(page, { paused: true });
     const touch = await fingers(page);
-    for (const part of await open(page, 'high-wire'))
+    for (const part of await open(page, 'set-in-its-ways'))
       await touch.drag(await inTray(page, part.size), await where(page, part.hole));
     expect((await state(page)).solved).toBe(false);
     // from the dial's own wheel to the upper of the two
@@ -95,7 +95,7 @@ test.describe('by touch', () => {
     await start(page, { paused: true });
     const touch = await fingers(page);
     const chain = { tier: 1, from: 1, to: 2 } as const;
-    for (const part of await open(page, 'high-wire')) await page.evaluate((p) => window.game!.place(p), part);
+    for (const part of await open(page, 'set-in-its-ways')) await page.evaluate((p) => window.game!.place(p), part);
     await touch.tap(await inTray(page, 'chain'));
     expect((await hand(page)).armed).toBe('chain');
     expect((await hand(page)).rings.sort()).toEqual([1, 2]);

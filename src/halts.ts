@@ -83,6 +83,17 @@ export const WAYS: Readonly<Record<HaltKind, Way>> = {
   ducks: { ...BESIDE, behind: 2, ahead: 2, on: 0.5, meets: 0.3, down: 0.05, high: 0.3, crosses: true },
   // she has a fish off its stalk, and that goes on without it
   heron: { ...BESIDE, on: 0.5, meets: 0.4, down: 0.1, high: 0.36, boards: true },
+  // a scene is as long as two of anything else, and the curtain is up on one for as long as this
+  theatre: {
+    ...BESIDE,
+    box: { ...BESIDE.box, w: 52 },
+    behind: 2,
+    ahead: 1.6,
+    on: 0.5,
+    meets: 0.4,
+    down: 0.2,
+    high: 0.3,
+  },
 };
 /** How many marks there may be on one thing: a fourth is drawn into the nearest. */
 export const MARKS = 3;

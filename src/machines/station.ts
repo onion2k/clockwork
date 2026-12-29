@@ -160,7 +160,7 @@ export function drawStation(level: Level, plan: HaltPlan, put: Put, pool: Make):
     riders = actor(rider(PLATFORM - SHAFTS - CAM - LIFT - 1), VARNISH),
     gates = actor(gate(), VARNISH),
     // each of them in two halves, glad and not
-    folk = [true, false].map((glad) => WHO.map((who) => ([-1, 1] as const).map((side) => actor(half(figure(who, glad), side), MATT, 4)))); // prettier-ignore
+    folk = (['glad', 'sorry'] as const).map((mood) => WHO.map((who) => ([-1, 1] as const).map((side) => actor(half(figure(who, mood), side), MATT, 4)))); // prettier-ignore
 
   const tooth = (x: number) => show(racks, x, ROW),
     stand = (who: number, glad: boolean, x: number, y: number, z: number, lean = 0) => {

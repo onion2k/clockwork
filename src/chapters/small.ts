@@ -1,6 +1,6 @@
 /** Of the levels that a script made and Chris liked, the quickest there were: nothing new, and all there is in any order (`plans/liked.md`). */
 import type { Level } from '../level';
-import { CHAIN, level, parts, rust, stage } from './making';
+import { CHAIN, level, parts, rust } from './making';
 
 export const small: readonly Level[] = [
   level(
@@ -39,24 +39,6 @@ export const small: readonly Level[] = [
     { ...CHAIN, rusted: [rust(2, 0, 2)] },
   ),
   level(
-    'Side by side',
-    [
-      [5, 2],
-      [0, 4],
-      [3, 0],
-      [3, 2],
-      [3, 4],
-      [5, 0],
-    ],
-    [
-      [1, -1, 2, 0, 2],
-      [2, 1, 1, 1, 1],
-    ],
-    [2, 1],
-    parts(1, 1, 1),
-    'music box',
-  ),
-  level(
     'This and that',
     [
       [6, 4],
@@ -93,36 +75,6 @@ export const small: readonly Level[] = [
     [2, 4],
     parts(1, 1, 1, 2, 2),
     'train',
-  ),
-  level(
-    'Hop along',
-    [
-      [3, 5],
-      [0, 5],
-      [3, 2],
-      [0, 2],
-      [0, 0],
-    ],
-    [[1, -2, 1, 1, 1]],
-    [1.5, 1],
-    parts(1, 1, 2, 2),
-    'bell',
-  ),
-  level(
-    'Four square',
-    [
-      [5, 3],
-      [2, 2],
-      [5, 5],
-      [3, 5],
-      [0, 5],
-      [0, 2],
-      [0, 0],
-    ],
-    [[1, -1, 1, 0, 1]],
-    [2, 2],
-    parts(1, 1, 1, 2, 3),
-    'butterfly',
   ),
   level(
     'Bit by bit',
@@ -176,20 +128,5 @@ export const small: readonly Level[] = [
     [3, 3],
     parts(1, 1, 1, 1, 2),
     'owl',
-  ),
-  level(
-    'Loose ends',
-    [
-      [0, 2],
-      [4, 3],
-      [0, 0],
-      [4, 0],
-      [2, 0],
-    ],
-    [[1, 2, 1, 0, 1]],
-    [2.5, 3],
-    parts(1, 1, 1, 2, 3),
-    stage('serpent', 1.05, [2.5, 6.2], [12, 6], [6, 6], [1, 1], 'flipped'),
-    CHAIN,
   ),
 ];

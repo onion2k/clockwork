@@ -45,16 +45,16 @@ the right wheel is the one that rakes a way round them.
 
 In the third part your half of the machine has to stand still while the spring's half does its
 work, and go on again after, and only the wheel with half its teeth gone turns it so. A film
-has to stop for the light to be on each picture, a box for a hen to lay an egg in each cup,
+has to stop for the light to be on each picture, a play for the curtain to go up on each scene, a box for a hen to lay an egg in each cup,
 bottles for a tap to fill them, cloth for each stitch, a loaf for each slice, and biscuits
 for a star of sugar to come down on them. A big wheel, a train and a lift have to stop for
 anybody to get on, ducks for a cart to go by, and fish for a heron to have one. A whole wheel
-turns all of these as well, and blurs the picture, breaks the eggs, spills the milk, tangles
+turns all of these as well, and blurs the picture, throws the puppets over, breaks the eggs, spills the milk, tangles
 the thread, tears the bread, smears the star, goes by with nobody on it, bumps the ducks, and
 leaves the heron with nothing.
 
-There are two hundred and sixteen levels in three parts, seventy-two with a toy or a
-machine, seventy-two that draw, and seventy-two that stop and start, each part in
+There are a hundred and fifty-six levels in three parts, forty-eight with a toy or a
+machine, seventy-two that draw, and thirty-six that stop and start, each part in
 chapters and all of it open from the start. Play them at
 https://onion2k.github.io/clockwork/, on a phone or a desktop with WebGPU, or
 with `npm run dev`:
@@ -193,6 +193,7 @@ gates hold, and the edge cases a new thing has to meet. `.claude/settings.json` 
     src/draughtsman.ts the same for a chalk between two cams; src/pictures.ts has what it draws
     src/seat.ts        where all of it is under the plate, and what is cut for it to be seen: well and window have how
     src/rigs.ts        the window, the well under it and the chains, as they are drawn; stages.ts has the stages
+    src/halts.ts       the same for the twelve that have to stop; story.ts has what whoever is watching makes of a film or a play
     src/machines/      the machines themselves, a file to each, and what they are put on with
     src/carve.ts       the shapes and the paints they are made of
     src/works.ts       what the machine round the puzzle is doing
