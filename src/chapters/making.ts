@@ -21,6 +21,7 @@ import {
   type StageKind,
   type StagePlan,
   type FilmKind,
+  type PlayKind,
   type HaltKind,
   type HaltPlan,
   type Step,
@@ -153,14 +154,14 @@ const refused = (why: string): never => {
   throw new Error(why);
 };
 /**
- * What has to stop, on a board beside the plate: which it is, and the film of one that has one. All the rest of it is by what
+ * What has to stop, on a board beside the plate: which it is, and what is on at one that has a film to show or a play. All the rest of it is by what
  * its level's one wheel wants: a stroke to each jump of that, and one more thing gone by.
  */
 export const beside =
-  (kind: Exclude<HaltKind, 'stamp'>, film?: FilmKind): Driven =>
+  (kind: Exclude<HaltKind, 'stamp'>, on?: FilmKind | PlayKind): Driven =>
   ([, n, d], beat) => ({
     kind,
-    film,
+    ...(kind === 'theatre' ? { play: on } : { film: on }),
     scale: 1.55,
     easel: true,
     flip: n < 0,

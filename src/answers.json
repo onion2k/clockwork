@@ -1,11 +1,5 @@
 {
   "the-gap": [[{ "hole": 2, "tier": 0, "size": 2 }]],
-  "round-about": [
-    [
-      { "hole": 3, "tier": 0, "size": 2 },
-      { "hole": 4, "tier": 0, "size": 1 }
-    ]
-  ],
   "odd-and-even": [
     [
       { "hole": 2, "tier": 0, "size": 1 },
@@ -66,12 +60,6 @@
       { "hole": 5, "tier": 1, "size": 1 }
     ]
   ],
-  "half-measures": [
-    [
-      { "hole": 3, "tier": 0, "size": 1 },
-      { "hole": 3, "tier": 1, "size": 1 }
-    ]
-  ],
   "opposite-ways": [
     [
       { "hole": 3, "tier": 0, "size": 1 },
@@ -86,28 +74,12 @@
       { "hole": 5, "tier": 1, "size": 1 }
     ]
   ],
-  "upper-hand": [
-    [
-      { "hole": 3, "tier": 1, "size": 2 },
-      { "hole": 4, "tier": 0, "size": 1 },
-      { "hole": 4, "tier": 1, "size": 2 },
-      { "hole": 5, "tier": 0, "size": 1 }
-    ]
-  ],
   "double-time": [
     [
       { "hole": 3, "tier": 0, "size": 1 },
       { "hole": 3, "tier": 1, "size": 2 },
       { "hole": 4, "tier": 0, "size": 1 },
       { "hole": 5, "tier": 1, "size": 2 }
-    ]
-  ],
-  "two-at-once": [
-    [
-      { "hole": 4, "tier": 1, "size": 1 },
-      { "hole": 5, "tier": 0, "size": 2 },
-      { "hole": 7, "tier": 0, "size": 1 },
-      { "hole": 7, "tier": 1, "size": 1 }
     ]
   ],
   "five-in-hand": [
@@ -138,30 +110,6 @@
     ]
   ],
   "linked": [[{ "tier": 0, "from": 0, "to": 1 }]],
-  "high-wire": [
-    [
-      { "hole": 2, "tier": 0, "size": 2 },
-      { "hole": 2, "tier": 1, "size": 1 },
-      { "tier": 1, "from": 1, "to": 2 }
-    ]
-  ],
-  "quick-step": [
-    [
-      { "hole": 2, "tier": 0, "size": 1 },
-      { "hole": 2, "tier": 1, "size": 2 },
-      { "hole": 3, "tier": 1, "size": 2 },
-      { "tier": 0, "from": 0, "to": 2 }
-    ]
-  ],
-  "long-reach": [
-    [
-      { "hole": 2, "tier": 0, "size": 2 },
-      { "hole": 2, "tier": 1, "size": 2 },
-      { "hole": 3, "tier": 0, "size": 1 },
-      { "hole": 3, "tier": 1, "size": 2 },
-      { "tier": 0, "from": 0, "to": 3 }
-    ]
-  ],
   "two-for-one": [
     [
       { "hole": 3, "tier": 0, "size": 1 },
@@ -189,16 +137,6 @@
       { "tier": 1, "from": 1, "to": 5 }
     ]
   ],
-  "tight-line": [
-    [
-      { "hole": 4, "tier": 0, "size": 1 },
-      { "hole": 5, "tier": 0, "size": 2 },
-      { "hole": 5, "tier": 1, "size": 2 },
-      { "hole": 6, "tier": 0, "size": 1 },
-      { "hole": 6, "tier": 1, "size": 1 },
-      { "tier": 1, "from": 5, "to": 6 }
-    ]
-  ],
   "last-of-all": [
     [
       { "hole": 2, "tier": 0, "size": 1 },
@@ -222,25 +160,11 @@
       { "hole": 3, "tier": 0, "size": 1 }
     ]
   ],
-  "old-iron": [
-    [
-      { "hole": 2, "tier": 1, "size": 1 },
-      { "hole": 3, "tier": 0, "size": 2 }
-    ]
-  ],
   "set-in-its-ways": [
     [
       { "hole": 2, "tier": 1, "size": 1 },
       { "hole": 3, "tier": 0, "size": 1 },
       { "tier": 1, "from": 1, "to": 2 }
-    ]
-  ],
-  "dead-weight": [
-    [
-      { "hole": 3, "tier": 0, "size": 1 },
-      { "hole": 3, "tier": 1, "size": 1 },
-      { "hole": 4, "tier": 0, "size": 2 },
-      { "tier": 1, "from": 1, "to": 3 }
     ]
   ],
   "any-old-how": [
@@ -275,14 +199,6 @@
       { "tier": 0, "from": 0, "to": 3 }
     ]
   ],
-  "hold-still": [
-    [
-      { "hole": 2, "tier": 1, "size": 1 },
-      { "hole": 4, "tier": 0, "size": 1 },
-      { "hole": 4, "tier": 1, "size": 2 },
-      { "tier": 0, "from": 0, "to": 4 }
-    ]
-  ],
   "left-out-in-the-rain": [
     [
       { "hole": 2, "tier": 1, "size": 1 },
@@ -301,89 +217,11 @@
       { "tier": 1, "from": 1, "to": 3 }
     ]
   ],
-  "figure-of-eight": [
-    [
-      { "hole": 3, "tier": 0, "size": 1 },
-      { "hole": 3, "tier": 1, "size": 1 },
-      { "tier": 0, "from": 0, "to": 3 }
-    ]
-  ],
-  "half-a-mind": [
-    [
-      { "hole": 2, "tier": 0, "size": 2 },
-      { "hole": 2, "tier": 1, "size": 1 },
-      { "hole": 3, "tier": 0, "size": 1 },
-      { "tier": 1, "from": 1, "to": 2 }
-    ]
-  ],
-  "cross-as-you-like": [
-    [
-      { "hole": 2, "tier": 0, "size": 2 },
-      { "hole": 2, "tier": 1, "size": 2 },
-      { "tier": 0, "from": 0, "to": 2 }
-    ],
-    [
-      { "hole": 3, "tier": 0, "size": 2 },
-      { "hole": 4, "tier": 0, "size": 1 },
-      { "hole": 5, "tier": 0, "size": 1 },
-      { "hole": 5, "tier": 1, "size": 1 },
-      { "tier": 1, "from": 1, "to": 5 }
-    ]
-  ],
-  "tangle": [
-    [
-      { "hole": 2, "tier": 0, "size": 2 },
-      { "hole": 2, "tier": 1, "size": 2 },
-      { "hole": 4, "tier": 1, "size": 1 },
-      { "hole": 5, "tier": 0, "size": 1 },
-      { "hole": 5, "tier": 1, "size": 1 },
-      { "tier": 0, "from": 0, "to": 5 }
-    ]
-  ],
-  "star-crossed": [
-    [
-      { "hole": 3, "tier": 0, "size": 1 },
-      { "hole": 3, "tier": 1, "size": 2 },
-      { "hole": 5, "tier": 0, "size": 1 },
-      { "hole": 5, "tier": 1, "size": 1 },
-      { "tier": 0, "from": 0, "to": 3 }
-    ]
-  ],
-  "old-and-new": [
-    [
-      { "hole": 2, "tier": 1, "size": 1 },
-      { "hole": 3, "tier": 0, "size": 1 },
-      { "tier": 1, "from": 1, "to": 2 }
-    ]
-  ],
-  "back-to-front": [
-    [
-      { "hole": 2, "tier": 1, "size": 2 },
-      { "hole": 4, "tier": 0, "size": 1 },
-      { "hole": 4, "tier": 1, "size": 1 },
-      { "tier": 0, "from": 0, "to": 2 }
-    ]
-  ],
   "hand-in-hand": [
     [
       { "hole": 3, "tier": 0, "size": 2 },
       { "hole": 3, "tier": 1, "size": 2 },
       { "tier": 1, "from": 1, "to": 3 }
-    ]
-  ],
-  "have-it-your-way": [
-    [
-      { "hole": 3, "tier": 1, "size": 1 },
-      { "hole": 4, "tier": 0, "size": 1 },
-      { "hole": 4, "tier": 1, "size": 1 },
-      { "tier": 1, "from": 3, "to": 4 }
-    ],
-    [
-      { "hole": 2, "tier": 1, "size": 1 },
-      { "hole": 4, "tier": 0, "size": 1 },
-      { "hole": 5, "tier": 0, "size": 1 },
-      { "hole": 5, "tier": 1, "size": 1 },
-      { "tier": 1, "from": 2, "to": 5 }
     ]
   ],
   "both-sides": [
@@ -428,13 +266,6 @@
       { "tier": 1, "from": 3, "to": 4 }
     ]
   ],
-  "side-by-side": [
-    [
-      { "hole": 3, "tier": 0, "size": 1 },
-      { "hole": 3, "tier": 1, "size": 1 },
-      { "hole": 4, "tier": 0, "size": 1 }
-    ]
-  ],
   "this-and-that": [
     [
       { "hole": 3, "tier": 0, "size": 1 },
@@ -449,21 +280,6 @@
       { "hole": 3, "tier": 1, "size": 1 },
       { "hole": 4, "tier": 1, "size": 2 },
       { "hole": 5, "tier": 1, "size": 1 }
-    ]
-  ],
-  "hop-along": [
-    [
-      { "hole": 2, "tier": 0, "size": 2 },
-      { "hole": 3, "tier": 0, "size": 1 },
-      { "hole": 3, "tier": 1, "size": 2 }
-    ]
-  ],
-  "four-square": [
-    [
-      { "hole": 2, "tier": 0, "size": 1 },
-      { "hole": 3, "tier": 0, "size": 1 },
-      { "hole": 4, "tier": 0, "size": 2 },
-      { "hole": 5, "tier": 0, "size": 1 }
     ]
   ],
   "bit-by-bit": [
@@ -490,15 +306,6 @@
       { "hole": 4, "tier": 0, "size": 1 },
       { "hole": 5, "tier": 0, "size": 2 },
       { "hole": 6, "tier": 0, "size": 1 }
-    ]
-  ],
-  "loose-ends": [
-    [
-      { "hole": 2, "tier": 0, "size": 1 },
-      { "hole": 2, "tier": 1, "size": 1 },
-      { "hole": 3, "tier": 0, "size": 2 },
-      { "hole": 3, "tier": 1, "size": 1 },
-      { "tier": 1, "from": 2, "to": 3 }
     ]
   ],
   "hourglass": [
@@ -559,15 +366,6 @@
       { "hole": 5, "tier": 0, "size": 1 },
       { "hole": 5, "tier": 1, "size": 2 },
       { "tier": 1, "from": 1, "to": 5 }
-    ]
-  ],
-  "scenic-route": [
-    [
-      { "hole": 2, "tier": 0, "size": 1 },
-      { "hole": 2, "tier": 1, "size": 1 },
-      { "hole": 3, "tier": 0, "size": 1 },
-      { "hole": 3, "tier": 1, "size": 2 },
-      { "tier": 0, "from": 1, "to": 3 }
     ]
   ],
   "near-miss": [
@@ -1225,45 +1023,6 @@
       { "hole": 2, "tier": 1, "size": 2, "ticks": true }
     ]
   ],
-  "popcorn": [
-    [
-      { "hole": 2, "tier": 0, "size": 1 },
-      { "hole": 3, "tier": 0, "size": 2 },
-      { "hole": 3, "tier": 1, "size": 2, "ticks": true }
-    ]
-  ],
-  "slow-motion": [
-    [
-      { "hole": 2, "tier": 0, "size": 1 },
-      { "hole": 3, "tier": 0, "size": 1 },
-      { "hole": 3, "tier": 1, "size": 2, "ticks": true }
-    ]
-  ],
-  "double-bill": [
-    [
-      { "hole": 2, "tier": 0, "size": 1 },
-      { "hole": 3, "tier": 0, "size": 3 },
-      { "hole": 4, "tier": 0, "size": 2 },
-      { "hole": 4, "tier": 1, "size": 2, "ticks": true }
-    ]
-  ],
-  "the-big-picture": [
-    [
-      { "hole": 2, "tier": 0, "size": 2 },
-      { "hole": 3, "tier": 0, "size": 2 },
-      { "hole": 4, "tier": 0, "size": 1 },
-      { "hole": 4, "tier": 1, "size": 2, "ticks": true }
-    ]
-  ],
-  "final-reel": [
-    [
-      { "hole": 2, "tier": 0, "size": 2 },
-      { "hole": 3, "tier": 1, "size": 2 },
-      { "hole": 4, "tier": 0, "size": 1 },
-      { "hole": 4, "tier": 1, "size": 1 },
-      { "hole": 2, "tier": 1, "size": 2, "ticks": true }
-    ]
-  ],
   "good-morning": [
     [
       { "hole": 2, "tier": 0, "size": 1 },
@@ -1271,48 +1030,90 @@
       { "tier": 0, "from": 0, "to": 2 }
     ]
   ],
-  "half-a-dozen": [
+  "first-pint": [
     [
       { "hole": 2, "tier": 0, "size": 2 },
       { "hole": 2, "tier": 1, "size": 2, "ticks": true },
       { "tier": 0, "from": 0, "to": 2 }
     ]
   ],
-  "new-laid": [
+  "popcorn": [
     [
       { "hole": 2, "tier": 0, "size": 1 },
-      { "hole": 3, "tier": 1, "size": 2 },
-      { "hole": 2, "tier": 1, "size": 2, "ticks": true },
-      { "tier": 0, "from": 0, "to": 2 }
+      { "hole": 3, "tier": 0, "size": 2 },
+      { "hole": 3, "tier": 1, "size": 2, "ticks": true }
     ]
   ],
-  "free-range": [
+  "fresh-loaf": [
     [
-      { "hole": 2, "tier": 0, "size": 1 },
-      { "hole": 3, "tier": 1, "size": 2 },
-      { "hole": 2, "tier": 1, "size": 2, "ticks": true },
-      { "tier": 0, "from": 0, "to": 2 }
+      { "hole": 4, "tier": 0, "size": 1 },
+      { "hole": 5, "tier": 0, "size": 1 },
+      { "hole": 5, "tier": 1, "size": 2, "ticks": true }
     ]
   ],
-  "handle-with-care": [
+  "running-stitch": [
     [
-      { "hole": 2, "tier": 0, "size": 1 },
+      { "hole": 2, "tier": 0, "size": 3 },
       { "hole": 3, "tier": 0, "size": 1 },
+      { "hole": 3, "tier": 1, "size": 2, "ticks": true }
+    ]
+  ],
+  "wait-for-it": [
+    [
+      { "hole": 2, "tier": 0, "size": 1 },
       { "hole": 3, "tier": 1, "size": 2 },
       { "hole": 2, "tier": 1, "size": 2, "ticks": true },
       { "tier": 0, "from": 0, "to": 2 }
     ]
   ],
-  "nest-egg": [
+  "up-she-goes": [
     [
-      { "hole": 2, "tier": 0, "size": 1 },
+      { "hole": 2, "tier": 0, "size": 2 },
       { "hole": 3, "tier": 0, "size": 1 },
+      { "hole": 4, "tier": 0, "size": 1 },
+      { "hole": 4, "tier": 1, "size": 2, "ticks": true }
+    ]
+  ],
+  "mind-the-gap": [
+    [
+      { "hole": 2, "tier": 0, "size": 2 },
       { "hole": 3, "tier": 1, "size": 1 },
+      { "hole": 6, "tier": 1, "size": 1 },
       { "hole": 2, "tier": 1, "size": 2, "ticks": true },
       { "tier": 0, "from": 0, "to": 2 }
     ]
   ],
-  "first-pint": [
+  "going-up": [
+    [
+      { "hole": 2, "tier": 0, "size": 1 },
+      { "hole": 3, "tier": 0, "size": 1 },
+      { "hole": 4, "tier": 0, "size": 1 },
+      { "hole": 5, "tier": 0, "size": 1 },
+      { "hole": 6, "tier": 0, "size": 1 },
+      { "hole": 6, "tier": 1, "size": 2, "ticks": true }
+    ]
+  ],
+  "in-a-row": [
+    [
+      { "hole": 2, "tier": 0, "size": 2 },
+      { "hole": 3, "tier": 0, "size": 1 },
+      { "hole": 3, "tier": 1, "size": 2 },
+      { "hole": 4, "tier": 0, "size": 2 },
+      { "hole": 2, "tier": 1, "size": 2, "ticks": true },
+      { "tier": 0, "from": 0, "to": 2 }
+    ]
+  ],
+  "first-light": [
+    [
+      { "hole": 2, "tier": 0, "size": 1 },
+      { "hole": 3, "tier": 0, "size": 1 },
+      { "hole": 3, "tier": 1, "size": 2 },
+      { "hole": 4, "tier": 0, "size": 1 },
+      { "hole": 2, "tier": 1, "size": 2, "ticks": true },
+      { "tier": 0, "from": 0, "to": 2 }
+    ]
+  ],
+  "half-a-dozen": [
     [
       { "hole": 2, "tier": 0, "size": 2 },
       { "hole": 2, "tier": 1, "size": 2, "ticks": true },
@@ -1326,62 +1127,12 @@
       { "tier": 0, "from": 0, "to": 2 }
     ]
   ],
-  "on-the-doorstep": [
+  "double-bill": [
     [
       { "hole": 2, "tier": 0, "size": 1 },
-      { "hole": 3, "tier": 1, "size": 2 },
-      { "hole": 2, "tier": 1, "size": 2, "ticks": true },
-      { "tier": 0, "from": 0, "to": 2 }
-    ]
-  ],
-  "extra-pint": [
-    [
-      { "hole": 2, "tier": 0, "size": 2 },
-      { "hole": 3, "tier": 1, "size": 2 },
-      { "hole": 2, "tier": 1, "size": 2, "ticks": true },
-      { "tier": 0, "from": 0, "to": 2 }
-    ]
-  ],
-  "cream-of-the-crop": [
-    [
-      { "hole": 2, "tier": 0, "size": 1 },
-      { "hole": 3, "tier": 1, "size": 2 },
-      { "hole": 4, "tier": 1, "size": 1 },
-      { "hole": 2, "tier": 1, "size": 2, "ticks": true },
-      { "tier": 0, "from": 0, "to": 2 }
-    ]
-  ],
-  "no-use-crying": [
-    [
-      { "hole": 2, "tier": 0, "size": 2 },
-      { "hole": 3, "tier": 1, "size": 2 },
-      { "hole": 4, "tier": 1, "size": 1 },
-      { "hole": 2, "tier": 1, "size": 2, "ticks": true },
-      { "tier": 0, "from": 0, "to": 2 }
-    ]
-  ],
-  "wait-for-it": [
-    [
-      { "hole": 2, "tier": 0, "size": 1 },
-      { "hole": 3, "tier": 1, "size": 2 },
-      { "hole": 2, "tier": 1, "size": 2, "ticks": true },
-      { "tier": 0, "from": 0, "to": 2 }
-    ]
-  ],
-  "fresh-batch": [
-    [
-      { "hole": 2, "tier": 0, "size": 2 },
-      { "hole": 3, "tier": 0, "size": 2 },
-      { "hole": 4, "tier": 0, "size": 1 },
+      { "hole": 3, "tier": 0, "size": 3 },
+      { "hole": 4, "tier": 0, "size": 2 },
       { "hole": 4, "tier": 1, "size": 2, "ticks": true }
-    ]
-  ],
-  "take-your-time": [
-    [
-      { "hole": 2, "tier": 0, "size": 2 },
-      { "hole": 3, "tier": 1, "size": 1 },
-      { "hole": 2, "tier": 1, "size": 2, "ticks": true },
-      { "tier": 0, "from": 0, "to": 2 }
     ]
   ],
   "sugar-rush": [
@@ -1392,41 +1143,7 @@
       { "tier": 0, "from": 0, "to": 2 }
     ]
   ],
-  "piece-of-cake": [
-    [
-      { "hole": 2, "tier": 0, "size": 1 },
-      { "hole": 3, "tier": 0, "size": 1 },
-      { "hole": 4, "tier": 0, "size": 1 },
-      { "hole": 4, "tier": 1, "size": 1 },
-      { "hole": 3, "tier": 1, "size": 2, "ticks": true },
-      { "tier": 0, "from": 1, "to": 4 }
-    ]
-  ],
-  "icing-on-the-cake": [
-    [
-      { "hole": 2, "tier": 0, "size": 2 },
-      { "hole": 3, "tier": 0, "size": 1 },
-      { "hole": 3, "tier": 1, "size": 2 },
-      { "hole": 2, "tier": 1, "size": 2, "ticks": true },
-      { "tier": 0, "from": 1, "to": 3 }
-    ]
-  ],
-  "running-stitch": [
-    [
-      { "hole": 2, "tier": 0, "size": 3 },
-      { "hole": 3, "tier": 0, "size": 1 },
-      { "hole": 3, "tier": 1, "size": 2, "ticks": true }
-    ]
-  ],
-  "loose-thread": [
-    [
-      { "hole": 2, "tier": 0, "size": 2 },
-      { "hole": 3, "tier": 1, "size": 1 },
-      { "hole": 2, "tier": 1, "size": 2, "ticks": true },
-      { "tier": 0, "from": 0, "to": 2 }
-    ]
-  ],
-  "hemmed-in": [
+  "second-house": [
     [
       { "hole": 2, "tier": 0, "size": 1 },
       { "hole": 3, "tier": 1, "size": 1 },
@@ -1443,39 +1160,6 @@
       { "tier": 0, "from": 0, "to": 2 }
     ]
   ],
-  "tailor-made": [
-    [
-      { "hole": 2, "tier": 0, "size": 1 },
-      { "hole": 3, "tier": 1, "size": 2 },
-      { "hole": 4, "tier": 1, "size": 2 },
-      { "hole": 2, "tier": 1, "size": 2, "ticks": true },
-      { "tier": 0, "from": 0, "to": 2 }
-    ]
-  ],
-  "a-stitch-in-time": [
-    [
-      { "hole": 2, "tier": 0, "size": 1 },
-      { "hole": 3, "tier": 1, "size": 2 },
-      { "hole": 4, "tier": 1, "size": 1 },
-      { "hole": 2, "tier": 1, "size": 2, "ticks": true },
-      { "tier": 0, "from": 0, "to": 2 }
-    ]
-  ],
-  "fresh-loaf": [
-    [
-      { "hole": 4, "tier": 0, "size": 1 },
-      { "hole": 5, "tier": 0, "size": 1 },
-      { "hole": 5, "tier": 1, "size": 2, "ticks": true }
-    ]
-  ],
-  "thick-or-thin": [
-    [
-      { "hole": 2, "tier": 0, "size": 1 },
-      { "hole": 3, "tier": 1, "size": 1 },
-      { "hole": 2, "tier": 1, "size": 2, "ticks": true },
-      { "tier": 0, "from": 0, "to": 2 }
-    ]
-  ],
   "upper-crust": [
     [
       { "hole": 2, "tier": 0, "size": 1 },
@@ -1483,49 +1167,6 @@
       { "hole": 4, "tier": 1, "size": 1 },
       { "hole": 2, "tier": 1, "size": 2, "ticks": true },
       { "tier": 0, "from": 0, "to": 2 }
-    ]
-  ],
-  "daily-bread": [
-    [
-      { "hole": 2, "tier": 0, "size": 2 },
-      { "hole": 3, "tier": 1, "size": 1 },
-      { "hole": 4, "tier": 1, "size": 1 },
-      { "hole": 2, "tier": 1, "size": 2, "ticks": true },
-      { "tier": 0, "from": 0, "to": 2 }
-    ]
-  ],
-  "not-a-crumb": [
-    [
-      { "hole": 2, "tier": 0, "size": 1 },
-      { "hole": 3, "tier": 0, "size": 1 },
-      { "hole": 3, "tier": 1, "size": 1 },
-      { "hole": 2, "tier": 1, "size": 2, "ticks": true },
-      { "tier": 0, "from": 0, "to": 2 }
-    ]
-  ],
-  "sliced-bread": [
-    [
-      { "hole": 2, "tier": 0, "size": 1 },
-      { "hole": 3, "tier": 1, "size": 1 },
-      { "hole": 4, "tier": 1, "size": 1 },
-      { "hole": 2, "tier": 1, "size": 2, "ticks": true },
-      { "tier": 0, "from": 0, "to": 2 }
-    ]
-  ],
-  "roll-up": [
-    [
-      { "hole": 2, "tier": 0, "size": 1 },
-      { "hole": 3, "tier": 0, "size": 2 },
-      { "hole": 4, "tier": 1, "size": 1 },
-      { "hole": 3, "tier": 1, "size": 2, "ticks": true }
-    ]
-  ],
-  "up-she-goes": [
-    [
-      { "hole": 2, "tier": 0, "size": 2 },
-      { "hole": 3, "tier": 0, "size": 1 },
-      { "hole": 4, "tier": 0, "size": 1 },
-      { "hole": 4, "tier": 1, "size": 2, "ticks": true }
     ]
   ],
   "one-at-a-time": [
@@ -1537,43 +1178,78 @@
       { "hole": 3, "tier": 1, "size": 2, "ticks": true }
     ]
   ],
-  "head-for-heights": [
+  "branch-line": [
     [
-      { "hole": 2, "tier": 0, "size": 2 },
-      { "hole": 3, "tier": 0, "size": 1 },
+      { "hole": 2, "tier": 0, "size": 1 },
+      { "hole": 3, "tier": 0, "size": 2 },
       { "hole": 4, "tier": 0, "size": 1 },
-      { "hole": 5, "tier": 1, "size": 2 },
+      { "hole": 5, "tier": 0, "size": 1 },
+      { "hole": 5, "tier": 1, "size": 1 },
       { "hole": 4, "tier": 1, "size": 2, "ticks": true }
     ]
   ],
-  "round-again": [
-    [
-      { "hole": 2, "tier": 0, "size": 2 },
-      { "hole": 3, "tier": 0, "size": 1 },
-      { "hole": 4, "tier": 0, "size": 1 },
-      { "hole": 5, "tier": 0, "size": 1 },
-      { "hole": 5, "tier": 1, "size": 2, "ticks": true }
-    ]
-  ],
-  "top-of-the-world": [
+  "room-for-one-more": [
     [
       { "hole": 2, "tier": 0, "size": 1 },
       { "hole": 3, "tier": 0, "size": 1 },
-      { "hole": 4, "tier": 1, "size": 3 },
+      { "hole": 4, "tier": 1, "size": 1 },
+      { "hole": 5, "tier": 0, "size": 1 },
       { "hole": 5, "tier": 1, "size": 1 },
       { "hole": 3, "tier": 1, "size": 2, "ticks": true }
     ]
   ],
-  "matinee": [
+  "ugly-duckling": [
+    [
+      { "hole": 2, "tier": 0, "size": 2 },
+      { "hole": 3, "tier": 1, "size": 1 },
+      { "hole": 4, "tier": 0, "size": 1 },
+      { "hole": 4, "tier": 1, "size": 1 },
+      { "hole": 2, "tier": 1, "size": 2, "ticks": true },
+      { "tier": 0, "from": 1, "to": 4 }
+    ]
+  ],
+  "slippery": [
     [
       { "hole": 2, "tier": 0, "size": 2 },
       { "hole": 3, "tier": 0, "size": 1 },
-      { "hole": 3, "tier": 1, "size": 2, "ticks": true }
+      { "hole": 3, "tier": 1, "size": 2 },
+      { "hole": 4, "tier": 0, "size": 1 },
+      { "hole": 4, "tier": 1, "size": 1 },
+      { "hole": 2, "tier": 1, "size": 2, "ticks": true },
+      { "tier": 0, "from": 3, "to": 4 }
     ]
   ],
-  "second-house": [
+  "handle-with-care": [
     [
       { "hole": 2, "tier": 0, "size": 1 },
+      { "hole": 3, "tier": 0, "size": 1 },
+      { "hole": 3, "tier": 1, "size": 2 },
+      { "hole": 2, "tier": 1, "size": 2, "ticks": true },
+      { "tier": 0, "from": 0, "to": 2 }
+    ]
+  ],
+  "cream-of-the-crop": [
+    [
+      { "hole": 2, "tier": 0, "size": 1 },
+      { "hole": 3, "tier": 1, "size": 2 },
+      { "hole": 4, "tier": 1, "size": 1 },
+      { "hole": 2, "tier": 1, "size": 2, "ticks": true },
+      { "tier": 0, "from": 0, "to": 2 }
+    ]
+  ],
+  "tailor-made": [
+    [
+      { "hole": 2, "tier": 0, "size": 1 },
+      { "hole": 3, "tier": 1, "size": 2 },
+      { "hole": 4, "tier": 1, "size": 2 },
+      { "hole": 2, "tier": 1, "size": 2, "ticks": true },
+      { "tier": 0, "from": 0, "to": 2 }
+    ]
+  ],
+  "not-a-crumb": [
+    [
+      { "hole": 2, "tier": 0, "size": 1 },
+      { "hole": 3, "tier": 0, "size": 1 },
       { "hole": 3, "tier": 1, "size": 1 },
       { "hole": 2, "tier": 1, "size": 2, "ticks": true },
       { "tier": 0, "from": 0, "to": 2 }
@@ -1597,50 +1273,23 @@
       { "hole": 5, "tier": 1, "size": 2, "ticks": true }
     ]
   ],
-  "cliffhanger": [
-    [
-      { "hole": 2, "tier": 0, "size": 1 },
-      { "hole": 3, "tier": 1, "size": 1 },
-      { "hole": 6, "tier": 1, "size": 1 },
-      { "hole": 2, "tier": 1, "size": 2, "ticks": true },
-      { "tier": 0, "from": 0, "to": 2 }
-    ]
-  ],
-  "happy-ending": [
+  "head-for-heights": [
     [
       { "hole": 2, "tier": 0, "size": 2 },
-      { "hole": 3, "tier": 1, "size": 1 },
-      { "hole": 6, "tier": 1, "size": 1 },
-      { "hole": 2, "tier": 1, "size": 2, "ticks": true },
-      { "tier": 0, "from": 0, "to": 2 }
-    ]
-  ],
-  "mind-the-gap": [
-    [
-      { "hole": 2, "tier": 0, "size": 2 },
-      { "hole": 3, "tier": 1, "size": 1 },
-      { "hole": 6, "tier": 1, "size": 1 },
-      { "hole": 2, "tier": 1, "size": 2, "ticks": true },
-      { "tier": 0, "from": 0, "to": 2 }
-    ]
-  ],
-  "right-on-time": [
-    [
-      { "hole": 2, "tier": 0, "size": 2 },
-      { "hole": 3, "tier": 1, "size": 2 },
-      { "hole": 4, "tier": 1, "size": 1 },
-      { "hole": 2, "tier": 1, "size": 2, "ticks": true },
-      { "tier": 0, "from": 0, "to": 2 }
-    ]
-  ],
-  "branch-line": [
-    [
-      { "hole": 2, "tier": 0, "size": 1 },
-      { "hole": 3, "tier": 0, "size": 2 },
+      { "hole": 3, "tier": 0, "size": 1 },
       { "hole": 4, "tier": 0, "size": 1 },
-      { "hole": 5, "tier": 0, "size": 1 },
-      { "hole": 5, "tier": 1, "size": 1 },
+      { "hole": 5, "tier": 1, "size": 2 },
       { "hole": 4, "tier": 1, "size": 2, "ticks": true }
+    ]
+  ],
+  "piece-of-cake": [
+    [
+      { "hole": 2, "tier": 0, "size": 1 },
+      { "hole": 3, "tier": 0, "size": 1 },
+      { "hole": 4, "tier": 0, "size": 1 },
+      { "hole": 4, "tier": 1, "size": 1 },
+      { "hole": 3, "tier": 1, "size": 2, "ticks": true },
+      { "tier": 0, "from": 1, "to": 4 }
     ]
   ],
   "all-aboard": [
@@ -1651,76 +1300,6 @@
       { "hole": 5, "tier": 0, "size": 1 },
       { "hole": 5, "tier": 1, "size": 1 },
       { "hole": 2, "tier": 1, "size": 2, "ticks": true }
-    ]
-  ],
-  "change-here": [
-    [
-      { "hole": 2, "tier": 0, "size": 2 },
-      { "hole": 3, "tier": 1, "size": 1 },
-      { "hole": 4, "tier": 0, "size": 2 },
-      { "hole": 4, "tier": 1, "size": 2 },
-      { "hole": 2, "tier": 1, "size": 2, "ticks": true },
-      { "tier": 0, "from": 0, "to": 2 }
-    ]
-  ],
-  "end-of-the-line": [
-    [
-      { "hole": 2, "tier": 0, "size": 2 },
-      { "hole": 3, "tier": 1, "size": 1 },
-      { "hole": 4, "tier": 0, "size": 1 },
-      { "hole": 4, "tier": 1, "size": 2 },
-      { "hole": 2, "tier": 1, "size": 2, "ticks": true },
-      { "tier": 0, "from": 1, "to": 4 }
-    ]
-  ],
-  "going-up": [
-    [
-      { "hole": 2, "tier": 0, "size": 1 },
-      { "hole": 3, "tier": 0, "size": 1 },
-      { "hole": 4, "tier": 0, "size": 1 },
-      { "hole": 5, "tier": 0, "size": 1 },
-      { "hole": 6, "tier": 0, "size": 1 },
-      { "hole": 6, "tier": 1, "size": 2, "ticks": true }
-    ]
-  ],
-  "doors-closing": [
-    [
-      { "hole": 2, "tier": 0, "size": 1 },
-      { "hole": 3, "tier": 0, "size": 1 },
-      { "hole": 4, "tier": 1, "size": 2 },
-      { "hole": 5, "tier": 0, "size": 1 },
-      { "hole": 5, "tier": 1, "size": 1 },
-      { "hole": 3, "tier": 1, "size": 2, "ticks": true }
-    ]
-  ],
-  "room-for-one-more": [
-    [
-      { "hole": 2, "tier": 0, "size": 1 },
-      { "hole": 3, "tier": 0, "size": 1 },
-      { "hole": 4, "tier": 1, "size": 1 },
-      { "hole": 5, "tier": 0, "size": 1 },
-      { "hole": 5, "tier": 1, "size": 1 },
-      { "hole": 3, "tier": 1, "size": 2, "ticks": true }
-    ]
-  ],
-  "mind-your-step": [
-    [
-      { "hole": 2, "tier": 0, "size": 2 },
-      { "hole": 3, "tier": 0, "size": 2 },
-      { "hole": 4, "tier": 1, "size": 1 },
-      { "hole": 5, "tier": 1, "size": 1 },
-      { "hole": 6, "tier": 1, "size": 1 },
-      { "hole": 3, "tier": 1, "size": 2, "ticks": true }
-    ]
-  ],
-  "top-floor": [
-    [
-      { "hole": 2, "tier": 0, "size": 1 },
-      { "hole": 3, "tier": 0, "size": 1 },
-      { "hole": 4, "tier": 0, "size": 1 },
-      { "hole": 5, "tier": 1, "size": 1 },
-      { "hole": 6, "tier": 1, "size": 1 },
-      { "hole": 4, "tier": 1, "size": 2, "ticks": true }
     ]
   ],
   "up-on-the-roof": [
@@ -1734,89 +1313,7 @@
       { "tier": 0, "from": 0, "to": 2 }
     ]
   ],
-  "in-a-row": [
-    [
-      { "hole": 2, "tier": 0, "size": 2 },
-      { "hole": 3, "tier": 0, "size": 1 },
-      { "hole": 3, "tier": 1, "size": 2 },
-      { "hole": 4, "tier": 0, "size": 2 },
-      { "hole": 2, "tier": 1, "size": 2, "ticks": true },
-      { "tier": 0, "from": 0, "to": 2 }
-    ]
-  ],
-  "look-both-ways": [
-    [
-      { "hole": 2, "tier": 0, "size": 1 },
-      { "hole": 3, "tier": 0, "size": 2 },
-      { "hole": 4, "tier": 0, "size": 1 },
-      { "hole": 4, "tier": 1, "size": 2 },
-      { "hole": 3, "tier": 1, "size": 2, "ticks": true },
-      { "tier": 0, "from": 1, "to": 4 }
-    ]
-  ],
-  "quack-of-dawn": [
-    [
-      { "hole": 2, "tier": 0, "size": 1 },
-      { "hole": 3, "tier": 0, "size": 1 },
-      { "hole": 3, "tier": 1, "size": 2 },
-      { "hole": 4, "tier": 0, "size": 1 },
-      { "hole": 2, "tier": 1, "size": 2, "ticks": true },
-      { "tier": 0, "from": 0, "to": 2 }
-    ]
-  ],
-  "ugly-duckling": [
-    [
-      { "hole": 2, "tier": 0, "size": 2 },
-      { "hole": 3, "tier": 1, "size": 1 },
-      { "hole": 4, "tier": 0, "size": 1 },
-      { "hole": 4, "tier": 1, "size": 1 },
-      { "hole": 2, "tier": 1, "size": 2, "ticks": true },
-      { "tier": 0, "from": 1, "to": 4 }
-    ]
-  ],
   "water-off-a-duck": [
-    [
-      { "hole": 2, "tier": 0, "size": 2 },
-      { "hole": 3, "tier": 0, "size": 1 },
-      { "hole": 3, "tier": 1, "size": 2 },
-      { "hole": 4, "tier": 0, "size": 1 },
-      { "hole": 4, "tier": 1, "size": 1 },
-      { "hole": 2, "tier": 1, "size": 2, "ticks": true },
-      { "tier": 0, "from": 3, "to": 4 }
-    ]
-  ],
-  "safe-across": [
-    [
-      { "hole": 2, "tier": 0, "size": 1 },
-      { "hole": 3, "tier": 1, "size": 1 },
-      { "hole": 4, "tier": 0, "size": 1 },
-      { "hole": 4, "tier": 1, "size": 2 },
-      { "hole": 5, "tier": 0, "size": 1 },
-      { "hole": 2, "tier": 1, "size": 2, "ticks": true },
-      { "tier": 0, "from": 0, "to": 2 }
-    ]
-  ],
-  "first-light": [
-    [
-      { "hole": 2, "tier": 0, "size": 1 },
-      { "hole": 3, "tier": 0, "size": 1 },
-      { "hole": 3, "tier": 1, "size": 2 },
-      { "hole": 4, "tier": 0, "size": 1 },
-      { "hole": 2, "tier": 1, "size": 2, "ticks": true },
-      { "tier": 0, "from": 0, "to": 2 }
-    ]
-  ],
-  "early-bird": [
-    [
-      { "hole": 2, "tier": 0, "size": 1 },
-      { "hole": 3, "tier": 0, "size": 1 },
-      { "hole": 3, "tier": 1, "size": 2 },
-      { "hole": 4, "tier": 0, "size": 2 },
-      { "hole": 2, "tier": 1, "size": 2, "ticks": true },
-      { "tier": 0, "from": 0, "to": 2 }
-    ]
-  ],
-  "slippery": [
     [
       { "hole": 2, "tier": 0, "size": 2 },
       { "hole": 3, "tier": 0, "size": 1 },
@@ -1836,28 +1333,6 @@
       { "hole": 4, "tier": 1, "size": 1 },
       { "hole": 2, "tier": 1, "size": 2, "ticks": true },
       { "tier": 0, "from": 3, "to": 4 }
-    ]
-  ],
-  "the-one-that-got-away": [
-    [
-      { "hole": 2, "tier": 0, "size": 2 },
-      { "hole": 3, "tier": 1, "size": 1 },
-      { "hole": 4, "tier": 0, "size": 1 },
-      { "hole": 4, "tier": 1, "size": 2 },
-      { "hole": 5, "tier": 0, "size": 2 },
-      { "hole": 2, "tier": 1, "size": 2, "ticks": true },
-      { "tier": 0, "from": 0, "to": 2 }
-    ]
-  ],
-  "catch-of-the-day": [
-    [
-      { "hole": 2, "tier": 0, "size": 1 },
-      { "hole": 3, "tier": 0, "size": 1 },
-      { "hole": 3, "tier": 1, "size": 2 },
-      { "hole": 4, "tier": 0, "size": 2 },
-      { "hole": 5, "tier": 0, "size": 1 },
-      { "hole": 2, "tier": 1, "size": 2, "ticks": true },
-      { "tier": 0, "from": 0, "to": 2 }
     ]
   ]
 }

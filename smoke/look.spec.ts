@@ -181,9 +181,9 @@ test.describe('on a phone', () => {
   for (const [picture, id, frames, pieces] of [
     // three that are right, the last of them under a wheel as large as it is that is not, as they come
     ['gold-stack-phone', 'which-on-which', 70, [[2, 1, 1], [3, 0, 1], [4, 0, 2], [4, 1, 2]]], // prettier-ignore
-    // a chain and a wheel of each tier, beside the arrow of the blue one, once they are steady
-    ['gold-chain-phone', 'quick-step', 250, [[2, 0, 1], [3, 1, 2], ['chain', 0, 0, 2], [3, 0, 2]]], // prettier-ignore
-    ['gold-belt-phone', 'figure-of-eight', 250, [[3, 0, 1], ['chain', 0, 0, 3], [2, 1, 1]]], // prettier-ignore
+    // a chain and a wheel of each tier, among the arrows of the dials, once they are steady
+    ['gold-chain-phone', 'two-for-one', 250, [[3, 0, 1], ['chain', 0, 0, 3], [4, 1, 2], [4, 0, 1]]], // prettier-ignore
+    ['gold-belt-phone', 'hand-in-hand', 250, [[3, 1, 2], ['chain', 1, 1, 3], [3, 0, 1]]], // prettier-ignore
   ] as [string, string, number, SavedPiece[]][])
     test(`what is right gone gold, at a dead end: ${picture}`, async ({ page }) => {
       const problems = watch(page);
@@ -353,18 +353,25 @@ test.describe('on a phone', () => {
   for (const [kind, still, wrong, on] of [
     ['cuckoo', 'odd-and-even', 'odd-and-even', [{ hole: 3, tier: 0, size: 2 }]],
     ['frog', 'piggyback', 'second-helping', [{ tier: 0, from: 0, to: 1 }]],
-    ['smiths', 'up-and-over', 'long-reach', [{ hole: 4, tier: 0, size: 1 }]],
+    [
+      'smiths',
+      'up-and-over',
+      'hand-in-hand',
+      [
+        { tier: 0, from: 0, to: 2 },
+        { hole: 2, tier: 1, size: 2 },
+      ],
+    ],
     [
       'seals',
       'low-and-high',
-      'quick-step',
+      'cold-shoulder',
       [
-        { hole: 2, tier: 0, size: 2 },
-        { hole: 2, tier: 1, size: 1 },
-        { tier: 1, from: 1, to: 2 },
+        { tier: 0, from: 0, to: 2 },
+        { hole: 2, tier: 1, size: 2 },
       ],
     ],
-    ['bears', 'tight-line', 'red-dust', [{ hole: 3, tier: 0, size: 2 }]],
+    ['bears', 'tight-corner', 'red-dust', [{ hole: 3, tier: 0, size: 2 }]],
     [
       'serpent',
       'set-in-its-ways',
@@ -374,19 +381,46 @@ test.describe('on a phone', () => {
         { tier: 0, from: 0, to: 3 },
       ],
     ],
-    ['boat', 'stuck-fast', 'back-to-front', [{ tier: 0, from: 0, to: 1 }]],
+    [
+      'boat',
+      'stuck-fast',
+      'left-out-in-the-rain',
+      [
+        { tier: 0, from: 0, to: 2 },
+        { hole: 2, tier: 1, size: 1 },
+      ],
+    ],
     [
       'mouse',
       'on-top-of-it',
-      'half-a-mind',
+      'both-sides',
       [
-        { hole: 3, tier: 0, size: 1 },
-        { hole: 3, tier: 1, size: 1 },
-        { tier: 1, from: 1, to: 3 },
+        { hole: 2, tier: 1, size: 1 },
+        { tier: 1, from: 1, to: 2 },
+        { hole: 4, tier: 0, size: 2 },
       ],
     ],
-    ['sweets', 'any-old-how', 'tangle', [{ tier: 0, from: 0, to: 1 }]],
-    ['horse', 'dead-weight', 'star-crossed', [{ tier: 0, from: 0, to: 1 }]],
+    [
+      'sweets',
+      'any-old-how',
+      'slow-burn',
+      [
+        { hole: 2, tier: 0, size: 1 },
+        { hole: 2, tier: 1, size: 1 },
+        { tier: 1, from: 1, to: 2 },
+      ],
+    ],
+    [
+      'horse',
+      'crossed-over',
+      'corkscrew',
+      [
+        { hole: 3, tier: 0, size: 1 },
+        { tier: 0, from: 0, to: 3 },
+        { hole: 3, tier: 1, size: 1 },
+        { hole: 4, tier: 1, size: 1 },
+      ],
+    ],
   ] as [string, string, string, Piece[]][])
     for (const [how, id, pieces] of [
       ['still', still, []],
@@ -435,9 +469,11 @@ test.describe('on a phone', () => {
     await bare(page);
     const { trains } = await page.evaluate(() => {
       const g = window.game!;
-      g.open('round-about');
+      g.open('last-of-all');
       g.restart();
       g.place({ hole: 2, tier: 0, size: 1 });
+      g.place({ hole: 2, tier: 1, size: 1 });
+      g.place({ tier: 1, from: 1, to: 2 });
       for (let i = 0; i < 6000 && g.rig().trains!.stopped < 0; i++) g.step(1);
       g.step(20);
       return g.rig();
@@ -455,7 +491,7 @@ test.describe('on a phone', () => {
     await bare(page);
     const machine = await page.evaluate(() => {
       const g = window.game!;
-      g.open('quick-step');
+      g.open('cold-shoulder');
       g.restart();
       g.step(60);
       for (const part of g.answers()[0]) g.place(part);
@@ -659,7 +695,7 @@ test.describe('the page round the plate', () => {
 
     test('the list of levels, some solved and one under par', async ({ page }) => {
       const problems = watch(page);
-      const solved = { 'the-gap': 1, 'round-about': 2, 'odd-and-even': 2, 'anything-goes': 3, 'opposite-ways': 4 };
+      const solved = { 'the-gap': 1, 'up-and-over': 3, 'odd-and-even': 2, 'anything-goes': 3, 'opposite-ways': 4 };
       await start(page, { paused: true, save: { at: 'piggyback', solved } });
       await page.getByRole('button', { name: 'Levels', exact: true }).tap();
       await expect(page.locator('#levels')).toBeVisible();
@@ -734,7 +770,7 @@ test.describe('the page round the plate', () => {
       for (const [how, at] of [
         ['right', 0],
         ['smeared', 0],
-        ['mirrored', 5],
+        ['mirrored', 1],
       ] as const)
         test(how, async ({ page }) => {
           const problems = watch(page);

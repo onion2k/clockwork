@@ -163,8 +163,10 @@ export function drawBread(level: Level, plan: HaltPlan, put: Put, pool: Make): W
     faces = actor(face(), MATT, 4),
     whole = [actor(clean(-1), MATT, 5), actor(clean(1), MATT, 5)],
     ruined = [actor(torn(-1), MATT, 5), actor(torn(1), MATT, 5)],
-    bodies = [true, false].map((glad) => actor(body('bear', glad), MATT)),
-    heads = [true, false].map((glad) => actor(mergeMeshes([head('bear', glad), shifted(hat(), 0, 2.2)]), MATT));
+    bodies = (['glad', 'sorry'] as const).map((mood) => actor(body('bear', mood), MATT)),
+    heads = (['glad', 'sorry'] as const).map((mood) =>
+      actor(mergeMeshes([head('bear', mood), shifted(hat(), 0, 2.2)]), MATT),
+    );
 
   const slat = (x: number) => show(slats, x, ROW),
     tooth = (x: number) => show(racks, x, ROW);

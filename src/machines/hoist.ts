@@ -124,8 +124,8 @@ export function drawHoist(level: Level, plan: HaltPlan, put: Put, pool: Make): W
     cranks = actor(crank(), VARNISH, 2),
     rails = actor(dyed(shifted(blocked(SPAN + 0.8, 0.8, 5.4, 0.5, 0.2), SPAN / 2, 0), DYE.red), VARNISH, 2),
     bars = actor(dyed(shifted(blocked(0.7, RAIL + 0.6, 5.2, 0.7, 0.2), 0, RAIL / 2), DYE.red), VARNISH, 2 * BARS + 1),
-    folk = [true, false].map((glad) =>
-      FOLK.map((who) => ([-1, 1] as const).map((side) => actor(half(figure(who, glad), side), MATT, 3))),
+    folk = (['glad', 'sorry'] as const).map((mood) =>
+      FOLK.map((who) => ([-1, 1] as const).map((side) => actor(half(figure(who, mood), side), MATT, 3))),
     );
 
   const stand = (who: number, glad: boolean, x: number, y: number, z: number, lean = 0) => {

@@ -244,8 +244,8 @@ export function drawSew(level: Level, plan: HaltPlan, put: Put, pool: Make): Wri
     holes = actor(dyed(shifted(spun(2, 12, [0.75, 0, 0.6, 0.3, 0, 0.3]), 0, 0), DYE.ink), MATT, 14),
     straight = [actor(mirrored(stitch()), MATT, 8), actor(stitch(), MATT, 8)],
     loops = [actor(mirrored(loop(-1)), MATT, 14), actor(loop(1), MATT, 14)],
-    bodies = [true, false].map((glad) => actor(body('mouse', glad), MATT)),
-    heads = [true, false].map((glad) => actor(head('mouse', glad), MATT));
+    bodies = (['glad', 'sorry'] as const).map((mood) => actor(body('mouse', mood), MATT)),
+    heads = (['glad', 'sorry'] as const).map((mood) => actor(head('mouse', mood), MATT));
 
   const piece = (x: number) => show(cloths, x, 0),
     tooth = (x: number) => show(racks, x, ROW);

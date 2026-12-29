@@ -5,7 +5,7 @@
  *
  *   npm run make -- --wheels 4 --link chain --spare 1 --answers 1 --room 16 --seed 2 --seconds 60 --print 3
  *   npm run make -- --wheels 3 --goals 2 --want 1/1,-1/2 --rusted 1
- *   npm run make -- --level tangle --seconds 60 --print 2    a new plate for a level there is
+ *   npm run make -- --level the-long-way --seconds 60 --print 2    a new plate for a level there is
  *   npm run make -- --worst 10                               the toys that play worst
  *   npm run make -- --trial --seed 1 --workers 4             the sixty of the first trial: scripts/trial-first.json
  *   npm run make -- --twenty --seed 1                        the twenty after them: scripts/trial-second.json

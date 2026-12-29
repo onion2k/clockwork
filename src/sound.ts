@@ -424,6 +424,18 @@ const RIGS = {
     release: 0.13,
     volume: 0.12,
   },
+  // a hand or two that clap
+  theatre: {
+    ...DEFAULT_PATCH,
+    wave: 'noise',
+    frequency: 1500,
+    slide: -500,
+    attack: 0.002,
+    sustain: 0.05,
+    release: 0.22,
+    punch: 0.5,
+    volume: 0.08,
+  },
   // the last of a line, joined to the first: a glass that is touched
   slate: {
     ...DEFAULT_PATCH,

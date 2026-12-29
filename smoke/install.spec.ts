@@ -70,7 +70,7 @@ test.describe('as it is built', () => {
 
     const left = await page.evaluate(() => {
       const g = window.game!;
-      g.open('round-about');
+      g.open('odd-and-even');
       g.restart();
       g.place(g.answers()[0][0]);
       g.save();
@@ -82,7 +82,7 @@ test.describe('as it is built', () => {
     await page.goto(home);
     await ready(page);
     const back = await page.evaluate(() => window.game!.state());
-    expect([back.level, back.placed]).toEqual(['round-about', left]);
+    expect([back.level, back.placed]).toEqual(['odd-and-even', left]);
     expect(await page.evaluate(() => window.game!.invariants())).toEqual([]);
     expect(problems).toEqual([]);
   });

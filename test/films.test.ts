@@ -1,8 +1,9 @@
 /** The picture show's films: what each has to be for it to be worth stopping for, on the machine's screen and on the button. */
 import { describe, expect, it } from 'vitest';
-import { PICTURE, pictureOf, pictures } from '../src/films';
+import { PICTURE, pictures } from '../src/films';
 import { FILMS } from '../src/level';
 import { MOST_LAYERS } from '../src/machines/show';
+import { MOMENT } from '../src/story';
 
 /** What colour each place in a picture is, so many across and so many up: the last shape over it, as it is drawn. */
 const seen = (cels: ReturnType<typeof pictures>[number], across = 40, up = 27): string[] =>
@@ -30,9 +31,14 @@ describe.each(FILMS)('the film of a %s', (kind) => {
   const film = pictures(kind),
     looks = film.map((cels) => seen(cels));
 
-  it('is four pictures that come round again, whichever way it is run', () => {
+  it('is four pictures', () => {
     expect(film).toHaveLength(4);
-    expect([-5, -4, -1, 0, 3, 4, 9].map(pictureOf)).toEqual([3, 0, 3, 0, 3, 0, 1]);
+  });
+
+  it('has something all over its third, that was not there before, or there is nothing in it to jump at', () => {
+    expect(apart(looks[MOMENT], looks[MOMENT - 1])).toBeGreaterThan(0.6);
+    // and before that it is one thing that goes on, in the same place
+    expect(apart(looks[MOMENT - 1], looks[0])).toBeLessThan(0.6);
   });
 
   it('has something else in each, or it would be as good to look at with the light never off it', () => {

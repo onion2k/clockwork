@@ -3,9 +3,9 @@
  * them is spoilt by a wheel that never waits, and does as it should for as long as it goes where it is stopped for each stroke.
  */
 import { describe, expect, it } from 'vitest';
-import { WALL } from '../src/machines/show';
+import { SCREEN } from '../src/machines/show';
 import { beside, level as made, parts } from '../src/chapters/making';
-import { FILMS, HALTS, onEasel, readLevel, ROUND, type HaltKind, type HaltPlan, type Level } from '../src/level';
+import { FILMS, HALTS, onEasel, PLAYS, readLevel, ROUND, type HaltKind, type HaltPlan, type Level } from '../src/level';
 import { isHit, isWell, WAYS } from '../src/halts';
 import { Pool } from '../src/pool';
 import { Rig } from '../src/rig';
@@ -13,7 +13,7 @@ import { Rigs } from '../src/rigs';
 import { amiss, seat } from '../src/seat';
 import type { Piece } from '../src/train';
 import { EASEL } from '../src/view';
-import { deep, ROOM } from '../src/well';
+import { aslant, deep, ROOM } from '../src/well';
 import { words } from '../src/words';
 import { Bench, long, lying, marksOf } from './halting';
 import { newGame } from './helpers';
@@ -22,6 +22,13 @@ import { contentOf } from './plates';
 /** The most triangles there may be to one: a plate with all there is round it has the rest of what may be drawn. */
 const MOST = 40_000;
 const KINDS = HALTS.filter((kind) => kind !== 'stamp');
+/** What is on at one that has anything on. */
+const ON = { show: 'train', theatre: 'sausages' } as const;
+const raw = (level: Level, rig: object) => ({ ...level, rig: { ...level.rig, ...rig } });
+/** Every one of those, since each has things of its own to be drawn. */
+const allAt = (kind: HaltKind): (string | undefined)[] =>
+  kind === 'show' ? [...FILMS] : kind === 'theatre' ? [...PLAYS] : [undefined];
+const onAt = (kind: HaltKind) => (kind === 'show' || kind === 'theatre' ? ON[kind] : undefined);
 /** The spring at the foot, a hole three above it for a 2, and the blue wheel three above that; or one more between, and it goes the other way. */
 const plate = (kind: (typeof KINDS)[number], back = false, more: object = {}): Level =>
   made(
@@ -41,10 +48,9 @@ const plate = (kind: (typeof KINDS)[number], back = false, more: object = {}): L
     [[1, back ? -1 : 1, 2, 1, 1]],
     [2, back ? 4 : 3],
     parts(2, 2, 1),
-    beside(kind, kind === 'show' ? 'horse' : undefined),
+    beside(kind, onAt(kind)),
     { steps: 1, beat: 1, ...more },
   );
-const raw = (level: Level, rig: object) => ({ ...level, rig: { ...level.rig, ...rig } });
 
 describe('a level with a machine that has to stop', () => {
   it.each(KINDS)('%s: has it on its easel, whatever is said of the plate, and by what its one wheel wants', (kind) => {
@@ -52,7 +58,7 @@ describe('a level with a machine that has to stop', () => {
       const level = plate(kind, back),
         plan = level.rig as HaltPlan;
       expect(plan).toMatchObject({ kind, easel: true, flip: back, beats: [1, ROUND[kind]], spring: [12, 12] });
-      expect(plan.film).toBe(kind === 'show' ? 'horse' : undefined);
+      expect([plan.film, plan.play]).toEqual([kind === 'show' ? 'train' : undefined, kind === 'theatre' ? 'sausages' : undefined]); // prettier-ignore
       expect(onEasel(level)).toBe(true);
       expect(amiss(level)).toEqual([]);
       const { boxes, ports } = seat(level)!;
@@ -75,7 +81,9 @@ describe('a level with a machine that has to stop', () => {
       /it has a hen, and no stepper/,
     );
     bad(raw(plate('show'), { film: 'talkie' }), /a film that nobody has made/);
-    expect(FILMS).toContain('horse');
+    bad(raw(plate('theatre'), { play: 'hamlet' }), /a play that nobody has written/);
+    // nor may either be on at the other's
+    bad(raw(plate('theatre'), { play: undefined, film: 'train' }), /a play that nobody has written/);
   });
 });
 
@@ -231,71 +239,76 @@ describe.each(KINDS)('%s', (kind) => {
     }
   });
 
-  it('is drawn all in its well, whatever is on the plate and whichever way about, and by no more than there may be', () => {
-    for (const back of [false, true]) {
-      const level = plate(kind, back),
-        rigs = new Rigs(),
-        { pools: still } = rigs.still(level),
-        scale = level.rig!.scale,
-        rig = new Rig();
-      rig.opened(level);
-      const down = deep(level.rig!);
-      const high = (pool: Pool) => {
-        const { positions: p } = pool.mesh;
-        let least = Infinity,
-          most = -Infinity,
-          wide = 0;
-        for (let n = 0; n < pool.count; n++) {
-          const m = pool.matrices.subarray(n * 16, n * 16 + 16);
-          for (let v = 0; v < p.length; v += 3) {
-            const z = m[2] * p[v] + m[6] * p[v + 1] + m[10] * p[v + 2] + m[14];
-            least = Math.min(least, z);
-            most = Math.max(most, z);
-            // what is under the bench is hidden by that, and the rest has to be under the board
-            if (z > -11) wide = Math.max(wide, Math.abs(m[0] * p[v] + m[4] * p[v + 1] + m[8] * p[v + 2] + m[12] - EASEL.x)); // prettier-ignore
+  it.each(allAt(kind))(
+    'is drawn all in its well, whatever is on the plate and whichever way about, and by no more than there may be: %s',
+    (on) => {
+      for (const back of [false, true]) {
+        const level = on
+            ? readLevel(raw(plate(kind, back), kind === 'show' ? { film: on } : { play: on }))
+            : plate(kind, back),
+          rigs = new Rigs(),
+          { pools: still } = rigs.still(level),
+          scale = level.rig!.scale,
+          rig = new Rig();
+        rig.opened(level);
+        const down = deep(level.rig!);
+        const high = (pool: Pool) => {
+          const { positions: p } = pool.mesh;
+          let least = Infinity,
+            most = -Infinity,
+            wide = 0;
+          for (let n = 0; n < pool.count; n++) {
+            const m = pool.matrices.subarray(n * 16, n * 16 + 16);
+            for (let v = 0; v < p.length; v += 3) {
+              const z = m[2] * p[v] + m[6] * p[v + 1] + m[10] * p[v + 2] + m[14];
+              least = Math.min(least, z);
+              most = Math.max(most, z);
+              // what is under the bench is hidden by that, and the rest has to be under the board
+              if (z > -11) wide = Math.max(wide, Math.abs(m[0] * p[v] + m[4] * p[v + 1] + m[8] * p[v + 2] + m[12] - EASEL.x)); // prettier-ignore
+            }
           }
-        }
-        return [least, most, wide];
-      };
-      const held = (pool: Pool, what: string) => {
-        if (!pool.count) return;
-        const [least, most, wide] = high(pool);
-        expect(wide, `${what} goes out to`).toBeLessThan(EASEL.w / 2);
-        expect(most, `${what} goes up to`).toBeLessThanOrEqual(ROOM * scale - down + 1e-3);
-        expect(least, `${what} goes down to`).toBeGreaterThan(-down - 2.5);
-      };
-      // the walls of the well itself, and the wire round it, are not the machine's
-      still.filter((pool) => pool.down > 0).forEach((pool, i) => held(pool, `what stands ${i}`));
-      const moving = rigs.pools.filter((pool) => pool.down > 0),
-        way = back ? -1 : 1;
-      let drawn = 0,
-        fullest = 0;
-      for (const [speed, jumps, right] of [
-        [0, 0, false],
-        [way / 2, 0, false],
-        [-way, 0, false],
-        [way * 2, 0, false],
-        [way / 4, 2, false],
-        [way / 2, 1, false],
-        [way / 2, 2, true],
-      ] as const)
-        for (let n = 0; n < 160; n++) {
-          const spring = -(drawn / 60) * 0.9 * 8;
-          rig.step(8 / 60, spring, speed, right ? n / 10 : -1, 0, speed * spring, jumps, jumps ? ((-spring / (Math.PI * 2)) * jumps) % 1 : 0); // prettier-ignore
-          drawn++;
-          if (n % 8) continue;
-          for (const pool of rigs.pools) pool.count = 0;
-          rigs.write(rig, spring, spring * speed, 0);
-          fullest = Math.max(fullest, [...still, ...rigs.pools].reduce((sum, p) => sum + (p.count * p.mesh.indices.length) / 3, 0)); // prettier-ignore
-          moving.forEach((pool, i) => {
-            expect(pool.count, `what moves ${i}`).toBeLessThanOrEqual(pool.most);
-            held(pool, `what moves ${i}`);
-            expect(pool.most > 7 && pool.count === pool.most, `there may be no room for all of what moves ${i}`).toBe(false); // prettier-ignore
-          });
-        }
-      expect(fullest).toBeLessThan(MOST);
-    }
-  });
+          return [least, most, wide];
+        };
+        const held = (pool: Pool, what: string) => {
+          if (!pool.count) return;
+          const [least, most, wide] = high(pool);
+          expect(wide, `${what} goes out to`).toBeLessThan(EASEL.w / 2);
+          expect(most, `${what} goes up to`).toBeLessThanOrEqual(ROOM * scale - down + 1e-3);
+          expect(least, `${what} goes down to`).toBeGreaterThan(-down - 2.5);
+        };
+        // the walls of the well itself, and the wire round it, are not the machine's
+        still.filter((pool) => pool.down > 0).forEach((pool, i) => held(pool, `what stands ${i}`));
+        const moving = rigs.pools.filter((pool) => pool.down > 0),
+          way = back ? -1 : 1;
+        let drawn = 0,
+          fullest = 0;
+        for (const [speed, jumps, right] of [
+          [0, 0, false],
+          [way / 2, 0, false],
+          [-way, 0, false],
+          [way * 2, 0, false],
+          [way / 4, 2, false],
+          [way / 2, 1, false],
+          [way / 2, 2, true],
+        ] as const)
+          for (let n = 0; n < 160; n++) {
+            const spring = -(drawn / 60) * 0.9 * 8;
+            rig.step(8 / 60, spring, speed, right ? n / 10 : -1, 0, speed * spring, jumps, jumps ? ((-spring / (Math.PI * 2)) * jumps) % 1 : 0); // prettier-ignore
+            drawn++;
+            if (n % 8) continue;
+            for (const pool of rigs.pools) pool.count = 0;
+            rigs.write(rig, spring, spring * speed, 0);
+            fullest = Math.max(fullest, [...still, ...rigs.pools].reduce((sum, p) => sum + (p.count * p.mesh.indices.length) / 3, 0)); // prettier-ignore
+            moving.forEach((pool, i) => {
+              expect(pool.count, `what moves ${i}`).toBeLessThanOrEqual(pool.most);
+              held(pool, `what moves ${i}`);
+              expect(pool.most > 7 && pool.count === pool.most, `there may be no room for all of what moves ${i}`).toBe(false); // prettier-ignore
+            });
+          }
+        expect(fullest).toBeLessThan(MOST);
+      }
+    },
+  );
 });
 
 describe('who gets on', () => {
@@ -424,8 +437,9 @@ describe('a duck', () => {
   });
 });
 
-it('a smear is seen on the screen and nowhere else, whatever film it is of: past the frame it is under the walls', () => {
-  for (const film of FILMS) {
+describe('the picture show', () => {
+  /** What is lit from behind in a frame of it, a vertex at a time: where that is from the middle of the screen, along it and up it. */
+  const lit = (film: string, frames: number, each: (along: number, up: number) => void) => {
     const { rig: plan, ...of } = raw(plate('show'), { film }),
       level = readLevel({ ...of, rig: plan }),
       { scale } = level.rig!,
@@ -433,31 +447,43 @@ it('a smear is seen on the screen and nowhere else, whatever film it is of: past
       rig = new Rig();
     rigs.still(level);
     rig.opened(level);
-    // how far out the frame round it goes, and how high up it is of the film that goes by under it
-    const [out, low] = [18.6 * scale, 1 * scale];
-    let smeared = 0;
-    for (let n = 0; n < 60; n++) {
+    for (let n = 0; n < frames; n++) {
       rig.step(8 / 60, -n * 0.12, 1, -1, 0, -n * 0.12, 0, 0);
       for (const pool of rigs.pools) pool.count = 0;
       rigs.write(rig, -n * 0.12, -n * 0.12, 0);
       for (const { mesh, count, matrices, finish } of rigs.pools) {
-        if (finish.surface?.glow !== 1) continue;
+        // only a whole picture is so large that its middle is where the screen's is
+        if (finish.surface?.glow !== 1 || finish.albedo[0] !== 0.5) continue;
         for (let k = 0; k < count; k++) {
           const m = matrices.subarray(k * 16, k * 16 + 16),
             p = mesh.positions;
           for (let v = 0; v < p.length; v += 3) {
-            const x = m[0] * p[v] + m[12] - EASEL.x,
-              y = m[5] * p[v + 1] + m[13] - EASEL.y,
-              z = m[10] * p[v + 2] + m[14] + deep(level.rig!);
-            if (Math.abs(x) < out || y < low) continue;
-            smeared++;
-            expect(z, `${film} goes up to`).toBeLessThan(WALL * scale);
+            const x = (m[0] * p[v] + m[12] - EASEL.x) / scale - SCREEN[0],
+              y = (m[5] * p[v + 1] + m[13] - EASEL.y) / scale - SCREEN[1] - ASLANT;
+            // what is on the film itself is all to the left of the screen, and so is the light on its way
+            if (x > -11.4) each(x, y);
           }
         }
       }
     }
-    expect(smeared, film).toBeGreaterThan(100);
-  }
+  };
+  /** How far up from where it is told a thing at the height of the screen is put, to be seen there. */
+  const ASLANT = aslant(plate('show').rig!) / plate('show').rig!.scale;
+
+  it.each([...FILMS])('has nothing of a smear past the frame of its screen: %s', (film) => {
+    let seen = 0,
+      side = 0,
+      high = 0;
+    lit(film, 60, (x, y) => {
+      seen++;
+      side = Math.max(side, Math.abs(x));
+      // it is hung aslant, turned to the seats
+      high = Math.max(high, Math.abs(y + 0.1 * x));
+    });
+    expect(side).toBeLessThan(11.8);
+    expect(high).toBeLessThan(8.6);
+    expect(seen).toBeGreaterThan(1000);
+  });
 });
 
 it('every kind there is has its own words, its own row, and its own place for its two axles', () => {

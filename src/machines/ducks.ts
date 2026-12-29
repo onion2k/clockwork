@@ -156,7 +156,7 @@ export function drawDucks(level: Level, plan: HaltPlan, put: Put, pool: Make): W
     reds = actor(toothed(WHEEL, TEETH, DYE.red, 1.6), VARNISH),
     rails = actor(rack(3.4, 1.4, DYE.red), VARNISH, 24),
     carts = Array.from({ length: PIECES }, (_, i) => actor(piece(i), VARNISH, 3)),
-    drivers = [true, false].map((glad) => actor(head('dog', glad), MATT, 2)),
+    drivers = (['glad', 'sorry'] as const).map((mood) => actor(head('dog', mood), MATT, 2)),
     wheels = actor(rolls(), VARNISH, 6),
     flock = [false, true].map((hat) => actor(duck(hat ? WHITE : YELLOW, hat, false), MATT, 5)),
     bumped = [false, true].map((hat) => actor(duck(hat ? WHITE : YELLOW, hat, true), MATT)),

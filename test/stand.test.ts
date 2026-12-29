@@ -82,7 +82,7 @@ describe('where a toy stands', LONG, () => {
           }
         }
     }
-    expect(chained).toBe(22);
+    expect(chained).toBe(20);
   });
 
   it('goes by every chain that could be put on, and by none that could not', () => {

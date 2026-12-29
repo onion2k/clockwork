@@ -164,9 +164,7 @@ test.describe('on a phone', () => {
       await button(page, BACK).tap();
       await step(page, 200);
       const well = await little();
-      // the first picture of a film may be the last one shown as well
-      expect([none, well], kind).not.toContain(spoilt);
-      if (kind !== 'show') expect(well, kind).not.toBe(none);
+      expect(new Set([none, spoilt, well]).size, kind).toBe(3);
     }
     // and another level's is not the last one's
     await open(page, 'first-flower');

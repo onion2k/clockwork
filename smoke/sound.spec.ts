@@ -202,9 +202,9 @@ test('the m key toggles the mute, and a reload keeps it', async ({ page }) => {
 
 test('a save without the sound set plays with the defaults', async ({ page }) => {
   const problems = watch(page);
-  await start(page, { save: { at: 'round-about' } });
+  await start(page, { save: { at: 'odd-and-even' } });
   expect(await page.evaluate(() => window.game!.sound())).toMatchObject({ muted: false, volume: 1 });
-  expect((await page.evaluate(() => window.game!.state())).level).toBe('round-about');
+  expect((await page.evaluate(() => window.game!.state())).level).toBe('odd-and-even');
   expect(problems).toEqual([]);
 });
 

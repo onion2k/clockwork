@@ -204,7 +204,7 @@ describe('the machine as it is drawn', LONG, () => {
       expect(frames, level.id).toBe(openings.length);
     });
     expect(wrong).toEqual([]);
-    expect(red).toBeGreaterThan(500);
+    expect(red).toBeGreaterThan(450);
     expect(over).toBeGreaterThan(100);
   });
 

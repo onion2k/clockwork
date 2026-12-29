@@ -7,9 +7,10 @@
  * It is drawn in a square from -1 to 1 each way, with up being up.
  */
 import type { Dye } from './carve';
-import { PICTURE, pictureOf, pictures } from './films';
+import { PICTURE, pictures } from './films';
 import type { Halt } from './halts';
-import type { HaltKind, HaltPlan } from './level';
+import type { HaltKind, HaltPlan, PlayKind } from './level';
+import { partOf } from './story';
 
 type To = CanvasRenderingContext2D;
 type Line = readonly (readonly [number, number])[];
@@ -62,8 +63,26 @@ const BLUE = '#3f78d8',
   DARK = '#1c3a40',
   SCREEN = '#c9b48c';
 
+/** Whose faces are seen of a play, the one at the left first: the fur of each, and its nose. */
+const PLAYERS: Readonly<Record<PlayKind, readonly (readonly [fur: string, nose: string])[]>> = {
+  sausages: [
+    ['#f0a49a', '#d7776d'],
+    ['#7dbb4a', '#2c5a1e'],
+  ],
+  dragon: [
+    ['#e59a4a', '#1c3a40'],
+    ['#9a6bd0', '#4a2f74'],
+  ],
+  ghost: [
+    [WHITE, '#e08a84'],
+    ['#b9c9ea', '#1c3a40'],
+  ],
+};
+
 /** What is seen of each, by whether anything has been made yet and whether that is as it should be. */
-const DRAW: Readonly<Record<Exclude<HaltKind, 'show' | 'stamp'>, (to: To, made: boolean, well: boolean) => void>> = {
+const DRAW: Readonly<
+  Record<Exclude<HaltKind, 'show' | 'stamp'>, (to: To, made: boolean, well: boolean, plan: HaltPlan) => void>
+> = {
   hen: (to, made, well) => {
     const wall = (low: number, high: number): Line => [[-1, -0.9], [1, -0.9], [1, high], [0, low], [-1, high]]; // prettier-ignore
     shape(to, SHADE, wall(-0.1, 0.3));
@@ -202,6 +221,36 @@ const DRAW: Readonly<Record<Exclude<HaltKind, 'show' | 'stamp'>, (to: To, made: 
     if (well) swims(-0.06, -0.16, 0.12);
     else for (const [x, y] of [[-0.3, -0.52], [-0.52, -0.3], [-0.06, -0.3]]) oval(to, '#d6efe8', x, y, 0.07, 0.1); // prettier-ignore
   },
+  theatre: (to, made, well, { play }) => {
+    const [left, right] = PLAYERS[play!];
+    shape(to, '#8fc8dc', box(0, 0, 2, 2));
+    shape(to, '#5f9a52', [[-1, -0.3], [-0.4, -0.1], [0.3, -0.34], [1, -0.12], [1, -1], [-1, -1]]); // prettier-ignore
+    if (made && well) {
+      face(to, -0.46, -0.24, ...left);
+      face(to, 0.5, -0.2, ...right);
+    }
+    if (made && !well) {
+      // the ends of two scenes, with the post there is between, and whoever is in them thrown over
+      shape(to, '#5a3418', box(0, 0, 0.24, 2));
+      for (const [x, lean, who] of [
+        [-0.66, 1.1, right],
+        [0.66, -1.1, left],
+      ] as const) {
+        // prettier-ignore
+        to.save();
+        to.translate(x, -0.42);
+        to.rotate(lean);
+        face(to, 0, 0, ...who);
+        to.restore();
+      }
+    }
+    // the curtain, down until something has been put on
+    const low = made ? 0.42 : -0.72;
+    shape(to, RED, box(0, (1 + low) / 2, 2, 1 - low));
+    for (let i = 0; i < 5; i++) shape(to, '#8e1f1a', box(-0.82 + i * 0.41, (1 + low) / 2, 0.13, 1 - low));
+    shape(to, BRASS, box(0, low, 2, 0.12));
+    shape(to, BLUE, box(0, -0.88, 2, 0.24));
+  },
   milk: (to, made, well) => {
     const glass: Line = [[-0.5, -0.72], [0.5, -0.72], [0.5, 0.08], [0.24, 0.5], [0.24, 0.86], [-0.24, 0.86], [-0.24, 0.5], [-0.5, 0.08]]; // prettier-ignore
     shape(to, GLASS, glass);
@@ -228,7 +277,7 @@ export class Latest {
     if (kind === 'stamp') return;
     if (flip) to.scale(-1, 1);
     if (kind !== 'show') {
-      DRAW[kind](to, last.marks > 0, good);
+      DRAW[kind](to, last.marks > 0, good, this.plan);
       return;
     }
     const { w, h } = PICTURE,
@@ -244,11 +293,12 @@ export class Latest {
       // each is let through by as much as makes all of them alike
       to.globalAlpha = 1 / (i + 1);
       const along = from + (until - from) * (times > 1 ? i / (times - 1) : 0.5);
+      // the film goes up, with the next picture under this one
       for (let n = -1; n <= 1; n++)
-        if (Math.abs(along + n) < 1) {
+        if (Math.abs(n - along) < 1) {
           to.save();
-          to.translate((along + n) * w, 0);
-          for (const { line, colour } of this.film[pictureOf(last.which - n)]) shape(to, colour, line);
+          to.translate(0, (n - along) * h);
+          for (const { line, colour } of this.film[partOf(last.which - n)]) shape(to, colour, line);
           to.restore();
         }
     }

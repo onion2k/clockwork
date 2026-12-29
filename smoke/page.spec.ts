@@ -125,10 +125,10 @@ test.describe('on a phone', () => {
     // of one that stands still, how it should go
     await expect(line(page)).toHaveText('Dial: the same way, twice as fast');
     // where there is a rig, it is said of its blue wheel
-    await set(page, 'last-of-all', []);
+    await set(page, 'left-out-in-the-rain', []);
     await expect(line(page)).toHaveText('Blue wheel: the other way, twice as fast');
-    await set(page, 'round-about', [wheel(2, 0, 1)]);
-    await expect(line(page)).toHaveText('Blue wheel: backwards');
+    await set(page, 'piggyback', [wheel(2, 0, 2)]);
+    await expect(line(page)).toHaveText('Blue wheel: the same way, a quarter as fast');
     await set(page, 'odd-and-even', [wheel(3, 0, 2)]);
     await expect(line(page)).toHaveText('Blue wheel: backwards');
     await set(page, 'which-on-which', [wheel(2, 0, 2), wheel(2, 1, 1)]);
@@ -179,10 +179,10 @@ test.describe('on a phone', () => {
     await row(page, 'Up and over').tap();
     await expect(list(page)).toBeHidden();
     expect((await state(page)).level).toBe('up-and-over');
-    await expect(page.locator('h1')).toHaveText('VUp and over');
+    await expect(page.locator('h1')).toHaveText('IVUp and over');
     await page.reload();
     await ready(page);
-    await expect(page.locator('h1')).toHaveText('VUp and over');
+    await expect(page.locator('h1')).toHaveText('IVUp and over');
     await button(page, 'Levels').tap();
     await expect(row(page, 'Up and over')).toBeFocused();
     expect(problems).toEqual([]);
@@ -239,7 +239,7 @@ test.describe('on a phone', () => {
     await part(page, 'Toys').tap();
     await expect(opened(page)).toHaveText(['The chain']);
     await part(page, 'Stop and start').tap();
-    await expect(opened(page)).toHaveText(['The picture show']);
+    await expect(opened(page)).toHaveText(['The early shift']);
     await expect(row(page, 'Curtain up')).toHaveText('ICurtain up');
     expect(problems).toEqual([]);
   });
@@ -248,7 +248,7 @@ test.describe('on a phone', () => {
     page,
   }) => {
     const problems = watch(page);
-    await start(page, { save: { at: 'linked', solved: { linked: 0, 'high-wire': 2, 'the-gap': 1 } } });
+    await start(page, { save: { at: 'linked', solved: { linked: 0, 'two-for-one': 3, 'the-gap': 1 } } });
     await button(page, 'Levels').tap();
     await expect(opened(page)).toHaveText(['The chain']);
     await expect(chapter(page, 'The chain').locator('.of')).toHaveText(`2 of ${CHAPTERS[1].levels.length}`);
@@ -268,9 +268,9 @@ test.describe('on a phone', () => {
     await page.keyboard.press('Enter');
     await expect(opened(page)).toHaveCount(0);
     await page.keyboard.press('Enter');
-    await row(page, 'Round about').tap();
+    await row(page, 'Odd and even').tap();
     await expect(list(page)).toBeHidden();
-    expect((await state(page)).level).toBe('round-about');
+    expect((await state(page)).level).toBe('odd-and-even');
     expect(problems).toEqual([]);
   });
 
@@ -530,10 +530,10 @@ test('the keys undo, ask for a hint, mute and put back, and only m works with th
   expect(await page.evaluate(() => window.game!.sound().muted)).toBe(true);
   await page.keyboard.press('Shift+Tab');
   expect(await page.evaluate(() => getComputedStyle(document.activeElement!).outlineStyle)).toBe('solid');
-  await row(page, 'Round about').focus();
+  await row(page, 'Odd and even').focus();
   await page.keyboard.press('Enter');
   await expect(list(page)).toBeHidden();
-  expect((await state(page)).level).toBe('round-about');
+  expect((await state(page)).level).toBe('odd-and-even');
   await button(page, 'Hint').focus();
   await page.keyboard.press('Space');
   expect((await state(page)).shown).not.toBe(null);

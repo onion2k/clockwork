@@ -1,46 +1,38 @@
-/** What came one at a time, together: wheels that will not come off, and a chain or a belt. */
+/** With a belt that crosses itself, and turns its two wheels opposite ways, and then with all that came before it: a chain or a belt, and wheels that will not come off. */
 import type { Level } from '../level';
-import { BELT, budget, CHAIN, chain, level, parts, rust, stage } from './making';
+import { BELT, CHAIN, chain, level, parts, rust, stage, teeth } from './making';
 
 export const together: readonly Level[] = [
   level(
-    'Old and new',
+    'Crossed over',
     [
-      [6, 6],
-      [1, 4],
-      [4, 4],
-      [4, 6],
+      [0, 0],
+      [5, 0],
     ],
-    [[1, -1, 1, 1, 1]],
-    [3, 2.5],
-    parts(1, 1, 2),
-    {
-      kind: 'cakes',
-      scale: 1.05,
-      hands: 6,
-      apart: 3,
-      sprocket: 8,
-      long: -7,
-      belt: [chain(12, 8, [4.2, -2.11])],
-      star: [chain(8, 12, [2.31, 0.44])],
-    },
-    { ...BELT, rusted: [rust(2, 0, 1)] },
+    [[1, -1, 1, 0, 1]],
+    [2.5, -3],
+    parts(),
+    stage('horse', 1.2, [2.5, -4.8], [12, 6], [12, 6], [1, 1]),
+    { ...BELT, tells: 'Crossed, it turns them opposite ways' },
   ),
   level(
-    'Back to front',
+    'The other way about',
     [
-      [6, 6],
-      [1, 6],
-      [4, 4],
-      [1, 2],
-      [1, 4],
-      [4, 6],
+      [4, 2],
+      [2, 4],
+      [6, 2],
+      [6, 4],
     ],
-    [[1, -2, 1, 0, 1]],
-    [4, 2],
+    [[1, -1, 2, 1, 2]],
+    [4, 6],
     parts(1, 1, 1, 2),
-    stage('boat', 1.2, [4.4, -1.4], [16, 6], [8, 6], [1, 1], 'flipped'),
-    { ...BELT, rusted: [rust(2, 0, 1), rust(3, 1, 1)] },
+    {
+      kind: 'trains',
+      scale: 1.05,
+      red: [chain(14, 14, [1.02, 8.44]), teeth(12, 24, [3.16, 9.44])],
+      blue: [chain(12, 6, [6.8, 8.12]), teeth(12, 24, [4.65, 9.1])],
+    },
+    BELT,
   ),
   level(
     'Hand in hand',
@@ -55,31 +47,6 @@ export const together: readonly Level[] = [
     parts(1, 2, 2),
     stage('smiths', 0.95, [2.74, 8.46], [8, 6], [8, 6], [2, 2]),
     { ...BELT, rusted: [rust(2, 0, 1)] },
-  ),
-  level(
-    'Have it your way',
-    [
-      [5, 6],
-      [0, 6],
-      [2, 4],
-      [0, 4],
-      [5, 4],
-      [5, 2],
-    ],
-    [[1, -1, 1, 0, 1]],
-    [2, 2],
-    budget(4, 6),
-    {
-      kind: 'cakes',
-      scale: 1,
-      hands: 6,
-      apart: 3,
-      sprocket: 8,
-      long: -8,
-      belt: [chain(12, 8, [2.85, -2.02])],
-      star: [chain(8, 12, [0.82, 0.41])],
-    },
-    { ...BELT, rusted: [rust(2, 0, 1), rust(3, 0, 1)], tells: 'Any wheels you like, as few as you can' },
   ),
   level(
     'Both sides',

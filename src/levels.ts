@@ -1,7 +1,9 @@
 /**
- * The levels, in the order they are played: the toys, the drawings, and those with a wheel that ticks, in plans/full.md, a
- * chapter to each thing that is brought in, and each of those chapters easy again where it begins. They were found by search, and plans/dials.md and
- * plans/more.md say what was looked for. Every one goes through the reader, so that a level that will not do stops the game, and the tests, by name.
+ * The levels, in the order they are played: the toys, the drawings, and those with a wheel that ticks. The first are in a
+ * chapter to each thing that is brought in, and each of those is easy again where it begins. The last are in three shifts, each with
+ * every machine that has to stop once, so that none is seen again for eight levels. How many there are of each is by plans/fewer.md. They were
+ * found by search, and plans/dials.md and plans/more.md say what was looked for. Every one goes through the reader, so that a level that will not do
+ * stops the game, and the tests, by name.
  *
  * The last two chapters of the toys bring nothing in, and nor do the six of the drawings between the first of them and the gardens. They are levels
  * that a script made and Chris liked (plans/liked.md), or that had a toy until there were as many drawings as toys, and go from few pieces to many.
@@ -18,27 +20,17 @@ import type { Level } from './level';
 import { linked } from './chapters/chain';
 import { chalk } from './chapters/chalk';
 import { clean } from './chapters/clean';
-import { crossing } from './chapters/crossing';
+import { day } from './chapters/day';
 import { doodles } from './chapters/doodles';
+import { early } from './chapters/early';
 import { evenings } from './chapters/evenings';
 import { fine } from './chapters/fine';
 import { finishing } from './chapters/finishing';
 import { flourishes } from './chapters/flourishes';
 import { hand } from './chapters/hand';
-import { hen } from './chapters/hen';
-import { bread } from './chapters/bread';
-import { fair } from './chapters/fair';
 import { late } from './chapters/late';
-import { sewing } from './chapters/sew';
-import { station } from './chapters/station';
-import { lift } from './chapters/lift';
-import { ducks } from './chapters/ducks';
-import { heron } from './chapters/heron';
-import { milk } from './chapters/milk';
 import { rusted } from './chapters/rusted';
-import { show } from './chapters/show';
 import { small } from './chapters/small';
-import { stopping } from './chapters/stopping';
 import { together } from './chapters/together';
 import { wheels } from './chapters/wheels';
 import { zen } from './chapters/zen';
@@ -66,7 +58,6 @@ export const PARTS: readonly Part[] = [
       { name: 'Wheels', levels: wheels },
       { name: 'The chain', levels: linked },
       { name: 'Rusted on', levels: rusted },
-      { name: 'The crossing', levels: crossing },
       { name: 'All together', levels: together },
       { name: 'Small jobs', levels: small },
       { name: 'Long evenings', levels: evenings },
@@ -88,18 +79,9 @@ export const PARTS: readonly Part[] = [
   {
     name: 'Stop and start',
     chapters: [
-      { name: 'The picture show', levels: show },
-      { name: 'The hen', levels: hen },
-      { name: 'The milk round', levels: milk },
-      { name: 'The stamp', levels: stopping },
-      { name: 'The sewing room', levels: sewing },
-      { name: 'The bread knife', levels: bread },
-      { name: 'The big wheel', levels: fair },
-      { name: 'The late show', levels: late },
-      { name: 'The station', levels: station },
-      { name: 'The lift', levels: lift },
-      { name: 'The duck crossing', levels: ducks },
-      { name: 'The heron', levels: heron },
+      { name: 'The early shift', levels: early },
+      { name: 'The day shift', levels: day },
+      { name: 'The late shift', levels: late },
     ],
   },
 ];

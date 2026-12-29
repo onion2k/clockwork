@@ -7,8 +7,8 @@ import { contentOf as platesOf, waitingOn } from './plates';
 
 describe('the fuzzer', () => {
   it('plays a seed through without breaking a rule, and does everything a player can', () => {
-    // a seed that comes to a jam and to a toy that is heard, which not every one does in so short a time over so many levels
-    const r = fuzz(3, 40_000);
+    // a seed that comes to a jam, a lock and a toy that is heard, which not every one does in so short a time over so many levels
+    const r = fuzz(33, 40_000);
     expect(r.failure, JSON.stringify(r.failure)).toBe(null);
     for (const action of [
       'open',

@@ -142,10 +142,10 @@ describe('what a rig wants', () => {
   });
 
   it('is on every level that has one the speed that solves it', () => {
-    expect(LEVELS.filter((l) => l.rig).length).toBe(187);
+    expect(LEVELS.filter((l) => l.rig).length).toBe(132);
     const rigged = LEVELS.filter((l) => l.rig);
     // every kind there is
-    expect(new Set(rigged.map((l) => l.rig!.kind)).size).toBe(26);
+    expect(new Set(rigged.map((l) => l.rig!.kind)).size).toBe(27);
     // one that draws has a speed to each of its cranks, which `test/drawing.test.ts` has
     for (const { rig, dials } of rigged)
       if (!isDrawn(rig!)) expect(sameFraction(rigWants(rig!, Math.sign(dials[0].want.n)), dials[0].want)).toBe(true);
@@ -1176,7 +1176,7 @@ describe('what must always be so of a rig', () => {
   };
 
   it('holds as it is played', () => {
-    for (const id of ['the-gap', 'round-about'])
+    for (const id of ['the-gap', 'the-other-way-about'])
       for (const solve of [false, true]) {
         const { game, rig } = played(id, solve, 8);
         expect([game.solved, rig.lamps]).toEqual([solve, solve ? 1 : 0]);
@@ -1200,11 +1200,13 @@ describe('what must always be so of a rig', () => {
   it('is broken by a rig that is not the level’s', () => {
     const { game } = played('the-gap', false, 1);
     expect(checkRig(new Rig(), game)).toEqual(['the rig is null, and the level has cakes']);
-    expect(checkRig(played('round-about', false, 1).rig, game)).toEqual(['the rig is trains, and the level has cakes']);
+    expect(checkRig(played('the-other-way-about', false, 1).rig, game)).toEqual([
+      'the rig is trains, and the level has cakes',
+    ]);
   });
 
   it('is broken by two trains in each other, or one that is nowhere', () => {
-    const { game, rig } = played('round-about', false, 1),
+    const { game, rig } = played('the-other-way-about', false, 1),
       trains = rig.trains!;
     trains.apart = () => 0.4;
     expect(checkRig(rig, game)).toEqual(['the two trains are 0.4 of a car apart']);

@@ -126,21 +126,6 @@ export const evenings: readonly Level[] = [
     { ...BELT, rusted: [rust(2, 0, 1)] },
   ),
   level(
-    'Scenic route',
-    [
-      [0, 2],
-      [3, 4],
-      [0, 0],
-      [3, 0],
-      [5, 0],
-    ],
-    [[1, 1, 4, 0, 2]],
-    [2, 1],
-    parts(1, 1, 1, 2),
-    'fan',
-    CHAIN,
-  ),
-  level(
     'Near miss',
     [
       [4, 0],
