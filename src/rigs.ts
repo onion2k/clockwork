@@ -43,6 +43,9 @@ import { drawMilk } from './machines/milk';
 import { drawSew } from './machines/sew';
 import { drawBread } from './machines/bread';
 import { drawStation } from './machines/station';
+import { drawHoist } from './machines/hoist';
+import { drawDucks } from './machines/ducks';
+import { drawHeron } from './machines/heron';
 import { drawWheel } from './machines/wheel';
 import { drawShow } from './machines/show';
 import { drawStamp } from './machines/stamp';
@@ -167,6 +170,9 @@ const HALTING: Readonly<Record<HaltKind, typeof drawStamp>> = {
   bread: drawBread,
   wheel: drawWheel,
   station: drawStation,
+  hoist: drawHoist,
+  ducks: drawDucks,
+  heron: drawHeron,
 };
 
 export class Rigs {

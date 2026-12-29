@@ -3,6 +3,7 @@
  * the one that ticks stops it for each stroke, and that is seen of what is made and said in the line.
  */
 import { expect, test, type Page } from '@playwright/test';
+import type { HaltPlan } from '../src/level';
 import { LEVELS } from '../src/levels';
 import { wheelsOf, type Piece } from '../src/train';
 import { dragged, fingers, hinted, ready, start, watch } from './game';
@@ -15,19 +16,19 @@ const [{ levels: STAMPED }] = HALTED;
 const line = (page: Page) => page.locator('#line');
 const state = (page: Page) => page.evaluate(() => window.game!.state());
 const broken = (page: Page) => page.evaluate(() => window.game!.invariants());
-/** Goes on for so many frames, and then for so many turns of the spring, and gives how long the marks were on each biscuit as it went by a place past the stamp. */
+/** Goes on for so many frames, and then for so many turns of the spring, and gives each biscuit as it went by a place past the stamp, with how long the marks were on it. */
 const passing = (page: Page, frames: number, turns: number) =>
   page.evaluate(
     ([frames, turns]) => {
       const g = window.game!;
       g.step(frames);
-      const seen: number[][] = [];
+      const seen: { marks: number[]; hit: boolean }[] = [];
       const by = () => g.rig().halt!.things.find(({ past }) => past > 0.7 && past < 1.4);
       let was = by()?.past ?? 0;
       for (const from = g.state().spring; Math.abs(g.state().spring - from) < Math.PI * 2 * turns;) {
         g.step(6);
         const now = by();
-        if (now && now.past < was - 0.3) seen.push(now.marks);
+        if (now && now.past < was - 0.3) seen.push(now);
         was = now?.past ?? 9;
       }
       return seen;
@@ -97,7 +98,8 @@ for (const { kind, levels } of HALTED) {
       expect(await put(page, id, answer), id).toEqual([]);
       const seen = await passing(page, 900, 5);
       expect(Math.abs(seen.length - 5 * level.dials[0].beat!.n), id).toBeLessThanOrEqual(1);
-      for (const marks of seen) {
+      for (const { marks, hit } of seen) {
+        expect(hit, id).toBe(false);
         expect(marks, id).toHaveLength(1);
         expect(marks[0], id).toBeLessThan(0.02);
       }
@@ -116,11 +118,18 @@ for (const { kind, levels } of HALTED) {
     for (const { id, level, whole, turns } of STAMPED) {
       expect(await put(page, id, whole), id).toEqual([]);
       const seen = await passing(page, 900, 6);
-      const marked = seen.flat();
+      const marked = seen.flatMap(({ marks }) => marks);
       expect(marked.length, id).toBeGreaterThan(1);
-      // none is as short as a clean one; and a stroke that is short was part of it on the next thing along, so that most are not
-      expect(Math.min(...marked), id).toBeGreaterThan(0.02);
-      expect(marked.filter((long) => long > 0.1).length * 2, id).toBeGreaterThanOrEqual(marked.length);
+      if (kind === 'ducks') {
+        // a cart leaves no mark that is longer or shorter: she was clear of it or she was not, and there is one to every cart who was not
+        expect(seen.filter(({ hit }) => hit).length, id).toBeGreaterThanOrEqual(
+          6 * (level.rig as HaltPlan).beats[0] - 1,
+        );
+      } else {
+        // none is as short as a clean one; and a stroke that is short was part of it on the next thing along, so that most are not
+        expect(Math.min(...marked), id).toBeGreaterThan(0.02);
+        expect(marked.filter((long) => long > 0.1).length * 2, id).toBeGreaterThanOrEqual(marked.length);
+      }
       expect((await state(page)).solved, id).toBe(false);
       const { want } = level.dials[0];
       if (turns.n === want.n && turns.d === want.d)

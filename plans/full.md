@@ -1,6 +1,6 @@
 # Clockwork: a full set, 72 of each
 
-State: agreed by Chris, 2026-12-28, and being built.
+State: agreed by Chris and built, 2026-12-28. What each stage came to is under _What was built_.
 
 ## Context
 
@@ -144,6 +144,15 @@ and a castle) and _The station_ with all three.
 - A whole wheel that goes as fast as the right one left a sliver of a stitch on the next, as short as a clean one. The needle and the knife come down a little sooner on
   a row that never waits, so that a stroke is all on one thing.
 - The download is 363,826 bytes, 13,063 more, of 409,600.
+
+**Stage 5, a lift, a duck crossing and a heron.** _Stop and start_ has 72 levels, in twelve chapters, and there are 72 of each. _The lift_ is wheels alone until its
+last, _The duck crossing_ has belts, and _The heron_ has both belts and chains, with seven pieces to each of its last four.
+
+- Ducks who waited twice as often as they should were all over the road between two carts, so that a wheel which was wrong looked right. A cart comes while they are
+  part of the way over now, wherever the train before that left them, and one is bumped.
+- The lift was called that in the code too, and so was what is heard of a wheel that comes off: one was heard for the other. It is a hoist there.
+- Its gate drew back by less than whoever went through it. The crank is where it draws all of it.
+- The download is 371,501 bytes, 7,675 more, of 409,600. It was 333,138 before the first of the stages.
 
 ## Edge cases
 

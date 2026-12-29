@@ -390,6 +390,40 @@ const RIGS = {
     release: 0.2,
     volume: 0.09,
   },
+  // a lift that is there: it is called a hoist, for what is heard of a wheel that is lifted has the other name
+  hoist: {
+    ...DEFAULT_PATCH,
+    wave: 'sine',
+    frequency: 1180,
+    slide: 0,
+    attack: 0.002,
+    sustain: 0.03,
+    release: 0.5,
+    volume: 0.09,
+  },
+  // a duck, who is across
+  ducks: {
+    ...DEFAULT_PATCH,
+    wave: 'triangle',
+    frequency: 430,
+    slide: -150,
+    attack: 0.006,
+    sustain: 0.05,
+    release: 0.09,
+    punch: 0.3,
+    volume: 0.12,
+  },
+  // something that is taken out of the water
+  heron: {
+    ...DEFAULT_PATCH,
+    wave: 'sine',
+    frequency: 260,
+    slide: 640,
+    attack: 0.004,
+    sustain: 0.02,
+    release: 0.13,
+    volume: 0.12,
+  },
   // the last of a line, joined to the first: a glass that is touched
   slate: {
     ...DEFAULT_PATCH,

@@ -142,10 +142,10 @@ describe('what a rig wants', () => {
   });
 
   it('is on every level that has one the speed that solves it', () => {
-    expect(LEVELS.filter((l) => l.rig).length).toBe(169);
+    expect(LEVELS.filter((l) => l.rig).length).toBe(187);
     const rigged = LEVELS.filter((l) => l.rig);
     // every kind there is
-    expect(new Set(rigged.map((l) => l.rig!.kind)).size).toBe(23);
+    expect(new Set(rigged.map((l) => l.rig!.kind)).size).toBe(26);
     // one that draws has a speed to each of its cranks, which `test/drawing.test.ts` has
     for (const { rig, dials } of rigged)
       if (!isDrawn(rig!)) expect(sameFraction(rigWants(rig!, Math.sign(dials[0].want.n)), dials[0].want)).toBe(true);

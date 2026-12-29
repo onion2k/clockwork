@@ -149,6 +149,9 @@ const STEADY: Readonly<Record<HaltKind, string>> = {
   bread: 'Blue wheel: should stop for each slice',
   wheel: 'Blue wheel: should stop for each rider',
   station: 'Blue wheel: should stop at the platform',
+  hoist: 'Blue wheel: should stop at each floor',
+  ducks: 'Blue wheel: should stop for each cart',
+  heron: 'Blue wheel: should stop for each catch',
 };
 const STOPS: Partial<Record<Reading, string>> = {
   often: 'Blue wheel: stops too often',
