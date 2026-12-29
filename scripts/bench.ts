@@ -95,10 +95,10 @@ const SCENARIOS: Scenario[] = [
     frames: 2000,
     share: [1, 1],
     setup: () => {
-      const game = at('anything-goes');
+      const game = at('as-the-crow-flies');
       for (let hole = 1; hole < game.level.holes.length; hole++)
         for (const tier of [0, 1] as Tier[]) game.place({ hole, tier, size: 1 });
-      return () => game.spent === 8 && !game.solved && game.hint() !== null;
+      return () => game.spent === 5 && !game.solved && game.hint() !== null;
     },
   },
 ];

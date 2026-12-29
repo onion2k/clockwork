@@ -36,7 +36,7 @@ import {
 } from './train';
 
 /** `stays` is of a wheel that is the level's own, which is not to be taken up, and `rusted on` of one with no dial to it. */
-export type Refused = Refusal | 'none left' | 'nothing there' | 'stays' | 'rusted on';
+export type Refused = Refusal | 'none left' | 'missing' | 'nothing there' | 'stays' | 'rusted on';
 
 /** Every answer to every level, by its id. */
 export type Answers = Readonly<Partial<Record<string, readonly (readonly Piece[])[]>>>;

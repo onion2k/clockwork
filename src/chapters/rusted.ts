@@ -1,6 +1,6 @@
 /** With wheels that are rusted on: they are in the way, and the train can go through them. */
 import type { Level } from '../level';
-import { budget, CHAIN, level, parts, rust, stage } from './making';
+import { CHAIN, level, parts, rust, stage } from './making';
 
 export const rusted: readonly Level[] = [
   level(
@@ -57,9 +57,9 @@ export const rusted: readonly Level[] = [
     ],
     [[1, -1, 1, 0, 1]],
     [3.5, 4],
-    budget(4, 6),
+    parts(1, 1, 1, 2),
     stage('sweets', 1.15, [3.5, 6.6], [8, 6], [8, 6], [1, 1], 'flipped'),
-    { ...CHAIN, rusted: [rust(2, 0, 1), rust(3, 0, 1)], tells: 'Any wheels you like, as few as you can' },
+    { ...CHAIN, rusted: [rust(2, 0, 1), rust(3, 0, 1)] },
   ),
   level(
     'Red dust',

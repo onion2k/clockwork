@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { fuzz } from '../scripts/fuzzer';
 import { contentOf, type TrialFile } from '../src/trial/content';
 import file from '../src/trial/levels.json';
-import { contentOf as platesOf, waitingOn } from './plates';
+import { contentOf as platesOf, LACKING, waitingOn } from './plates';
 
 describe('the fuzzer', () => {
   it('plays a seed through without breaking a rule, and does everything a player can', () => {
@@ -83,6 +83,18 @@ describe('the fuzzer', () => {
     }
     // a lock is too rare a thing to be asked of each seed
     for (const event of ['ran', 'solved', 'locked']) expect(happened[event], event).toBeGreaterThan(0);
+  });
+
+  it('presses the empty place of a tray that has lost a wheel, and breaks no rule for it', () => {
+    const content = platesOf([LACKING]);
+    let said = 0;
+    for (const seed of [1, 2]) {
+      const r = fuzz(seed, 20_000, content);
+      expect(r.failure, JSON.stringify(r.failure)).toBe(null);
+      said += r.happened['said missing'] ?? 0;
+      expect(r.done['press the empty place']).toBeGreaterThan(0);
+    }
+    expect(said).toBeGreaterThan(0);
   });
 
   it('plays the same way twice from a seed', () => {

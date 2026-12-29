@@ -376,6 +376,61 @@ export function unfair(level: Level): string[] {
   return out;
 }
 
+/**
+ * How many wheels more the only way takes where a wheel is missing, than the shortest with it. One more could be had by
+ * fiddling; two is another way round, which is what is asked of the player (`plans/makedo.md`).
+ */
+export const DETOUR = 2;
+
+/**
+ * What is wrong with a level whose tray has lost a wheel: the empty place says that a way is closed, so that there is to be one
+ * way and no other, and the wheel put back has to open a shortcut that is that much shorter and that goes by it. `found` is
+ * every answer to the level as it is.
+ */
+export function hollow(level: Level, found: readonly Piece[][]): string[] {
+  const { tray } = level;
+  if (tray.kind !== 'parts' || !tray.lost) return [];
+  const { lost } = tray,
+    out: string[] = [],
+    fail = (why: string) => out.push(`${level.id}: ${why}`);
+  if (found.length !== 1) fail(`${found.length} answers, and 1 is to`);
+  const short = answers({ ...level, tray: { kind: 'parts', sizes: [...tray.sizes, lost] } }).at(0);
+  if (!found.length || !short) return out;
+  const of = (size: Size) => wheelsOf(short).filter((p) => !p.ticks && p.size === size).length;
+  if (of(lost) <= tray.sizes.filter((s) => s === lost).length)
+    fail(`the shortest way with the ${lost} back does not use it`);
+  const long = wheelsOf(found[0]).length,
+    most = long - DETOUR;
+  if (wheelsOf(short).length > most)
+    fail(
+      `with the ${lost} back the shortest way takes ${wheelsOf(short).length} wheels, and ${most} or fewer are wanted`,
+    );
+  return out;
+}
+
+/**
+ * What a level that may be solved any way has to be: enough ways that there is a choice, so few of the best that finding it
+ * is something, and par one over that, which is what the line says of a longer way ("fewer would do it") and has to be so.
+ */
+export const CHOICES = 10,
+  CLEVEREST = 2,
+  PAR_OVER = 1;
+
+/** What is wrong with a level with a budget, where `found` is every answer to it within the cap, fewest wheels first. */
+export function narrow(level: Level, found: readonly Piece[][]): string[] {
+  const { tray } = level;
+  if (tray.kind !== 'budget') return [];
+  const out: string[] = [],
+    fail = (why: string) => out.push(`${level.id}: ${why}`);
+  if (found.length < CHOICES) fail(`${found.length} ways within the cap, and ${CHOICES} are the fewest`);
+  if (!found.length) return out;
+  const best = wheelsOf(found[0]).length,
+    at = found.filter((a) => wheelsOf(a).length === best).length;
+  if (at > CLEVEREST) fail(`${at} ways with ${best} wheels, and ${CLEVEREST} are the most`);
+  if (tray.par !== best + PAR_OVER) fail(`par ${tray.par} is not one over the best, ${best}`);
+  return out;
+}
+
 export const percent = (share: number | undefined) =>
   share === undefined ? 'none' : `${Number((share * 100).toFixed(2))}%`;
 

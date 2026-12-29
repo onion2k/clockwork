@@ -97,6 +97,7 @@ describe('why the last thing did not go on', () => {
     ['the dial', 'Nothing goes on a dial'],
     ['stays', 'That wheel stays where it is'],
     ['none left', 'There are none of those left'],
+    ['missing', 'That wheel is missing'],
     ['no wheels', 'A chain goes round two wheels'],
     ['in the teeth', 'A chained wheel can touch no other'],
     ['in the way', 'The chain needs a clear way'],
@@ -193,8 +194,9 @@ describe('the rest, in their order', () => {
   it('says solved, and on a budget under par that it was', () => {
     expect(say({ solved: true, spent: 1, locked: true, readings: ['right'] })).toBe('Solved');
     expect(say({ level: budget, solved: true, spent: 3 })).toBe('Solved, under par');
-    expect(say({ level: budget, solved: true, spent: 4 })).toBe('Solved');
-    expect(say({ level: budget, solved: true, spent: 5 })).toBe('Solved');
+    // par is one over the best, so that at par or over there is a way with fewer
+    expect(say({ level: budget, solved: true, spent: 4 })).toBe('Solved, but fewer would do it');
+    expect(say({ level: budget, solved: true, spent: 5 })).toBe('Solved, but fewer would do it');
   });
 
   it('says locked before anything of the dials', () => {

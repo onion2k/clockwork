@@ -46,11 +46,17 @@ const FREE = readLevel({
 });
 /** A budget that is spent when each of its free holes has two wheels. */
 const SIX: Level = { ...level('your-own-way'), id: 'six', tray: { kind: 'budget', par: 4, cap: 6 } };
+/** The same with the 3 it has lost, and with a 2 lost that it has one of. */
+const SHY: Level = { ...FREE, id: 'shy', tray: { kind: 'parts', sizes: [1, 2], lost: 3 } };
+const SPARE: Level = { ...FREE, id: 'spare', tray: { kind: 'parts', sizes: [1, 2, 3], lost: 2 } };
 /** The levels there are, and the tests' own plates. */
 const EVERY: readonly Level[] = [...LEVELS, ...PLATES];
 /** Those with a wheel in the tray: one of them has only a chain. */
 const WHEELED = EVERY.filter((l) => planTray(l).cells.length > 0);
-const CONTENT = contentOf([FREE, SIX, ...EVERY]);
+/** The first cell of a tray with a wheel in it: the first there is may be the empty place of one that is missing. */
+const stocked = ({ tray, ...level }: Level) =>
+  planTray({ tray, ...level }).cells.find((c) => tray.kind === 'budget' || tray.sizes.includes(c.size))!;
+const CONTENT = contentOf([FREE, SIX, SHY, SPARE, ...EVERY]);
 
 function rig(id = 'free') {
   const made = newGame(null, CONTENT);
@@ -201,6 +207,62 @@ describe('a drag from the tray', () => {
   });
 });
 
+describe('the empty place in the tray', () => {
+  /** Where the outline is, or the middle of its cell, which is the same for one the tray has none of. */
+  const gap = (g: Game): At => px(planTray(g.level).lost!.x, TRAY.y);
+
+  it('takes nothing when it is dragged from, says that the wheel is missing, and turns nothing', () => {
+    const { game, hands } = rig('shy');
+    hands.down(1, ...gap(game), true);
+    hands.move(1, ...over(game, 1));
+    expect(game.held).toBe(null);
+    expect(hands.held).toBe(null);
+    expect(hands.rings).toEqual([]);
+    expect(hands.said).toBe('missing');
+    expect(hands.turn).toBe(null);
+    hands.up(1, ...over(game, 1));
+    expect(game.placed).toEqual([]);
+    sound(game);
+  });
+
+  it('says so of a tap, by finger and by mouse, and of a tap on a size that is used up where one is lost', () => {
+    for (const touch of [true, false]) {
+      const { game, hands } = rig('shy');
+      tap(hands, gap(game), touch);
+      expect(hands.said).toBe('missing');
+      expect(hands.armed).toBe(null);
+      expect(game.placed).toEqual([]);
+    }
+    const { game, hands } = rig('spare');
+    // the one there is comes up as any does, from its own cell, and then the place is empty
+    drag(hands, cell(game, 2), over(game, 1));
+    expect(game.placed).toEqual([on(1, 0, 2)]);
+    tap(hands, cell(game, 2));
+    expect(hands.said).toBe('missing');
+    expect(hands.armed).toBe(null);
+    game.restart();
+    tap(hands, cell(game, 2));
+    expect(hands.armed).toBe(2);
+  });
+
+  it('leaves what is armed as a press on an empty part of the tray does', () => {
+    const { game, hands } = rig('shy');
+    tap(hands, cell(game, 1));
+    drag(hands, gap(game), over(game, 1));
+    expect(hands.armed).toBe(1);
+    tap(hands, gap(game));
+    expect(hands.armed).toBe(null);
+    expect(game.placed).toEqual([]);
+  });
+
+  it('is nothing on a level that has lost nothing', () => {
+    const { game, hands } = rig();
+    game.place(on(1, 0, 2));
+    tap(hands, cell(game, 2));
+    expect(hands.said).toBe(null);
+  });
+});
+
 /** What a player does and the first tests did not: they let the wheel go with it just over the hole, as nobody does. */
 describe('letting go where it is seen to go', () => {
   const near = (g: Game, h: number, sizes: number, up = 0): At => {
@@ -212,7 +274,7 @@ describe('letting go where it is seen to go', () => {
   it('takes a finger on the hole itself, on every hole of every level', () => {
     for (const level of WHEELED) {
       const { game, hands } = rig(level.id);
-      const size = planTray(level).cells[0].size;
+      const size = stocked(level).size;
       for (let h = 1; h < level.holes.length; h++) {
         if (typeof game.landing(size, h) !== 'number') continue;
         drag(hands, cell(game, size), hole(game, h));
@@ -225,7 +287,7 @@ describe('letting go where it is seen to go', () => {
   it('takes a finger that has the wheel itself over the hole, on every hole of every level', () => {
     for (const level of WHEELED) {
       const { game, hands } = rig(level.id);
-      const size = planTray(level).cells[0].size;
+      const size = stocked(level).size;
       for (let h = 1; h < level.holes.length; h++) {
         if (typeof game.landing(size, h) !== 'number') continue;
         const [x, y] = hole(game, h);
@@ -430,7 +492,7 @@ describe('letting go where it is seen to go', () => {
     for (const level of WHEELED)
       for (const touch of [true, false]) {
         const { game, hands } = rig(level.id);
-        const size = planTray(level).cells[0].size;
+        const size = stocked(level).size;
         for (let h = 1; h < level.holes.length; h++) {
           const tier = game.landing(size, h);
           if (typeof tier !== 'number') continue;
@@ -545,7 +607,7 @@ describe('a tap', () => {
   it('is on each hole for 22 pixels each way from its middle, on every level: it puts a wheel there, or says why not', () => {
     for (const level of WHEELED) {
       const { game, hands } = rig(level.id);
-      const { size } = planTray(level).cells[0];
+      const { size } = stocked(level);
       level.holes.forEach((_, h) => {
         for (const near of round(hole(game, h))) {
           tap(hands, cell(game, size));

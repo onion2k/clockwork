@@ -12,7 +12,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { LEVELS } from '../src/levels';
 import type { Save } from '../src/progress';
 import type { Piece } from '../src/train';
-import { start, watch } from './game';
+import { fingers, start, watch } from './game';
 
 /** Play `frames` frames, and check nothing that must hold has broken. */
 async function play(page: Page, frames: number, stage: string) {
@@ -113,6 +113,49 @@ test('the first level solved, another locked, freed and solved, and one with a c
   expect(saved.plates['set-in-its-ways']).toContainEqual(['chain', 1, 1, 2]);
   await info.attach('solved', { body: await page.screenshot(), contentType: 'image/png' });
   expect(problems).toEqual([]);
+});
+
+test.describe('by touch', () => {
+  test.use({ viewport: { width: 270, height: 600 }, hasTouch: true, isMobile: true });
+
+  test('any wheels at all, solved the long way and then a clever one; and one with a wheel missing, solved without it', async ({
+    page,
+  }) => {
+    const problems = watch(page),
+      line = page.locator('#line');
+    await start(page, { paused: true });
+    await page.evaluate(() => window.game!.open('take-your-pick'));
+    await play(page, 90, 'opening one that takes any wheels');
+    const ways = await page.evaluate(() => window.game!.answers());
+    expect(ways.length).toBeGreaterThanOrEqual(10);
+    // the longest is solved, and is told that there is better; nobody is held there by it
+    for (const [way, says] of [
+      [ways.at(-1)!, 'Solved, but fewer would do it'],
+      [ways[0], 'Solved, under par'],
+    ] as const) {
+      await page.evaluate(() => window.game!.restart());
+      for (const part of way) expect(await place(page, part)).toBe(null);
+      await play(page, 90, says);
+      expect((await state(page)).solved).toBe(true);
+      await expect(line).toHaveText(says);
+      await expect(page.getByRole('button', { name: 'Next', exact: true })).toBeVisible();
+    }
+
+    await page.evaluate(() => window.game!.open('short-of-one'));
+    await play(page, 90, 'opening one with a wheel missing');
+    await expect(line).toHaveText('One wheel is missing. Find another way');
+    const touch = await fingers(page);
+    await touch.tap((await page.evaluate(() => window.game!.inTray('lost')))!);
+    await play(page, 2, 'pressing the empty place');
+    await expect(line).toHaveText('That wheel is missing');
+    expect((await state(page)).placed).toEqual([]);
+    for (const part of (await page.evaluate(() => window.game!.answers()))[0])
+      expect(await place(page, part)).toBe(null);
+    await play(page, 90, 'solving it without that wheel');
+    await expect(line).toHaveText('Solved');
+    expect(await events(page)).toContain('solved short-of-one 3 best');
+    expect(problems).toEqual([]);
+  });
 });
 
 test('every level’s toy set going by its dials, lit and heard, and dark again with a wheel off', async ({ page }) => {

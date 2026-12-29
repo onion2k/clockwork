@@ -5,9 +5,10 @@
  * found by search, and plans/dials.md and plans/more.md say what was looked for. Every one goes through the reader, so that a level that will not do
  * stops the game, and the tests, by name.
  *
- * The last two chapters of the toys bring nothing in, and nor do the six of the drawings between the first of them and the gardens. They are levels
- * that a script made and Chris liked (plans/liked.md), or that had a toy until there were as many drawings as toys, and go from few pieces to many.
- * What is asked of a chapter that teaches is not asked of them.
+ * The last two chapters of the toys are about the tray, and not about what is on the plate (plans/makedo.md): in _As you like_ any wheels may be had,
+ * and there are ten ways or more; in _Make do_ the one that would be reached for is missing. Six of the drawings, between the first of them and the
+ * gardens, bring nothing in. They are levels that a script made and Chris liked (plans/liked.md), or that had a toy until there were as many drawings
+ * as toys, and go from few pieces to many. What is asked of a chapter that teaches is not asked of them.
  *
  * Each sets something going: a rig, half of which the spring drives and half the last wheel, by plans/machines.md and
  * plans/more.md; or a toy, which its dials drive, by plans/mechanisms.md. Where a rig stands was found by search too,
@@ -23,14 +24,14 @@ import { clean } from './chapters/clean';
 import { day } from './chapters/day';
 import { doodles } from './chapters/doodles';
 import { early } from './chapters/early';
-import { evenings } from './chapters/evenings';
 import { fine } from './chapters/fine';
 import { finishing } from './chapters/finishing';
 import { flourishes } from './chapters/flourishes';
 import { hand } from './chapters/hand';
 import { late } from './chapters/late';
+import { liking } from './chapters/liking';
+import { makedo } from './chapters/makedo';
 import { rusted } from './chapters/rusted';
-import { small } from './chapters/small';
 import { together } from './chapters/together';
 import { wheels } from './chapters/wheels';
 import { zen } from './chapters/zen';
@@ -59,8 +60,8 @@ export const PARTS: readonly Part[] = [
       { name: 'The chain', levels: linked },
       { name: 'Rusted on', levels: rusted },
       { name: 'All together', levels: together },
-      { name: 'Small jobs', levels: small },
-      { name: 'Long evenings', levels: evenings },
+      { name: 'As you like', levels: liking },
+      { name: 'Make do', levels: makedo },
     ],
   },
   {

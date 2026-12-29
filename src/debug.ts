@@ -216,8 +216,11 @@ export interface GameApi {
   hand(): HandState;
   /** The boxes the plate and the tray fill on the screen. */
   extent(): { plate: Box; tray: Box; easel: Box | null };
-  /** The middle of this size's cell in the tray, or the chain's, in CSS pixels; null where there is none. */
-  inTray(kind: Kind): { x: number; y: number } | null;
+  /**
+   * The middle of this size's cell in the tray, or the chain's, in CSS pixels, or of the outline of the wheel that is
+   * missing; null where there is none.
+   */
+  inTray(kind: Kind | 'lost'): { x: number; y: number } | null;
   /**
    * What drawing a frame of the scene as it stands costs, in milliseconds, once the GPU has been kept drawing for
    * `warm` of them: a quarter of a second unless told otherwise, which is what one that sat idle while the page
@@ -256,7 +259,7 @@ export interface DebugHost {
   onChain(): { x: number; y: number } | null;
   hand(): Hands;
   extent(): { plate: Box; tray: Box; easel: Box | null };
-  inTray(kind: Kind): { x: number; y: number } | null;
+  inTray(kind: Kind | 'lost'): { x: number; y: number } | null;
   measureFrame(warm?: number): Promise<number>;
   sound(): SoundState;
   mute(on: boolean): void;

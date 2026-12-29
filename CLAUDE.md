@@ -7,7 +7,7 @@ from [artshape-sound](https://github.com/onion2k/artshape-sound). The README
 says what the game is; this file says how it is made. The house rules in
 `~/.claude/CLAUDE.md` apply too. `plans/clockwork.md` is what is being built,
 part by part, and `plans/chains.md`, `plans/dials.md`, `plans/flourishes.md` and `plans/mechanisms.md` what
-came after. `plans/machines.md`, `plans/more.md`, `plans/under.md`, `plans/carved.md`, `plans/chalk.md`, `plans/drawings.md`, `plans/toys.md`, `plans/trial.md`, `plans/twenty.md`, `plans/gold.md`, `plans/zen.md`, `plans/waits.md`, `plans/liked.md`, `plans/stepper.md`, `plans/stamp.md`, `plans/full.md` and `plans/fewer.md` are what is being built now. `plans/differentials.md` is what was built, played and taken out.
+came after. `plans/machines.md`, `plans/more.md`, `plans/under.md`, `plans/carved.md`, `plans/chalk.md`, `plans/drawings.md`, `plans/toys.md`, `plans/trial.md`, `plans/twenty.md`, `plans/gold.md`, `plans/zen.md`, `plans/waits.md`, `plans/liked.md`, `plans/stepper.md`, `plans/stamp.md`, `plans/full.md`, `plans/fewer.md` and `plans/makedo.md` are what is being built now. `plans/differentials.md` is what was built, played and taken out.
 
 ## The factory
 
@@ -136,8 +136,10 @@ it.
   words of `making.ts`. A chapter brings in one thing, is easy where it begins and is not where it ends, which
   `test/levels.test.ts` holds. The part that stops and starts is the wheel that ticks, from few pieces to
   many. It is in three shifts, _early_, _day_ and _late_, and each has every one of the twelve machines once: a picture show, a theatre, a hen, a milk round,
-  a sewing room, a bread knife, a stamp, a big wheel, a station, a lift, a duck crossing and a heron. Five of the stamp's levels were played by Chris, who had them put in, and two of those are there still. The last two chapters of the toys, and all of the drawings but the first and the gardens, bring in nothing: they are the made levels that
-  Chris liked, in steps by how long each took (`plans/liked.md`), and are asked the rest and not that. Sixty of the drawings were toys: each kept its
+  a sewing room, a bread knife, a stamp, a big wheel, a station, a lift, a duck crossing and a heron. Five of the stamp's levels were played by Chris, who had them put in, and two of those are there still. All of the drawings but the first and the gardens bring in nothing: they are the made levels that
+  Chris liked, in steps by how long each took (`plans/liked.md`), and are asked the rest and not that. The last two chapters of the toys are about the tray (`plans/makedo.md`).
+  In _As you like_ any wheels may be had, and in _Make do_ the one that would be reached for is missing (`Tray.lost`): the tray has an empty place for it, which is its
+  outline and a cup that is never filled, and nothing but the tray, the hands and the line knows of it, for it is not in `sizes`. Sixty of the drawings were toys: each kept its
   id, its tray and its speed, so that what was solved is solved, and some have a roomier plate for the same puzzle. No two levels draw the same
   thing, and there are never more than three of a sort running. `src/solve.ts` finds every answer
   to a level, and `src/hint.ts` the way from any plate to one. The levels
@@ -146,7 +148,9 @@ it.
   whose own wheels do not fit, or that sets nothing working or has too little room for it;
   with `--update` it writes `src/answers.json`. Of a level that waits it asks more (`unfair`): every way there is of reaching the
   blue wheel (`scripts/ways.ts`) turns it at the wanted speed one way or the other, one is right and is the one answer, there are
-  five or more, and a quarter at most are right.
+  five or more, and a quarter at most are right. Of a tray that has lost a wheel (`hollow`): there is one answer, and with the wheel back there is one that uses it and
+  takes two wheels fewer or better, so a plate that is slid for its toy may not put that way off the edge. Of a budget (`narrow`): ten ways or more, two at most with the
+  fewest wheels, and par one over that, since the line says of any other way that fewer would do it.
   The unit tests have plates of their own in `test/plates.ts`, so that a level
   can be changed without them.
 - A level may wait (`Level.waits`, `plans/waits.md`), and only one with a single dial: the spring is held until `Game.run`, which is
@@ -482,6 +486,9 @@ For anything new on the plate, check what it does:
 - **the tray:** an empty one, with only the chain; an exact one; a budget at par
   and at its cap; one with parts to spare; nothing lost or doubled when a drag is
   broken off
+- **a wheel that is missing:** of a size the tray has none of, and of one it has, before those are used and after; pressed, tapped and dragged from, with a wheel armed
+  and without; a tray of four sizes and a chain at 270 across; what a hint, an undo and a clear leave of it, which is all of it
+- **a budget:** solved at par, over it, under it and at its cap; the long way and then the short, and back; a record from a plate that has changed
 - **hints:** asked for from an empty plate, a wrong one, a locked one and a
   solved one; a wheel put in by hand where an `add` shows lands on its tier;
   the answers written again when a rule or a level changes

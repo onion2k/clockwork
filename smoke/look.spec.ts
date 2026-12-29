@@ -403,22 +403,22 @@ test.describe('on a phone', () => {
     [
       'sweets',
       'any-old-how',
-      'slow-burn',
+      'rough-and-ready',
       [
         { hole: 2, tier: 0, size: 1 },
-        { hole: 2, tier: 1, size: 1 },
-        { tier: 1, from: 1, to: 2 },
+        { hole: 4, tier: 0, size: 1 },
+        { hole: 4, tier: 1, size: 2 },
+        { tier: 0, from: 0, to: 4 },
       ],
     ],
     [
       'horse',
       'crossed-over',
-      'corkscrew',
+      'elbow-grease',
       [
+        { hole: 2, tier: 1, size: 1 },
         { hole: 3, tier: 0, size: 1 },
-        { tier: 0, from: 0, to: 3 },
-        { hole: 3, tier: 1, size: 1 },
-        { hole: 4, tier: 1, size: 1 },
+        { tier: 0, from: 0, to: 1 },
       ],
     ],
   ] as [string, string, string, Piece[]][])
@@ -693,9 +693,42 @@ test.describe('the page round the plate', () => {
       expect(problems).toEqual([]);
     });
 
+    // a wheel that is not there, in a cell of its own and behind another of its size; and what is said of a long way round
+    for (const [how, id, picture] of [
+      ['in a cell of its own', 'short-of-one', 'missing-phone.png'],
+      ['behind another of its size', 'needs-must', 'missing-too-phone.png'],
+    ] as const)
+      test(`the empty place of a wheel that is missing, ${how}`, async ({ page }) => {
+        const problems = watch(page);
+        await start(page, { paused: true });
+        await page.evaluate((level) => {
+          const g = window.game!;
+          g.open(level);
+          g.restart();
+          g.step(400);
+        }, id);
+        await expect(page).toHaveScreenshot(picture, TOLERANCE);
+        expect(problems).toEqual([]);
+      });
+
+    test('any wheels at all, solved the long way', async ({ page }) => {
+      const problems = watch(page);
+      await start(page, { paused: true });
+      await page.evaluate(() => {
+        const g = window.game!;
+        g.open('take-your-pick');
+        g.restart();
+        for (const p of g.answers().at(-1)!) g.place(p);
+        g.step(400);
+      });
+      await expect(page.locator('#line')).toHaveText('Solved, but fewer would do it');
+      await expect(page).toHaveScreenshot('long-way-phone.png', TOLERANCE);
+      expect(problems).toEqual([]);
+    });
+
     test('the list of levels, some solved and one under par', async ({ page }) => {
       const problems = watch(page);
-      const solved = { 'the-gap': 1, 'up-and-over': 3, 'odd-and-even': 2, 'anything-goes': 3, 'opposite-ways': 4 };
+      const solved = { 'the-gap': 1, 'up-and-over': 3, 'odd-and-even': 2, 'anything-goes': 2, 'opposite-ways': 3 };
       await start(page, { paused: true, save: { at: 'piggyback', solved } });
       await page.getByRole('button', { name: 'Levels', exact: true }).tap();
       await expect(page.locator('#levels')).toBeVisible();

@@ -17,6 +17,10 @@ crosses over itself between its two wheels, and turns them opposite ways. In a p
 their own are the levels with a wheel that has half its teeth gone, which goes on top of
 another and turns the next by jumps.
 
+The last two chapters of the toys are about the tray. In one any wheels may be had, and there are ten ways
+or more to solve each, one or two of them clever. In the other the wheel you would reach for is not there,
+and an empty place in the tray says so: there is one way round without it.
+
 On more than half of the toys there is no dial, and a machine on the plate is what is solved.
 The spring runs half of it from the start, and your wheels run the other half, by
 the wheel with the blue stone, which has to keep step. There are twelve: a hand to
@@ -80,7 +84,7 @@ with `npm run dev`:
 - **Under it:** a line that says what is wrong with each dial, that the train
   is locked, which tier a wheel goes to and that a tap would move it, why a
   thing would not go on, or that it is solved; _Next_ once it is; undo, and
-  clear the plate.
+  clear the plate. Where any wheels may be had, a long way round is solved as well, and it says that fewer would do.
 - **In the list:** the three parts, _Toys_, _Drawings_ and _Stop and start_, one shown at a time and each numbered from I; its chapters, one of them open at a time, and how many of the
   levels in each are solved; in the one that is open, a gold mark for a level solved, a ruby for one solved with
   fewer wheels than its par, the sound, on or off, and _Install_ where the

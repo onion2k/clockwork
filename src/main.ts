@@ -681,8 +681,9 @@ async function main() {
     },
     hand: () => hands,
     inTray(kind) {
-      const { cells, step, chain } = planTray(game.level);
-      const cell = kind === 'chain' ? chain : kind === 'step' ? step : cells.find((c) => c.size === kind);
+      const { cells, step, chain, lost } = planTray(game.level);
+      const cell =
+        kind === 'chain' ? chain : kind === 'step' ? step : kind === 'lost' ? lost : cells.find((c) => c.size === kind);
       return cell ? onScreen(cell.x, TRAY.y) : null;
     },
     extent() {

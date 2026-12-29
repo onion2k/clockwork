@@ -4,7 +4,9 @@
  * the finger is read by it, so the two cannot disagree.
  *
  * In a tray of parts, the cups under a wheel are the wheels of that size, a
- * stud in each one that is still there. Past the biggest lie the stepper and
+ * stud in each one that is still there. A size the tray has lost has one cup
+ * more, which is never filled, and the outline of the wheel: in a cell of its
+ * own where there is none of that size, and behind the wheel where there is. Past the biggest lie the stepper and
  * then the chain, each with a cup of its own. In a budget any wheel may be taken
  * any number of times, and one row of cups is the most that may be spent: a
  * stud goes in for each wheel on the plate, and a bar stands across the row
@@ -37,6 +39,8 @@ export interface TrayPlan {
   /** How wide each cell is, the chain's and the stepper's among them. */
   readonly cellW: number;
   readonly cups: readonly Cup[];
+  /** Where the outline of the wheel that is missing lies, as large as a wheel of its size lies; null where none is. */
+  readonly lost: { readonly size: Size; readonly x: number; readonly y: number; readonly r: number } | null;
   /** Where the bar at par stands; null in a tray of parts. */
   readonly par: { readonly x: number; readonly y: number } | null;
 }
@@ -48,10 +52,21 @@ export const WHEEL_Y = TRAY.y + 4,
   CUP_Y = TRAY.y - 11.6;
 /** How far from the middle of the tray a cup may stand, for the whole of it to be inside the rim. */
 const CUPS_TO = TRAY.w / 2 - 6.2;
+/**
+ * How far the outline peeps out from behind a wheel of its size, in shares of how far that wheel reaches: up, and toward
+ * the middle of the tray, where the cells are further apart than the wheels are wide. And how far from the middle it may
+ * reach, to be inside the rim.
+ */
+const PEEPS = 0.35,
+  TALL = TRAY.h / 2 - 4.75;
 
 export function planTray(level: Level): TrayPlan {
   const { tray } = level;
-  const sizes: Size[] = tray.kind === 'budget' ? [1, 2, 3, 4] : [...new Set(tray.sizes)].sort((a, b) => a - b);
+  const missing = tray.kind === 'parts' ? tray.lost : undefined;
+  const sizes: Size[] =
+    tray.kind === 'budget'
+      ? [1, 2, 3, 4]
+      : [...new Set(missing ? [...tray.sizes, missing] : tray.sizes)].sort((a, b) => a - b);
   const things = sizes.length + level.steps + level.chains,
     cellW = Math.min(CELL_W, CELLS_W / things);
   const at = (i: number) => TRAY.x + (i - (things - 1) / 2) * cellW;
@@ -69,12 +84,14 @@ export function planTray(level: Level): TrayPlan {
       chain,
       step,
       cellW,
+      lost: null,
       cups: Array.from({ length: tray.cap }, (_, i) => ({ x: cup(i), y: CUP_Y, size: null })),
       par: { x: (cup(tray.par - 1) + cup(tray.par)) / 2, y: CUP_Y },
     };
   }
+  // the cup of what is lost is the last of its size, so that the studs fill those of the wheels there are first
   const cups: Cup[] = cells.flatMap(({ size, x }) => {
-    const n = tray.sizes.filter((s) => s === size).length,
+    const n = tray.sizes.filter((s) => s === size).length + (size === missing ? 1 : 0),
       // five at the end of the row stand a little closer, or the first of them is over the edge of the tray; and six, which could
       // stand no closer than this and be told apart, a little to the side of what they are for
       apart = Math.min(4.4, Math.max(3.5, (2 * (CUPS_TO - Math.abs(x - TRAY.x))) / (n - 1))),
@@ -90,6 +107,19 @@ export function planTray(level: Level): TrayPlan {
     step,
     cellW,
     cups,
+    lost: missing
+      ? emptyPlace(
+          cells.find((c) => c.size === missing)!,
+          tray.sizes.includes(missing),
+        )
+      : null,
     par: null,
   };
+}
+
+/** Where the outline of a missing wheel lies in its cell: where the wheel would, or behind the one that is there. */
+function emptyPlace({ size, x, y, r }: Cell, behind: boolean): NonNullable<TrayPlan['lost']> {
+  if (!behind) return { size, x, y, r };
+  const out = PEEPS * r;
+  return { size, x: x - Math.sign(x - TRAY.x || 1) * out, y: Math.min(y + out, TRAY.y + TALL - r), r };
 }

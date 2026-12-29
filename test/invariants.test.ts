@@ -10,7 +10,7 @@ import { chain, newGame, on, play, small } from './helpers';
 import { SPRING_SPEED } from '../src/motion';
 import { LEVELS } from '../src/levels';
 import { Rig } from '../src/rig';
-import { contentOf, garden } from './plates';
+import { contentOf, garden, LACKING } from './plates';
 
 /** A game with a train turning on the fourth level, to be broken. */
 function turning() {
@@ -186,6 +186,14 @@ describe('what must always hold', () => {
       [1, 2, 3, 4, 5].flatMap((h) => [on(h, 0, 1), on(h, 1, 1)]),
     );
     expect(checkInvariants(budget).join('\n')).toMatch(/over the cap/);
+  });
+
+  it('counts no more of a lost size than the tray had, however the plate came to have them', () => {
+    const made = newGame(null, { levels: [LACKING], answers: {} });
+    // the tray has one 2 and has lost one: with two on, it is overdrawn
+    force(made.game, 'placed', [on(1, 0, 2), on(2, 0, 2)]);
+    expect(said(made.game)).toMatch(/2 wheels of size 2, and the tray has 1/);
+    expect(made.game.left(2)).toBeLessThan(1);
   });
 
   it('reports locked and solved that are not what the plate says', () => {

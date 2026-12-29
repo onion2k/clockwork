@@ -146,6 +146,44 @@ export function contentOf(levels: readonly Level[]): Content {
 
 export const PLATE_CONTENT = contentOf(PLATES);
 
+/**
+ * Two with something missing and one that may be solved any way, which the levels gate passes, and which are not among the
+ * plates above: what is missing is a thing of its own, and they are asked things the others are not. The one way of the
+ * first takes four wheels and a chain, and with the 2 it has lost put back there is one of two.
+ */
+export const LACKING: Level = readLevel({
+  id: 'lacking',
+  name: 'Lacking',
+  holes: [
+    [0, 0],
+    [0, 3],
+    [3, 3],
+    [3, 5],
+    [2, 0],
+  ],
+  dials: [{ hole: 4, want: { n: -1, d: 1 }, tier: 1, size: 1 }],
+  middle: [0, 2],
+  tray: { kind: 'parts', sizes: [1, 1, 1, 2], lost: 2 },
+  chains: 1,
+});
+/** Ten ways up to five wheels, two of them with two, and so par at three. */
+export const PLENTY: Level = readLevel({
+  id: 'plenty',
+  name: 'Plenty',
+  holes: [
+    [0, 0],
+    [0, 2],
+    [0, 4],
+    [-2, 2],
+    [-2, 4],
+    [-2, 0],
+  ],
+  dials: [{ hole: 5, want: { n: -1, d: 1 }, tier: 1, size: 1 }],
+  middle: [0, 2],
+  tray: { kind: 'budget', par: 3, cap: 5 },
+  chains: 1,
+});
+
 /** A plate by its name; a test that names one that is not there is wrong. */
 export function level(id: string): Level {
   const there = PLATES.find((l) => l.id === id);

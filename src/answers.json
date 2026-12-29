@@ -36,28 +36,62 @@
   ],
   "anything-goes": [
     [
-      { "hole": 2, "tier": 0, "size": 1 },
-      { "hole": 3, "tier": 0, "size": 1 },
-      { "hole": 4, "tier": 0, "size": 2 }
-    ],
-    [
-      { "hole": 3, "tier": 0, "size": 1 },
-      { "hole": 4, "tier": 0, "size": 2 },
-      { "hole": 5, "tier": 0, "size": 1 }
+      { "hole": 2, "tier": 0, "size": 3 },
+      { "hole": 2, "tier": 1, "size": 3 }
     ],
     [
       { "hole": 2, "tier": 0, "size": 1 },
       { "hole": 2, "tier": 1, "size": 1 },
-      { "hole": 3, "tier": 1, "size": 1 },
-      { "hole": 4, "tier": 0, "size": 2 },
-      { "hole": 4, "tier": 1, "size": 2 }
+      { "hole": 5, "tier": 1, "size": 1 },
+      { "hole": 6, "tier": 0, "size": 1 }
     ],
     [
+      { "hole": 2, "tier": 0, "size": 1 },
+      { "hole": 5, "tier": 0, "size": 1 },
+      { "hole": 5, "tier": 1, "size": 1 },
+      { "hole": 6, "tier": 0, "size": 1 }
+    ],
+    [
+      { "hole": 2, "tier": 1, "size": 1 },
+      { "hole": 5, "tier": 1, "size": 1 },
+      { "hole": 6, "tier": 0, "size": 1 },
+      { "hole": 6, "tier": 1, "size": 1 }
+    ],
+    [
+      { "hole": 3, "tier": 0, "size": 1 },
       { "hole": 3, "tier": 1, "size": 1 },
-      { "hole": 4, "tier": 0, "size": 2 },
-      { "hole": 4, "tier": 1, "size": 2 },
+      { "hole": 4, "tier": 1, "size": 1 },
+      { "hole": 5, "tier": 1, "size": 1 }
+    ],
+    [
+      { "hole": 3, "tier": 0, "size": 1 },
+      { "hole": 4, "tier": 0, "size": 1 },
+      { "hole": 4, "tier": 1, "size": 1 },
+      { "hole": 5, "tier": 1, "size": 1 }
+    ],
+    [
+      { "hole": 3, "tier": 0, "size": 1 },
+      { "hole": 4, "tier": 0, "size": 1 },
       { "hole": 5, "tier": 0, "size": 1 },
       { "hole": 5, "tier": 1, "size": 1 }
+    ],
+    [
+      { "hole": 4, "tier": 0, "size": 1 },
+      { "hole": 4, "tier": 1, "size": 1 },
+      { "hole": 5, "tier": 1, "size": 1 },
+      { "hole": 6, "tier": 0, "size": 1 }
+    ],
+    [
+      { "hole": 4, "tier": 0, "size": 1 },
+      { "hole": 5, "tier": 0, "size": 1 },
+      { "hole": 5, "tier": 1, "size": 1 },
+      { "hole": 6, "tier": 0, "size": 1 }
+    ],
+    [
+      { "hole": 4, "tier": 1, "size": 1 },
+      { "hole": 5, "tier": 1, "size": 1 },
+      { "hole": 6, "tier": 0, "size": 1 },
+      { "hole": 6, "tier": 1, "size": 1 }
     ]
   ],
   "opposite-ways": [
@@ -173,13 +207,6 @@
       { "hole": 3, "tier": 1, "size": 1 },
       { "hole": 4, "tier": 0, "size": 1 },
       { "tier": 1, "from": 2, "to": 3 }
-    ],
-    [
-      { "hole": 4, "tier": 0, "size": 1 },
-      { "hole": 4, "tier": 1, "size": 1 },
-      { "hole": 5, "tier": 0, "size": 1 },
-      { "hole": 5, "tier": 1, "size": 1 },
-      { "tier": 1, "from": 4, "to": 5 }
     ]
   ],
   "red-dust": [
@@ -249,149 +276,914 @@
       { "tier": 0, "from": 0, "to": 5 }
     ]
   ],
-  "fork-in-the-road": [
+  "take-your-pick": [
     [
-      { "hole": 3, "tier": 0, "size": 2 },
-      { "hole": 3, "tier": 1, "size": 2 },
-      { "hole": 4, "tier": 1, "size": 1 },
-      { "hole": 5, "tier": 1, "size": 2 }
-    ]
-  ],
-  "lend-a-hand": [
+      { "hole": 2, "tier": 0, "size": 1 },
+      { "hole": 2, "tier": 1, "size": 1 },
+      { "tier": 1, "from": 1, "to": 2 }
+    ],
     [
       { "hole": 3, "tier": 0, "size": 1 },
       { "hole": 3, "tier": 1, "size": 1 },
+      { "tier": 0, "from": 0, "to": 3 }
+    ],
+    [
+      { "hole": 2, "tier": 0, "size": 1 },
+      { "hole": 2, "tier": 1, "size": 1 },
+      { "hole": 3, "tier": 1, "size": 1 }
+    ],
+    [
+      { "hole": 2, "tier": 0, "size": 1 },
+      { "hole": 3, "tier": 0, "size": 1 },
+      { "hole": 3, "tier": 1, "size": 1 }
+    ],
+    [
+      { "hole": 2, "tier": 0, "size": 1 },
+      { "hole": 3, "tier": 0, "size": 1 },
+      { "hole": 5, "tier": 0, "size": 1 },
+      { "hole": 5, "tier": 1, "size": 1 },
+      { "tier": 1, "from": 1, "to": 5 }
+    ],
+    [
+      { "hole": 2, "tier": 0, "size": 1 },
+      { "hole": 4, "tier": 0, "size": 1 },
+      { "hole": 5, "tier": 0, "size": 1 },
+      { "hole": 5, "tier": 1, "size": 1 },
+      { "tier": 1, "from": 1, "to": 5 }
+    ],
+    [
+      { "hole": 2, "tier": 1, "size": 1 },
+      { "hole": 3, "tier": 1, "size": 1 },
       { "hole": 4, "tier": 0, "size": 1 },
       { "hole": 4, "tier": 1, "size": 1 },
-      { "tier": 1, "from": 3, "to": 4 }
-    ]
-  ],
-  "this-and-that": [
+      { "tier": 0, "from": 0, "to": 4 }
+    ],
     [
-      { "hole": 3, "tier": 0, "size": 1 },
-      { "hole": 4, "tier": 0, "size": 3 },
-      { "hole": 4, "tier": 1, "size": 3 },
+      { "hole": 3, "tier": 1, "size": 1 },
+      { "hole": 4, "tier": 0, "size": 1 },
+      { "hole": 4, "tier": 1, "size": 1 },
+      { "hole": 5, "tier": 1, "size": 1 },
+      { "tier": 0, "from": 0, "to": 4 }
+    ],
+    [
+      { "hole": 2, "tier": 0, "size": 1 },
+      { "hole": 3, "tier": 1, "size": 1 },
+      { "hole": 4, "tier": 0, "size": 1 },
+      { "hole": 4, "tier": 1, "size": 1 },
+      { "hole": 5, "tier": 1, "size": 1 }
+    ],
+    [
+      { "hole": 2, "tier": 0, "size": 1 },
+      { "hole": 3, "tier": 1, "size": 1 },
+      { "hole": 4, "tier": 0, "size": 1 },
+      { "hole": 5, "tier": 0, "size": 1 },
       { "hole": 5, "tier": 1, "size": 1 }
     ]
   ],
-  "left-and-right": [
+  "the-scenic-route": [
     [
-      { "hole": 3, "tier": 0, "size": 2 },
-      { "hole": 3, "tier": 1, "size": 1 },
-      { "hole": 4, "tier": 1, "size": 2 },
-      { "hole": 5, "tier": 1, "size": 1 }
-    ]
-  ],
-  "bit-by-bit": [
+      { "hole": 2, "tier": 0, "size": 1 },
+      { "hole": 2, "tier": 1, "size": 1 }
+    ],
     [
-      { "hole": 3, "tier": 0, "size": 1 },
-      { "hole": 3, "tier": 1, "size": 1 },
+      { "hole": 2, "tier": 0, "size": 1 },
       { "hole": 4, "tier": 0, "size": 1 },
       { "hole": 4, "tier": 1, "size": 1 },
-      { "tier": 0, "from": 1, "to": 4 }
-    ]
-  ],
-  "tried-and-true": [
+      { "tier": 1, "from": 1, "to": 4 }
+    ],
     [
-      { "hole": 3, "tier": 0, "size": 1 },
-      { "hole": 3, "tier": 1, "size": 1 },
-      { "hole": 4, "tier": 0, "size": 2 },
-      { "hole": 4, "tier": 1, "size": 3 },
-      { "tier": 1, "from": 3, "to": 4 }
-    ]
-  ],
-  "pull-together": [
+      { "hole": 2, "tier": 0, "size": 1 },
+      { "hole": 5, "tier": 0, "size": 1 },
+      { "hole": 5, "tier": 1, "size": 1 },
+      { "tier": 1, "from": 1, "to": 5 }
+    ],
+    [
+      { "hole": 2, "tier": 1, "size": 1 },
+      { "hole": 4, "tier": 0, "size": 1 },
+      { "hole": 4, "tier": 1, "size": 1 },
+      { "tier": 0, "from": 0, "to": 4 }
+    ],
+    [
+      { "hole": 2, "tier": 1, "size": 1 },
+      { "hole": 5, "tier": 0, "size": 1 },
+      { "hole": 5, "tier": 1, "size": 1 },
+      { "tier": 0, "from": 0, "to": 5 }
+    ],
     [
       { "hole": 3, "tier": 0, "size": 1 },
       { "hole": 4, "tier": 0, "size": 1 },
-      { "hole": 5, "tier": 0, "size": 2 },
+      { "hole": 4, "tier": 1, "size": 1 },
+      { "tier": 1, "from": 1, "to": 4 }
+    ],
+    [
+      { "hole": 5, "tier": 0, "size": 1 },
+      { "hole": 5, "tier": 1, "size": 1 },
+      { "hole": 6, "tier": 0, "size": 1 },
+      { "tier": 1, "from": 1, "to": 5 }
+    ],
+    [
+      { "hole": 6, "tier": 0, "size": 1 },
+      { "hole": 7, "tier": 0, "size": 1 },
+      { "hole": 7, "tier": 1, "size": 1 },
+      { "tier": 1, "from": 1, "to": 7 }
+    ],
+    [
+      { "hole": 2, "tier": 1, "size": 1 },
+      { "hole": 3, "tier": 0, "size": 1 },
+      { "hole": 3, "tier": 1, "size": 1 },
+      { "hole": 4, "tier": 1, "size": 1 }
+    ],
+    [
+      { "hole": 2, "tier": 1, "size": 1 },
+      { "hole": 3, "tier": 0, "size": 1 },
+      { "hole": 4, "tier": 0, "size": 1 },
+      { "hole": 4, "tier": 1, "size": 1 }
+    ],
+    [
+      { "hole": 2, "tier": 1, "size": 1 },
+      { "hole": 5, "tier": 0, "size": 1 },
+      { "hole": 5, "tier": 1, "size": 1 },
       { "hole": 6, "tier": 0, "size": 1 }
+    ],
+    [
+      { "hole": 2, "tier": 1, "size": 1 },
+      { "hole": 5, "tier": 1, "size": 1 },
+      { "hole": 6, "tier": 0, "size": 1 },
+      { "hole": 6, "tier": 1, "size": 1 }
+    ],
+    [
+      { "hole": 2, "tier": 1, "size": 1 },
+      { "hole": 5, "tier": 1, "size": 1 },
+      { "hole": 6, "tier": 1, "size": 1 },
+      { "hole": 7, "tier": 0, "size": 1 },
+      { "hole": 7, "tier": 1, "size": 1 },
+      { "tier": 0, "from": 0, "to": 7 }
     ]
   ],
-  "hourglass": [
+  "less-is-more": [
     [
       { "hole": 2, "tier": 0, "size": 1 },
       { "hole": 2, "tier": 1, "size": 1 },
-      { "hole": 3, "tier": 1, "size": 1 },
-      { "hole": 4, "tier": 1, "size": 2 },
-      { "hole": 5, "tier": 1, "size": 2 },
-      { "tier": 0, "from": 0, "to": 2 }
-    ]
-  ],
-  "corkscrew": [
+      { "hole": 3, "tier": 1, "size": 1 }
+    ],
     [
       { "hole": 2, "tier": 0, "size": 1 },
-      { "hole": 2, "tier": 1, "size": 1 },
-      { "hole": 3, "tier": 1, "size": 1 },
-      { "hole": 4, "tier": 1, "size": 1 },
-      { "tier": 0, "from": 0, "to": 2 }
-    ]
-  ],
-  "two-birds": [
-    [
       { "hole": 3, "tier": 0, "size": 1 },
-      { "hole": 4, "tier": 0, "size": 3 },
-      { "hole": 5, "tier": 0, "size": 1 }
-    ]
-  ],
-  "even-handed": [
+      { "hole": 3, "tier": 1, "size": 1 }
+    ],
     [
+      { "hole": 2, "tier": 0, "size": 1 },
+      { "hole": 2, "tier": 1, "size": 1 },
+      { "hole": 4, "tier": 1, "size": 1 },
+      { "hole": 5, "tier": 1, "size": 1 },
+      { "hole": 7, "tier": 1, "size": 1 }
+    ],
+    [
+      { "hole": 2, "tier": 0, "size": 1 },
+      { "hole": 3, "tier": 0, "size": 1 },
+      { "hole": 4, "tier": 0, "size": 1 },
+      { "hole": 4, "tier": 1, "size": 1 },
+      { "hole": 5, "tier": 1, "size": 1 }
+    ],
+    [
+      { "hole": 2, "tier": 0, "size": 1 },
       { "hole": 3, "tier": 0, "size": 1 },
       { "hole": 4, "tier": 0, "size": 1 },
       { "hole": 5, "tier": 0, "size": 1 },
-      { "hole": 6, "tier": 0, "size": 1 }
-    ]
-  ],
-  "slow-burn": [
+      { "hole": 5, "tier": 1, "size": 1 }
+    ],
     [
       { "hole": 2, "tier": 0, "size": 1 },
+      { "hole": 3, "tier": 1, "size": 1 },
+      { "hole": 4, "tier": 0, "size": 1 },
+      { "hole": 4, "tier": 1, "size": 1 },
+      { "hole": 7, "tier": 0, "size": 1 }
+    ],
+    [
+      { "hole": 2, "tier": 0, "size": 1 },
+      { "hole": 3, "tier": 1, "size": 1 },
+      { "hole": 4, "tier": 1, "size": 1 },
+      { "hole": 7, "tier": 0, "size": 1 },
+      { "hole": 7, "tier": 1, "size": 1 }
+    ],
+    [
+      { "hole": 2, "tier": 0, "size": 1 },
+      { "hole": 4, "tier": 0, "size": 1 },
+      { "hole": 4, "tier": 1, "size": 1 },
+      { "hole": 5, "tier": 1, "size": 1 },
+      { "hole": 7, "tier": 0, "size": 1 }
+    ],
+    [
+      { "hole": 2, "tier": 0, "size": 1 },
+      { "hole": 4, "tier": 0, "size": 1 },
+      { "hole": 5, "tier": 0, "size": 1 },
+      { "hole": 5, "tier": 1, "size": 1 },
+      { "hole": 7, "tier": 0, "size": 1 }
+    ],
+    [
+      { "hole": 2, "tier": 0, "size": 1 },
+      { "hole": 4, "tier": 1, "size": 1 },
+      { "hole": 5, "tier": 1, "size": 1 },
+      { "hole": 7, "tier": 0, "size": 1 },
+      { "hole": 7, "tier": 1, "size": 1 }
+    ],
+    [
+      { "hole": 2, "tier": 1, "size": 1 },
+      { "hole": 3, "tier": 1, "size": 1 },
+      { "hole": 6, "tier": 0, "size": 1 },
+      { "hole": 6, "tier": 1, "size": 1 },
+      { "hole": 7, "tier": 1, "size": 1 }
+    ],
+    [
+      { "hole": 2, "tier": 1, "size": 1 },
+      { "hole": 3, "tier": 1, "size": 1 },
+      { "hole": 6, "tier": 0, "size": 1 },
+      { "hole": 7, "tier": 0, "size": 1 },
+      { "hole": 7, "tier": 1, "size": 1 }
+    ],
+    [
       { "hole": 3, "tier": 0, "size": 1 },
       { "hole": 3, "tier": 1, "size": 1 },
+      { "hole": 4, "tier": 0, "size": 1 },
+      { "hole": 6, "tier": 0, "size": 1 },
+      { "hole": 7, "tier": 0, "size": 1 }
+    ],
+    [
+      { "hole": 3, "tier": 1, "size": 1 },
+      { "hole": 4, "tier": 0, "size": 1 },
+      { "hole": 4, "tier": 1, "size": 1 },
+      { "hole": 6, "tier": 0, "size": 1 },
+      { "hole": 7, "tier": 0, "size": 1 }
+    ],
+    [
+      { "hole": 3, "tier": 1, "size": 1 },
+      { "hole": 4, "tier": 1, "size": 1 },
+      { "hole": 6, "tier": 0, "size": 1 },
+      { "hole": 6, "tier": 1, "size": 1 },
+      { "hole": 7, "tier": 1, "size": 1 }
+    ],
+    [
+      { "hole": 3, "tier": 1, "size": 1 },
+      { "hole": 4, "tier": 1, "size": 1 },
+      { "hole": 6, "tier": 0, "size": 1 },
+      { "hole": 7, "tier": 0, "size": 1 },
+      { "hole": 7, "tier": 1, "size": 1 }
+    ],
+    [
+      { "hole": 4, "tier": 0, "size": 1 },
+      { "hole": 4, "tier": 1, "size": 1 },
+      { "hole": 5, "tier": 1, "size": 1 },
+      { "hole": 6, "tier": 0, "size": 1 },
+      { "hole": 7, "tier": 0, "size": 1 }
+    ],
+    [
+      { "hole": 4, "tier": 0, "size": 1 },
+      { "hole": 5, "tier": 0, "size": 1 },
+      { "hole": 5, "tier": 1, "size": 1 },
+      { "hole": 6, "tier": 0, "size": 1 },
+      { "hole": 7, "tier": 0, "size": 1 }
+    ],
+    [
+      { "hole": 4, "tier": 1, "size": 1 },
+      { "hole": 5, "tier": 1, "size": 1 },
+      { "hole": 6, "tier": 0, "size": 1 },
+      { "hole": 6, "tier": 1, "size": 1 },
+      { "hole": 7, "tier": 1, "size": 1 }
+    ],
+    [
+      { "hole": 4, "tier": 1, "size": 1 },
+      { "hole": 5, "tier": 1, "size": 1 },
+      { "hole": 6, "tier": 0, "size": 1 },
+      { "hole": 7, "tier": 0, "size": 1 },
+      { "hole": 7, "tier": 1, "size": 1 }
+    ]
+  ],
+  "penny-wise": [
+    [
+      { "hole": 2, "tier": 0, "size": 1 },
+      { "hole": 2, "tier": 1, "size": 1 },
+      { "tier": 0, "from": 0, "to": 2 }
+    ],
+    [
+      { "hole": 5, "tier": 0, "size": 1 },
+      { "hole": 5, "tier": 1, "size": 1 },
+      { "tier": 1, "from": 1, "to": 5 }
+    ],
+    [
+      { "hole": 2, "tier": 0, "size": 1 },
+      { "hole": 2, "tier": 1, "size": 1 },
+      { "hole": 4, "tier": 0, "size": 1 },
+      { "hole": 5, "tier": 0, "size": 1 }
+    ],
+    [
+      { "hole": 2, "tier": 0, "size": 1 },
+      { "hole": 2, "tier": 1, "size": 1 },
+      { "hole": 5, "tier": 0, "size": 1 },
+      { "hole": 6, "tier": 0, "size": 1 }
+    ],
+    [
+      { "hole": 2, "tier": 1, "size": 1 },
+      { "hole": 3, "tier": 0, "size": 1 },
+      { "hole": 3, "tier": 1, "size": 1 },
+      { "hole": 4, "tier": 1, "size": 1 },
+      { "tier": 0, "from": 0, "to": 3 }
+    ],
+    [
+      { "hole": 2, "tier": 1, "size": 1 },
+      { "hole": 4, "tier": 0, "size": 1 },
+      { "hole": 4, "tier": 1, "size": 1 },
+      { "hole": 5, "tier": 0, "size": 1 }
+    ],
+    [
+      { "hole": 2, "tier": 1, "size": 1 },
+      { "hole": 4, "tier": 1, "size": 1 },
+      { "hole": 5, "tier": 0, "size": 1 },
+      { "hole": 5, "tier": 1, "size": 1 }
+    ],
+    [
+      { "hole": 2, "tier": 1, "size": 1 },
+      { "hole": 5, "tier": 0, "size": 1 },
+      { "hole": 5, "tier": 1, "size": 1 },
+      { "hole": 6, "tier": 1, "size": 1 }
+    ],
+    [
+      { "hole": 2, "tier": 1, "size": 1 },
+      { "hole": 5, "tier": 0, "size": 1 },
+      { "hole": 6, "tier": 0, "size": 1 },
+      { "hole": 6, "tier": 1, "size": 1 }
+    ],
+    [
+      { "hole": 3, "tier": 0, "size": 1 },
+      { "hole": 3, "tier": 1, "size": 1 },
+      { "hole": 4, "tier": 0, "size": 1 },
+      { "hole": 5, "tier": 0, "size": 1 },
       { "tier": 1, "from": 1, "to": 3 }
     ]
   ],
-  "further-afield": [
+  "waste-not": [
+    [
+      { "hole": 4, "tier": 0, "size": 1 },
+      { "hole": 4, "tier": 1, "size": 1 }
+    ],
     [
       { "hole": 2, "tier": 0, "size": 1 },
       { "hole": 2, "tier": 1, "size": 1 },
       { "hole": 3, "tier": 1, "size": 1 },
+      { "tier": 0, "from": 0, "to": 2 }
+    ],
+    [
+      { "hole": 3, "tier": 1, "size": 1 },
+      { "hole": 5, "tier": 0, "size": 1 },
+      { "hole": 5, "tier": 1, "size": 1 },
+      { "tier": 0, "from": 0, "to": 5 }
+    ],
+    [
+      { "hole": 3, "tier": 1, "size": 1 },
+      { "hole": 8, "tier": 0, "size": 3 },
+      { "hole": 8, "tier": 1, "size": 3 },
+      { "tier": 0, "from": 0, "to": 8 }
+    ],
+    [
+      { "hole": 4, "tier": 0, "size": 1 },
+      { "hole": 5, "tier": 0, "size": 1 },
+      { "hole": 5, "tier": 1, "size": 1 },
+      { "tier": 1, "from": 1, "to": 5 }
+    ],
+    [
+      { "hole": 4, "tier": 0, "size": 1 },
+      { "hole": 7, "tier": 0, "size": 1 },
+      { "hole": 7, "tier": 1, "size": 1 },
+      { "tier": 1, "from": 1, "to": 7 }
+    ],
+    [
+      { "hole": 4, "tier": 1, "size": 1 },
+      { "hole": 5, "tier": 0, "size": 1 },
+      { "hole": 5, "tier": 1, "size": 1 },
+      { "tier": 0, "from": 0, "to": 5 }
+    ],
+    [
+      { "hole": 4, "tier": 1, "size": 1 },
+      { "hole": 7, "tier": 0, "size": 1 },
+      { "hole": 7, "tier": 1, "size": 1 },
+      { "tier": 0, "from": 0, "to": 7 }
+    ],
+    [
+      { "hole": 6, "tier": 0, "size": 1 },
+      { "hole": 7, "tier": 0, "size": 1 },
+      { "hole": 7, "tier": 1, "size": 1 },
+      { "tier": 1, "from": 1, "to": 7 }
+    ],
+    [
+      { "hole": 6, "tier": 0, "size": 1 },
+      { "hole": 8, "tier": 0, "size": 3 },
+      { "hole": 8, "tier": 1, "size": 3 },
+      { "tier": 1, "from": 1, "to": 8 }
+    ],
+    [
+      { "hole": 3, "tier": 0, "size": 1 },
+      { "hole": 3, "tier": 1, "size": 1 },
+      { "hole": 4, "tier": 0, "size": 1 },
+      { "hole": 5, "tier": 0, "size": 1 }
+    ],
+    [
+      { "hole": 3, "tier": 0, "size": 1 },
+      { "hole": 3, "tier": 1, "size": 1 },
+      { "hole": 6, "tier": 0, "size": 1 },
+      { "hole": 8, "tier": 0, "size": 3 }
+    ],
+    [
+      { "hole": 3, "tier": 1, "size": 1 },
+      { "hole": 4, "tier": 0, "size": 1 },
+      { "hole": 5, "tier": 0, "size": 1 },
+      { "hole": 5, "tier": 1, "size": 1 }
+    ],
+    [
+      { "hole": 3, "tier": 1, "size": 1 },
+      { "hole": 6, "tier": 0, "size": 1 },
+      { "hole": 6, "tier": 1, "size": 1 },
+      { "hole": 8, "tier": 1, "size": 3 }
+    ],
+    [
+      { "hole": 3, "tier": 1, "size": 1 },
+      { "hole": 6, "tier": 0, "size": 1 },
+      { "hole": 8, "tier": 0, "size": 3 },
+      { "hole": 8, "tier": 1, "size": 3 }
+    ],
+    [
+      { "hole": 4, "tier": 1, "size": 1 },
+      { "hole": 6, "tier": 0, "size": 1 },
+      { "hole": 6, "tier": 1, "size": 1 },
+      { "hole": 7, "tier": 1, "size": 1 }
+    ],
+    [
+      { "hole": 4, "tier": 1, "size": 1 },
+      { "hole": 6, "tier": 0, "size": 1 },
+      { "hole": 7, "tier": 0, "size": 1 },
+      { "hole": 7, "tier": 1, "size": 1 }
+    ],
+    [
+      { "hole": 2, "tier": 0, "size": 1 },
+      { "hole": 2, "tier": 1, "size": 1 },
+      { "hole": 3, "tier": 0, "size": 1 },
+      { "hole": 4, "tier": 0, "size": 1 },
+      { "hole": 5, "tier": 0, "size": 1 },
+      { "tier": 1, "from": 1, "to": 2 }
+    ],
+    [
+      { "hole": 2, "tier": 0, "size": 1 },
+      { "hole": 2, "tier": 1, "size": 1 },
+      { "hole": 3, "tier": 0, "size": 1 },
+      { "hole": 6, "tier": 0, "size": 1 },
+      { "hole": 8, "tier": 0, "size": 3 },
+      { "tier": 1, "from": 1, "to": 2 }
+    ],
+    [
+      { "hole": 3, "tier": 1, "size": 1 },
+      { "hole": 5, "tier": 1, "size": 1 },
+      { "hole": 7, "tier": 0, "size": 1 },
+      { "hole": 7, "tier": 1, "size": 1 },
+      { "hole": 8, "tier": 1, "size": 1 },
+      { "tier": 0, "from": 0, "to": 7 }
+    ],
+    [
+      { "hole": 5, "tier": 0, "size": 1 },
+      { "hole": 5, "tier": 1, "size": 1 },
+      { "hole": 6, "tier": 0, "size": 1 },
+      { "hole": 7, "tier": 0, "size": 1 },
+      { "hole": 8, "tier": 0, "size": 1 },
+      { "tier": 1, "from": 1, "to": 5 }
+    ],
+    [
+      { "hole": 3, "tier": 0, "size": 1 },
+      { "hole": 3, "tier": 1, "size": 1 },
+      { "hole": 5, "tier": 0, "size": 1 },
+      { "hole": 6, "tier": 0, "size": 1 },
+      { "hole": 7, "tier": 0, "size": 1 },
+      { "hole": 8, "tier": 0, "size": 1 }
+    ],
+    [
+      { "hole": 3, "tier": 1, "size": 1 },
+      { "hole": 4, "tier": 0, "size": 1 },
+      { "hole": 5, "tier": 1, "size": 1 },
+      { "hole": 7, "tier": 0, "size": 1 },
+      { "hole": 7, "tier": 1, "size": 1 },
+      { "hole": 8, "tier": 1, "size": 1 }
+    ],
+    [
+      { "hole": 3, "tier": 1, "size": 1 },
+      { "hole": 4, "tier": 0, "size": 1 },
+      { "hole": 5, "tier": 1, "size": 1 },
+      { "hole": 7, "tier": 0, "size": 1 },
+      { "hole": 8, "tier": 0, "size": 1 },
+      { "hole": 8, "tier": 1, "size": 1 }
+    ],
+    [
+      { "hole": 3, "tier": 1, "size": 1 },
+      { "hole": 5, "tier": 0, "size": 1 },
+      { "hole": 5, "tier": 1, "size": 1 },
+      { "hole": 6, "tier": 0, "size": 1 },
+      { "hole": 7, "tier": 0, "size": 1 },
+      { "hole": 8, "tier": 0, "size": 1 }
+    ],
+    [
+      { "hole": 3, "tier": 1, "size": 1 },
+      { "hole": 5, "tier": 1, "size": 1 },
+      { "hole": 6, "tier": 0, "size": 1 },
+      { "hole": 6, "tier": 1, "size": 1 },
+      { "hole": 7, "tier": 1, "size": 1 },
+      { "hole": 8, "tier": 1, "size": 1 }
+    ],
+    [
+      { "hole": 3, "tier": 1, "size": 1 },
+      { "hole": 5, "tier": 1, "size": 1 },
+      { "hole": 6, "tier": 0, "size": 1 },
+      { "hole": 7, "tier": 0, "size": 1 },
+      { "hole": 7, "tier": 1, "size": 1 },
+      { "hole": 8, "tier": 1, "size": 1 }
+    ],
+    [
+      { "hole": 3, "tier": 1, "size": 1 },
+      { "hole": 5, "tier": 1, "size": 1 },
+      { "hole": 6, "tier": 0, "size": 1 },
+      { "hole": 7, "tier": 0, "size": 1 },
+      { "hole": 8, "tier": 0, "size": 1 },
+      { "hole": 8, "tier": 1, "size": 1 }
+    ],
+    [
+      { "hole": 4, "tier": 1, "size": 1 },
+      { "hole": 5, "tier": 0, "size": 1 },
+      { "hole": 5, "tier": 1, "size": 1 },
+      { "hole": 6, "tier": 0, "size": 1 },
+      { "hole": 7, "tier": 0, "size": 1 },
+      { "hole": 8, "tier": 0, "size": 1 }
+    ],
+    [
+      { "hole": 4, "tier": 1, "size": 1 },
+      { "hole": 5, "tier": 1, "size": 1 },
+      { "hole": 6, "tier": 0, "size": 1 },
+      { "hole": 7, "tier": 0, "size": 1 },
+      { "hole": 8, "tier": 0, "size": 1 },
+      { "hole": 8, "tier": 1, "size": 1 }
+    ]
+  ],
+  "cut-a-corner": [
+    [
+      { "hole": 2, "tier": 0, "size": 1 },
+      { "hole": 3, "tier": 0, "size": 1 },
+      { "hole": 4, "tier": 0, "size": 1 }
+    ],
+    [
+      { "hole": 5, "tier": 0, "size": 1 },
+      { "hole": 6, "tier": 0, "size": 1 },
+      { "hole": 7, "tier": 0, "size": 1 }
+    ],
+    [
+      { "hole": 2, "tier": 0, "size": 1 },
+      { "hole": 2, "tier": 1, "size": 1 },
+      { "hole": 3, "tier": 1, "size": 1 },
+      { "hole": 4, "tier": 0, "size": 1 },
+      { "hole": 4, "tier": 1, "size": 1 }
+    ],
+    [
+      { "hole": 2, "tier": 0, "size": 1 },
+      { "hole": 2, "tier": 1, "size": 1 },
+      { "hole": 6, "tier": 0, "size": 1 },
+      { "hole": 6, "tier": 1, "size": 1 },
+      { "hole": 7, "tier": 0, "size": 1 },
+      { "tier": 1, "from": 2, "to": 6 }
+    ],
+    [
+      { "hole": 2, "tier": 0, "size": 1 },
+      { "hole": 3, "tier": 0, "size": 1 },
+      { "hole": 3, "tier": 1, "size": 1 },
+      { "hole": 7, "tier": 0, "size": 1 },
+      { "hole": 7, "tier": 1, "size": 1 },
+      { "tier": 1, "from": 3, "to": 7 }
+    ],
+    [
+      { "hole": 2, "tier": 0, "size": 1 },
+      { "hole": 3, "tier": 0, "size": 1 },
+      { "hole": 3, "tier": 1, "size": 2 },
+      { "hole": 6, "tier": 0, "size": 1 },
+      { "hole": 6, "tier": 1, "size": 2 },
+      { "tier": 0, "from": 1, "to": 6 }
+    ],
+    [
+      { "hole": 3, "tier": 0, "size": 1 },
+      { "hole": 3, "tier": 1, "size": 1 },
+      { "hole": 4, "tier": 0, "size": 1 },
+      { "hole": 5, "tier": 0, "size": 1 },
+      { "hole": 5, "tier": 1, "size": 1 },
+      { "tier": 1, "from": 3, "to": 5 }
+    ],
+    [
+      { "hole": 3, "tier": 0, "size": 1 },
+      { "hole": 3, "tier": 1, "size": 2 },
+      { "hole": 4, "tier": 0, "size": 1 },
+      { "hole": 6, "tier": 0, "size": 1 },
+      { "hole": 6, "tier": 1, "size": 2 },
+      { "tier": 0, "from": 0, "to": 6 }
+    ],
+    [
+      { "hole": 3, "tier": 0, "size": 1 },
+      { "hole": 3, "tier": 1, "size": 2 },
+      { "hole": 5, "tier": 0, "size": 1 },
+      { "hole": 6, "tier": 0, "size": 1 },
+      { "hole": 6, "tier": 1, "size": 2 },
+      { "tier": 0, "from": 1, "to": 3 }
+    ],
+    [
+      { "hole": 3, "tier": 0, "size": 1 },
+      { "hole": 3, "tier": 1, "size": 2 },
+      { "hole": 6, "tier": 0, "size": 1 },
+      { "hole": 6, "tier": 1, "size": 2 },
+      { "hole": 7, "tier": 0, "size": 1 },
+      { "tier": 0, "from": 0, "to": 3 }
+    ],
+    [
+      { "hole": 4, "tier": 0, "size": 1 },
+      { "hole": 4, "tier": 1, "size": 1 },
+      { "hole": 5, "tier": 0, "size": 1 },
+      { "hole": 6, "tier": 0, "size": 1 },
+      { "hole": 6, "tier": 1, "size": 1 },
+      { "tier": 1, "from": 4, "to": 6 }
+    ],
+    [
+      { "hole": 5, "tier": 0, "size": 1 },
+      { "hole": 5, "tier": 1, "size": 1 },
+      { "hole": 6, "tier": 1, "size": 1 },
+      { "hole": 7, "tier": 0, "size": 1 },
+      { "hole": 7, "tier": 1, "size": 1 }
+    ]
+  ],
+  "as-the-crow-flies": [
+    [
+      { "hole": 2, "tier": 0, "size": 3 },
+      { "hole": 3, "tier": 0, "size": 1 }
+    ],
+    [
+      { "hole": 2, "tier": 0, "size": 1 },
+      { "hole": 3, "tier": 0, "size": 1 },
+      { "hole": 4, "tier": 0, "size": 1 },
+      { "hole": 6, "tier": 0, "size": 1 }
+    ],
+    [
+      { "hole": 2, "tier": 0, "size": 1 },
+      { "hole": 4, "tier": 0, "size": 1 },
+      { "hole": 6, "tier": 0, "size": 1 },
+      { "hole": 7, "tier": 0, "size": 1 }
+    ],
+    [
+      { "hole": 3, "tier": 0, "size": 1 },
+      { "hole": 4, "tier": 0, "size": 1 },
+      { "hole": 5, "tier": 0, "size": 1 },
+      { "hole": 6, "tier": 0, "size": 1 }
+    ],
+    [
+      { "hole": 3, "tier": 0, "size": 1 },
+      { "hole": 5, "tier": 0, "size": 1 },
+      { "hole": 6, "tier": 0, "size": 1 },
+      { "hole": 8, "tier": 0, "size": 1 }
+    ],
+    [
+      { "hole": 4, "tier": 0, "size": 1 },
+      { "hole": 5, "tier": 0, "size": 1 },
+      { "hole": 6, "tier": 0, "size": 1 },
+      { "hole": 7, "tier": 0, "size": 1 }
+    ],
+    [
+      { "hole": 5, "tier": 0, "size": 1 },
+      { "hole": 6, "tier": 0, "size": 1 },
+      { "hole": 7, "tier": 0, "size": 1 },
+      { "hole": 8, "tier": 0, "size": 1 }
+    ],
+    [
+      { "hole": 2, "tier": 0, "size": 1 },
+      { "hole": 2, "tier": 1, "size": 1 },
+      { "hole": 3, "tier": 0, "size": 1 },
+      { "hole": 3, "tier": 1, "size": 1 },
+      { "hole": 4, "tier": 0, "size": 1 },
+      { "tier": 1, "from": 2, "to": 3 }
+    ],
+    [
+      { "hole": 2, "tier": 0, "size": 1 },
+      { "hole": 2, "tier": 1, "size": 1 },
+      { "hole": 3, "tier": 0, "size": 1 },
+      { "hole": 3, "tier": 1, "size": 1 },
+      { "hole": 6, "tier": 1, "size": 1 },
+      { "tier": 0, "from": 0, "to": 2 }
+    ],
+    [
+      { "hole": 2, "tier": 0, "size": 1 },
+      { "hole": 2, "tier": 1, "size": 1 },
+      { "hole": 4, "tier": 0, "size": 1 },
+      { "hole": 7, "tier": 0, "size": 1 },
+      { "hole": 7, "tier": 1, "size": 1 },
+      { "tier": 1, "from": 2, "to": 7 }
+    ],
+    [
+      { "hole": 2, "tier": 0, "size": 1 },
+      { "hole": 2, "tier": 1, "size": 1 },
+      { "hole": 6, "tier": 1, "size": 1 },
+      { "hole": 7, "tier": 0, "size": 1 },
+      { "hole": 7, "tier": 1, "size": 1 },
+      { "tier": 0, "from": 0, "to": 2 }
+    ],
+    [
+      { "hole": 2, "tier": 1, "size": 1 },
+      { "hole": 4, "tier": 0, "size": 1 },
+      { "hole": 4, "tier": 1, "size": 1 },
+      { "hole": 6, "tier": 0, "size": 1 },
+      { "hole": 6, "tier": 1, "size": 1 },
+      { "tier": 0, "from": 1, "to": 6 }
+    ],
+    [
+      { "hole": 3, "tier": 0, "size": 1 },
+      { "hole": 3, "tier": 1, "size": 1 },
+      { "hole": 4, "tier": 0, "size": 1 },
+      { "hole": 5, "tier": 0, "size": 1 },
+      { "hole": 5, "tier": 1, "size": 1 },
+      { "tier": 1, "from": 3, "to": 5 }
+    ],
+    [
+      { "hole": 3, "tier": 0, "size": 1 },
+      { "hole": 3, "tier": 1, "size": 1 },
+      { "hole": 5, "tier": 0, "size": 1 },
+      { "hole": 5, "tier": 1, "size": 1 },
+      { "hole": 6, "tier": 1, "size": 1 },
+      { "tier": 0, "from": 0, "to": 5 }
+    ],
+    [
+      { "hole": 3, "tier": 0, "size": 1 },
+      { "hole": 3, "tier": 1, "size": 1 },
+      { "hole": 5, "tier": 0, "size": 1 },
+      { "hole": 5, "tier": 1, "size": 1 },
+      { "hole": 8, "tier": 0, "size": 1 },
+      { "tier": 1, "from": 3, "to": 5 }
+    ],
+    [
+      { "hole": 3, "tier": 0, "size": 1 },
+      { "hole": 4, "tier": 0, "size": 1 },
+      { "hole": 4, "tier": 1, "size": 1 },
+      { "hole": 6, "tier": 0, "size": 1 },
+      { "hole": 6, "tier": 1, "size": 1 },
+      { "tier": 1, "from": 4, "to": 6 }
+    ],
+    [
+      { "hole": 3, "tier": 0, "size": 1 },
+      { "hole": 6, "tier": 0, "size": 1 },
+      { "hole": 6, "tier": 1, "size": 1 },
+      { "hole": 8, "tier": 0, "size": 1 },
+      { "hole": 8, "tier": 1, "size": 1 },
+      { "tier": 1, "from": 6, "to": 8 }
+    ],
+    [
+      { "hole": 4, "tier": 0, "size": 1 },
+      { "hole": 4, "tier": 1, "size": 1 },
+      { "hole": 5, "tier": 1, "size": 1 },
+      { "hole": 6, "tier": 0, "size": 1 },
+      { "hole": 6, "tier": 1, "size": 1 },
+      { "tier": 0, "from": 1, "to": 6 }
+    ],
+    [
+      { "hole": 4, "tier": 0, "size": 1 },
+      { "hole": 4, "tier": 1, "size": 1 },
+      { "hole": 6, "tier": 0, "size": 1 },
+      { "hole": 6, "tier": 1, "size": 1 },
+      { "hole": 7, "tier": 0, "size": 1 },
+      { "tier": 1, "from": 4, "to": 6 }
+    ],
+    [
+      { "hole": 4, "tier": 0, "size": 1 },
+      { "hole": 5, "tier": 0, "size": 1 },
+      { "hole": 5, "tier": 1, "size": 1 },
+      { "hole": 7, "tier": 0, "size": 1 },
+      { "hole": 7, "tier": 1, "size": 1 },
+      { "tier": 1, "from": 5, "to": 7 }
+    ],
+    [
+      { "hole": 5, "tier": 0, "size": 1 },
+      { "hole": 5, "tier": 1, "size": 1 },
+      { "hole": 6, "tier": 1, "size": 1 },
+      { "hole": 7, "tier": 0, "size": 1 },
+      { "hole": 7, "tier": 1, "size": 1 },
+      { "tier": 0, "from": 0, "to": 5 }
+    ],
+    [
+      { "hole": 5, "tier": 0, "size": 1 },
+      { "hole": 5, "tier": 1, "size": 1 },
+      { "hole": 7, "tier": 0, "size": 1 },
+      { "hole": 7, "tier": 1, "size": 1 },
+      { "hole": 8, "tier": 0, "size": 1 },
+      { "tier": 1, "from": 5, "to": 7 }
+    ],
+    [
+      { "hole": 5, "tier": 1, "size": 1 },
+      { "hole": 6, "tier": 0, "size": 1 },
+      { "hole": 6, "tier": 1, "size": 1 },
+      { "hole": 8, "tier": 0, "size": 1 },
+      { "hole": 8, "tier": 1, "size": 1 },
+      { "tier": 0, "from": 1, "to": 6 }
+    ],
+    [
+      { "hole": 6, "tier": 0, "size": 1 },
+      { "hole": 6, "tier": 1, "size": 1 },
+      { "hole": 7, "tier": 0, "size": 1 },
+      { "hole": 8, "tier": 0, "size": 1 },
+      { "hole": 8, "tier": 1, "size": 1 },
+      { "tier": 1, "from": 6, "to": 8 }
+    ]
+  ],
+  "short-of-one": [
+    [
+      { "hole": 2, "tier": 0, "size": 1 },
+      { "hole": 3, "tier": 0, "size": 1 },
+      { "hole": 4, "tier": 0, "size": 1 }
+    ]
+  ],
+  "needs-must": [
+    [
+      { "hole": 2, "tier": 0, "size": 1 },
+      { "hole": 3, "tier": 0, "size": 2 },
+      { "hole": 4, "tier": 0, "size": 2 },
+      { "hole": 4, "tier": 1, "size": 2 },
+      { "tier": 1, "from": 1, "to": 4 }
+    ]
+  ],
+  "next-best-thing": [
+    [
+      { "hole": 2, "tier": 0, "size": 1 },
+      { "hole": 3, "tier": 0, "size": 2 },
+      { "hole": 4, "tier": 0, "size": 2 },
+      { "hole": 4, "tier": 1, "size": 2 },
+      { "tier": 1, "from": 1, "to": 4 }
+    ]
+  ],
+  "rough-and-ready": [
+    [
+      { "hole": 2, "tier": 0, "size": 1 },
+      { "hole": 2, "tier": 1, "size": 1 },
+      { "hole": 3, "tier": 1, "size": 1 },
+      { "hole": 4, "tier": 1, "size": 2 },
+      { "tier": 0, "from": 0, "to": 2 }
+    ]
+  ],
+  "stopgap": [
+    [
+      { "hole": 2, "tier": 0, "size": 1 },
+      { "hole": 3, "tier": 0, "size": 1 },
+      { "hole": 3, "tier": 1, "size": 2 },
+      { "hole": 4, "tier": 0, "size": 1 },
+      { "hole": 4, "tier": 1, "size": 2 }
+    ]
+  ],
+  "by-hook-or-by-crook": [
+    [
+      { "hole": 2, "tier": 0, "size": 1 },
+      { "hole": 2, "tier": 1, "size": 1 },
+      { "hole": 3, "tier": 1, "size": 1 },
+      { "hole": 4, "tier": 0, "size": 1 },
       { "hole": 4, "tier": 1, "size": 1 },
       { "tier": 0, "from": 0, "to": 2 }
     ]
   ],
-  "barn-door": [
+  "at-a-pinch": [
     [
+      { "hole": 2, "tier": 0, "size": 1 },
       { "hole": 3, "tier": 0, "size": 1 },
-      { "hole": 4, "tier": 0, "size": 2 },
+      { "hole": 4, "tier": 0, "size": 1 },
       { "hole": 5, "tier": 0, "size": 1 },
-      { "hole": 5, "tier": 1, "size": 2 },
-      { "tier": 1, "from": 1, "to": 5 }
+      { "hole": 5, "tier": 1, "size": 2 }
     ]
   ],
-  "near-miss": [
+  "elbow-grease": [
     [
       { "hole": 2, "tier": 0, "size": 1 },
-      { "hole": 2, "tier": 1, "size": 2 },
-      { "hole": 3, "tier": 1, "size": 1 },
-      { "tier": 0, "from": 0, "to": 2 }
-    ]
-  ],
-  "out-on-a-limb": [
-    [
-      { "hole": 2, "tier": 0, "size": 2 },
-      { "hole": 2, "tier": 1, "size": 2 },
-      { "hole": 3, "tier": 1, "size": 1 },
-      { "tier": 0, "from": 0, "to": 2 }
-    ]
-  ],
-  "tied-in-knots": [
-    [
-      { "hole": 2, "tier": 0, "size": 1 },
-      { "hole": 2, "tier": 1, "size": 2 },
+      { "hole": 2, "tier": 1, "size": 1 },
       { "hole": 3, "tier": 0, "size": 1 },
-      { "hole": 3, "tier": 1, "size": 3 },
-      { "hole": 4, "tier": 0, "size": 2 },
-      { "tier": 0, "from": 0, "to": 2 }
+      { "hole": 3, "tier": 1, "size": 1 },
+      { "hole": 4, "tier": 0, "size": 1 },
+      { "tier": 1, "from": 2, "to": 3 }
+    ]
+  ],
+  "against-the-grain": [
+    [
+      { "hole": 2, "tier": 0, "size": 1 },
+      { "hole": 3, "tier": 0, "size": 1 },
+      { "hole": 3, "tier": 1, "size": 1 },
+      { "hole": 4, "tier": 0, "size": 1 },
+      { "hole": 4, "tier": 1, "size": 1 },
+      { "tier": 1, "from": 3, "to": 4 }
+    ]
+  ],
+  "nothing-for-it": [
+    [
+      { "hole": 2, "tier": 0, "size": 1 },
+      { "hole": 3, "tier": 0, "size": 1 },
+      { "hole": 3, "tier": 1, "size": 2 },
+      { "hole": 4, "tier": 0, "size": 1 },
+      { "hole": 4, "tier": 1, "size": 2 },
+      { "tier": 0, "from": 1, "to": 4 }
     ]
   ],
   "first-flower": [

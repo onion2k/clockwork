@@ -1,5 +1,6 @@
 /** The reader of levels: what it makes of a good one, and every way it turns a bad one away by name. */
 import { describe, expect, it } from 'vitest';
+import { lacking, parts } from '../src/chapters/making';
 import { fraction, readLevel, sameFraction, TOYS } from '../src/level';
 
 /** A level with nothing wrong with it, and one thing changed. */
@@ -186,6 +187,24 @@ describe('reading a level', () => {
   it('takes every size from 1 to 4 in a tray', () => {
     const tray = { kind: 'parts', sizes: [1, 2, 3, 4] };
     expect(readLevel(raw({ tray })).tray).toEqual(tray);
+  });
+
+  it('reads the size a tray of parts has lost, and leaves it out where there is none', () => {
+    const tray = { kind: 'parts', sizes: [1, 2], lost: 3 };
+    expect(readLevel(raw({ tray })).tray).toEqual(tray);
+    expect(readLevel(raw({ tray })).tray.kind === 'parts' && readLevel(raw({ tray })).tray).toMatchObject({
+      sizes: [1, 2],
+    });
+    expect('lost' in readLevel(raw()).tray).toBe(false);
+    // and again, as it is written
+    expect(readLevel(readLevel(raw({ tray }))).tray).toEqual(tray);
+    expect(lacking(parts(1, 2), 3)).toEqual(tray);
+  });
+
+  it('refuses a lost size that is not 1 to 4, and one lost by a budget', () => {
+    for (const lost of [0, 5, 1.5, '2', null])
+      refused(raw({ tray: { kind: 'parts', sizes: [1], lost } }), /size its tray has lost is not 1 to 4/);
+    refused(raw({ tray: { kind: 'budget', par: 1, cap: 2, lost: 2 } }), /a budget has lost nothing/);
   });
 
   it('refuses a tray size that is not 1 to 4', () => {

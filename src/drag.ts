@@ -5,8 +5,9 @@
  * is what the picture needs to show of a hand at work.
  *
  * A press is on a size in the tray, a wheel on the plate, the chain in
- * either, or nothing. The spring's wheel and a dial's do not come up, and say
- * so. Moved far enough it is a drag, which carries what it is on; let go where
+ * either, the empty place of a wheel that is missing, or nothing. The spring's
+ * wheel and a dial's do not come up, nor does the one that is not there, and
+ * each says so. Moved far enough it is a drag, which carries what it is on; let go where
  * it is, a tap; held still on a stack, a look under its upper wheel.
  *
  * A chain is carried as a wheel is. Over the plate it shows itself round the
@@ -50,6 +51,8 @@ type On =
       readonly tier: Tier;
       readonly stack: boolean;
     }
+  /** The empty place of a wheel that the tray has lost. */
+  | { readonly kind: 'lost' }
   /** A wheel that is the level's own, the spring's, a dial's or one rusted on, which does not come up. */
   | { readonly kind: 'fixed'; readonly why: 'stays' | 'rusted on' };
 
@@ -394,13 +397,18 @@ export class Hands {
       if (this.pointers.size) this.grasp(this.slipped(press));
       return;
     }
+    // there is nothing there to take, and what is ready in the tray stays so, as it does at any empty part of it
+    if (on.kind === 'lost') {
+      this.said = this.game.refuse('missing');
+      return;
+    }
     this.disarm();
     if (on.kind === 'fixed') this.said = this.game.refuse(on.why);
     else press.carrying = this.take(on, press.peeked) === null;
     this.refresh();
   }
 
-  private take(on: Exclude<On, { kind: 'fixed' }>, peeked: boolean): Refused | null {
+  private take(on: Exclude<On, { kind: 'fixed' | 'lost' }>, peeked: boolean): Refused | null {
     const { game } = this;
     if (on.kind === 'tray') return game.take(on.size);
     if (on.kind === 'chain') return game.takeChain();
@@ -474,6 +482,12 @@ export class Hands {
       game.halt();
       const why = this.armed === 'chain' ? this.nowhere() : null;
       if (why) this.said = game.refuse(why);
+      return;
+    }
+    if (on?.kind === 'lost') {
+      // puts down what is ready, as a tap on any empty part of the tray does
+      this.disarm();
+      this.said = game.refuse('missing');
       return;
     }
     if (this.armed === 'chain') this.tapChain(press.x0, press.y0);
@@ -658,12 +672,14 @@ export class Hands {
   private under(x: number, y: number): On | null {
     const { game } = this;
     const [wx, wy] = pointAt(this.eye, x / this.width, y / this.height);
-    const { cells, step, chain: coil, cellW } = this.tray;
+    const { cells, step, chain: coil, cellW, lost } = this.tray;
     const inCell = (cell: { readonly x: number }) =>
       Math.abs(wx - cell.x) <= cellW / 2 && Math.abs(wy - TRAY.y) <= TRAY.h / 2;
     for (const cell of cells) if (inCell(cell) && game.left(cell.size) > 0) return { kind: 'tray', size: cell.size };
     if (step && inCell(step) && game.left('step') > 0) return { kind: 'tray', size: 'step' };
     if (coil && inCell(coil) && game.left('chain') > 0) return { kind: 'tray', size: 'chain' };
+    // once any there are of that size have gone, the cell is that of the one that never was
+    if (lost && cells.some((cell) => cell.size === lost.size && inCell(cell))) return { kind: 'lost' };
 
     const own = fixed(game.level),
       wheels = allWheels(game.level, game.placed);
