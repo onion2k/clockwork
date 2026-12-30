@@ -67,13 +67,15 @@ export function planTray(level: Level): TrayPlan {
     tray.kind === 'budget'
       ? [1, 2, 3, 4]
       : [...new Set(missing ? [...tray.sizes, missing] : tray.sizes)].sort((a, b) => a - b);
-  const things = sizes.length + level.steps + level.chains,
+  // the steppers lie in one cell, however many of them there are
+  const stepping = level.steps ? 1 : 0,
+    things = sizes.length + stepping + level.chains,
     cellW = Math.min(CELL_W, CELLS_W / things);
   const at = (i: number) => TRAY.x + (i - (things - 1) / 2) * cellW;
   const reach = (size: Size) => ((3.5 + 1.5 * size) * cellW) / CELL_W;
   const cells = sizes.map((size, i): Cell => ({ size, x: at(i), y: WHEEL_Y, r: reach(size) }));
   const step = level.steps ? { x: at(sizes.length), y: WHEEL_Y, r: reach(2) } : null;
-  const chain = level.chains ? { x: at(sizes.length + level.steps), y: WHEEL_Y, scale: (0.74 * cellW) / CELL_W } : null;
+  const chain = level.chains ? { x: at(sizes.length + stepping), y: WHEEL_Y, scale: (0.74 * cellW) / CELL_W } : null;
   if (tray.kind === 'budget') {
     // the cups before par stand a little apart from those past it, with the bar between
     const apart = Math.min(8.6, 74 / tray.cap),
@@ -89,17 +91,20 @@ export function planTray(level: Level): TrayPlan {
       par: { x: (cup(tray.par - 1) + cup(tray.par)) / 2, y: CUP_Y },
     };
   }
-  // the cup of what is lost is the last of its size, so that the studs fill those of the wheels there are first
-  const cups: Cup[] = cells.flatMap(({ size, x }) => {
-    const n = tray.sizes.filter((s) => s === size).length + (size === missing ? 1 : 0),
-      // five at the end of the row stand a little closer, or the first of them is over the edge of the tray; and six, which could
+  // so many cups under a cell, side by side
+  const row = (x: number, n: number, size: Cup['size']): Cup[] => {
+    const // five at the end of the row stand a little closer, or the first of them is over the edge of the tray; and six, which could
       // stand no closer than this and be told apart, a little to the side of what they are for
       apart = Math.min(4.4, Math.max(3.5, (2 * (CUPS_TO - Math.abs(x - TRAY.x))) / (n - 1))),
       room = CUPS_TO - (apart * (n - 1)) / 2,
       middle = TRAY.x + Math.max(-room, Math.min(room, x - TRAY.x));
     return Array.from({ length: n }, (_, i) => ({ x: middle + (i - (n - 1) / 2) * apart, y: CUP_Y, size }));
-  });
-  if (step) cups.push({ x: step.x, y: CUP_Y, size: 'step' });
+  };
+  // the cup of what is lost is the last of its size, so that the studs fill those of the wheels there are first
+  const cups: Cup[] = cells.flatMap(({ size, x }) =>
+    row(x, tray.sizes.filter((s) => s === size).length + (size === missing ? 1 : 0), size),
+  );
+  if (step) cups.push(...row(step.x, level.steps, 'step'));
   if (chain) cups.push({ x: chain.x, y: CUP_Y, size: 'chain' });
   return {
     cells,

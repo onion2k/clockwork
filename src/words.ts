@@ -2,7 +2,8 @@
  * What is said on the line under the plate, and the figures a level is
  * numbered with. There is one line, and the first of these that there is is
  * on it: why the last thing did not go on, which tier the wheel in the hand
- * goes to, what a hint is showing, that it is solved, which of what is on is
+ * goes to, what a hint is showing, that it is solved, that two wheels that tick go at once where they are to take turns,
+ * which of what is on is
  * right, once it can go no further, that it is locked, that
  * the wheel just let go can be tapped to the other tier, what a new player
  * needs told while the plate is bare, that what is on is joined so that it can
@@ -35,6 +36,8 @@ export interface Telling {
   /** Whether there is anything to say of the two tiers yet; and the wheel just let go, as a tap would have it. */
   readonly tiered: boolean;
   readonly offered: Part | null;
+  /** Every dial right and the two steppers going at once, on a level with two; a game has it, and others may leave it out. */
+  readonly atOnce?: boolean;
   /** Whether some of what is on is joined so that it can never come right. */
   readonly wants: { readonly never: boolean };
   /** What letting the spring go last came to, on a level that waits. */
@@ -61,12 +64,16 @@ const REFUSED: Partial<Record<Refused, string>> = {
   'nothing under': 'The ticking wheel sits on another',
   'no chain on a stepper': 'No chain goes round the ticking wheel',
   'stepper full': 'The ticking wheel turns only one',
+  'two steppers': 'No wheel is turned by two of those',
   'the spring turns over': 'No chain goes round the red wheel',
   // each is said of a chain that would not go on, and of a wheel that would not for a chain that is
   'no wheels': 'A chain goes round two wheels',
   'in the teeth': 'A chained wheel can touch no other',
   'in the way': 'The chain needs a clear way',
 };
+/** What is said where every dial is right and the two that tick go at once. */
+const AT_ONCE = 'Both go at once: tap a ticking wheel to turn it';
+
 /** What is said of today's puzzle once it is solved. */
 const TOMORROW = 'Solved. Another tomorrow';
 
@@ -256,12 +263,17 @@ export function words(game: Telling, going: Tier | null, over = false): string {
     if (line) return line;
   }
   if (going !== null && game.tiered) return GOES[going];
-  if (shown) return (!isChain(shown.part) ? WHEEL : level.crossed ? BELT : CHAIN)[shown.do];
+  if (shown) {
+    // the hint to turn one is shown round it, and says what a plate that wants it says
+    if (shown.do === 'turn') return AT_ONCE;
+    return (!isChain(shown.part) ? WHEEL : level.crossed ? BELT : CHAIN)[shown.do];
+  }
   if (game.solved) {
     if (level.tray.kind !== 'budget') return game.today ? TOMORROW : 'Solved';
     // par is one over the best, which the levels gate holds, so that what is at it or over can be done with fewer
     return game.spent < level.tray.par ? 'Solved, under par' : 'Solved, but fewer would do it';
   }
+  if (game.atOnce) return AT_ONCE;
   if (game.told) return GOLD[game.told];
   if (game.locked || game.went === 'locked') return 'Locked';
   if (game.offered) return TAPPED[game.offered.tier];

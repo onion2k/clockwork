@@ -14,7 +14,7 @@
 import type { Game } from './game';
 import type { Size } from './level';
 import type { Random } from './random';
-import { fits, same, type Part, type Piece, type Tier } from './train';
+import { fits, isChain, same, type Part, type Piece, type Tier } from './train';
 
 /** Between one thing done and the next, in seconds; and how long a solved train is watched. */
 const EACH = 0.5,
@@ -72,6 +72,12 @@ export class Autopilot {
       this.plan.push(() => {
         game.place(part);
         if (game.solved) this.wait = WATCH;
+      });
+    // two that tick may go at once as the answer leaves them, and a hint says which to turn
+    if (game.level.steps === 2)
+      this.plan.push(() => {
+        const step = game.hint();
+        if (step?.do === 'turn' && !isChain(step.part) && game.face(step.part.hole)) this.wait = WATCH;
       });
     if (game.level.waits)
       this.plan.push(() => {

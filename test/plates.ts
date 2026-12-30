@@ -267,3 +267,43 @@ export const SHIFTS: readonly Level[] = ([
 ] as Shift[]).map(shift);
 
 export const SHIFT_CONTENT = contentOf(SHIFTS);
+
+/**
+ * Plates with two wheels that tick and have to take turns (`plans/shifting.md`, the goats), copied from those a search found
+ * (`plans/rough/shifting-plates.json`). Each has one answer. In order: the fewest pieces, one with a belt and two speeds,
+ * and one with a chain.
+ */
+type Turns = [
+  id: string,
+  holes: Point[],
+  dials: [tier: Tier, size: Size, n: number, d: number][],
+  middle: Point,
+  sizes: Size[],
+  loop: object,
+];
+const turns = ([id, holes, dials, middle, sizes, loop]: Turns): Level =>
+  readLevel({
+    id,
+    name: id,
+    holes,
+    dials: dials.map(([tier, size, n, d], i) => ({
+      hole: i + 1,
+      want: { n, d },
+      beat: { n: 1, d: 1 },
+      tier,
+      size,
+    })),
+    middle,
+    tray: parts(...sizes),
+    steps: 2,
+    ...loop,
+  });
+
+// prettier-ignore
+export const TURNS: readonly Level[] = ([
+  ['turns-four', [[0, 0], [4, 3], [4, -3], [0, 3], [0, -3]], [[1, 2, 1, 4], [1, 2, 1, 4]], [2, 0], [2, 2], {}],
+  ['turns-belt', [[0, 0], [-4, 0], [-3, 3], [0, -3], [0, 3], [-4, -3], [-2, 0]], [[0, 1, -1, 4], [1, 1, 1, 2]], [-2, 0], [1, 2, 2, 2], { chains: 1, crossed: true }],
+  ['turns-chain', [[0, 0], [3, 1], [-3, 3], [-2, 0], [-2, -3], [0, 3], [2, -3], [3, 3]], [[0, 1, -1, 4], [1, 1, 1, 2]], [0, 0], [1, 1, 2, 2, 2], { chains: 1 }],
+] as Turns[]).map(turns);
+
+export const TURN_CONTENT = contentOf(TURNS);

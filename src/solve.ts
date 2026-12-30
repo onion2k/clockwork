@@ -18,6 +18,12 @@
  * put between two axles that both turn already gives neither anything new,
  * then or later, and could always be left out of an answer.
  *
+ * With two steppers there is one thing more that is about three pieces, a wheel in the teeth of both, and it is asked of
+ * `fits` in the same way, of every wheel once a stepper is on and of each stepper as it goes on. What each turns is its own,
+ * and what meets further on is locked, which nothing added undoes. So the two go on as each one's axle comes to be turned, in
+ * whichever order. A train is an answer where every dial is right and each by a stepper of its own: which half of the beat
+ * each goes in is the player's to turn, and no answer says.
+ *
  * A stepper misses no answer either. It needs the wheel under it as a chain needs its two. Only its axle turns it, so it
  * does nothing in an answer unless the spring turns that axle first, and it goes on once it does: what is in its teeth
  * then meshes with a wheel on a turning axle like any other. Without it nothing changes but that what it turned stops,
@@ -33,19 +39,20 @@
  * chain needs nothing more: in that order it goes on with whichever of its two ends is come to last, as it does anywhere,
  * or round one of the level's own while that stands still in both.
  */
-import type { Fraction, Level, Size } from './level';
+import type { Level, Size } from './level';
 import {
+  allRight,
   allWheels,
   fits,
   fixed,
   meshes,
-  solved,
   speeds,
   springOf,
   type Chain,
   type Part,
   type Piece,
   type Tier,
+  type Turning,
 } from './train';
 
 /** How many of each size there are to place; a budget has a slot for any size, so its only limit is the total. */
@@ -69,7 +76,7 @@ interface Train {
 export function answers(
   level: Level,
   most?: number,
-  told?: (turning: readonly (Fraction | null)[], up?: readonly (Fraction | null)[]) => void,
+  told?: (turning: readonly (Turning | null)[], up?: readonly (Turning | null)[]) => void,
 ): Piece[][] {
   const whole = level.tray.kind === 'budget' ? level.tray.cap : level.tray.sizes.length;
   const limit = Math.min(most ?? whole, whole);
@@ -115,11 +122,11 @@ export function answers(
     const turns = (hole: number) => !!(turning[hole] || other?.[hole]);
     if (other) told?.(turning, other);
     else told?.(turning);
-    if (solved(level, pieces)) {
+    if (allRight(level, pieces)) {
       // Taking a piece out can stop a dial but cannot give it another speed, so a piece is needed where the level is
       // no longer solved without it. Whatever is added to a solved train is not needed, so it is grown no further.
       // A chain left short of a wheel turns nothing, so a wheel taken out takes its chain with it.
-      if (pieces.every((_, i) => !solved(level, [...pieces.slice(0, i), ...pieces.slice(i + 1)]))) found.push(train);
+      if (pieces.every((_, i) => !allRight(level, [...pieces.slice(0, i), ...pieces.slice(i + 1)]))) found.push(train);
       return;
     }
     /** Looked at once, whichever of the many orders a set of pieces is reached by. */
@@ -141,13 +148,14 @@ export function answers(
             const to = link(tier, w.hole, hole);
             if (!fits(level, placed, to)) go(chosen, to);
           }
-    const stepped = level.steps > 0 && placed.some((p) => p.ticks);
-    const full = (stepped ? chosen.length - 1 : chosen.length) >= limit;
+    const ticking = level.steps > 0 ? placed.filter((p) => p.ticks).length : 0,
+      stepped = ticking > 0;
+    const full = chosen.length - ticking >= limit;
     if (full && !level.steps) return;
     candidates.forEach((part, i) => {
       if (part.ticks) {
-        // there is one to a level, and it does nothing on an axle that stands
-        if (stepped || !turns(part.hole)) return;
+        // there are only so many to a level, and one does nothing on an axle that stands
+        if (ticking >= level.steps || !turns(part.hole)) return;
       } else if (full || placed.filter((p) => p.size === part.size && !p.ticks).length >= left[part.size]) return;
       if (chosen.some((j) => clash[j][i])) return;
       const add = (along: Chain | null) =>

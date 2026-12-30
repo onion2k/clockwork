@@ -83,7 +83,8 @@ export interface FuzzResult {
 /** Follows the hints on a copy of the game, and says what went wrong, if anything. */
 export function follow(game: Game): string | null {
   const longest = Math.max(0, ...(game.answers[game.level.id] ?? []).map((a) => a.length));
-  const most = game.placed.length + longest;
+  // and on a level with two that tick, one more to turn one
+  const most = game.placed.length + longest + (game.level.steps === 2 ? 1 : 0);
   for (let n = 0; !game.solved; n++) {
     // a plate that is right is solved on a level that waits only once the spring is let go
     if (game.waiting && solved(game.level, game.placed)) {
@@ -94,7 +95,16 @@ export function follow(game: Game): string | null {
     const step = game.hint();
     if (!step) return `no hint on ${game.level.id}, which is not solved`;
     const { part } = step;
-    const why = step.do === 'add' ? game.place(part) : isChain(part) ? game.unchain() : game.lift(part.hole, part.tier);
+    const why =
+      step.do === 'turn'
+        ? !isChain(part) && game.face(part.hole)
+          ? null
+          : 'nothing turned'
+        : step.do === 'add'
+          ? game.place(part)
+          : isChain(part)
+            ? game.unchain()
+            : game.lift(part.hole, part.tier);
     if (why) return `the hint to ${step.do} ${JSON.stringify(step.part)} on ${game.level.id} was refused: ${why}`;
   }
   return null;
@@ -392,6 +402,11 @@ export function fuzz(seed: number, frames: number, content?: Content, calendar?:
      * where it must land on the tier the hint showed, and a chain round its wheels.
      */
     const followStep = ({ do: what, part }: Step): string | void => {
+      if (what === 'turn') {
+        if (isChain(part) || !game.face(part.hole)) return `the hint to turn ${JSON.stringify(part)} was refused`;
+        count(done, 'stepper hint turned');
+        return;
+      }
       const why = isChain(part)
         ? what === 'lift'
           ? game.unchain()
@@ -608,7 +623,8 @@ export function fuzz(seed: number, frames: number, content?: Content, calendar?:
             if (!part) return;
             const why = game.lift(part.hole, 0);
             did('lift from under');
-            if (!why && on()) return 'a stepper stayed with nothing under it';
+            if (!why && wheelsOf(game.placed).some((p) => p.ticks && p.hole === part.hole))
+              return 'a stepper stayed with nothing under it';
           },
         ],
       );
@@ -656,6 +672,39 @@ export function fuzz(seed: number, frames: number, content?: Content, calendar?:
           },
         ],
       );
+    }
+    // added only where some level has two steppers, to take turns
+    if (game.levels.some((l) => l.steps === 2)) {
+      const ticking = () => wheelsOf(game.placed).filter((p) => p.ticks);
+      actions.push([
+        4,
+        () => {
+          if (game.level.steps !== 2 && random() < 0.9) return;
+          const hole = ticking().length && random() < 0.85 ? pick(ticking()).hole : int(game.level.holes.length + 1);
+          if (game.face(hole)) count(happened, 'stepper faced');
+          did('face', String(hole));
+        },
+      ]);
+      handled.push([
+        3,
+        () => {
+          if (game.level.steps !== 2 || !ticking().length) return;
+          // what was in the hand goes back first, and is no doing of the tap's
+          hands.cancel();
+          const part = pick(ticking()),
+            [u, v] = seenAt(eye, ...holeAt(game.level, part.hole), TIER_Z[1]),
+            at = { id: 1, x: u * screen.width, y: v * screen.height },
+            turns = !hands.armed && !orbit.side && !orbit.up,
+            was = JSON.stringify(game.placed);
+          fingers.length = 0;
+          return (
+            finger('tap to turn', part.hole, () => {
+              hands.down(at.id, at.x, at.y, screen.touch);
+              hands.up(at.id, at.x, at.y);
+            }) || (turns && JSON.stringify(game.placed) === was ? 'a tap on a stepper did not turn it' : undefined)
+          );
+        },
+      ]);
     }
     // added only where some level's spring wheel changes over, as with the stepper
     if (game.levels.some((l) => l.over)) {

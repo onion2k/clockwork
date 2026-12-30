@@ -12,6 +12,9 @@
  * On a level whose spring's wheel changes over (`plans/shifting.md`) the plate goes one way with that wheel down and another
  * with it up. `level` is the level as it is listed, and `half` is it as the wheel now stands: what asks how the plate goes
  * now asks the half, and what asks what may go on, or what the answers are, may ask either.
+ *
+ * On a level with two steppers each faces one half of the beat or the other, which a tap turns, and the plate is solved only
+ * where the two take turns.
  */
 import answersFile from './answers.json';
 import { numberOfDay } from './days';
@@ -23,8 +26,10 @@ import { Motion, SPRING_SPEED, type Reading, type Snapshot } from './motion';
 import { asSaved, fromSaved, type Progress, type SavedPiece } from './progress';
 import { runOf, Shuttle } from './shuttle';
 import {
+  allRight,
   allWheels,
   chainsOf,
+  facesOf,
   fits,
   isChain,
   meshes,
@@ -97,6 +102,8 @@ export interface GameEvents {
   placed?(piece: Piece): void;
   /** `gold` where it was known to be right, and did not go only because its wheel did. */
   lifted?(piece: Piece, gold: boolean): void;
+  /** The stepper in this hole has been turned to face the other half of the beat, or turned back by an undo. */
+  faced?(hole: number): void;
   refused?(why: Refused): void;
   /** The spring's wheel has begun to change over, to the upper tier or back to the lower. */
   turned?(up: boolean): void;
@@ -168,6 +175,8 @@ export class Game {
   t = 0;
   locked = false;
   solved = false;
+  /** Every dial right and the two steppers going at once, on a level with two: what is left to do is to turn one. */
+  atOnce = false;
   motion: Motion;
   /** What is in the hand, which is off the plate and out of the tray until it is let go. */
   held: Held | null = null;
@@ -556,7 +565,18 @@ export class Game {
     if (typeof over !== 'number') return 'no hole';
     const tier = this.landing(held.size, over);
     if (typeof tier === 'string') return tier;
-    return held.size === 'step' ? stepper(over) : { hole: over, tier, size: held.size };
+    return held.size === 'step' ? this.fitted(stepper(over)) : { hole: over, tier, size: held.size };
+  }
+
+  /**
+   * A piece as it goes onto this level's plate: a stepper faces one half or the other where there are two, the one its hole
+   * has where it was not said, and neither where there is one.
+   */
+  private fitted(piece: Piece): Piece {
+    if (isChain(piece) || !piece.ticks) return piece;
+    const { faces, ...bare } = piece;
+    if (this.level.steps !== 2) return faces === undefined ? piece : bare;
+    return faces === 0 || faces === 1 ? piece : { ...bare, faces: facesOf(bare) };
   }
 
   /** What is held back where it came from, as though it had never been taken. */
@@ -571,6 +591,7 @@ export class Game {
         this.motion.restore(before.motion);
         this.locked = !this.waiting && this.motion.locked;
         this.solved = !this.waiting && before.solved;
+        this.judge();
         this.gild();
       } else this.table(before.placed);
       this.events.placed?.(asItWas(held)!);
@@ -674,7 +695,7 @@ export class Game {
     this.putBack();
     const why = this.refusal(this.placed, part);
     if (why) return this.refuse(why);
-    this.commit([...this.placed, part]);
+    this.commit([...this.placed, this.fitted(part)]);
     return null;
   }
 
@@ -715,12 +736,26 @@ export class Game {
     if (!there) return this.refuse('nothing there');
     if (from.hole === to.hole && from.tier === to.tier) return null;
     const rest = without(this.placed, there);
-    // as it is, so that one that ticks does so still
-    const part: Part = { ...there, hole: to.hole, tier: to.tier };
+    // as it is, so that one that ticks does so still; but one that goes to another hole faces as that hole has it
+    let part: Part = { ...there, hole: to.hole, tier: to.tier };
+    if (there.ticks && to.hole !== from.hole) part = this.fitted({ ...stepper(to.hole), tier: to.tier }) as Part;
     const why = this.refusal(rest, part);
     if (why) return this.refuse(why);
     this.commit([...rest, part]);
     return null;
+  }
+
+  /**
+   * The stepper in this hole turned to face the other half of the beat, as a tap on it does, and one thing to undo. False,
+   * and nothing changed, where there is none there or the level has not two. It may be done to a plate that is solved,
+   * which then is not, as a lift may.
+   */
+  face(hole: number): boolean {
+    const here = (p: Piece) => !isChain(p) && !!p.ticks && p.hole === hole;
+    if (this.level.steps !== 2 || !(this.before?.placed ?? this.placed).some(here)) return false;
+    this.putBack();
+    this.commit(this.placed.map((p) => (here(p) ? { ...(p as Part), faces: facesOf(p as Part) ? 0 : 1 } : p)));
+    return true;
   }
 
   /** One step back, however the plate was got to. */
@@ -878,8 +913,10 @@ export class Game {
       { gold } = this;
     this.apply(next);
     if (this.solved && !wasSolved) this.solvedAt = this.t;
-    // only something put on, or a change-over, can bring a plate to a dead end or have anything new to tell of one
-    const ended = (this.due || next.some((p) => !has(was, p))) && this.learn();
+    // the steppers that face the other way than they did, which is all that a turn changes
+    const faced = wheelsOf(next).filter((p) => p.ticks && was.some((q) => same(p, q) && (q as Part).faces !== p.faces));
+    // only something put on or turned, or a change-over, can bring a plate to a dead end or have anything new to tell of one
+    const ended = (this.due || faced.length > 0 || next.some((p) => !has(was, p))) && this.learn();
     this.due = false;
     if (ended) this.tellGold();
     else this.end = null;
@@ -894,6 +931,7 @@ export class Game {
     // known of it
     for (const p of gone) this.events.lifted?.(p, has(gold, p) && !((isChain(p) || p.ticks) && gone.length > 1));
     for (const p of next) if (!was.some((q) => same(p, q))) this.events.placed?.(p);
+    for (const { hole } of faced) this.events.faced?.(hole);
     this.tellTrain(wasLocked);
     if (ended) this.events.ended?.(this.gold.length);
     if (this.solved && !wasSolved) this.events.solved?.(this.level.id, this.spent, best);
@@ -918,7 +956,13 @@ export class Game {
     this.motion.set(next);
     this.locked = !this.waiting && this.motion.locked;
     this.solved = !this.waiting && solved(this.level, next);
+    this.judge();
     this.gild();
+  }
+
+  /** Asked as the plate changes, and not as the line is read, which is every frame. */
+  private judge() {
+    this.atOnce = this.level.steps === 2 && !this.solved && allRight(this.level, this.placed);
   }
 
   /** Those on the plate that are known to be right are gold. */
@@ -961,7 +1005,7 @@ export class Game {
     const plate: Piece[] = [];
     const plates: Partial<Record<string, SavedPiece[]>> = this.progress.save.plates;
     for (const saved of plates[this.level.id] ?? []) {
-      const piece = fromSaved(saved);
+      const piece = this.fitted(fromSaved(saved));
       if (!this.refusal(plate, piece)) plate.push(piece);
     }
     this.known = [];

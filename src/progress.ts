@@ -14,18 +14,23 @@ import { isChain, type Piece, type Tier } from './train';
 export type SavedPart = [hole: number, tier: Tier, size: Size];
 /** A chain on one: its tier and its two holes. */
 export type SavedChain = ['chain', tier: Tier, from: number, to: number];
-/** A stepper: its hole, since its tier and size are always the same. */
-export type SavedStep = ['step', hole: number];
+/** A stepper: its hole, since its tier and size are always the same, and on a level with two, which half it faces. */
+export type SavedStep = ['step', hole: number, faces?: 0 | 1];
 export type SavedPiece = SavedPart | SavedChain | SavedStep;
 
 export function asSaved(piece: Piece): SavedPiece {
   if (isChain(piece)) return ['chain', piece.tier, piece.from, piece.to];
-  return piece.ticks ? ['step', piece.hole] : [piece.hole, piece.tier, piece.size];
+  if (!piece.ticks) return [piece.hole, piece.tier, piece.size];
+  return piece.faces === undefined ? ['step', piece.hole] : ['step', piece.hole, piece.faces];
 }
 
 export function fromSaved(saved: SavedPiece): Piece {
   if (saved[0] === 'chain') return { tier: saved[1], from: saved[2], to: saved[3] };
-  if (saved[0] === 'step') return { hole: saved[1], tier: 1, size: 2, ticks: true };
+  if (saved[0] === 'step') {
+    const [, hole, faces] = saved;
+    // one that is neither is left off, and the game gives it the one its hole has
+    return { hole, tier: 1, size: 2, ticks: true, ...(isTier(faces) && { faces }) };
+  }
   const [hole, tier, size] = saved;
   return { hole, tier, size };
 }
@@ -101,7 +106,7 @@ function savedPiece(raw: unknown): raw is SavedPiece {
   }
   if (raw[0] === 'step') {
     const [, hole] = raw as unknown[];
-    return raw.length === 2 && whole(hole) && hole >= 0;
+    return (raw.length === 2 || raw.length === 3) && whole(hole) && hole >= 0;
   }
   const [hole, tier, size] = raw as unknown[];
   return raw.length === 3 && whole(hole) && hole >= 0 && isTier(tier) && whole(size) && size >= 1 && size <= 4;

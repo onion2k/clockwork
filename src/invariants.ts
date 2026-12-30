@@ -47,6 +47,7 @@ import {
   meshes,
   same,
   solved,
+  allRight,
   speeds,
   SPRING,
   wheelsOf,
@@ -127,6 +128,11 @@ export function checkInvariants(game: Game): string[] {
     const teeth = others.filter((w) => meshes(level, w, p)).length;
     if (teeth > 1) out.push(`${name(p)} has ${teeth} wheels in its teeth`);
   }
+  for (const w of allWheels(level, game.placed))
+    if (steppers.filter((s) => meshes(level, w, s)).length > 1) out.push(`${name(w)} is in the teeth of two steppers`);
+  for (const p of placed)
+    if (p.ticks && level.steps === 2 ? p.faces !== 0 && p.faces !== 1 : p.faces !== undefined)
+      out.push(`${name(p)} faces ${p.faces}, on a level with ${level.steps} steppers`);
   // what is in the hand, as it was on the plate, and as the save still has it
   const from = asItWas(held);
   if (from && !isChain(from) && placed.some((p) => p.hole === from.hole && p.tier === from.tier))
@@ -138,6 +144,13 @@ export function checkInvariants(game: Game): string[] {
     out.push(`locked is ${game.locked}, and the plate says otherwise`);
   if (game.solved !== (!waiting && solved(level, game.placed)))
     out.push(`solved is ${game.solved}, and the plate says otherwise`);
+  const right = level.steps === 2 && allRight(level, game.placed);
+  if (game.atOnce !== (right && !game.solved)) out.push(`atOnce is ${game.atOnce}, and the plate says otherwise`);
+  if (level.steps === 2 && game.solved) {
+    // well inside a jump, so that the frame one ends in and the next begins in is neither
+    const going = level.dials.filter((_, i) => motion.beatOf(i) > 0.25 + CLOSE && motion.beatOf(i) < 0.75 - CLOSE);
+    if (going.length > 1) out.push('the plate is solved, and both dials are moving');
+  }
   if (waiting) {
     if (motion.shake) out.push('the plate shudders while the spring waits');
     level.dials.forEach((_, i) => {
@@ -240,7 +253,8 @@ export function checkInvariants(game: Game): string[] {
   // has not been asked yet
   const unasked = !!level.over && (changing || !!game.held);
   if (!level.waits && !unasked && agree.length && deadEnd(half, game.placed)) {
-    if (gold.length === game.placed.length) out.push('a dead end is all of it gold');
+    // one that only wants a tap may have all of it right
+    if (gold.length === game.placed.length && !right) out.push('a dead end is all of it gold');
     const missed = agree.map((answer) => game.placed.find((p) => has(answer, p) && !has(gold, p)));
     if (missed.every(Boolean)) out.push(`at a dead end, ${name(missed[0]!)} is right and is not gold`);
   }

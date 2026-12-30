@@ -34,7 +34,7 @@ import {
   fits,
   fixed,
   isChain,
-  solved,
+  allRight,
   speeds,
   stands,
   wheelsOf,
@@ -114,12 +114,14 @@ export function luck(level: Level, tries = TRIES, random: Random = seeded(1)): n
       const at = Math.floor(random() * (can.length + links.length + ticking.length));
       const piece = [can[at], links[at - can.length], ticking[at - can.length - links.length]].find(Boolean)!;
       placed.push(piece);
-      if (solved(level, placed)) {
+      // which half of the beat a stepper goes in is a tap away, so every dial right is as good as solved to one who is blind
+      if (allRight(level, placed)) {
         hits++;
         break;
       }
       const wheels = wheelsOf(placed).filter((p) => !p.ticks),
-        stepped = wheels.length < wheelsOf(placed).length;
+        ticked = wheelsOf(placed).length - wheels.length,
+        stepped = ticked > 0;
       // a chain on has its say about every wheel still to come, once: nothing put on later changes what it says. What ticks has
       // it each time, for it will have one wheel in its teeth and no more
       can =
@@ -127,7 +129,7 @@ export function luck(level: Level, tries = TRIES, random: Random = seeded(1)): n
           ? can.filter((p) => held(level, [...wheels, p]) && !fits(level, placed, p))
           : can.filter((p) => goes.get(piece)!.has(p) && held(level, [...wheels, p]));
       links = chainsOf(placed).length < level.chains ? chains.filter((c) => !fits(level, placed, c)) : [];
-      ticking = level.steps && !stepped ? steppers.filter((p) => !fits(level, placed, p)) : [];
+      ticking = level.steps > ticked ? steppers.filter((p) => !fits(level, placed, p)) : [];
     }
   }
   return hits / tries;
@@ -344,8 +346,12 @@ export function missed(level: Level): string[] {
  * What is wrong with a level whose rig has to stop: the wheel that stops is only wanted there because a whole one in its place
  * spoils what it makes. So some train of whole ones has to move the row, and the way that it should go, or there is nothing to
  * see that by, and the wheel that ticks is again one that might as well be any other (`plans/stamp.md`).
+ *
+ * With two that take turns it is asked of each dial (`plans/shifting.md`), for each has a goat of its own, and one that never
+ * waits is what falls in. A whole one is never right, at whatever speed, since a dial that ticks is asked for its beat too.
  */
 export function needless(level: Level): string[] {
+  if (level.steps === 2) return unshown(level);
   if (!level.rig || !isHalt(level.rig)) return [];
   const [{ want }] = level.dials,
     all = ways(level);
@@ -354,6 +360,24 @@ export function needless(level: Level): string[] {
   return all.some(({ turns }) => Math.sign(turns.n) === Math.sign(want.n))
     ? []
     : [`${level.id}: whole wheels only ever turn it the wrong way, so that nothing shows why it should stop`];
+}
+
+/** Each dial of a level with two steppers that no train of whole wheels turns the way that it should go. */
+function unshown(level: Level): string[] {
+  const seen = new Set<number>();
+  answers(level, undefined, (turning) =>
+    level.dials.forEach(({ hole, want }, i) => {
+      const at = turning[hole];
+      if (at && !at.beat && Math.sign(at.n) === Math.sign(want.n)) seen.add(i);
+    }),
+  );
+  return level.dials.flatMap(({ hole }, i) =>
+    seen.has(i)
+      ? []
+      : [
+          `${level.id}: no train of whole wheels turns the dial at ${level.holes[hole].join(',')} the way it should go, so that nothing shows why it should wait`,
+        ],
+  );
 }
 
 /**

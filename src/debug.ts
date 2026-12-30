@@ -217,6 +217,8 @@ export interface GameApi {
   run(): boolean;
   /** The spring's wheel changed over, as a tap on it does; false where it could not be. */
   swap(): boolean;
+  /** The stepper in this hole turned to the other half of the beat, as a tap on it does; false where it could not be. */
+  face(hole: number): boolean;
 
   /** The save written now, and what it is. */
   save(): string;
@@ -303,8 +305,8 @@ export interface DebugHost {
 
 export function createApi(host: DebugHost): GameApi {
   const { game } = host;
-  const wheel = ({ hole, tier, size, ticks }: Part): Part =>
-    ticks ? { hole, tier, size, ticks } : { hole, tier, size };
+  const wheel = ({ hole, tier, size, ticks, faces }: Part): Part =>
+    ticks ? { hole, tier, size, ticks, ...(faces !== undefined && { faces }) } : { hole, tier, size };
   const link = ({ tier, from, to }: Chain): Chain => ({ tier, from, to });
   const copy = (piece: Piece): Piece => (isChain(piece) ? link(piece) : wheel(piece));
   const levelState = ({ id, name }: Level): LevelState => ({
@@ -451,6 +453,7 @@ export function createApi(host: DebugHost): GameApi {
     hint: () => game.hint(),
     run: () => game.run(),
     swap: () => game.swap(),
+    face: (hole) => game.face(hole),
 
     save() {
       game.persist();

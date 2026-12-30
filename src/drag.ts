@@ -525,7 +525,9 @@ export class Hands {
       if (!on.over || (!game.swap() && game.solved)) this.said = game.refuse(on.why);
     } else if (on) {
       const { hole, tier } = on;
-      this.said = game.move({ hole, tier }, { hole, tier: tier ? 0 : 1 });
+      // on a level with two steppers a tap turns one to the other half of the beat; with one there is nowhere to turn it to
+      if (game.level.steps !== 2 || tier !== 1 || !game.face(hole))
+        this.said = game.move({ hole, tier }, { hole, tier: tier ? 0 : 1 });
     }
   }
 

@@ -653,6 +653,9 @@ export const stageTurns = ({ spring, last }: Boxed): readonly [number, number] =
 /** How far out a ring's rails are, as a share of the ring. */
 export const TRACK = 0.76;
 
+/** How many wheels that tick a level has to be put on. */
+export type Steps = 0 | 1 | 2;
+
 export interface Level {
   /** Never changes: the save is kept by it. */
   readonly id: string;
@@ -666,7 +669,7 @@ export interface Level {
   /** How many chains the tray has, beside its wheels. */
   readonly chains: 0 | 1;
   /** How many steppers, the wheels that tick, the tray has beside those. */
-  readonly steps: 0 | 1;
+  readonly steps: Steps;
   /** Whether that one is a belt, which crosses over itself between its wheels and turns them opposite ways. */
   readonly crossed: boolean;
   /** The wheels that are rusted on: the level's own, as a dial's is, with no dial to them. None comes off. */
@@ -740,7 +743,7 @@ function readHoles(raw: unknown, refuse: Refuse): Point[] {
  * A dial written before there were steppers says nothing of a beat, and goes steadily. Under once to a turn of the
  * spring is more waiting than there is to be asked.
  */
-function readBeat(raw: unknown, hole: number, steps: 0 | 1, refuse: Refuse): Fraction | undefined {
+function readBeat(raw: unknown, hole: number, steps: Steps, refuse: Refuse): Fraction | undefined {
   if (raw === undefined || raw === null) return undefined;
   if (!steps) refuse(`the dial on hole ${hole} has a beat, and the level no stepper`);
   const { n, d } = fields(raw);
@@ -758,7 +761,7 @@ function readBack(
   raw: unknown,
   hole: number,
   want: Fraction,
-  steps: 0 | 1,
+  steps: Steps,
   dials: number,
   refuse: Refuse,
 ): Fraction | undefined {
@@ -782,7 +785,7 @@ function paired(level: Level): Level {
   return Object.assign(down, { over: turned });
 }
 
-function readDials(raw: unknown, holes: number, steps: 0 | 1, refuse: Refuse): Dial[] {
+function readDials(raw: unknown, holes: number, steps: Steps, refuse: Refuse): Dial[] {
   if (list(raw).length === 0) refuse('it has no dials');
   const taken = new Set<number>();
   return list(raw).map((dial): Dial => {
@@ -855,10 +858,22 @@ function readChains(raw: unknown, refuse: Refuse): 0 | 1 {
 }
 
 /** A level written before there were steppers says nothing of them, and has none. */
-function readSteps(raw: unknown, refuse: Refuse): 0 | 1 {
+function readSteps(raw: unknown, refuse: Refuse): Steps {
   if (raw === undefined) return 0;
-  if (raw !== 0 && raw !== 1) refuse('it has steppers other than 0 or 1');
+  if (raw !== 0 && raw !== 1 && raw !== 2) refuse('it has steppers other than 0, 1 or 2');
   return raw;
+}
+
+/**
+ * Two steppers are there to take turns, which takes a dial for each and the two ticking alike: at different beats one
+ * would be going half the time the other was, whichever way round they were put. A spring that waits and a speed back are
+ * refused where they are read, each having its own say about two dials.
+ */
+function inTurns(dials: readonly Dial[], refuse: Refuse): void {
+  if (dials.length !== 2) refuse('it has two steppers, and not two dials to take turns');
+  const [a, b] = dials;
+  if (!a.beat || !b.beat) refuse('it has two steppers, and a dial that does not tick');
+  if (!sameFraction(a.beat, b.beat)) refuse('it has two steppers, and dials that tick at two beats, to take no turns');
 }
 
 /** A plate may set nothing working: the levels gate is what refuses a level that does not. */
@@ -1253,6 +1268,7 @@ export function readLevel(raw: unknown): Level {
   if (ticks && has && !kind) refuse('it has a stepper, and a rig that has to go steadily');
   if (kind && !ticks) refuse(`it has a ${kind}, and no stepper for it to be stopped by`);
   const read = readDials(dials, holes.length, ticks, refuse);
+  if (ticks === 2) inTurns(read, refuse);
   const links = readChains(chains, refuse),
     rust = readRusted(rusted, holes.length, read, refuse);
   for (const { hole, size } of rust)
