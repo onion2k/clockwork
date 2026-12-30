@@ -7,7 +7,7 @@ from [artshape-sound](https://github.com/onion2k/artshape-sound). The README
 says what the game is; this file says how it is made. The house rules in
 `~/.claude/CLAUDE.md` apply too. `plans/clockwork.md` is what is being built,
 part by part, and `plans/chains.md`, `plans/dials.md`, `plans/flourishes.md` and `plans/mechanisms.md` what
-came after. `plans/machines.md`, `plans/more.md`, `plans/under.md`, `plans/carved.md`, `plans/chalk.md`, `plans/drawings.md`, `plans/toys.md`, `plans/trial.md`, `plans/twenty.md`, `plans/gold.md`, `plans/zen.md`, `plans/waits.md`, `plans/liked.md`, `plans/stepper.md`, `plans/stamp.md`, `plans/full.md`, `plans/fewer.md`, `plans/makedo.md`, `plans/days.md`, `plans/pair.md` and `plans/shifting.md` are what is being built now. `plans/differentials.md` is what was built, played and taken out.
+came after. `plans/machines.md`, `plans/more.md`, `plans/under.md`, `plans/carved.md`, `plans/chalk.md`, `plans/drawings.md`, `plans/toys.md`, `plans/trial.md`, `plans/twenty.md`, `plans/gold.md`, `plans/zen.md`, `plans/waits.md`, `plans/liked.md`, `plans/stepper.md`, `plans/stamp.md`, `plans/full.md`, `plans/fewer.md`, `plans/makedo.md`, `plans/days.md`, `plans/pair.md`, `plans/shifting.md` and `plans/chapters.md` are what is being built now. `plans/differentials.md` is what was built, played and taken out.
 
 ## The factory
 
@@ -391,6 +391,8 @@ it.
   added to by nothing. The dev server has no worker. `public/` is the manifest and the icons, which
   `scripts/make-icons.mjs` takes of the game, by hand. Other games are served from the same
   place: no path begins at the root, and no cache not named `clockwork-` is touched.
+- `scripts/shaders.ts` takes the notes out of the renderer's shaders as the game is built, which was a twentieth of the download, and takes out nothing else: the renderer makes some of its
+  shaders by finding lines of others. The dev server has them whole, so the smoke tests say nothing of it but for `smoke/install.spec.ts`, which holds that a graphics card is given the same from both.
 - `src/debug.ts` is `window.game`, the test API. `src/invariants.ts` lists
   the rules that must always hold. `src/autopilot.ts` plays the answers, for
   the gates. The save lives in `progress.ts`.
