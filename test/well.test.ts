@@ -88,7 +88,7 @@ describe('the well a rig is in', () => {
       expect(Math.abs(v - y), level.id).toBeLessThan(1.2);
       kinds.add(plan.kind);
     }
-    expect(kinds.size).toBe(30);
+    expect(kinds.size).toBe(31);
   });
 
   it('is a little up the plate from where its plan has it, and no way to the side', () => {

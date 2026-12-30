@@ -2,6 +2,7 @@ import { createRequire } from 'node:module';
 import { dirname } from 'node:path';
 import { defineConfig } from 'vite';
 import { sessions } from './scripts/sessions';
+import { shaders } from './scripts/shaders';
 import { worker } from './scripts/worker';
 
 /**
@@ -28,5 +29,5 @@ export default defineConfig({
   },
   // the game's page alone is read for what it needs: a sketch in `plans/look` is kept as it was, and calls for what has gone
   optimizeDeps: { entries: ['index.html'], exclude: packages },
-  plugins: [sessions(), worker()],
+  plugins: [sessions(), shaders(), worker()],
 });

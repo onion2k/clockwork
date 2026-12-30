@@ -139,22 +139,6 @@ export const clean: readonly Level[] = [
     BELT,
   ),
   level(
-    'Short cut',
-    [
-      [3, 5],
-      [0, 0],
-      [6, 0],
-      [3, 2],
-      [6, 2],
-      [4, 0],
-    ],
-    [[1, 1, 1, 1, 1]],
-    [3, 2.5],
-    parts(1, 1, 2),
-    picture('moon', 'lemon', [1, -55, 6.5, 215, 9.5, [10, 10]], [1, -64, 7.5, 40, -17, [12, 12]]),
-    { ...BELT, rusted: [rust(2, 0, 1)] },
-  ),
-  level(
     'Long shot',
     [
       [4, 0],

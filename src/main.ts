@@ -34,7 +34,7 @@ import { seeded } from './random';
 import { Rig } from './rig';
 import { Ladder } from './rungs';
 import { reach, seat } from './seat';
-import { GameSound, LazySound } from './sound';
+import { GameSound, heardOf, LazySound } from './sound';
 import { stand } from './stand';
 import { air, FLOATS, MOST } from './steam';
 import { chainsOf, isChain, runs, type Chain, type Part, type Piece, type Tier } from './train';
@@ -663,7 +663,7 @@ async function main() {
         log(`sound toy ${i}`);
       }
     if (rig.rang && game.level.rig) {
-      sound.rig(game.level.rig.kind);
+      sound.rig(heardOf(game.level.rig));
       log('sound rig');
     }
   }

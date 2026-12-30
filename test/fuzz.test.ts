@@ -10,7 +10,7 @@ import { STORE } from './dated';
 describe('the fuzzer', () => {
   it('plays a seed through without breaking a rule, and does everything a player can', () => {
     // a seed that comes to a jam, a lock and a toy that is heard, which not every one does in so short a time over so many levels
-    const r = fuzz(33, 40_000);
+    const r = fuzz(63, 40_000);
     expect(r.failure, JSON.stringify(r.failure)).toBe(null);
     for (const action of [
       'open',
@@ -59,6 +59,8 @@ describe('the fuzzer', () => {
       'toy',
       // and its rig, brought into step
       'rig',
+      // a spring's wheel that changes over, by a tap or by whoever runs
+      'changed over',
     ])
       expect(r.happened[came], came).toBeGreaterThan(0);
     for (const came of ['chain taken', 'chain dropped', 'chain armed', 'let go round two wheels'])

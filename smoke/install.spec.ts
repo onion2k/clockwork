@@ -107,6 +107,50 @@ test.describe('as it is built', () => {
     expect(problems).toEqual([]);
   });
 
+  test('the graphics card is given the shaders that it has in the dev server, with their notes taken out', async ({
+    page,
+  }) => {
+    const problems = watch(page);
+    await page.addInitScript(() => {
+      const given: string[] = ((window as unknown as { given: string[] }).given = []),
+        device = GPUDevice.prototype as { createShaderModule: (this: GPUDevice, made: GPUShaderModuleDescriptor) => GPUShaderModule }, // prettier-ignore
+        real = device.createShaderModule;
+      device.createShaderModule = function (made) {
+        given.push(made.code);
+        return real.call(this, made);
+      };
+    });
+    /** Every shader made as these are opened: a toy, a bed of sand, a chalk, a machine that stops, and the page's small picture. */
+    const given = async () => {
+      await ready(page);
+      return page.evaluate(() => {
+        const g = window.game!;
+        for (const id of ['anything-goes', 'full-bloom', 'curiosity', 'piece-of-cake', 'odd-and-even']) {
+          g.open(id);
+          g.step(2);
+        }
+        return (window as unknown as { given: string[] }).given;
+      });
+    };
+    /** The same whether it has its notes or not, and nothing else forgiven but the lines that are bare without them. */
+    const bare = (code: string) =>
+      code
+        .replace(/\/\*[\s\S]*?\*\//g, '')
+        .replace(/[ \t]*\/\/.*/g, '')
+        .replace(/\n(?:[ \t]*\n)+/g, '\n');
+    await page.goto(`${home}?paused=1`);
+    const built = await given();
+    await start(page, { paused: true });
+    const worked = await given();
+    expect(built.length).toBeGreaterThan(10);
+    expect(built.map(bare)).toEqual(worked.map(bare));
+    // and they are gone: those that are left are in what is put into a shader, which is not one of the renderer's templates
+    const notes = (all: string[]) => all.join('\n').match(/\/\//g)?.length ?? 0;
+    expect(notes(worked)).toBeGreaterThan(500);
+    expect(notes(built)).toBeLessThan(20);
+    expect(problems).toEqual([]);
+  });
+
   test('a new version is played on the next load, and is the one kept', async ({ page, context }) => {
     await page.goto(`${home}?paused=1`);
     await ready(page);

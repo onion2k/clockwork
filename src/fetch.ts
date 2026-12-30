@@ -6,9 +6,11 @@
  * stick is, and that he sits down where nothing takes him any further.
  *
  * It is told where he is and how far the wheel has gone, and tells the game
- * nothing. The picture of it is `machines/fetch.ts`.
+ * nothing. A mole and a bear are out for other things and do the same: a stick
+ * that is in the air is a carrot that grows, or a pot that is taken out empty.
+ * The pictures of them are `machines/fetch.ts`, `mole.ts` and `bear.ts`.
  */
-import { FETCH, type FetchPlan, type Fraction } from './level';
+import { FETCH, type FetchPlan, type Runner, type Fraction } from './level';
 import type { Told } from './rig';
 
 /** The box he is seen in, by the rig's own measure and from what he stands on. */
@@ -44,10 +46,11 @@ export function whereDog({ shuttle, up, motion }: Running, dog: { -readonly [K i
 /** Where the stick is: with whoever throws it, in the air, where it fell, or in his mouth. */
 export type Stick = 'hand' | 'air' | 'lies' | 'mouth';
 
-/** How long the stick is in the air, how soon he sits down once nothing takes him along, and how long it takes him to. */
+/** How long the stick is in the air, how soon he sits down once nothing takes him along, how long it takes him to, and how long he is against an end before he is seen to be stuck there. */
 const FLIES = 0.75,
   WAITS = 0.7,
-  SITS = 0.45;
+  SITS = 0.45,
+  STICKS = 1.2;
 /** How near the gate he has to be to move it, as a share of his run: it goes as far again by itself, once it is over the middle. */
 export const PUSHES = 2.2 / FETCH.run;
 const clamp = (v: number, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v));
@@ -67,6 +70,10 @@ export class Fetch {
   stick: Stick = 'hand';
   /** How far through the air it is, from 0 to 1. */
   flown = 0;
+  /** How long he has had somebody's stick back, in seconds: for ever, where he has never brought it. */
+  since = Infinity;
+  /** How stuck he is seen to be, from 0 to 1, where something would take him further and he is at the end of his way. */
+  stuck = 0;
   /** How far over the gate is, from -1, as it is with the spring's wheel down, to 1. */
   gate = -1;
   /** Where it was as the wheel began to go over, and which tier that was on. */
@@ -79,13 +86,17 @@ export class Fetch {
   /** How far the band goes for an angle of the last wheel's, the way out. */
   private readonly goes: number;
 
-  constructor({ last: [from, to] }: FetchPlan, want: Fraction) {
+  readonly who: Runner;
+
+  constructor({ who, last: [from, to] }: FetchPlan, want: Fraction) {
+    this.who = who;
     this.goes = (Math.sign(want.n) * FETCH.wheel * from) / to;
   }
 
   step({ turned, dt, right, lit, calm }: Told, { at, up, lift, changing }: Dog) {
     this.rang = false;
     this.clock += dt;
+    this.since += dt;
     const went = this.goes * turned;
     this.gone += went;
     this.at = at;
@@ -100,6 +111,10 @@ export class Fetch {
     this.sat = calm ? Number(down) : clamp(this.sat + (down ? dt : -3 * dt) / SITS);
     this.glad = right || !down || (!up && this.stick === 'hand');
 
+    // he is against an end for a moment each time that he comes to one, and nobody is stuck for that
+    const pressed = moved && (at <= 0 || at >= 1);
+    this.stuck = calm ? Number(pressed) : clamp(this.stuck + (pressed ? dt : -3 * dt) / STICKS);
+
     // ---- the stick ----
 
     if (this.stick === 'air') {
@@ -109,6 +124,7 @@ export class Fetch {
     if (up && this.stick === 'lies' && at >= 1) this.stick = 'mouth';
     if (this.stick === 'mouth' && !up && at <= 0) {
       this.stick = 'hand';
+      this.since = 0;
       this.rang = lit;
     }
     // it is thrown as he sets off for it, and not before
@@ -134,6 +150,7 @@ export class Fetch {
       ['of the way out is where he is seen', this.at, 0],
       ['of the way round is how he faces', this.round, 0],
       ['of the way down is how he sits', this.sat, 0],
+      ['of the way to stuck is how he is', this.stuck, 0],
       ['of the way over is where the gate is', this.gate, -1],
     ] as const)
       if (!(v >= least && v <= 1)) out.push(`${v} ${what}, of a dog`);

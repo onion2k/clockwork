@@ -19,10 +19,11 @@ import type { Clues } from './clue';
 import type { Gilding } from './gilding';
 import type { Hands } from './drag';
 import type { Game, Kind, Place, Refused } from './game';
+import type { Fetch } from './fetch';
 import type { Step } from './hint';
 import { checkClues, checkInvariants, checkMachine, checkRig, checkToy } from './invariants';
 import type { WorkerState } from './install';
-import type { Level, RigPlan, Size, ToyKind } from './level';
+import type { Level, RigPlan, Runner, Size, ToyKind } from './level';
 import type { Reading } from './motion';
 import type { Rung } from './rungs';
 import { chainsOf, isChain, wheelsOf, type Chain, type Part, type Piece, type Tier } from './train';
@@ -150,6 +151,8 @@ export interface RigState {
   draughtsman: { gone: number; blue: number; done: number; felt: number; off: number; marks: number } | null;
   /** Two rows of goats: how many of each have come to the middle of the bridge, whether one is on it, and how long ago two fell in, or null. */
   bridge: { rows: { gone: number; on: boolean }[]; fell: number | null; inStep: boolean; well: boolean } | null;
+  /** Whoever runs out and home: who, where what they are out for is, and how far they are sat down and how far stuck. How far out they are is the game's to say (`GameState.dog`). */
+  fetch: { who: Runner; stick: Fetch['stick']; sat: number; stuck: number } | null;
 }
 
 export interface GameApi {
@@ -391,7 +394,7 @@ export function createApi(host: DebugHost): GameApi {
       return { kind, turned: [...turned], shafts, lamps };
     },
     rig() {
-      const { kind, cakes, trains, stage, halt, trio, drawing, draughtsman, bridge, lamps } = host.rig();
+      const { kind, cakes, trains, stage, halt, trio, drawing, draughtsman, bridge, fetch, lamps } = host.rig();
       return {
         kind,
         lamps,
@@ -434,6 +437,7 @@ export function createApi(host: DebugHost): GameApi {
           off: draughtsman.off,
           marks: draughtsman.marks.ends.filter((_, i) => draughtsman.bright(i) > 0).length,
         },
+        fetch: fetch && { who: fetch.who, stick: fetch.stick, sat: fetch.sat, stuck: fetch.stuck },
         bridge: bridge && {
           rows: bridge.rows.map(({ gone, isOn }) => ({ gone, on: isOn })),
           fell: bridge.fell.since < Infinity ? bridge.fell.since : null,

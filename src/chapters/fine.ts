@@ -71,22 +71,6 @@ export const fine: readonly Level[] = [
     { rusted: [rust(2, 0, 1)] },
   ),
   level(
-    'Round the houses',
-    [
-      [1, 6],
-      [6, 0],
-      [6, 4],
-      [3, 6],
-      [6, 2],
-      [3, 4],
-    ],
-    [[1, 2, 1, 1, 1]],
-    [3, 2.5],
-    parts(1, 1, 1, 2),
-    picture('elephant', 'white', [1, -62, 6, 95, -13.5, [10, 10]], [1, -53, 7, 145, -10.5, [9, 18]]),
-    { ...BELT, rusted: [rust(2, 0, 1)] },
-  ),
-  level(
     'Idle hands',
     [
       [1, 8],
@@ -224,22 +208,6 @@ export const fine: readonly Level[] = [
     { ...CHAIN, rusted: [rust(2, 0, 2)] },
   ),
   level(
-    'Second thoughts',
-    [
-      [1, 0],
-      [0, 2],
-      [1, 7],
-      [4, 7],
-      [4, 2],
-      [4, 4],
-    ],
-    [[1, 1, 1, 1, 1]],
-    [3, 4],
-    parts(1, 1, 2, 2, 3),
-    picture('turtle', 'sky', [1, -66, 7.5, 35, -14, [10, 10]], [-1, -64, 6.5, 5, -9.5, [17, 17]]),
-    BELT,
-  ),
-  level(
     'Night shift',
     [
       [0, 0],
@@ -265,22 +233,6 @@ export const fine: readonly Level[] = [
         [-13, -13, 1.8],
       ],
     ),
-    CHAIN,
-  ),
-  level(
-    'Odd one out',
-    [
-      [4, 0],
-      [0, 5],
-      [2, 6],
-      [4, 6],
-      [4, 3],
-      [4, 8],
-    ],
-    [[1, -1, 1, 1, 1]],
-    [2, 4],
-    parts(1, 1, 1, 2, 3),
-    picture('giraffe', 'lemon', [-1, -59, 5, 140, -7.5, [10, 10]], [-1, -54, 5, 205, 12, [23, 23]]),
     CHAIN,
   ),
 ];

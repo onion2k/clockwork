@@ -36,6 +36,7 @@
           },
           "rig": {
             "kind": "fetch",
+            "who": "dog",
             "scale": 1,
             "last": [20, 10],
             "along": -0.8,
@@ -100,6 +101,7 @@
           },
           "rig": {
             "kind": "fetch",
+            "who": "dog",
             "scale": 1,
             "last": [18, 10],
             "along": 0,
@@ -170,6 +172,7 @@
           "crossed": true,
           "rig": {
             "kind": "fetch",
+            "who": "dog",
             "scale": 1,
             "last": [25, 10],
             "along": 0,
@@ -249,6 +252,7 @@
           "chains": 1,
           "rig": {
             "kind": "fetch",
+            "who": "dog",
             "scale": 1,
             "last": [25, 10],
             "along": 0,
@@ -328,6 +332,7 @@
           "chains": 1,
           "rig": {
             "kind": "fetch",
+            "who": "dog",
             "scale": 1,
             "last": [20, 10],
             "along": 0.8,

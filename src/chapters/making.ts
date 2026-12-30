@@ -16,6 +16,7 @@ import {
   type Point,
   type RigPlan,
   type RollPlan,
+  type Runner,
   type Rusted,
   type Size,
   type SlatePlan,
@@ -45,6 +46,8 @@ interface More {
   /** A wheel that ticks in the tray, and how many jumps the dial is to go in to a turn of the spring. */
   steps?: 1;
   beat?: number;
+  /** How the one dial is to go with the spring's wheel on the upper tier, where that changes over: `dials` has how it is to go before. */
+  back?: Pair;
   tells?: string;
 }
 
@@ -84,7 +87,7 @@ export function level(
   middle: Point,
   tray: Tray,
   drives: ToyKind | Placed<RigPlan> | Driven,
-  { beat, ...more }: More = {},
+  { beat, back, ...more }: More = {},
 ): Level {
   return readLevel({
     id: name.toLowerCase().replaceAll(' ', '-'),
@@ -96,6 +99,7 @@ export function level(
       tier,
       size,
       ...(beat && { beat: { n: beat, d: 1 } }),
+      ...(back && { back: { n: back[0], d: back[1] } }),
     })),
     middle,
     tray,
@@ -210,6 +214,11 @@ export const trio =
       parts: [{ chain: chained(beats, lobes[0]), beats: lobes[0] }, last(blue, 1), last(yellow, 2)],
     };
   };
+
+/** Somebody who runs out and home: who, the teeth of the last wheel's chain, and how far over its axle is and the end of the rod to the gate. */
+export const runs =
+  (who: Runner, last: Pair, along: number, rod: number): Driven =>
+  () => ({ kind: 'fetch', who, scale: 1, last, along, rod });
 
 /** What a last wheel has over the sand: the teeth of its chain and of the one along its arm, where the arm comes from, and how far out its crank is. */
 type Raker = [chain: Pair, arm: Pair, toward: number, out: number];

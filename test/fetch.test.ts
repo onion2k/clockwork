@@ -1,8 +1,11 @@
-/** The dog who runs out for a stick: what he does for what the plate does, where all of it stands, and how it is drawn. */
+/**
+ * Whoever runs out for something and home with it, a dog, a mole or a bear: what he does for what the plate does, where all
+ * of it stands, and how each is drawn. What is said of the dog here is so of all of them, but for what they are out for.
+ */
 import { describe, expect, it } from 'vitest';
 import { AWAY, Fetch, FIELD, HOME, whereDog, type Dog } from '../src/fetch';
 import { checkRig } from '../src/invariants';
-import { FETCH, fetchTurns, halves, readLevel, type FetchPlan, type Level } from '../src/level';
+import { FETCH, fetchTurns, halves, readLevel, RUNNERS, type FetchPlan, type Level, type Runner } from '../src/level';
 import type { Pool } from '../src/pool';
 import { Rig } from '../src/rig';
 import { Rigs } from '../src/rigs';
@@ -14,7 +17,7 @@ import { newGame } from './helpers';
 import { contentOf } from './plates';
 import { told } from './staging';
 
-const RIG = { kind: 'fetch', scale: 1, last: [20, 10], along: 0, rod: -1 };
+const RIG = { kind: 'fetch', who: 'dog', scale: 1, last: [20, 10], along: 0, rod: -1 };
 /** A plate with its holes at its head, and the room under them that he wants. */
 const plate = (rig: object = {}, n = -1, d = 1): Level =>
   readLevel({
@@ -51,7 +54,7 @@ const newDog = () => {
 describe('a level with a dog', () => {
   it('is read, with home on the side that the last wheel brings him to, and one chain', () => {
     const plan = planOf(plate());
-    expect(plan).toMatchObject({ kind: 'fetch', scale: 1, flip: true, last: [20, 10], along: 0, rod: -1 });
+    expect(plan).toMatchObject({ kind: 'fetch', who: 'dog', scale: 1, flip: true, last: [20, 10], along: 0, rod: -1 });
     expect(planOf(plate({}, 1)).flip).toBe(false);
     // the spring has no part of it to run
     expect(halves(plan).map((run) => run.length)).toEqual([0, 1]);
@@ -69,6 +72,13 @@ describe('a level with a dog', () => {
     bad({ last: [20.5, 10] }, /not a whole number/);
     bad({ along: undefined }, /a chain or a rod that comes from nowhere/);
     bad({ rod: 'left' }, /a chain or a rod that comes from nowhere/);
+  });
+
+  it('says who it is that runs, and is refused where that is nobody', () => {
+    expect(RUNNERS.map((who) => planOf(plate({ who })).who)).toEqual(['dog', 'mole', 'bear']);
+    for (const who of ['cat', undefined])
+      expect(() => plate({ who })).toThrow(/^level fetching: its rig is for somebody to run, and says nobody who can/);
+    expect(() => plate({ who: 'mole', last: [20, 5] })).toThrow(/its rig is a mole with a wheel of fewer than 6 teeth/);
   });
 
   it('has him run as far as his run for the turns it says', () => {
@@ -143,6 +153,36 @@ describe('what the dog does', () => {
     going(fetch, { at: 1, up: true }, 0.2, 60);
     expect(fetch.sat).toBe(0);
     expect(fetch.gone).toBeGreaterThan(gone + 1);
+  });
+
+  it('is to be seen to be stuck once something has had him against an end for a while, and not as he comes to one', () => {
+    for (const [at, up] of [
+      [1, true],
+      [0, false],
+    ] as const) {
+      const fetch = going(newDog(), { at, up }, 0.02, 3);
+      expect(fetch.stuck).toBeLessThan(0.1);
+      going(fetch, { at, up }, 0.4, 120);
+      expect(fetch.stuck).toBe(1);
+      // the wheel goes over, and he goes on
+      going(fetch, { at, up: !up, lift: 0.5, changing: true }, 0, 60);
+      expect(fetch.stuck).toBe(0);
+    }
+    // half way he is not, however long it takes him, nor at an end where nothing takes him along
+    expect(going(newDog(), { at: 0.5 }, 0.4, 120).stuck).toBe(0);
+    expect(going(newDog(), { at: 1, up: true }, 0, 120).stuck).toBe(0);
+    // and it is so at once where less motion is asked for
+    expect(going(newDog(), { at: 1, up: true }, 0.02, 1, { calm: true }).stuck).toBe(1);
+  });
+
+  it('is to have been home with it so long ago, and never before he has', () => {
+    const fetch = going(newDog(), {}, 0, 30);
+    expect(fetch.since).toBe(Infinity);
+    fetch.stick = 'mouth';
+    going(fetch, { at: 0, up: false, lift: 0.9, changing: true });
+    expect(fetch.since).toBe(0);
+    going(fetch, { at: 0 }, 0, 60);
+    expect(fetch.since).toBeCloseTo(1, 6);
   });
 
   it('is to push the gate as far as the middle at each end, and it goes the rest of the way with the wheel and never jumps', () => {
@@ -242,60 +282,64 @@ describe('the plate he is let into', () => {
   });
 });
 
-describe('how the dog is drawn', () => {
-  it('is in the well, in few enough triangles and things, and never more of anything than there is room for', () => {
-    for (const n of [-1, 1]) {
-      const level = plate({}, n),
-        rigs = new Rigs(),
-        { pools: still } = rigs.still(level),
-        rig = new Rig(),
-        plan = planOf(level);
-      rig.opened(level);
-      const down = deep(plan);
-      const moving = rigs.pools.filter((pool) => pool.down > 0);
-      const held = (pool: Pool, what: string) => {
-        const { positions: p } = pool.mesh;
-        let [least, most] = [Infinity, -Infinity];
-        for (let k = 0; k < pool.count; k++) {
-          const m = pool.matrices.subarray(k * 16, k * 16 + 16);
-          for (let v = 0; v < p.length; v += 3) {
-            const z = m[2] * p[v] + m[6] * p[v + 1] + m[10] * p[v + 2] + m[14];
-            least = Math.min(least, z);
-            most = Math.max(most, z);
+describe('how each of them is drawn', () => {
+  it.each(RUNNERS.map((who): [Runner] => [who]))(
+    'is in the well, a %s, in few enough triangles and things, and never more of anything than there is room for',
+    (who) => {
+      for (const n of [-1, 1]) {
+        const level = plate({ who }, n),
+          rigs = new Rigs(),
+          { pools: still } = rigs.still(level),
+          rig = new Rig(),
+          plan = planOf(level);
+        rig.opened(level);
+        const down = deep(plan);
+        const moving = rigs.pools.filter((pool) => pool.down > 0);
+        const held = (pool: Pool, what: string) => {
+          const { positions: p } = pool.mesh;
+          let [least, most] = [Infinity, -Infinity];
+          for (let k = 0; k < pool.count; k++) {
+            const m = pool.matrices.subarray(k * 16, k * 16 + 16);
+            for (let v = 0; v < p.length; v += 3) {
+              const z = m[2] * p[v] + m[6] * p[v + 1] + m[10] * p[v + 2] + m[14];
+              least = Math.min(least, z);
+              most = Math.max(most, z);
+            }
           }
+          if (!pool.count) return;
+          expect(most, `${what} goes up to`).toBeLessThanOrEqual(ROOM - down + 1e-3);
+          expect(least, `${what} goes down to`).toBeGreaterThan(-down - 2.5);
+        };
+        still.filter((pool) => pool.down > 0).forEach((pool, i) => held(pool, `what stands ${i}`));
+        let fullest = 0;
+        // out, over, home, over, and sat down half way
+        for (let k = 0; k <= 48; k++) {
+          const part = Math.floor(k / 12) % 4,
+            t = (k % 12) / 12,
+            dog: Dog =
+              part === 0
+                ? { at: t, up: false, lift: 0, changing: false }
+                : part === 1
+                  ? { at: 1, up: true, lift: t, changing: true }
+                  : part === 2
+                    ? { at: 1 - t, up: true, lift: 1, changing: false }
+                    : { at: 0, up: false, lift: 1 - t, changing: true };
+          rig.dog = dog;
+          for (let j = 0; j < 8; j++)
+            rig.step(DT, -k * 0.2 - j * 0.02, n, k > 30 ? 5 : -1, 0, n * (-k * 0.2 - j * 0.02));
+          for (const pool of rigs.pools) pool.count = 0;
+          rigs.write(rig, -k * 0.2, -k * 0.2 * n, 0);
+          fullest = Math.max(fullest, [...still, ...rigs.pools].reduce((sum, p) => sum + (p.count * p.mesh.indices.length) / 3, 0)); // prettier-ignore
+          moving.forEach((pool, i) => {
+            held(pool, `what moves ${i}`);
+            expect(pool.most > 7 && pool.count === pool.most, `there may be no room for all of what moves ${i}`).toBe(false); // prettier-ignore
+          });
         }
-        if (!pool.count) return;
-        expect(most, `${what} goes up to`).toBeLessThanOrEqual(ROOM - down + 1e-3);
-        expect(least, `${what} goes down to`).toBeGreaterThan(-down - 2.5);
-      };
-      still.filter((pool) => pool.down > 0).forEach((pool, i) => held(pool, `what stands ${i}`));
-      let fullest = 0;
-      // out, over, home, over, and sat down half way
-      for (let k = 0; k <= 48; k++) {
-        const part = Math.floor(k / 12) % 4,
-          t = (k % 12) / 12,
-          dog: Dog =
-            part === 0
-              ? { at: t, up: false, lift: 0, changing: false }
-              : part === 1
-                ? { at: 1, up: true, lift: t, changing: true }
-                : part === 2
-                  ? { at: 1 - t, up: true, lift: 1, changing: false }
-                  : { at: 0, up: false, lift: 1 - t, changing: true };
-        rig.dog = dog;
-        for (let j = 0; j < 8; j++) rig.step(DT, -k * 0.2 - j * 0.02, n, k > 30 ? 5 : -1, 0, n * (-k * 0.2 - j * 0.02));
-        for (const pool of rigs.pools) pool.count = 0;
-        rigs.write(rig, -k * 0.2, -k * 0.2 * n, 0);
-        fullest = Math.max(fullest, [...still, ...rigs.pools].reduce((sum, p) => sum + (p.count * p.mesh.indices.length) / 3, 0)); // prettier-ignore
-        moving.forEach((pool, i) => {
-          held(pool, `what moves ${i}`);
-          expect(pool.most > 7 && pool.count === pool.most, `there may be no room for all of what moves ${i}`).toBe(false); // prettier-ignore
-        });
+        expect(fullest).toBeLessThan(32_000);
+        expect(still.length + rigs.pools.length).toBeLessThan(46);
       }
-      expect(fullest).toBeLessThan(32_000);
-      expect(still.length + rigs.pools.length).toBeLessThan(46);
-    }
-  });
+    },
+  );
 
   it('has his run inside his window, with room for him past each end of it', () => {
     expect(HOME - 9).toBeGreaterThan(-FIELD.w / 2);

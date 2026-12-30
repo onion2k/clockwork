@@ -4,22 +4,6 @@ import { BELT, CHAIN, level, long, parts, picture, round, rust } from './making'
 
 export const flourishes: readonly Level[] = [
   level(
-    'Full tilt',
-    [
-      [4, 0],
-      [0, 8],
-      [4, 2],
-      [2, 2],
-      [0, 2],
-      [0, 5],
-    ],
-    [[1, -3, 1, 1, 1]],
-    [1, 4],
-    parts(1, 1, 1, 2, 3),
-    picture('teapot', 'sky', [-1, -60, 8.5, 240, 11, [10, 10]], [1, -63, 6, 335, 12.5, [8, 24]]),
-    CHAIN,
-  ),
-  level(
     'Belt and braces',
     [
       [3, 5],

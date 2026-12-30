@@ -15,13 +15,17 @@ const { levels, answers } = TRIED_CONTENT,
   GOATS = levels.filter(({ steps }) => steps === 2);
 
 describe('the levels being tried', () => {
-  it('are five with a dog and five with goats, numbered from one, by names that no level of the game has', () => {
+  it('are five with a dog and five with goats, numbered from one, by names that no level of the game has but for the dog’s, which are in it now', () => {
     const { placeOf, parts } = trial();
     expect([DOGS.length, GOATS.length, levels.length]).toEqual([5, 5, 10]);
     expect(levels.map((l) => placeOf(l).number)).toEqual(levels.map((_, i) => i + 1));
     expect(parts.map(({ name }) => name)).toEqual(['Trial']);
     const taken = new Set(LEVELS.flatMap(({ id, name }) => [id, name]));
-    expect(levels.filter(({ id, name }) => taken.has(id) || taken.has(name))).toEqual([]);
+    expect(levels.filter(({ id, name }) => taken.has(id) || taken.has(name)).map(({ id }) => id)).toEqual([
+      'dog-1',
+      'dog-3',
+      'dog-4',
+    ]);
     // the first of each says what no other does
     expect(levels.filter(({ tells }) => tells).map(({ id }) => id)).toEqual([DOGS[0].id, GOATS[0].id]);
   });
@@ -38,9 +42,19 @@ describe('the levels being tried', () => {
       ...levels.flatMap((level) => needless(level)),
       ...levels.flatMap((level) => amiss(level)),
     ]).toEqual([]);
-    // and none is three quarters another, or a level of the game
-    const found = figures.map((f) => f.answers);
-    expect(copies(levels, found, LEVELS, known as unknown as Answers)).toEqual([]);
+    // and none is three quarters another, or a level of the game, but for the chapter that the five with a dog went into
+    const found = figures.map((f) => f.answers),
+      others = LEVELS.filter(({ over }) => !over);
+    expect(copies(levels, found, others, known as unknown as Answers)).toEqual([]);
+    const plate = (l: (typeof levels)[number]) =>
+      JSON.stringify([l.holes, l.dials, l.middle, l.tray, l.chains, l.crossed]);
+    expect(DOGS.map((dog) => LEVELS.find((l) => plate(l) === plate(dog))?.name)).toEqual([
+      'Fetch',
+      'Rooting about',
+      'The long way home',
+      'Good dog',
+      'Sticky paws',
+    ]);
   });
 
   it('have him three to twelve seconds on his way, both ways, and out by as far as his picture goes', () => {

@@ -330,6 +330,68 @@
       { "tier": 1, "from": 2, "to": 5 }
     ]
   ],
+  "fetch": [
+    [
+      { "hole": 2, "tier": 0, "size": 1 },
+      { "hole": 3, "tier": 0, "size": 1 },
+      { "hole": 4, "tier": 0, "size": 1 },
+      { "hole": 4, "tier": 1, "size": 3 }
+    ]
+  ],
+  "rooting-about": [
+    [
+      { "hole": 2, "tier": 0, "size": 2 },
+      { "hole": 3, "tier": 0, "size": 2 },
+      { "hole": 3, "tier": 1, "size": 2 },
+      { "hole": 4, "tier": 1, "size": 1 },
+      { "hole": 5, "tier": 1, "size": 1 }
+    ]
+  ],
+  "the-long-way-home": [
+    [
+      { "hole": 2, "tier": 0, "size": 2 },
+      { "hole": 3, "tier": 0, "size": 2 },
+      { "hole": 3, "tier": 1, "size": 1 },
+      { "hole": 4, "tier": 1, "size": 1 },
+      { "hole": 5, "tier": 0, "size": 1 },
+      { "hole": 5, "tier": 1, "size": 1 },
+      { "tier": 1, "from": 1, "to": 3 }
+    ]
+  ],
+  "good-dog": [
+    [
+      { "hole": 2, "tier": 0, "size": 2 },
+      { "hole": 2, "tier": 1, "size": 1 },
+      { "hole": 3, "tier": 1, "size": 1 },
+      { "hole": 4, "tier": 1, "size": 1 },
+      { "hole": 5, "tier": 0, "size": 2 },
+      { "hole": 5, "tier": 1, "size": 2 },
+      { "tier": 1, "from": 1, "to": 2 }
+    ]
+  ],
+  "dig-deep": [
+    [
+      { "hole": 2, "tier": 0, "size": 1 },
+      { "hole": 3, "tier": 0, "size": 2 },
+      { "hole": 3, "tier": 1, "size": 1 },
+      { "hole": 4, "tier": 1, "size": 1 },
+      { "hole": 5, "tier": 0, "size": 2 },
+      { "hole": 5, "tier": 1, "size": 2 },
+      { "tier": 1, "from": 1, "to": 3 }
+    ]
+  ],
+  "sticky-paws": [
+    [
+      { "hole": 2, "tier": 0, "size": 1 },
+      { "hole": 3, "tier": 0, "size": 1 },
+      { "hole": 3, "tier": 1, "size": 1 },
+      { "hole": 4, "tier": 0, "size": 1 },
+      { "hole": 4, "tier": 1, "size": 2 },
+      { "hole": 5, "tier": 0, "size": 2 },
+      { "hole": 5, "tier": 1, "size": 2 },
+      { "tier": 0, "from": 4, "to": 5 }
+    ]
+  ],
   "take-your-pick": [
     [
       { "hole": 2, "tier": 0, "size": 1 },
@@ -1314,13 +1376,6 @@
       { "tier": 0, "from": 0, "to": 3 }
     ]
   ],
-  "cross-purposes": [
-    [
-      { "hole": 2, "tier": 0, "size": 1 },
-      { "hole": 2, "tier": 1, "size": 2 },
-      { "tier": 0, "from": 0, "to": 2 }
-    ]
-  ],
   "high-road": [
     [
       { "hole": 2, "tier": 0, "size": 3 },
@@ -1399,14 +1454,6 @@
       { "hole": 2, "tier": 1, "size": 2 },
       { "hole": 3, "tier": 1, "size": 1 },
       { "tier": 0, "from": 0, "to": 2 }
-    ]
-  ],
-  "short-cut": [
-    [
-      { "hole": 2, "tier": 1, "size": 1 },
-      { "hole": 3, "tier": 0, "size": 2 },
-      { "hole": 4, "tier": 0, "size": 1 },
-      { "tier": 1, "from": 1, "to": 2 }
     ]
   ],
   "long-shot": [
@@ -1541,15 +1588,6 @@
       { "tier": 0, "from": 0, "to": 2 }
     ]
   ],
-  "full-tilt": [
-    [
-      { "hole": 2, "tier": 0, "size": 1 },
-      { "hole": 3, "tier": 0, "size": 1 },
-      { "hole": 4, "tier": 0, "size": 1 },
-      { "hole": 4, "tier": 1, "size": 3 },
-      { "tier": 1, "from": 1, "to": 4 }
-    ]
-  ],
   "belt-and-braces": [
     [
       { "hole": 3, "tier": 0, "size": 1 },
@@ -1667,15 +1705,6 @@
       { "hole": 6, "tier": 1, "size": 1 }
     ]
   ],
-  "round-the-houses": [
-    [
-      { "hole": 2, "tier": 1, "size": 1 },
-      { "hole": 4, "tier": 1, "size": 1 },
-      { "hole": 5, "tier": 0, "size": 1 },
-      { "hole": 5, "tier": 1, "size": 2 },
-      { "tier": 0, "from": 0, "to": 5 }
-    ]
-  ],
   "idle-hands": [
     [
       { "hole": 3, "tier": 0, "size": 1 },
@@ -1721,15 +1750,6 @@
       { "tier": 1, "from": 3, "to": 4 }
     ]
   ],
-  "second-thoughts": [
-    [
-      { "hole": 2, "tier": 0, "size": 1 },
-      { "hole": 2, "tier": 1, "size": 1 },
-      { "hole": 3, "tier": 1, "size": 2 },
-      { "hole": 4, "tier": 1, "size": 3 },
-      { "tier": 0, "from": 0, "to": 2 }
-    ]
-  ],
   "night-shift": [
     [
       { "hole": 2, "tier": 0, "size": 1 },
@@ -1737,15 +1757,6 @@
       { "hole": 4, "tier": 0, "size": 1 },
       { "hole": 4, "tier": 1, "size": 2 },
       { "tier": 1, "from": 1, "to": 4 }
-    ]
-  ],
-  "odd-one-out": [
-    [
-      { "hole": 3, "tier": 0, "size": 1 },
-      { "hole": 4, "tier": 0, "size": 2 },
-      { "hole": 5, "tier": 0, "size": 1 },
-      { "hole": 5, "tier": 1, "size": 1 },
-      { "tier": 1, "from": 1, "to": 5 }
     ]
   ],
   "turn-about": [

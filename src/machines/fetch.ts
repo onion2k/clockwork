@@ -1,39 +1,19 @@
 /**
- * The dog and his stick. The last wheel's chain turns a toothed wheel under a
- * meadow, and that takes a band along with a dog on it. At each end of his run
- * there is a post of a red gate, which hangs from a rail over it all: he pushes
- * it over, and the rod from it goes off under the plate to the spring's wheel.
- * A mouse at home throws the stick, and is glad to have it back.
+ * The dog and his stick, in a meadow. A mouse at home throws it, and is glad to
+ * have it back. What he runs on, and the gate he pushes, are in `errand.ts`.
  */
 import type { Vec2, Vec3 } from 'artshape-render/geom/types';
 import { mergeMeshes, type Mesh } from 'artshape-render/mesh/types';
-import { ball, blocked, carved, dabbed, darker, DYE, dyed, faded, limb, MATT, metalled, rise, shifted, tipped, VARNISH, type Dye } from '../carve'; // prettier-ignore
-import { AWAY, FIELD, HOME } from '../fetch';
-import { FETCH, type FetchPlan, type Level } from '../level';
-import type { Port } from '../seat';
-import { UNDER_Z } from '../seat';
+import { ball, blocked, carved, dabbed, darker, DYE, dyed, faded, limb, MATT, metalled, rise, shifted, tipped, type Dye } from '../carve'; // prettier-ignore
+import { AWAY, HOME } from '../fetch';
 import { plank, spun } from './bakery';
-import { TILT } from '../view';
-import { boardsOf, type Make, type Put, type Write } from './boards';
+import type { Make } from './boards';
+import { errand, ground, placeOf, TAU, turner, WIDE, type Drawn } from './errand';
 import { body, head, HEAD } from './folk';
-import { along, lampsOf, PITCH, rack, TOOTH, toothed } from './shafts';
+import { lampsOf } from './shafts';
 
-const WIDE = FIELD.w + 1,
-  REACH = FIELD.w / 2,
-  TAU = Math.PI * 2;
-/** The middle of the band's teeth, and how far off the back he runs on it, and it is. */
-const ROW = -1.95,
-  [LANE, FRONT] = [6, 3.4],
-  /** The top of the board under him. */
-  FLOOR = 0.8;
-/** The rail that the gate hangs from, how far to each side of its middle its posts are, and how far it goes over. */
-const RAIL = 13.6,
-  SLIDES = 2.2,
-  BOARD = 7.6;
 /** How large he is against what he is made by. */
 const GROWN = 1.2;
-/** How far round the wheel is that stands so far on from home, to have its teeth between the band's: what goes to the right over the top of one turns it clockwise. */
-const turns = (x: number, gone: number): number => Math.PI / 2 + TAU / (2 * FETCH.teeth) - (gone - x) / FETCH.wheel;
 /** How high the turf is so far off the back of the well: it goes up to there, so that it is seen. */
 const turf = (z: number) => 2.6 * (1 - z / 4);
 
@@ -103,10 +83,9 @@ const hill = (up: (x: number) => number, z: number, tall: number, dye: Dye): Mes
   return dyed(carved([...line, [WIDE / 2, -3], [-WIDE / 2, -3]], z, tall, { edge: 0.5, swell: 0, steps: 2 }), dye);
 };
 
-export function drawFetch(level: Level, plan: FetchPlan, slot: Port | null, put: Put, pool: Make, under: Make): Write {
-  const boards = boardsOf(level, plan, put, pool),
-    { set, actor, show, pose } = boards,
-    s = plan.flip ? -1 : 1;
+export const drawDog: Drawn = (...told) => {
+  const { boards, runs } = errand(...told),
+    { set, actor, pose } = boards;
 
   // ---- what stands still ----
 
@@ -119,7 +98,7 @@ export function drawFetch(level: Level, plan: FetchPlan, slot: Port | null, put:
     hill((x) => 3.7 + 1.1 * Math.sin(x / 6.2 - 1.2), 1, 0.9, [0.16, 0.37, 0.12]),
     // the turf, which goes up to the back, and the earth under it
     shifted(tipped(dyed(blocked(WIDE, 4.6, -0.5, 0.5, 0.1), GREEN), 0, -Math.atan2(4, 2.6)), 0, turf(2), 2),
-    faded(plank(0, -3.4, WIDE, 6, 0.4, 2.6), 1, -5, -0.6, [0.05, 0.025, 0.012], [0.2, 0.1, 0.045]),
+    ground(),
     // a fence, for him to be seen to go by
     ...Array.from({ length: 9 }, (_, i) => dyed(shifted(blocked(0.9, 4.6, 0, 0.6, 0.25), -21 + i * 6, 3.9, 2), DYE.cream)), // prettier-ignore
     ...[3.2, 5].map((y) => dyed(plank(3, y, 49, 0.6, 2.3, 0.4), DYE.cream)),
@@ -127,33 +106,11 @@ export function drawFetch(level: Level, plan: FetchPlan, slot: Port | null, put:
     dyed(limb([[30.6, 0, 1.6], [30.2, 7, 1.6], [30.9, 13, 1.6]], [1.7, 1.2, 1], 12), DYE.oak), // prettier-ignore
     ...([[28.6, 12.6, 3.8], [33, 11.4, 3.2], [31.4, 15, 3.4]] as const).map(([x, y, r]) => dyed(shifted(ball(r, r * 0.86, 1.8, 16), x, y, 2.4), [0.06, 0.2, 0.05])), // prettier-ignore
   );
-  // what the rail runs in
-  set(
-    VARNISH,
-    ...[-22, 0, 22].map((x) => metalled(shifted(blocked(1.6, 2.4, 2.2, 2.6, 0.4), x, RAIL + 0.6), DYE.brass)),
-  );
   const light = lampsOf(boards, 5, (i) => [-21 + i * 12, 6.9, 2.4], 0.7);
 
   // ---- what moves ----
 
-  const bands = actor(shifted(rack(FRONT, 5.2), 0, 0), VARNISH, Math.ceil((2 * REACH) / TOOTH) + 3),
-    wheel = actor(toothed(FETCH.wheel, FETCH.teeth, DYE.blue, 2.6, 0), VARNISH),
-    [near, far] = [HOME - BOARD - 0.9, AWAY + BOARD + 0.9],
-    gate = actor(
-      mergeMeshes([
-        dyed(shifted(blocked(far - near + 1.8, 1.5, 3, 1.2, 0.4), (near + far) / 2, RAIL), DYE.red),
-        ...[near, far].flatMap((x, i) => [
-          dyed(shifted(blocked(1.5, RAIL + 0.6, 3, 1.1, 0.4), x, RAIL / 2), DYE.red),
-          dyed(shifted(blocked(1.6, 2.2, 3.4, 4.6, 0.5), x, 1.1), DYE.red),
-          metalled(shifted(ball(0.7, 0.9, 0.9, 12), x + (i ? -0.7 : 0.7), 1.2, LANE), DYE.brass),
-        ]),
-        // where the rod from the spring's wheel comes to it
-        dyed(shifted(blocked(2, 4, 3.2, 1.1, 0.4), s * plan.rod * 10, RAIL + 1.6), DYE.red),
-      ]),
-      VARNISH,
-    ),
-    board = actor(dyed(shifted(blocked(2 * BOARD, 0.8, 4, 4, 0.3), 0, 0.4), darker(DYE.blue, 1.3)), VARNISH),
-    trunks = actor(trunk(), MATT),
+  const trunks = actor(trunk(), MATT),
     heads = actor(skull(), MATT),
     tails = actor(tail(), MATT),
     // the near ones, and the far ones: a hind one and a fore one of each
@@ -162,73 +119,18 @@ export function drawFetch(level: Level, plan: FetchPlan, slot: Port | null, put:
     bodies = (['glad', 'sorry'] as const).map((mood) => actor(body('mouse', mood), MATT)),
     faces = (['glad', 'sorry'] as const).map((mood) => actor(head('mouse', mood), MATT));
 
-  // the rod, which is seen nowhere but in its slot
-  let rod: ReturnType<Make> | null = null,
-    [ex, ey, lean] = [0, 0, 0];
-  if (slot) {
-    const { from, to } = slot,
-      long = Math.hypot(to[0] - from[0], to[1] - from[1]);
-    [ex, ey, lean] = [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2, Math.atan2(to[1] - from[1], to[0] - from[0])];
-    // what is that far under the plate is seen that much lower
-    ey -= UNDER_Z[0] * Math.tan(TILT);
-    const all = long + 2 * slot.r + 2 * SLIDES + 1;
-    rod = under(
-      mergeMeshes([
-        dyed(plank(0, 0, all, 2.1, -0.7, 1.4), DYE.red),
-        // rings on it, for it to be seen to go
-        ...Array.from({ length: Math.ceil(all / 2.6) }, (_, i) => metalled(plank(-all / 2 + 1.3 + i * 2.6, 0, 0.7, 2.7, -0.7, 1.9), DYE.brass)), // prettier-ignore
-      ]),
-      { ...VARNISH, surface: { ...VARNISH.surface, glow: 0.5 } },
-      1,
-    );
-  }
-
   const mouse = HOME - 16.2,
     HAND: Vec3 = [mouse + 4.8, 8.4, 6.4],
-    X = (at: number) => HOME + (AWAY - HOME) * at,
-    tooth = (x: number) => show(bands, x, ROW);
-  /** Something of the dog's: where it is from his middle before he turns about, how it is turned on him, and which way it faces, where that is not as he does. */
-  const put3 = (
-    to: ReturnType<Make>,
-    x0: number,
-    x: number,
-    y: number,
-    z: number,
-    turn: number,
-    yaw: number,
-    faces = yaw,
-  ) => {
-    const c = Math.cos(yaw),
-      n = Math.sin(yaw),
-      a = Math.cos(turn),
-      b = Math.sin(turn),
-      [fc, fn] = [Math.cos(faces), Math.sin(faces)],
-      // a little smaller and further back as he comes about, or his nose would be through the plate
-      grown = GROWN * (1 - 0.16 * Math.abs(n));
-    pose(
-      to,
-      x0 + (x * c + z * n) * grown,
-      FLOOR + y * grown,
-      Math.max(1.4, LANE - x * n * 0.42 + z * c - 3.25 * Math.abs(n)),
-      Math.atan2(fn * b, fc),
-      Math.asin(Math.max(-1, Math.min(1, fn * a))),
-      Math.atan2(b, fc * a),
-      grown,
-    );
-  };
+    put3 = turner(boards, GROWN);
 
   return ({ fetch, lamps }) => {
-    const { at, round, gone, sat, glad, clock, stick: where, flown, gate: over, idle } = fetch!,
-      x0 = X(at),
+    const { at, round, gone, sat, glad, clock, stick: where, flown, idle } = fetch!,
+      x0 = placeOf(at),
       going = idle === 0 ? 1 : 0;
-    along(REACH, HOME, gone / PITCH, tooth, TOOTH);
-    show(wheel, s * plan.along * 10, -FETCH.down, 3.6, turns(s * plan.along * 10 - HOME, gone));
-    show(gate, over * SLIDES, 0);
-    if (rod) rod.add(ex + over * SLIDES * Math.cos(lean), ey + over * SLIDES * Math.sin(lean), UNDER_Z[0], lean);
+    runs(fetch!);
 
     // ---- the dog ----
 
-    show(board, x0, 0);
     const yaw = -Math.PI * round,
       stride = (gone / 11) * TAU,
       gait = (1 - sat) * going,
@@ -281,4 +183,4 @@ export function drawFetch(level: Level, plan: FetchPlan, slot: Port | null, put:
     }
     light(lamps);
   };
-}
+};
