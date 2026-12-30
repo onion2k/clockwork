@@ -9,7 +9,7 @@
  *   npm run make -- --worst 10                               the toys that play worst
  *   npm run make -- --trial --seed 1 --workers 4             the sixty of the first trial: scripts/trial-first.json
  *   npm run make -- --twenty --seed 1                        the twenty after them: scripts/trial-second.json
- *   npm run make -- --third --seed 1                         the twenty that the page reads: src/trial/levels.json
+ *   npm run make -- --third --seed 1                         the twenty with the gold: scripts/trial-gold.json
  *
  * The trials are the three things it writes. Its pool is kept out of git, under node_modules, and is read again where it was
  * made by the same code from the same figures; `--fresh` makes it whatever is there.
@@ -102,7 +102,7 @@ const best = (of: ReturnType<typeof searched>) =>
  * twenty are kept that have been played, so that their tallies can still be read and they are not written over.
  */
 const CACHE = 'node_modules/.cache/trial',
-  LEVELS_FILE = 'src/trial/levels.json',
+  GOLD_FILE = 'scripts/trial-gold.json',
   FIRST_FILE = 'scripts/trial-first.json',
   SECOND_FILE = 'scripts/trial-second.json';
 
@@ -224,7 +224,7 @@ if (args.has('trial')) {
 } else if (args.has('twenty')) {
   await twenty(GENTLE_AND_HARD, [FIRST_FILE], SECOND_FILE, 'Twenty more');
 } else if (args.has('third')) {
-  await twenty(LOOPS, [FIRST_FILE, SECOND_FILE], LEVELS_FILE, 'Gold');
+  await twenty(LOOPS, [FIRST_FILE, SECOND_FILE], GOLD_FILE, 'Gold');
 } else if (args.has('worst')) {
   const all = toys().map((level) => ({ level, figures: playing(level, { plays, seed }) }));
   all.sort((a, b) => b.figures.drag - a.figures.drag);

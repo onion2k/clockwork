@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { alike, finished } from '../scripts/alike';
 import {
   changes,
+  drawingOf,
   faults,
   hollow,
   idle,
@@ -19,14 +20,12 @@ import {
   type Fits,
   type Randoms,
 } from '../scripts/levels';
-import { Drawing } from '../src/drawing';
 import {
   FILMS,
   fraction,
   guideOf,
   HALTS,
   isDrawn,
-  loopsOf,
   onEasel,
   PLAYS,
   readLevel,
@@ -39,7 +38,7 @@ import {
 } from '../src/level';
 import { seeded } from '../src/random';
 import { answers } from '../src/solve';
-import { contentOf, type TrialFile } from '../src/trial/content';
+import { contentOf, type TrialFile } from '../scripts/tried';
 import tried from '../scripts/trial-stamp.json';
 import { allWheels, fits, ROOM_H, ROOM_W, solved, speeds, wheelsOf, type Piece } from '../src/train';
 import { LACKING, level as plate, PLENTY } from './plates';
@@ -446,21 +445,8 @@ describe('the levels', LONG, () => {
       sorts: string[] = [],
       seen = new Map<string, string>();
     for (const l of drawn) {
-      const rig = l.rig as DrawnPlan;
-      // a picture by its name, and a pattern by how many loops there are in it and what makes them
-      const what =
-        rig.kind === 'draughtsman'
-          ? rig.picture
-          : JSON.stringify([
-              rig.kind,
-              ...rig.cranks.map((crank, i) => [
-                rig.kind === 'slate'
-                  ? loopsOf(rig, crank, l.dials[i].want).n
-                  : Math.round(new Drawing(rig, l).cranks[i].again),
-                Math.round(rig.kind === 'slate' ? crank.out : 0),
-                ...crank.pens.map(({ swing, across }) => [Math.round(swing), across]),
-              ]),
-            ]);
+      const rig = l.rig as DrawnPlan,
+        what = drawingOf(l)!;
       expect(seen.get(what), `${l.id} draws ${what}`).toBe(undefined);
       seen.set(what, l.id);
       sorts.push(rig.kind);

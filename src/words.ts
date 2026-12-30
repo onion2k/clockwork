@@ -10,7 +10,7 @@
  * stands still, how it should go, which the arrows show. No figures. A garden that has nothing but its stones to go by
  * says to rake round them, and then that the rake runs over one, and never how fast or which way. Where the spring waits to
  * be let go there is no goal nor any gold to tell of: it says which way to turn the blue wheel, and then what came of letting
- * go.
+ * go. Of today's puzzle, solved, it says that there is another tomorrow.
  *
  * It is asked every frame, so every line it can give is made already.
  */
@@ -37,6 +37,8 @@ export interface Telling {
   readonly wants: { readonly never: boolean };
   /** What letting the spring go last came to, on a level that waits. */
   readonly went: Went | null;
+  /** Whether it is the puzzle of this very day. */
+  readonly today?: boolean;
   reading(dial: number): Reading;
 }
 
@@ -62,6 +64,9 @@ const REFUSED: Partial<Record<Refused, string>> = {
   'in the teeth': 'A chained wheel can touch no other',
   'in the way': 'The chain needs a clear way',
 };
+/** What is said of today's puzzle once it is solved. */
+const TOMORROW = 'Solved. Another tomorrow';
+
 /** What is said in place of those where the level's chain is a belt. */
 const BELTED: typeof REFUSED = {
   'no wheels': 'A belt goes round two wheels',
@@ -248,7 +253,7 @@ export function words(game: Telling, going: Tier | null, over = false): string {
   if (going !== null && game.tiered) return GOES[going];
   if (shown) return (!isChain(shown.part) ? WHEEL : level.crossed ? BELT : CHAIN)[shown.do];
   if (game.solved) {
-    if (level.tray.kind !== 'budget') return 'Solved';
+    if (level.tray.kind !== 'budget') return game.today ? TOMORROW : 'Solved';
     // par is one over the best, which the levels gate holds, so that what is at it or over can be done with fewer
     return game.spent < level.tray.par ? 'Solved, under par' : 'Solved, but fewer would do it';
   }

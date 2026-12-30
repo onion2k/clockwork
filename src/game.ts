@@ -10,6 +10,7 @@
  * runs in the page and in Node, and what the tests try is what is played.
  */
 import answersFile from './answers.json';
+import { numberOfDay } from './days';
 import { deadEnd, GOLD_AFTER, holding, learnt } from './gold';
 import { has, steps, type Step } from './hint';
 import type { Level, Size } from './level';
@@ -41,13 +42,21 @@ export type Refused = Refusal | 'none left' | 'missing' | 'nothing there' | 'sta
 /** Every answer to every level, by its id. */
 export type Answers = Readonly<Partial<Record<string, readonly (readonly Piece[])[]>>>;
 
-export interface Content {
+/** The puzzles for the days that are shown, newest first, and their answers (`days.ts`). */
+export interface Days {
   readonly levels: readonly Level[];
   readonly answers: Answers;
 }
 
+export interface Content {
+  readonly levels: readonly Level[];
+  readonly answers: Answers;
+  /** Where there is a puzzle for each day, beside the levels and not among them. */
+  readonly days?: Days;
+}
+
 /** The levels the game ships with, and their answers as the levels gate wrote them. */
-const CONTENT: Content = { levels: LEVELS, answers: answersFile as unknown as Answers };
+export const CONTENT: Content = { levels: LEVELS, answers: answersFile as unknown as Answers };
 
 /** A hole and a tier, which is where a wheel is. */
 export interface Place {
@@ -182,7 +191,11 @@ export class Game {
   private readonly history: (readonly Piece[])[] = [];
   private reduced = false;
   readonly levels: readonly Level[];
-  readonly answers: Answers;
+  /** Today's puzzle and those of the days before it, newest first; none in a game that has no days. */
+  days: readonly Level[] = [];
+  /** Of every level and of every day shown, and of the open day where it is shown no longer. */
+  answers: Answers;
+  private readonly lasting: Answers;
   /** The first level that asks for the upper tier, and all after it. */
   private readonly upstairs: ReadonlySet<Level>;
 
@@ -192,23 +205,65 @@ export class Game {
     content: Content = CONTENT,
   ) {
     this.levels = content.levels;
-    this.answers = content.answers;
-    // a record lower than any answer is of a level that has since changed
+    this.answers = this.lasting = content.answers;
+    this.trim(this.levels);
+    if (content.days) this.putDays(content.days);
     const records: Partial<Record<string, number>> = progress.save.solved;
-    for (const { id } of this.levels) {
+    const first = this.levels.findIndex(({ id }) => this.answers[id]?.some((a) => a.some((p) => p.tier === 1)));
+    this.upstairs = new Set(this.levels.slice(first < 0 ? this.levels.length : first));
+    // a save with nothing to open opens a level and never a day
+    this.level =
+      this.levels.find((l) => l.id === progress.save.at) ??
+      this.days.find((l) => l.id === progress.save.at) ??
+      this.levels.find((l) => records[l.id] === undefined) ??
+      this.levels[0];
+    this.forgetDays();
+    this.motion = new Motion(this.level);
+    // nothing is written yet: loading alone never writes
+    this.restore();
+  }
+
+  /** A record lower than any answer is of a level that has since changed. */
+  private trim(levels: readonly Level[]) {
+    const records: Partial<Record<string, number>> = this.progress.save.solved;
+    for (const { id } of levels) {
       const record = records[id];
       const best = this.fewest(id);
       if (record !== undefined && best !== undefined && record < best) records[id] = best;
     }
-    const first = this.levels.findIndex(({ id }) => this.answers[id]?.some((a) => a.some((p) => p.tier === 1)));
-    this.upstairs = new Set(this.levels.slice(first < 0 ? this.levels.length : first));
-    this.level =
-      this.levels.find((l) => l.id === progress.save.at) ??
-      this.levels.find((l) => records[l.id] === undefined) ??
-      this.levels[0];
-    this.motion = new Motion(this.level);
-    // nothing is written yet: loading alone never writes
-    this.restore();
+  }
+
+  /**
+   * The days that are shown, as they are once the date has changed. The level that is open stays as it is, with its
+   * answers, whether or not it is still among them; what is kept of the others that have gone is let go.
+   */
+  setDays(days: Days) {
+    this.putDays(days);
+    this.forgetDays();
+  }
+
+  private putDays(days: Days) {
+    // not yet, while the game is being made
+    const open = this.level as Level | undefined;
+    // the open day is the same level still, or opening it would lose what there is to undo
+    this.days = days.levels.map((l) => (l.id === open?.id ? open : l));
+    const answers = Object.create(this.lasting) as Record<string, Answers[string]>;
+    for (const { id } of days.levels) Object.defineProperty(answers, id, { get: () => days.answers[id] });
+    if (open && !this.levels.includes(open) && !this.days.includes(open))
+      Object.defineProperty(answers, open.id, { value: this.answers[open.id] });
+    this.answers = answers;
+    this.trim(this.days);
+  }
+
+  /** What is kept of the days before those shown, but of the one that is open. */
+  private forgetDays() {
+    const oldest = this.days.at(-1);
+    if (oldest) this.progress.forgetDays(numberOfDay(oldest.id)!, this.level.id);
+  }
+
+  /** Whether today's is open. */
+  get today(): boolean {
+    return this.days.length > 0 && this.days[0] === this.level;
   }
 
   /** Why the last thing did not go on, until it has been said for long enough or something else is pressed. */
@@ -288,7 +343,8 @@ export class Game {
 
   /** Whether a player has come to the two tiers yet: before that nothing is said of them. */
   get tiered(): boolean {
-    return this.upstairs.has(this.level);
+    // and whoever opens a day's has: it may be any level there is
+    return this.upstairs.has(this.level) || !this.levels.includes(this.level);
   }
 
   /**
@@ -320,15 +376,25 @@ export class Game {
     return this.solvedFor >= NEXT_AFTER - HAIR;
   }
 
-  /** The level after this one opened; false, and nothing changed, on the last. */
+  /** The level after this one opened; false, and nothing changed, on the last, and on a day's, which has none. */
   next(): boolean {
-    const after = this.levels.indexOf(this.level) + 1;
-    return after < this.levels.length && this.open(this.levels[after].id);
+    const at = this.levels.indexOf(this.level);
+    return at >= 0 && at + 1 < this.levels.length && this.open(this.levels[at + 1].id);
   }
 
+  /** What the list shows of each level. */
   marks(): Mark[] {
+    return this.marked(this.levels);
+  }
+
+  /** And of each day, newest first. */
+  dayMarks(): Mark[] {
+    return this.marked(this.days);
+  }
+
+  private marked(levels: readonly Level[]): Mark[] {
     const records: Partial<Record<string, number>> = this.progress.save.solved;
-    return this.levels.map(({ id, name, tray }) => {
+    return levels.map(({ id, name, tray }) => {
       const record = records[id];
       const under = tray.kind === 'budget' ? record !== undefined && record < tray.par : null;
       return { id, name, solved: record !== undefined, under };
@@ -527,7 +593,10 @@ export class Game {
 
   /** The level with this id, with its plate as it was left; false, and nothing changed, where there is none. */
   open(id: string): boolean {
-    const level = this.levels.find((l) => l.id === id);
+    const level =
+      this.levels.find((l) => l.id === id) ??
+      this.days.find((l) => l.id === id) ??
+      (id === this.level.id ? this.level : undefined);
     if (!level) return false;
     this.putBack();
     this.halt();
@@ -542,6 +611,8 @@ export class Game {
       this.restore();
     } else this.progress.save.at = id;
     if (this.solved) this.solvedAt = -Infinity;
+    // a day that has gone is kept for as long as it is open, and no longer
+    this.forgetDays();
     this.persist();
     this.events.opened?.(id);
     return true;

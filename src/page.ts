@@ -1,6 +1,7 @@
 /**
  * The page round the plate: the buttons, the level's number and name, the
- * line of words and the list of levels, as `index.html` lays them out. It is
+ * line of words and the list of levels, with the puzzles for the days over
+ * them, as `index.html` lays them out. It is
  * given what to show and tells what was pressed, and holds no rule of the
  * game. It writes to the page only what has changed, since it is shown the
  * game every frame.
@@ -45,6 +46,11 @@ export interface Part {
   readonly chapters: readonly Chapter[];
 }
 
+/** A day's puzzle in the list, with the day of the month, which it is numbered by. */
+export interface DayMark extends Mark {
+  readonly day: number;
+}
+
 /** What was pressed, for whoever does it. */
 export interface Presses {
   levels(): void;
@@ -83,6 +89,7 @@ export class Page {
   private readonly sound = one<HTMLButtonElement>('#sound');
   private readonly install = one<HTMLButtonElement>('#install');
   private readonly dialog = one<HTMLDialogElement>('#levels');
+  private readonly days = one<HTMLElement>('#days');
   private readonly parts = one<HTMLElement>('#parts');
   private readonly chapters = one<HTMLElement>('#chapters');
   /** What was last written, so that nothing is written twice. */
@@ -139,9 +146,10 @@ export class Page {
 
   /**
    * The list of levels opened, at the part and the chapter that have the one being played, which is marked and focused.
-   * Each of the others has open the first of its chapters that there is something left to do in.
+   * Each of the others has open the first of its chapters that there is something left to do in. Over them are today's
+   * puzzle and the days before it, which `days` has newest first, and the latter are closed unless one of them is played.
    */
-  list(marks: readonly Mark[], parts: readonly Part[], current: string) {
+  list(marks: readonly Mark[], parts: readonly Part[], current: string, days: readonly DayMark[] = []) {
     const span = (className: string, content = '') => {
       const made = document.createElement('span');
       made.className = className;
@@ -158,12 +166,15 @@ export class Page {
     };
     let here: HTMLButtonElement | null = null,
       first = 0;
-    const tile = ({ id, name, solved, under }: Mark, number: number) => {
-      const button = document.createElement('button'),
-        spots = span('marks');
+    const marksOf = ({ solved, under }: Mark) => {
+      const spots = span('marks');
       if (under !== null) spots.append(mark(' par', under, 'Under par'));
       spots.append(mark('', solved, 'Solved'));
-      button.append(span('n', roman(number)), spots, span('name', name));
+      return spots;
+    };
+    /** A button that opens a level, marked where it is the one being played. */
+    const opens = (id: string) => {
+      const button = document.createElement('button');
       if (id === current) {
         button.setAttribute('aria-current', 'true');
         here = button;
@@ -172,6 +183,11 @@ export class Page {
         this.dialog.close();
         this.presses.choose(id);
       });
+      return button;
+    };
+    const tile = (level: Mark, number: number) => {
+      const button = opens(level.id);
+      button.append(span('n', roman(number)), marksOf(level), span('name', level.name));
       const row = document.createElement('li');
       row.append(button);
       return row;
@@ -181,6 +197,29 @@ export class Page {
       const done = its.filter(({ solved }) => solved).length;
       return span(done === its.length ? 'of all' : 'of', `${done} of ${its.length}`);
     };
+    const ARROW = '<svg viewBox="0 0 24 24"><path d="M6 9.5l6 6 6-6" /></svg>';
+    const dated: HTMLElement[] = [];
+    if (days.length) {
+      const [now, ...before] = days,
+        button = opens(now.id),
+        said = span('said', 'Today');
+      button.id = 'today';
+      said.append(Object.assign(document.createElement('small'), { textContent: now.name }));
+      button.append(span('n', roman(now.day)), said, marksOf(now));
+      dated.push(button);
+      if (before.length) {
+        const past = document.createElement('details'),
+          heading = document.createElement('summary'),
+          tiles = document.createElement('ol');
+        heading.append(span('name', 'Days before'), count(before));
+        heading.insertAdjacentHTML('beforeend', ARROW);
+        tiles.append(...before.map((level) => tile(level, level.day)));
+        past.append(heading, tiles);
+        past.open = before.some(({ id }) => id === current);
+        dated.push(past);
+      }
+    }
+    this.days.replaceChildren(...dated);
     const made = parts.map(({ name, chapters }, which) => {
       const before = first,
         section = document.createElement('section'),
@@ -193,7 +232,7 @@ export class Page {
         // of those with one name the browser lets only one be open
         chapter.name = `chapter-${which}`;
         heading.append(span('name', name), count(its));
-        heading.insertAdjacentHTML('beforeend', '<svg viewBox="0 0 24 24"><path d="M6 9.5l6 6 6-6" /></svg>');
+        heading.insertAdjacentHTML('beforeend', ARROW);
         tiles.append(...its.map((level, i) => tile(level, first - before + i + 1)));
         chapter.append(heading, tiles);
         first += levels;
@@ -205,7 +244,7 @@ export class Page {
       (playing ?? left ?? headed[0]).chapter.open = true;
       section.append(...headed.map(({ chapter }) => chapter));
       turn.append(span('name', name), count(all));
-      return { section, turn, here: playing !== undefined };
+      return { section, turn, here: playing !== undefined, left: left !== undefined };
     });
     const show = (which: HTMLElement) => {
       for (const { section, turn } of made) {
@@ -213,10 +252,9 @@ export class Page {
         turn.setAttribute('aria-pressed', String(section === which));
       }
     };
-    for (const { section, turn, here } of made) {
-      turn.addEventListener('click', () => show(section));
-      if (here) show(section);
-    }
+    for (const { section, turn } of made) turn.addEventListener('click', () => show(section));
+    // with a day open no part has what is played, and the first with something left to do is shown
+    show((made.find(({ here }) => here) ?? made.find(({ left }) => left) ?? made[0]).section);
     this.parts.replaceChildren(...made.map(({ turn }) => turn));
     this.chapters.replaceChildren(...made.map(({ section }) => section));
     this.dialog.showModal();

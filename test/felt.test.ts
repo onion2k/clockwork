@@ -24,9 +24,8 @@ import {
   type Line,
   type Row,
 } from '../scripts/felt';
-import { memoryStore } from '../src/progress';
-import { Tally, type Felt } from '../src/tally';
-import type { TrialFile } from '../src/trial/content';
+import { textOf, type Felt, type Went } from '../scripts/tally';
+import type { TrialFile } from '../scripts/tried';
 
 /** Levels made up for a test, so many to each step, each rated its own place unless it is said. */
 const made = (sizes: number[], off: (place: number) => number = (place) => place): Known[] => {
@@ -65,6 +64,12 @@ const READ: Line[] = [
   { id: 't-3', solved: false, time: 5, on: 1, off: 0, clears: 2, undos: 0, hints: 4, felt: null, again: false },
 ];
 const KNOWN = made([3]);
+/** The text that a trial's page sent of what it had kept of these. */
+const sent = (known: readonly Known[], kept: Record<string, Partial<Went>>) =>
+  textOf(
+    known.map(({ id }) => id),
+    JSON.stringify(kept),
+  );
 
 describe('a tally as text', () => {
   it('is a line to each level that was opened', () => {
@@ -116,17 +121,14 @@ describe('a line that counts the gold', () => {
 
 describe('a recording from the Mac', () => {
   const kept = () => {
-    const store = memoryStore();
-    const tally = new Tally(
-      KNOWN.map(({ id }) => id),
-      store,
-    );
-    tally.opened('t-1');
-    tally.step(83);
-    for (let hole = 0; hole < 6; hole++) tally.placed({ hole, tier: 0, size: 1 });
-    tally.solved();
-    tally.feel('good');
-    return { kept: store.json!, text: tally.text() };
+    const json = JSON.stringify({ 't-1': { time: 83, on: 6, solved: true, felt: 'good' } });
+    return {
+      kept: json,
+      text: textOf(
+        KNOWN.map(({ id }) => id),
+        json,
+      ),
+    };
   };
   const tallyLine = (json: string) => JSON.stringify({ t: 9, what: 'tally', kept: json });
 
@@ -204,22 +206,15 @@ describe('the made levels', () => {
   });
 
   it('give a tally that comes back through the reader the same', async () => {
-    const file = (await import('../src/trial/levels.json')).default as unknown as TrialFile;
+    const file = (await import('../scripts/trial-gold.json')).default as unknown as TrialFile;
     const known = knownOf(file);
-    const tally = new Tally(
-      known.map(({ id }) => id),
-      memoryStore(),
-    );
     const [first, last] = [known[0].id, known.at(-1)!.id];
-    tally.opened(first);
-    tally.step(12);
-    tally.solved();
-    tally.feel('easy');
-    tally.seenBefore();
-    tally.opened(last);
-    tally.during('hints', () => true);
+    const text = sent(known, {
+      [first]: { time: 12, solved: true, felt: 'easy', again: true },
+      [last]: { hints: 1 },
+    });
     // matched and not equalled, since a sender may count more on a line than is asked of here
-    expect(read(tally.text(), known)).toMatchObject([
+    expect(read(text, known)).toMatchObject([
       { ...line(1), id: first, time: 12, on: 0, felt: 'easy', again: true },
       { ...line(1), id: last, time: 0, on: 0, hints: 1, solved: false },
     ]);
@@ -856,17 +851,11 @@ describe('the first go', () => {
   });
 
   it('knows the levels of the spring by their waiting, and a tally of them comes back the same', async () => {
-    const file = (await import('../src/trial/spring.json')).default as unknown as TrialFile;
+    const file = (await import('../scripts/trial-spring.json')).default as unknown as TrialFile;
     const known = knownOf(file);
     expect(known.every(({ waits }) => waits)).toBe(true);
-    const tally = new Tally(
-      known.map(({ id }) => id),
-      memoryStore(),
-    );
-    tally.opened(known[0].id);
-    tally.ran();
-    tally.solved();
-    expect(read(tally.text(), known)).toMatchObject([{ id: known[0].id, goes: 1 }]);
+    const text = sent(known, { [known[0].id]: { goes: 1, solved: true } });
+    expect(read(text, known)).toMatchObject([{ id: known[0].id, goes: 1 }]);
   });
 });
 

@@ -13,7 +13,7 @@
  */
 import { TOYS, type Level } from '../src/level';
 import { seeded, type Random } from '../src/random';
-import type { Grade, MadeLevel } from '../src/trial/content';
+import type { Grade, MadeLevel } from './tried';
 import { alike, finished, type Thing } from './alike';
 import { freeHoles, gradeOf, ROOMY } from './grade';
 import type { PoolIdea } from './pool';

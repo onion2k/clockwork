@@ -1,4 +1,4 @@
-/** The trial's levels as they are written: what the page reads is held to all that a level of the game is held to. */
+/** The trial's levels as they are written, each held to all that a level of the game is held to. */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { gradeOf } from '../scripts/grade';
@@ -16,11 +16,11 @@ import { PLATES } from './plates';
 
 const FIRST = 'scripts/trial-first.json',
   SECOND = 'scripts/trial-second.json',
-  PAGE = 'src/trial/levels.json';
+  GOLD = 'scripts/trial-gold.json';
 const file = (path: string) => JSON.parse(readFileSync(path, 'utf8')) as Trial;
-/** Every level of the three files: the sixty and the twenty that were played, and the twenty that the page reads. */
+/** Every level of the three files: the sixty and the twenty that were played, and the twenty with the gold. */
 const read = () =>
-  [FIRST, SECOND, PAGE].flatMap((path) =>
+  [FIRST, SECOND, GOLD].flatMap((path) =>
     file(path).steps.flatMap(({ name, levels }) =>
       levels.map((entry) => ({ entry, level: readLevel({ ...entry, name, tells: '' }) })),
     ),
@@ -56,7 +56,7 @@ describe('the levels that are written', LONG, () => {
       ['Step 3', 20],
     ]);
     expect(shaped(SECOND)).toEqual([['Twenty more', 20]]);
-    expect(shaped(PAGE)).toEqual([['Gold', 20]]);
+    expect(shaped(GOLD)).toEqual([['Gold', 20]]);
   });
 
   it('each have an id of its own made from its plate', () => {
@@ -75,12 +75,12 @@ describe('the levels that are written', LONG, () => {
     expect(levels.filter((e) => e.grade === 'hard').length).toBe(10);
   });
 
-  it('keep every rule of the third set against the eighty played, where the page reads them', () => {
+  it('keep every rule of the third set against the eighty played, where they are the gold’s', () => {
     const made = (path: string) =>
       file(path).steps.flatMap(({ levels }) =>
         levels.map((entry) => ({ steps: 0 as const, ...entry, name: 'Gold', tells: '' })),
       );
-    const levels = made(PAGE).map((entry): Chosen => {
+    const levels = made(GOLD).map((entry): Chosen => {
       const level = readLevel(entry),
         [answer] = entry.answers;
       expect(entry.grade, entry.id).toBe(gradeOf(level, answer));
@@ -107,7 +107,7 @@ describe('the levels that are written', LONG, () => {
     expect(broken(levels, before, LOOPS)).toEqual([]);
   });
 
-  it('have none where the page reads them that is nearly the picture of another, turned or mirrored any way', () => {
+  it('have none where they are the gold’s that is nearly the picture of another, turned or mirrored any way', () => {
     // said here too, for a ceiling that is not there is over nothing, and the rest would pass by default
     expect(LOOPED.alike).toBe(0.5);
     const trains = read().map(({ entry, level }) => ({ id: entry.id, train: finished(level, entry.answers[0]) }));

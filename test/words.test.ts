@@ -34,6 +34,8 @@ interface Given {
   over?: boolean;
   /** What letting the spring go came to. */
   went?: Went | null;
+  /** Whether it is the puzzle of this very day. */
+  today?: boolean;
 }
 const say = ({
   level: l = exact,
@@ -461,5 +463,23 @@ describe('a garden with no pattern, asked in other ways', () => {
   });
   it('asks nothing of a second wheel where there is one', () => {
     expect(say({ level: stones, readings: ['right', 'slow'] })).toBe('');
+  });
+});
+
+describe('the line on the day’s puzzle', () => {
+  it('says of today’s that there is another tomorrow, and of one from before only that it is solved', () => {
+    expect(say({ solved: true, spent: 1, today: true })).toBe('Solved. Another tomorrow');
+    expect(say({ solved: true, spent: 1, today: false })).toBe('Solved');
+  });
+
+  it('says nothing else of today’s until it is solved', () => {
+    expect(say({ today: true })).toBe(STILL);
+  });
+
+  it('keeps a budget’s two lines on any day', () => {
+    for (const today of [true, false]) {
+      expect(say({ level: budget, solved: true, spent: 1, today })).toBe('Solved, under par');
+      expect(say({ level: budget, solved: true, spent: 6, today })).toBe('Solved, but fewer would do it');
+    }
   });
 });

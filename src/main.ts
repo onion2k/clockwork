@@ -9,6 +9,8 @@
 import { arrivals } from './arrival';
 import { FULL_ECONOMY, GameRenderer } from 'artshape-render/game/renderer';
 import { createContext } from 'artshape-render/gpu/context';
+import { dayOf, dayOfMonth, daysAt, numberOfDay, readDays, type DaysFile } from './days';
+import daysFile from './days/days.json';
 import { createApi } from './debug';
 import { Hands } from './drag';
 import { reliefs } from './finishes';
@@ -18,7 +20,7 @@ import { Gilding } from './gilding';
 import { Gaze } from './gaze';
 import { Orbit } from './orbit';
 import { Little } from './little';
-import { Game, type GameEvents } from './game';
+import { CONTENT, Game, type GameEvents } from './game';
 import { InstallOffer, registerWorker, type WorkerState } from './install';
 import { PARTS, placing } from './levels';
 import { guideOf, onEasel, type Size } from './level';
@@ -52,7 +54,6 @@ import {
   type Eye,
   type Eyes,
 } from './view';
-import type { Pressed } from './tally';
 import { Toy } from './toy';
 import { words } from './words';
 import { Works } from './works';
@@ -84,9 +85,6 @@ main().catch((err: unknown) => {
   console.error(err);
 });
 
-/** What was tried at an address of its own and is in the game now: whoever still has the address is given the game. */
-const SETTLED = ['step', 'stamp'];
-
 async function main() {
   // ---- the renderer ----
 
@@ -99,13 +97,8 @@ async function main() {
 
   // ---- the game, and what it says has happened ----
 
-  // levels that are being tried, which are not the game's and are not fetched with it: only this address asks for them
-  const address = new URLSearchParams(location.search),
-    tried = address.get('trial'),
-    trial = tried !== null && !SETTLED.includes(tried) ? (await import('./trial')).trial(tried) : null,
-    parts = trial?.parts ?? PARTS,
-    placeOf = trial?.placeOf ?? placing(PARTS);
-  const progress = new Progress(trial?.store);
+  const placeOf = placing(PARTS),
+    progress = new Progress();
   /** What has happened, a line each, for the test API. */
   const eventLog: string[] = [];
   const log = (line: string) => {
@@ -158,8 +151,18 @@ async function main() {
       log('sound solve');
     },
   };
-  const game = new Game(progress, trial?.heard(events) ?? events, trial?.content);
-  trial?.begin(game);
+  // ---- the days, which this alone reads the clock for ----
+
+  const store = readDays(daysFile as unknown as DaysFile);
+  /** How many days on from the clock the page is: none, but where a test has said what day it is. */
+  let shift = 0;
+  const clock = () => Math.max(0, dayOf(new Date()) + shift);
+  let today = clock();
+  const game = new Game(progress, events, { ...CONTENT, days: daysAt(store, today) });
+  /** The days of the date it now is put in, where that has changed. */
+  const turnOver = () => {
+    if (clock() !== today) game.setDays(daysAt(store, (today = clock())));
+  };
   const works = new Works(),
     toy = new Toy(),
     rig = new Rig(),
@@ -168,10 +171,15 @@ async function main() {
     clues = new Clues(),
     gilding = new Gilding(),
     right: boolean[] = [];
+  /** What the open level is numbered over the plate. */
+  let figure = 1;
   /** The open level laid out: what of it stands still, and what moves, which is another toy's with every level, or a rig's. */
   function laid() {
-    // a plate is dressed the more the further on in its own part it is
-    const { number, of } = placeOf(game.level);
+    // a plate is dressed the more the further on in its own part it is. A day's is numbered by the day of
+    // the month, and dressed as the last level of a part is
+    const day = numberOfDay(game.level.id),
+      { number, of } = day === null ? placeOf(game.level) : { number: dayOfMonth(day), of: dayOfMonth(day) };
+    figure = number;
     renderer.setStatic(scene.still(game.level, number, of));
     renderer.setDynamic(scene.dynamic());
     toy.opened(game.level);
@@ -225,13 +233,15 @@ async function main() {
     // nothing is dragged under the list
     cancel();
     game.hush();
+    turnOver();
     page.list(
       game.marks(),
-      parts.map(({ name, chapters }) => ({
+      PARTS.map(({ name, chapters }) => ({
         name,
         chapters: chapters.map((c) => ({ name: c.name, levels: c.levels.length })),
       })),
       game.level.id,
+      game.dayMarks().map((mark) => ({ ...mark, day: dayOfMonth(numberOfDay(mark.id)!) })),
     );
   };
   /** What is done to the plate is seen done. */
@@ -241,19 +251,13 @@ async function main() {
       gaze.back();
       does();
     };
-  /** What a button does to the plate, which a trial counts. */
-  const button = (what: Pressed, does: () => boolean) =>
-    toPlate(() => {
-      if (trial) trial.during(what, does);
-      else does();
-    });
-  const hint = button('hints', () => !!game.hint()),
-    undo = button('undos', () => game.undo());
+  const hint = toPlate(() => void game.hint()),
+    undo = toPlate(() => void game.undo());
   const page = new Page({
     levels: openList,
     hint,
     undo,
-    clear: button('clears', () => game.restart()),
+    clear: toPlate(() => void game.restart()),
     easel: () => {
       // nothing is carried over to it
       cancel();
@@ -290,7 +294,7 @@ async function main() {
     over: false,
   };
   const present = () => {
-    round.number = placeOf(game.level).number;
+    round.number = figure;
     round.name = game.level.name;
     round.line = words(game, hands.going, rig.drawing?.over.includes(true));
     round.canUndo = game.undoDepth > 0;
@@ -308,7 +312,6 @@ async function main() {
     round.away = gaze.away;
     round.over = gaze.over > 0.5;
     page.show(round);
-    trial?.show(game);
   };
   present();
 
@@ -357,7 +360,6 @@ async function main() {
     page.spread(eyes.both);
     const gap = between(eyes.plate);
     page.placeLine(gap, tall, canvas.clientWidth, across(eyes.easel, EASEL).bottom);
-    trial?.lie(across(eyes.plate, TRAY));
     aim();
   };
   /** The eye where it is now, on its way from the plate to the easel, and as far round as a finger has turned it. */
@@ -421,7 +423,14 @@ async function main() {
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
   // the focus going is no reason to end one: the pointer is still the canvas's, and its up still comes here
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) cancel();
+    if (document.hidden) {
+      cancel();
+      return;
+    }
+    // seen again on another day, and a list that was left open is made again
+    const was = today;
+    turnOver();
+    if (today !== was && page.listing) openList();
   });
 
   // ---- the picture of the game ----
@@ -597,7 +606,6 @@ async function main() {
   function simulate(dt: number) {
     frames++;
     game.step(dt);
-    if (!page.listing) trial?.step(dt);
     hands.step(dt);
     works.step(dt, game, game.motion.spring);
     for (let i = 0; i < right.length; i++) right[i] = game.reading(i) === 'right';
@@ -656,6 +664,13 @@ async function main() {
   let worker: WorkerState = 'none';
   window.game = createApi({
     game,
+    day(n) {
+      if (n !== undefined) {
+        shift = n - dayOf(new Date());
+        turnOver();
+      }
+      return today;
+    },
     ready: () => ready,
     bootMs: () => bootMs,
     paused: () => paused,

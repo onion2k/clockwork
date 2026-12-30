@@ -13,7 +13,6 @@ import {
   onEasel,
   pinionR,
   readLevel,
-  SIZES,
   SLATE,
   STAGES,
   type Level,
@@ -30,15 +29,15 @@ import { fromLine } from '../src/room';
 import { STAGE } from '../src/stage';
 import { MODULE } from '../src/teeth';
 import { amiss, apart, reach, seat as seatOf, SIGNAL, strands, type Port, type Seat } from '../src/seat';
-import { lanes, seen } from '../src/stand';
-import { allWheels, fits } from '../src/train';
-import { hides, holeAt, PLATE, THICK, TIER_Z, TILT, UNIT } from '../src/view';
+import { seen } from '../src/stand';
+import { holeAt, PLATE, TILT, UNIT } from '../src/view';
 import { inWell } from '../src/well';
 import { beyond, outside } from '../src/window';
 import { LONG } from './helpers';
 import { gone, GONE } from './plates';
 import { IN_PLATE } from './drawn';
 import { jams } from './jams';
+import { along, rigsSeen, rigsClearOfHoles, rigsClearOfChains, rigsOnThePlate } from './held';
 
 /** Those that are let into the plate. What is on an easel beside it has tests of its own (`easel.test.ts`). */
 const RIGGED = [...LEVELS.filter((level) => level.rig && !onEasel(level)), ...IN_PLATE],
@@ -61,27 +60,6 @@ const HIGH = gone('high-wire');
 const GAP = LEVELS.find((level) => level.id === 'the-gap')!;
 const SMITHS = LEVELS.find((level) => level.id === 'up-and-over')!;
 
-/** Points along a line, a unit apart. */
-const along = ([ax, ay]: Point, [bx, by]: Point): Point[] => {
-  const n = Math.ceil(Math.hypot(bx - ax, by - ay));
-  return Array.from({ length: n + 1 }, (_, i): Point => [ax + ((bx - ax) * i) / n, ay + ((by - ay) * i) / n]);
-};
-/** Every opening there is in a level's plate, as how far a point is outside it, by what it is. */
-const openings = (level: Level): [string, (p: Point) => number][] => {
-  const { window, ports, eyes } = seat(level)!;
-  return [
-    ['window', (p) => beyond(window, ...p)],
-    ...ports.map((port, i): [string, (p: Point) => number] => [
-      i ? 'port of the last wheel' : 'port of the spring',
-      (p) => fromLine(p, port!.from, port!.to) - port!.r,
-    ]),
-    ...eyes.map((eye, i): [string, (p: Point) => number] => [
-      `opening over the ${i ? 'last wheel' : 'spring'}'s roller`,
-      (p) => fromLine(p, eye.from, eye.to) - eye.r,
-    ]),
-  ];
-};
-
 /** The level with its rig slid so far over the plate, by the level's own measure. */
 function slid(level: Level, dx: number, dy: number): Level {
   const move = (run: RigPlan extends infer P ? (P extends { red: infer R } ? R : never) : never) =>
@@ -99,55 +77,15 @@ function slid(level: Level, dx: number, dy: number): Level {
 }
 
 describe('where a rig stands', LONG, () => {
-  it('is seen past every wheel there could be, right or wrong, and not behind one either', () => {
-    let tried = 0;
-    for (const level of RIGGED) {
-      const its = allWheels(level, []);
-      for (const [name, out] of openings(level))
-        for (let hole = 0; hole < level.holes.length; hole++)
-          for (const size of SIZES)
-            for (const tier of [0, 1] as const) {
-              const own = its.some((p) => p.hole === hole && p.tier === tier && p.size === size);
-              if (!own && fits(level, [], { hole, tier, size })) continue;
-              const [x, y] = holeAt(level, hole),
-                up = hides(TIER_Z[tier] + THICK / 2);
-              tried++;
-              const what = `${level.id}: a ${size} in ${hole}, and the ${name}`;
-              // the room is gone over a unit at a time, and read between; and the frame is outside what it is round
-              expect(out([x, y]) - size * UNIT, what).toBeGreaterThanOrEqual(0.4);
-              expect(out([x, y + up]) - size * UNIT, what).toBeGreaterThanOrEqual(-0.5);
-            }
-    }
-    expect(tried).toBeGreaterThan(900);
-  });
+  it('is seen past every wheel there could be, right or wrong, and not behind one either', () =>
+    expect(rigsSeen(RIGGED, seat)).toBeGreaterThan(900));
 
-  it('has every hole of the plate well clear of what is open, so that nothing is taken for one', () => {
-    for (const level of RIGGED)
-      for (const [name, out] of openings(level))
-        level.holes.forEach((_, hole) =>
-          expect(out(holeAt(level, hole)), `${level.id}: the ${name} and hole ${hole}`).toBeGreaterThan(4.3),
-        );
-  });
+  it('has every hole of the plate well clear of what is open, so that nothing is taken for one', () =>
+    rigsClearOfHoles(RIGGED, seat));
 
-  it('has none of itself under where a chain could be laid', () => {
-    for (const level of RIGGED) {
-      const [[, out]] = openings(level);
-      for (const [from, to] of lanes(level))
-        for (const p of along(from, to)) expect(out(p), level.id).toBeGreaterThan(1.4);
-    }
-  });
+  it('has none of itself under where a chain could be laid', () => rigsClearOfChains(RIGGED, seat));
 
-  it('is on the plate, inside the lines round it', () => {
-    for (const level of RIGGED) {
-      const { x, y, w, h } = reach(seat(level)!);
-      expect(PLATE.w / 2 - Math.abs(x - PLATE.x) - w / 2, level.id).toBeGreaterThanOrEqual(4.9);
-      expect(PLATE.h / 2 - Math.abs(y - PLATE.y) - h / 2, level.id).toBeGreaterThanOrEqual(4.9);
-      // and is worth looking at, and is not most of the plate: that is the player's
-      expect(w * h, level.id).toBeGreaterThan(400);
-      // but a drawing is what the level is, and has a little more
-      expect(w * h, level.id).toBeLessThan((isDrawn(level.rig!) ? 0.36 : 0.32) * PLATE.w * PLATE.h);
-    }
-  });
+  it('is on the plate, inside the lines round it', () => rigsOnThePlate(RIGGED, seat));
 
   it('is nowhere on a level that has none', () => {
     const none = LEVELS.find((level) => !level.rig)!;

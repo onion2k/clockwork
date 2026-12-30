@@ -6,6 +6,7 @@
  * right shape takes its default, and what the game does not know, a level
  * that is not one of its own, is left alone.
  */
+import { numberOfDay } from './days';
 import type { Size } from './level';
 import { isChain, type Piece, type Tier } from './train';
 
@@ -141,6 +142,16 @@ export class Progress {
   setMuted(muted: boolean) {
     this.save.muted = muted;
     this.persist();
+  }
+
+  /**
+   * What is kept of the days before this one is let go, but of the one that is `open`, so that the save does not grow by a
+   * plate for ever. In memory only: it is written when something else is, since loading alone never writes. What is of no day
+   * is left alone, and so is one of a day still to come, which a clock that has been put back would have lost.
+   */
+  forgetDays(before: number, open: string) {
+    for (const kept of [this.save.solved, this.save.plates])
+      for (const id of Object.keys(kept)) if ((numberOfDay(id) ?? before) < before && id !== open) delete kept[id];
   }
 
   /** Written, where the store will take it: a game that cannot save still plays. */

@@ -1,19 +1,17 @@
 /** Where a level's toy stands, and that nothing that could ever be on the plate comes over it or hides it. */
 import { describe, expect, it } from 'vitest';
-import { SIZES, type Level, type Point } from '../src/level';
+import { SIZES, type Point } from '../src/level';
 import { LEVELS } from '../src/levels';
 import { everyWheel, fromLine, largest, Room } from '../src/room';
 import { lanes, LEAST_ROOM, MOST_ROOM, seen, stand } from '../src/stand';
-import { allWheels, chainsOf, fits, runs, type Chain, type Part, type Piece } from '../src/train';
-import { DIAL_R, DIAL_Z, hides, holeAt, onPlate, PLATE, THICK, TIER_Z, UNIT } from '../src/view';
+import { allWheels, fits, type Chain, type Part, type Piece } from '../src/train';
+import { DIAL_R, DIAL_Z, hides, holeAt, PLATE, THICK, TIER_Z, UNIT } from '../src/view';
 import answers from '../src/answers.json';
 import { LONG, small } from './helpers';
+import { stood, toysClearOfWheels, toysClearOfChains, toysOnThePlate, toysShafts } from './held';
 
 /** Those with a toy: a rig stands by `seat.ts`. */
 const TOYED = LEVELS.filter((level) => level.toy);
-
-const stood = (level: Level) => stand(level)!;
-const inside = ({ x, y }: { x: number; y: number }, [px, py]: readonly [number, number]) => Math.hypot(x - px, y - py);
 
 describe('where a toy stands', LONG, () => {
   it('is a place on every level that has one, with the room for it to be worth looking at and no more than it takes', () => {
@@ -32,58 +30,11 @@ describe('where a toy stands', LONG, () => {
     expect(stood({ ...small(1, 2), holes, middle: [4, 6], toy: 'bell' }).r).toBeLessThan(LEAST_ROOM);
   });
 
-  it('is clear of every wheel there could be, right or wrong, and of all that one hides from the eye', () => {
-    let tried = 0;
-    for (const level of TOYED) {
-      const at = stood(level);
-      for (let hole = 0; hole < level.holes.length; hole++)
-        for (const size of SIZES)
-          for (const tier of [0, 1] as const) {
-            const own = allWheels(level, []).some((p) => p.hole === hole && p.tier === tier && p.size === size);
-            if (!own && fits(level, [], { hole, tier, size })) continue;
-            tried++;
-            const [x, y] = holeAt(level, hole),
-              what = `${level.id}: a ${size} in ${hole}`;
-            expect(inside(at, [x, y]) - size * UNIT - at.r, what).toBeGreaterThanOrEqual(1);
-            // the top of it, as far up the plate as the eye sees it
-            const up = hides(TIER_Z[tier] + THICK / 2);
-            expect(inside(at, [x, y + up]) - size * UNIT - at.r, what).toBeGreaterThanOrEqual(0.5);
-          }
-      for (const { hole } of level.dials) {
-        const [x, y] = holeAt(level, hole);
-        expect(inside(at, [x, y + hides(DIAL_Z)]) - DIAL_R - at.r, `${level.id}: a dial`).toBeGreaterThanOrEqual(0.5);
-      }
-      for (const [x, y] of level.holes.map((_, i) => holeAt(level, i)))
-        expect(inside(at, [x, y]) - at.r, `${level.id}: a hole`).toBeGreaterThan(4);
-    }
-    expect(tried).toBeGreaterThan(150);
-  });
+  it('is clear of every wheel there could be, right or wrong, and of all that one hides from the eye', () =>
+    expect(toysClearOfWheels(TOYED)).toBeGreaterThan(150));
 
-  it('is clear of every chain there could be, and so of the one that is in the answer', () => {
-    let chained = 0;
-    for (const level of TOYED) {
-      const at = stood(level),
-        all = lanes(level);
-      expect(all.length > 0, level.id).toBe(level.chains > 0);
-      for (const [from, to] of all) expect(fromLine([at.x, at.y], from, to) - at.r, level.id).toBeGreaterThanOrEqual(2);
-      for (const answer of (answers as unknown as Record<string, Piece[][]>)[level.id])
-        for (const chain of chainsOf(answer)) {
-          const size = (hole: number) =>
-            allWheels(level, answer).find((p) => p.hole === hole && p.tier === chain.tier)!.size;
-          for (const [ax, ay, bx, by] of runs(level, chain, size(chain.from), size(chain.to))) {
-            chained++;
-            const up = hides(TIER_Z[chain.tier]),
-              [x, y] = onPlate(level, ax, ay),
-              [u, v] = onPlate(level, bx, by);
-            expect(
-              all.some(([p, q]) => Math.hypot(p[0] - x, p[1] - y - up, q[0] - u, q[1] - v - up) < 1e-6),
-              `${level.id}: the answer's chain is one of them`,
-            ).toBe(true);
-          }
-        }
-    }
-    expect(chained).toBe(124);
-  });
+  it('is clear of every chain there could be, and so of the one that is in the answer', () =>
+    expect(toysClearOfChains(TOYED, answers as unknown as Record<string, Piece[][]>)).toBe(124));
 
   it('goes by every chain that could be put on, and by none that could not', () => {
     for (const level of LEVELS.filter((l) => l.chains)) {
@@ -114,13 +65,7 @@ describe('where a toy stands', LONG, () => {
     }
   });
 
-  it('is on the plate, inside the lines round it', () => {
-    for (const level of TOYED) {
-      const { x, y, r } = stood(level);
-      expect(PLATE.w / 2 - Math.abs(x - PLATE.x) - r, level.id).toBeGreaterThanOrEqual(5);
-      expect(PLATE.h / 2 - Math.abs(y - PLATE.y) - r, level.id).toBeGreaterThanOrEqual(5);
-    }
-  });
+  it('is on the plate, inside the lines round it', () => toysOnThePlate(TOYED));
 
   it('says nothing of the answer: a level that wants another speed has it in the same place', () => {
     for (const level of TOYED) {
@@ -131,28 +76,8 @@ describe('where a toy stands', LONG, () => {
 });
 
 describe('the shafts that run to it', () => {
-  it('go one from each dial to the toy, with a corner at the most, and over no other hole', () => {
-    let corners = 0;
-    for (const level of TOYED) {
-      const { x, y, shafts } = stood(level);
-      expect(shafts.length, level.id).toBe(level.dials.length);
-      shafts.forEach((way, i) => {
-        const { hole } = level.dials[i];
-        expect(way[0]).toEqual(holeAt(level, hole));
-        expect(way.at(-1)).toEqual([x, y]);
-        expect([2, 3]).toContain(way.length);
-        corners += way.length - 2;
-        for (let k = 1; k < way.length; k++)
-          level.holes.forEach((_, h) => {
-            if (h !== hole)
-              expect(fromLine(holeAt(level, h), way[k - 1], way[k]), `${level.id}: hole ${h}`).toBeGreaterThanOrEqual(
-                5.6,
-              );
-          });
-      });
-    }
-    expect(corners).toBeGreaterThan(0);
-  });
+  it('go one from each dial to the toy, with a corner at the most, and over no other hole', () =>
+    expect(toysShafts(TOYED)).toBeGreaterThan(0));
 
   it('go straight where they can, and the shortest way about where they cannot', () => {
     for (const level of TOYED) {

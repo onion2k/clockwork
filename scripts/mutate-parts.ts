@@ -6,10 +6,10 @@
 
 /** What goes together: what plays, what is round it and small, and the machines. The rules are what is left. */
 export const PARTS: readonly (readonly string[])[] = [
-  ['game', 'drag', 'invariants', 'autopilot', 'hint', 'gold', 'gilding', 'tally', 'progress', 'clue'],
+  ['game', 'drag', 'invariants', 'autopilot', 'hint', 'gold', 'gilding', 'progress', 'clue'],
   [
     ...['room', 'stand', 'toy', 'tray', 'works', 'steam', 'teeth', 'orbit', 'gaze', 'arrival', 'rungs', 'sound'],
-    ...['install', 'offline', 'frame-cost', 'random', 'levels', 'dress', 'words', 'chapters/making', 'trial/content'],
+    ...['install', 'offline', 'frame-cost', 'random', 'levels', 'dress', 'words', 'chapters/making'],
   ],
   [
     ...['seat', 'rig', 'stage', 'window', 'well', 'drawing', 'draughtsman', 'pictures', 'acts/act', 'acts/bears'],

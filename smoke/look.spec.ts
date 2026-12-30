@@ -18,7 +18,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { ways } from '../scripts/ways';
-import { readLevel } from '../src/level';
+import { readDays, type DaysFile } from '../src/days';
 import { LEVELS } from '../src/levels';
 import { fromSaved, type SavedPiece } from '../src/progress';
 import type { Piece } from '../src/train';
@@ -45,10 +45,8 @@ const TOLERANCE = { maxDiffPixels: 0, threshold: 0.02 };
  */
 const DESKTOP_PAGE = { ...TOLERANCE, maxDiffPixels: 1 };
 
-/** The levels whose spring waits, as they were made. */
-const spring = JSON.parse(readFileSync('src/trial/spring.json', 'utf8')) as {
-  steps: { name: string; levels: object[] }[];
-};
+/** The first Sunday's, which is a day whose spring waits. */
+const SUNDAY = readDays(JSON.parse(readFileSync('src/days/days.json', 'utf8')) as DaysFile)[6].level;
 
 /** The page's own things put out of sight, so that a picture is of the plate alone; they keep their places. */
 const bare = (page: Page) => page.addStyleTag({ content: '#ui { visibility: hidden !important }' });
@@ -737,44 +735,49 @@ test.describe('the page round the plate', () => {
     });
   });
 
-  for (const [name, width, height] of [
-    ['a phone', 390, 844],
-    ['the narrowest phone', 270, 600],
-  ] as const)
-    test.describe(`what a trial asks on ${name}`, () => {
-      test.use({ viewport: { width, height }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
+  // the day is the one every test has, the seventeenth, so that the same puzzle and the same sixteen before it are there
+  test.describe('the puzzle for the day, on the narrowest phone', () => {
+    test.use({ viewport: { width: 270, height: 600 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
 
-      test('how a level felt, once it is solved', async ({ page }) => {
-        const problems = watch(page);
-        await start(page, { paused: true, trial: true });
-        await page.evaluate(() => {
-          const g = window.game!;
-          for (const p of g.answers()[0]) g.place(p);
-          g.step(90);
-        });
-        await page.getByRole('button', { name: 'Good' }).tap();
-        await page.evaluate(() => window.game!.step(1));
-        await expect(page).toHaveScreenshot(`trial-${width}.png`, TOLERANCE);
-        expect(problems).toEqual([]);
-      });
+    test('the list, with today’s at its head', async ({ page }) => {
+      const problems = watch(page);
+      await start(page, { paused: true });
+      await page.getByRole('button', { name: 'Levels', exact: true }).tap();
+      await expect(page.locator('#today')).toBeVisible();
+      await expect(page).toHaveScreenshot('days-list-phone.png', TOLERANCE);
+      expect(problems).toEqual([]);
     });
+
+    test('a day’s puzzle open', async ({ page }) => {
+      const problems = watch(page);
+      await start(page, { paused: true });
+      await page.evaluate(() => {
+        const g = window.game!;
+        g.open(g.days()[0].id);
+        g.step(400);
+      });
+      await expect(page).toHaveScreenshot('day-phone.png', TOLERANCE);
+      expect(problems).toEqual([]);
+    });
+  });
 
   for (const [name, width, use] of [
     ['the narrowest phone', 270, { viewport: { width: 270, height: 600 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true }], // prettier-ignore
     ['a desktop', 1280, { viewport: { width: 1280, height: 800 } }],
   ] as const)
-    test.describe(`a level whose spring waits, on ${name}`, () => {
+    test.describe(`a day whose spring waits, on ${name}`, () => {
       test.use(use);
 
       for (const how of ['ready', 'wrong', 'right'] as const)
         test(how, async ({ page }) => {
           const problems = watch(page);
-          const level = readLevel({ ...spring.steps[0].levels[0], name: spring.steps[0].name });
-          const on = ways(level).find((way) => way.right === (how !== 'wrong'))!.on;
-          await start(page, { paused: true, trial: 'spring' });
+          const on = ways(SUNDAY).find((way) => way.right === (how !== 'wrong'))!.on;
+          await start(page, { paused: true });
           const said = await page.evaluate(
             ([pieces, go]) => {
               const g = window.game!;
+              g.day(6);
+              g.open('day-7');
               const refused = pieces.map((p) => g.place(p));
               // the arrows are as bright however long it waits, and nothing has turned
               g.step(150);

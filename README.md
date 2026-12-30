@@ -59,7 +59,8 @@ leaves the heron with nothing.
 
 There are a hundred and fifty-six levels in three parts, forty-eight with a toy or a
 machine, seventy-two that draw, and thirty-six that stop and start, each part in
-chapters and all of it open from the start. Play them at
+chapters and all of it open from the start. Beside those there is a puzzle for each day,
+the same one for everybody, and each day of the week has its own sort. Play them at
 https://onion2k.github.io/clockwork/, on a phone or a desktop with WebGPU, or
 with `npm run dev`:
 
@@ -85,6 +86,9 @@ with `npm run dev`:
   is locked, which tier a wheel goes to and that a tap would move it, why a
   thing would not go on, or that it is solved; _Next_ once it is; undo, and
   clear the plate. Where any wheels may be had, a long way round is solved as well, and it says that fewer would do.
+- **For the day:** the first thing in the list is today's puzzle, and under it are those of the
+  last four weeks, for any that were missed. Nothing counts them, and nothing is lost by a day
+  not played. They need no network.
 - **In the list:** the three parts, _Toys_, _Drawings_ and _Stop and start_, one shown at a time and each numbered from I; its chapters, one of them open at a time, and how many of the
   levels in each are solved; in the one that is open, a gold mark for a level solved, a ruby for one solved with
   fewer wheels than its par, the sound, on or off, and _Install_ where the
@@ -113,9 +117,9 @@ for what each dial sets working, `plans/machines.md`, for the machines that take
 the dial's place, `plans/more.md`, for the rusted wheels, the belt, four more
 machines and the levels as they are now, `plans/under.md`, for how the machines
 went under the plate, `plans/carved.md`, for how they are to look,
-`plans/chalk.md` and `plans/drawings.md`, for the machines that draw, and
-`plans/liked.md`, for the levels that a script made and were kept: their parts are
-ticked as they land.
+`plans/chalk.md` and `plans/drawings.md`, for the machines that draw,
+`plans/liked.md`, for the levels that a script made and were kept, and `plans/days.md`,
+for the puzzle for each day: their parts are ticked as they land.
 `plans/look/` is the approved look, as a page that was rendered, and
 `plans/rough/` the solvers and the search the levels were found with. Both are
 kept to be read, and neither is built or linted.
@@ -177,6 +181,7 @@ gates hold, and the edge cases a new thing has to meet. `.claude/settings.json` 
     src/train.ts       the rules of a train of wheels and chains
     src/level.ts       what a level is
     src/levels.ts      all of them, by part and chapter; src/chapters/ has each, and the words they are written in
+    src/days.ts        which day a date is, and which puzzle it has; src/days/days.json has them, with their answers
     src/solve.ts       every answer to a level, written to answers.json
     src/hint.ts        the way from any plate to an answer
     src/motion.ts      how far round everything is
@@ -212,8 +217,6 @@ gates hold, and the edge cases a new thing has to meet. `.claude/settings.json` 
     src/orbit.ts       the eye turned a little way round by a finger on nothing, and back
     src/little.ts      that drawing, very small, on the button that goes over to it
     src/words.ts       what the line says
-    src/trial/         the levels being tried, at ?trial (?trial=spring, where the spring waits), and the buttons that ask
-    src/tally.ts       how each of those went, for their player to send
     src/sound.ts       the game's side of artshape-sound, and its sounds
     scripts/           the gates, each with its baseline beside it, what makes levels, and the session recorder
     test/              unit tests, and a corpus of every save shape

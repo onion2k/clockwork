@@ -15,14 +15,16 @@
  * `WATCH` and a reading in `sizes`.
  */
 import { Autopilot } from '../src/autopilot';
-import { Game, UNDO_LIMIT } from '../src/game';
-import { LEVELS } from '../src/levels';
+import { daysAt, numberOfDay, readDays, SHOWN, type DaysFile } from '../src/days';
+import days from '../src/days/days.json';
+import { CONTENT, Game, UNDO_LIMIT } from '../src/game';
 import { Progress, memoryStore } from '../src/progress';
 import { seeded } from '../src/random';
 import { chainsOf } from '../src/train';
-import { Tally } from '../src/tally';
 
 const DT = 1 / 60;
+/** How many frames are played before it is another day: some seconds, so that in ten minutes many more go than are shown. */
+const A_DAY = 300;
 
 /**
  * What is watched, and how. Every size has a ceiling: what it could ever
@@ -40,11 +42,17 @@ export const WATCH: Partial<Record<string, { ceiling: number; steady?: boolean }
   undo: { ceiling: UNDO_LIMIT },
   // every level's plate full, and its record
   'save bytes': { ceiling: 4_000 },
-  // a line to every level, however long it is played: what a trial keeps. So it is held by the level, and more levels may have more
-  'tally bytes': { ceiling: 160 * LEVELS.length },
+  // the days that are shown, and the one that is open
+  'days kept': { ceiling: SHOWN + 1 },
   // the catch-all for what is leaking and has no name here; noisy, so it is given a lot of room
   'heap MB': { ceiling: 300, steady: true },
 };
+
+/** How many days the save holds anything of. */
+function daysKept({ progress }: Game): number {
+  const { solved, plates } = progress.save;
+  return new Set([...Object.keys(solved), ...Object.keys(plates)].filter((id) => numberOfDay(id) !== null)).size;
+}
 
 /** Every size worth watching, read off a game as it stands. */
 export function sizes(game: Game): Record<string, number> {
@@ -55,6 +63,7 @@ export function sizes(game: Game): Record<string, number> {
     gold: game.gold.length,
     undo: game.undoDepth,
     'save bytes': JSON.stringify(game.progress.save).length,
+    'days kept': daysKept(game),
     'heap MB': Math.round(process.memoryUsage().heapUsed / 1e5) / 10,
   };
 }
@@ -113,26 +122,18 @@ export function leakRun({ seed, minutes }: LeakOptions): LeakRun {
   const started = performance.now();
   const samples: Record<string, number[]> = {};
   try {
-    // told of all that happens, as a trial is, with the game's own levels for it to have a line to each
-    const kept = memoryStore(),
-      tally = new Tally(
-        LEVELS.map(({ id }) => id),
-        kept,
-      );
-    const game = new Game(new Progress(memoryStore()), {
-      opened: (id) => tally.opened(id),
-      placed: (piece) => tally.placed(piece),
-      lifted: (piece) => tally.lifted(piece),
-      solved: () => tally.solved(),
-    });
-    tally.opened(game.level.id);
+    const store = readDays(days as unknown as DaysFile);
+    let day = 0,
+      frames = 0;
+    const game = new Game(new Progress(memoryStore()), {}, { ...CONTENT, days: daysAt(store, day) });
     const pilot = new Autopilot(game, seeded(seed));
     for (let minute = 0; minute < minutes; minute++) {
       for (let f = 0; f < 3600; f++) {
         pilot.step(DT);
-        tally.step(DT);
+        if (++frames % A_DAY === 0) game.setDays(daysAt(store, ++day));
       }
-      const now = { ...sizes(game), 'tally bytes': kept.json?.length ?? 0 };
+      // which day it is is no size, and has no ceiling: it is read to see that midnight came
+      const now = { ...sizes(game), day };
       for (const [key, n] of Object.entries(now)) (samples[key] ??= []).push(n);
     }
     return { seed, minutes, samples, problems: trouble(samples), seconds: (performance.now() - started) / 1000 };

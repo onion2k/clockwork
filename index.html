@@ -297,6 +297,39 @@
     font-size: 19px;
     font-weight: 400;
   }
+  /* the day's puzzle over them all, and the days before it: the figure, the words and the marks */
+  #today {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-items: center;
+    gap: 4px 12px;
+    width: 100%;
+    min-height: 66px;
+    margin: 0 0 12px;
+    padding: 8px 12px;
+    text-align: left;
+    background: #2a2015;
+    border: 1px solid var(--gold);
+    border-radius: 8px;
+    color: var(--ink);
+    font-size: 18px;
+    line-height: 1.15;
+  }
+  #today .n {
+    min-width: 44px;
+    text-align: center;
+    color: var(--gold);
+    font-size: 20px;
+  }
+  #today small {
+    display: block;
+    margin-top: 3px;
+    color: var(--dim);
+    font-size: 14px;
+  }
+  #days details {
+    margin-bottom: 14px;
+  }
   /* the three parts of the game side by side, the one that is shown lit: how many are done goes under the name, for there is no room beside it on a phone */
   #parts {
     display: grid;
@@ -579,6 +612,7 @@
         </button>
       </div>
     </div>
+    <div id="days"></div>
     <div id="parts" role="group" aria-label="Parts of the game"></div>
     <div id="chapters"></div>
     <p class="key">
