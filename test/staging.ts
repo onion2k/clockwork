@@ -44,6 +44,7 @@ export const told = (more: Partial<Told>): Told => ({
   speed: 0,
   dt: 1 / 60,
   right: false,
+  well: [false, false],
   lit: false,
   atOnce: false,
   calm: false,

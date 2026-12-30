@@ -133,23 +133,33 @@ const ARMS: Readonly<Record<Mood, readonly [arm: readonly Vec3[], hand: Vec3]>> 
   laughing: [[[1.8, 4, 0.4], [3.3, 3, 1], [1.8, 2.4, 2]], [1.4, 2.4, 2.2]], // prettier-ignore
 };
 /** All the rest of it, on its feet, with its hands up where it is glad and by its sides where it is not. */
-export function body(kind: Folk, mood: Mood): Mesh {
-  const fur = FUR[kind],
-    coat = COAT[kind];
-  return mergeMeshes([
+export const body = (kind: Folk, mood: Mood): Mesh =>
+  mergeMeshes([
+    trunk(kind),
     ...[-1, 1].flatMap((s) => [
-      dyed(shifted(ball(1.05, 0.6, 1.4, 12), s * 1.15, 0.55, 0.5), darker(fur, 0.8)),
       dyed(
         limb(
           ARMS[mood][0].map(([x, y, z]): Vec3 => [s * x, y, z]),
           [0.85, 0.7, 0.55],
           10,
         ),
-        darker(coat, 0.85),
+        darker(COAT[kind], 0.85),
       ),
-      dyed(shifted(ball(0.75, 0.75, 0.7, 10), s * ARMS[mood][1][0], ARMS[mood][1][1], ARMS[mood][1][2]), fur),
+      dyed(shifted(ball(0.75, 0.75, 0.7, 10), s * ARMS[mood][1][0], ARMS[mood][1][1], ARMS[mood][1][2]), FUR[kind]),
     ]),
+  ]);
+/** The same with no arms, for one whose arms are worked: `arm` is one of those. Either may be in another coat. */
+export const trunk = (kind: Folk, coat: Dye = COAT[kind]): Mesh =>
+  mergeMeshes([
+    ...[-1, 1].map((s) => dyed(shifted(ball(1.05, 0.6, 1.4, 12), s * 1.15, 0.55, 0.5), darker(FUR[kind], 0.8))),
     dyed(shifted(ball(2.3, 2.7, 1.9, 20), 0, 2.9), coat),
     ...[2, 3.4].map((y) => dyed(shifted(ball(0.3, 0.3, 0.25, 8), 0, y, 1.85), DYE.brass)),
   ]);
-}
+/** Where an arm that is worked comes from, on its right side. */
+export const SHOULDER: Vec3 = [1.8, 4, 0.4];
+/** One arm by itself, from its shoulder on nought out along x to the middle of its hand. */
+export const arm = (kind: Folk, long: number, coat: Dye = COAT[kind]): Mesh =>
+  mergeMeshes([
+    dyed(limb([[0, 0, 0], [long / 2, 0, 0], [long, 0, 0]], [0.85, 0.72, 0.55], 10), darker(coat, 0.85)), // prettier-ignore
+    dyed(shifted(ball(0.75, 0.75, 0.7, 10), long, 0), FUR[kind]),
+  ]);

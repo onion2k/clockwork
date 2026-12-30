@@ -47,6 +47,12 @@ The last three of those are gardens with nothing pressed in the sand. There is n
 plate, and nothing is said of how fast or which way: there are only the stones, and
 the right wheel is the one that rakes a way round them.
 
+Six levels of the first part have two wheels to bring right, a blue one and a yellow, and a
+machine with something for each of them to do. The spring beats time for a band, and your
+two wheels play in it; or it takes a row of pans past a cook, and one tosses the pancakes
+and the other pours the honey; or it is somebody on a swing, and one takes their hand at
+each end. Each of the two is right or wrong by itself, so that you can see which to keep.
+
 In the third part your half of the machine has to stand still while the spring's half does its
 work, and go on again after, and only the wheel with half its teeth gone turns it so. A film
 has to stop for the light to be on each picture, a play for the curtain to go up on each scene, a box for a hen to lay an egg in each cup,
@@ -57,7 +63,7 @@ turns all of these as well, and blurs the picture, throws the puppets over, brea
 the thread, tears the bread, smears the star, goes by with nobody on it, bumps the ducks, and
 leaves the heron with nothing.
 
-There are a hundred and fifty-six levels in three parts, forty-eight with a toy or a
+There are a hundred and sixty-two levels in three parts, fifty-four with a toy or a
 machine, seventy-two that draw, and thirty-six that stop and start, each part in
 chapters and all of it open from the start. Beside those there is a puzzle for each day,
 the same one for everybody, and each day of the week has its own sort. Play them at
@@ -118,8 +124,8 @@ the dial's place, `plans/more.md`, for the rusted wheels, the belt, four more
 machines and the levels as they are now, `plans/under.md`, for how the machines
 went under the plate, `plans/carved.md`, for how they are to look,
 `plans/chalk.md` and `plans/drawings.md`, for the machines that draw,
-`plans/liked.md`, for the levels that a script made and were kept, and `plans/days.md`,
-for the puzzle for each day: their parts are ticked as they land.
+`plans/liked.md`, for the levels that a script made and were kept, `plans/days.md`,
+for the puzzle for each day, and `plans/pair.md`, for the levels with two wheels to bring right: their parts are ticked as they land.
 `plans/look/` is the approved look, as a page that was rendered, and
 `plans/rough/` the solvers and the search the levels were found with. Both are
 kept to be read, and neither is built or linted.

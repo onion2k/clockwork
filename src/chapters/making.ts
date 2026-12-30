@@ -1,5 +1,6 @@
 /** What a level is written in: the words for its tray, its chain or its belt, and what is driven by it. */
 import {
+  fraction,
   readLevel,
   ROUND,
   type Crank,
@@ -20,7 +21,10 @@ import {
   type SlatePlan,
   type StageKind,
   type StagePlan,
+  type Bill,
   type FilmKind,
+  type TrioKind,
+  type Worked,
   type PlayKind,
   type HaltKind,
   type HaltPlan,
@@ -70,8 +74,8 @@ interface Gardened {
   };
 }
 
-/** What is worked out from the one dial of its level, and how many jumps that is to go in. */
-type Driven = (want: Want, beat: number) => object;
+/** What is worked out from the dials of its level, the first of them handed by itself, and how many jumps that is to go in. */
+type Driven = (want: Want, beat: number, dials: readonly Want[]) => object;
 
 export function level(
   name: string,
@@ -96,7 +100,7 @@ export function level(
     middle,
     tray,
     toy: typeof drives === 'string' ? drives : null,
-    rig: typeof drives === 'string' ? null : typeof drives === 'function' ? drives(dials[0], beat ?? 1) : drives,
+    rig: typeof drives === 'string' ? null : typeof drives === 'function' ? drives(dials[0], beat ?? 1, dials) : drives,
     ...more,
   });
 }
@@ -171,6 +175,41 @@ export const beside =
     last: geared((beat * d) / (ROUND[kind] * Math.abs(n))),
     beats: [1, ROUND[kind]],
   });
+
+/**
+ * How fast three who keep time go, which is their kind's own: how many beats the spring's part goes through in a turn of the
+ * spring, and how many there are to a turn of each of the three axles, the spring's first.
+ */
+const TEMPO: Readonly<Record<TrioKind, readonly [beats: number, lobes: readonly [number, number, number]]>> = {
+  band: [6, [3, 3, 3]],
+  fry: [4, [4, 2, 2]],
+  swings: [3, [1, 1, 1]],
+};
+/** The fewest teeth a wheel may have, as the reader has it. */
+const FEWEST = 6;
+/** The chain that takes what it goes to round `n` times to `d` of what it comes from, with as few teeth as that can be done with. */
+const chained = (n: number, d: number): Pair => {
+  const lowest = fraction(n, d),
+    times = Math.ceil(FEWEST / Math.min(lowest.n, lowest.d));
+  return [lowest.n * times, lowest.d * times];
+};
+/** Three who keep time on a board beside the plate, the spring's at their kind's tempo, and the others by what their wheels want. */
+export const trio =
+  (kind: TrioKind, bill: Bill): Driven =>
+  (_, __, [blue, yellow]) => {
+    const [beats, lobes] = TEMPO[kind],
+      last = ([, n, d]: Want, i: 1 | 2): Worked => ({
+        chain: chained(beats * d, Math.abs(n) * lobes[i]),
+        beats: lobes[i],
+      });
+    return {
+      kind,
+      bill,
+      scale: 1.55,
+      easel: true,
+      parts: [{ chain: chained(beats, lobes[0]), beats: lobes[0] }, last(blue, 1), last(yellow, 2)],
+    };
+  };
 
 /** What a last wheel has over the sand: the teeth of its chain and of the one along its arm, where the arm comes from, and how far out its crank is. */
 type Raker = [chain: Pair, arm: Pair, toward: number, out: number];

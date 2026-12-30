@@ -19,13 +19,17 @@ import {
   isCranked,
   isHalt,
   isStage,
+  isTrio,
   onEasel,
   type HaltKind,
   type Level,
   type Point,
   type Step,
+  type TrioKind,
 } from './level';
 import type { Make, Put, Write } from './machines/boards';
+import { drawBand } from './machines/band';
+import { drawFry } from './machines/fry';
 import { drawCakes } from './machines/cakes';
 import { drawDraughtsman } from './machines/draughtsman';
 import { drawDrawing } from './machines/drawing';
@@ -43,6 +47,7 @@ import { drawMilk } from './machines/milk';
 import { drawSew } from './machines/sew';
 import { drawBread } from './machines/bread';
 import { drawStation } from './machines/station';
+import { drawSwings } from './machines/swings';
 import { drawTheatre } from './machines/theatre';
 import { drawHoist } from './machines/hoist';
 import { drawDucks } from './machines/ducks';
@@ -177,6 +182,9 @@ const HALTING: Readonly<Record<HaltKind, typeof drawStamp>> = {
   theatre: drawTheatre,
 };
 
+/** And each of those with a part for each of two last wheels. */
+const KEEPING: Readonly<Record<TrioKind, typeof drawBand>> = { band: drawBand, fry: drawFry, swings: drawSwings };
+
 export class Rigs {
   pools: readonly Pool[] = [];
   /** The box that the window over it fills, for the well to be lit; null where there is no rig. */
@@ -251,10 +259,10 @@ export class Rigs {
     // ---- the well, and the thing in it ----
 
     // round a slate that has levers come up past it the floor is seen, and goes on past the foot of the side
-    const open = plan.kind === 'draughtsman';
-    still.push(whole(side(at, isBoxed(plan) ? 'box' : open ? 'open' : 'dish', down), POURED));
-    if (!isBoxed(plan))
-      still.push(whole(dyed(cut(outline(at, open ? 3 : -2.9, down * ALONG), -down, 0.05), LINING), POURED));
+    const open = plan.kind === 'draughtsman',
+      box = isBoxed(plan) || isTrio(plan);
+    still.push(whole(side(at, box ? 'box' : open ? 'open' : 'dish', down), POURED));
+    if (!box) still.push(whole(dyed(cut(outline(at, open ? 3 : -2.9, down * ALONG), -down, 0.05), LINING), POURED));
     still.push(whole(finished(wire(outline(at), 0.85, 0.2, 8), 1, 1), FINISH.bronze));
 
     this.thing =
@@ -262,13 +270,15 @@ export class Rigs {
         ? drawCakes(at.cakes!, plan, put, pool)
         : isHalt(plan)
           ? HALTING[plan.kind](level, plan, put, pool)
-          : isStage(plan)
-            ? drawStage(level, plan, put, pool)
-            : isCranked(plan)
-              ? (plan.garden ? drawSand : drawDrawing)(at.middles[0], level, plan, put, pool)
-              : plan.kind === 'draughtsman'
-                ? drawDraughtsman(at.middles[0], level, plan, put, pool)
-                : drawTrains(at, plan.red.at(-1)!.to, put, pool);
+          : isTrio(plan)
+            ? KEEPING[plan.kind](level, plan, put, pool)
+            : isStage(plan)
+              ? drawStage(level, plan, put, pool)
+              : isCranked(plan)
+                ? (plan.garden ? drawSand : drawDrawing)(at.middles[0], level, plan, put, pool)
+                : plan.kind === 'draughtsman'
+                  ? drawDraughtsman(at.middles[0], level, plan, put, pool)
+                  : drawTrains(at, plan.red.at(-1)!.to, put, pool);
     this.pools = moving;
     return { pools: still, openings: [outline(at, UNDER_FRAME), ...[...ports, ...at.eyes].map((port) => slot(port))] };
   }

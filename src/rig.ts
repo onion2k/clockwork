@@ -9,13 +9,15 @@
  *
  * It is told how far the spring has gone and how fast the last wheel goes for
  * it, and tells the game nothing. It takes no chance and makes nothing as it
- * goes. The picture of it is `rigs.ts`, and where it stands is `seat.ts`.
+ * goes. Three who keep time have a part for each of two last wheels, and are
+ * `trio.ts`. The picture of it is `rigs.ts`, and where it stands is `seat.ts`.
  */
 import { followChain, LINK } from './chain';
 import {
   isCranked,
   isHalt,
   isStage,
+  isTrio,
   TRACK,
   turnsOf,
   type CakesPlan,
@@ -32,6 +34,7 @@ import { Drawing } from './drawing';
 import { Halt } from './halts';
 import { Stage } from './stage';
 import { lampLight } from './toy';
+import { Trio } from './trio';
 import { UNIT } from './view';
 import { inWell } from './well';
 
@@ -74,6 +77,8 @@ export interface Told {
   readonly beat: number;
   readonly dt: number;
   readonly right: boolean;
+  /** Whether each of the last wheels is right by itself, where a level has two. */
+  readonly well: readonly [boolean, boolean];
   /** Whether it is lit, and so may be heard. */
   readonly lit: boolean;
   /** Whether it was found right, or less motion was asked for: there is no falling into step then, and it is there. */
@@ -519,6 +524,7 @@ export class Rig {
   trains: TwoTrains | null = null;
   stage: Stage | null = null;
   halt: Halt | null = null;
+  trio: Trio | null = null;
   drawing: Drawing | null = null;
   draughtsman: Draughtsman | null = null;
   /** Which it is, or null where the level has none. */
@@ -528,6 +534,7 @@ export class Rig {
   /** Where the spring was, and the last wheel. */
   private was = NaN;
   private stood = NaN;
+  private readonly well: [boolean, boolean] = [false, false];
   private readonly told: { -readonly [K in keyof Told]: Told[K] } = {
     gone: 0,
     speed: 0,
@@ -537,6 +544,7 @@ export class Rig {
     beat: 0,
     dt: 0,
     right: false,
+    well: this.well,
     lit: false,
     atOnce: false,
     calm: false,
@@ -549,6 +557,7 @@ export class Rig {
     this.trains = rig?.kind === 'trains' ? new TwoTrains(rig, level) : null;
     this.stage = rig && isStage(rig) ? new Stage(rig, level) : null;
     this.halt = rig && isHalt(rig) ? new Halt(rig, level.dials[0].want) : null;
+    this.trio = rig && isTrio(rig) ? new Trio(rig, level) : null;
     this.drawing = rig && isCranked(rig) ? new Drawing(rig, level) : null;
     this.draughtsman = rig?.kind === 'draughtsman' ? new Draughtsman(rig, level) : null;
     this.kind = rig?.kind ?? null;
@@ -558,7 +567,8 @@ export class Rig {
 
   /** Whether it has just done what it is for, and is to be heard. */
   get rang(): boolean {
-    return !!(this.cakes ?? this.trains ?? this.stage ?? this.halt ?? this.drawing ?? this.draughtsman)?.rang;
+    return !!(this.cakes ?? this.trains ?? this.stage ?? this.halt ?? this.trio ?? this.drawing ?? this.draughtsman)
+      ?.rang;
   }
 
   /** Its light, so long after the plate came right: -1 where it is not. */
@@ -568,6 +578,7 @@ export class Rig {
 
   /** Goes on as the plate does. */
   watch(dt: number, motion: Motion, solvedFor: number) {
+    for (let i = 0; i < 2; i++) this.well[i] = i < motion.dials.length && motion.reading(i) === 'right';
     this.step(
       dt,
       motion.spring,
@@ -609,6 +620,7 @@ export class Rig {
     this.trains?.step(told);
     this.stage?.step(told);
     this.halt?.step(told);
+    this.trio?.step(told);
     this.drawing?.step(told);
     this.draughtsman?.step(told);
   }

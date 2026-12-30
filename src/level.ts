@@ -214,6 +214,35 @@ export interface Boxed extends Scaled {
   readonly beats: readonly [number, number];
 }
 
+/**
+ * A machine with three who have to keep time: the spring's, and one to each of a level's two last wheels, the blue and the
+ * yellow. Each of the two is right or wrong by itself, and is seen to be (`plans/pair.md`). It stands on an easel, always.
+ */
+export const TRIOS = ['band', 'fry', 'swings'] as const;
+export type TrioKind = (typeof TRIOS)[number];
+/** What each of them can have on. No two levels have the same. */
+export const BILLS = {
+  band: ['march', 'serenade'],
+  fry: ['pancakes', 'burgers'],
+  swings: ['circus', 'orchard'],
+} as const satisfies Readonly<Record<TrioKind, readonly string[]>>;
+export type BillOf<K extends TrioKind> = (typeof BILLS)[K][number];
+export type Bill = BillOf<TrioKind>;
+/** One of the three: the teeth on the two wheels of the chain that comes to it, and how many beats there are to a turn of its axle. */
+export interface Worked {
+  readonly chain: readonly [number, number];
+  readonly beats: number;
+}
+export interface TrioPlan extends Scaled {
+  readonly kind: TrioKind;
+  readonly bill: Bill;
+  /** The middle of its own easel, as the level's holes are. */
+  readonly at: Point;
+  readonly easel: true;
+  /** The spring's, the first last wheel's and the second's. */
+  readonly parts: readonly [Worked, Worked, Worked];
+}
+
 export const CHALKS = ['white', 'rose', 'lemon', 'sky'] as const;
 export type ChalkDye = (typeof CHALKS)[number];
 
@@ -368,12 +397,14 @@ export interface DraughtsmanPlan extends Scaled, Drawn {
 export type DrawnPlan = CrankedPlan | DraughtsmanPlan;
 
 /** What a level is solved to bring into step: see `rig.ts`. The spring runs half of it, and its last wheel the other half. */
-export type RigPlan = CakesPlan | TrainsPlan | StagePlan | HaltPlan | DrawnPlan;
+export type RigPlan = CakesPlan | TrainsPlan | StagePlan | HaltPlan | TrioPlan | DrawnPlan;
 
 /** What is in a box: a stage, or what has to stop. */
 export const isBoxed = (plan: RigPlan): plan is StagePlan | HaltPlan => 'beats' in plan;
 export const isHalt = (plan: RigPlan): plan is HaltPlan => HALTS.some((kind) => kind === plan.kind);
 export const isStage = (plan: RigPlan): plan is StagePlan => isBoxed(plan) && !isHalt(plan);
+/** What has a part for each of two last wheels. */
+export const isTrio = (plan: RigPlan): plan is TrioPlan => 'parts' in plan;
 /** What draws with a crank, and all that draws. */
 export const isCranked = (plan: RigPlan): plan is CrankedPlan => 'cranks' in plan;
 export const isDrawn = (plan: RigPlan): plan is DrawnPlan => isCranked(plan) || plan.kind === 'draughtsman';
@@ -579,6 +610,25 @@ export const AXLES: Readonly<Record<StageKind | HaltKind, readonly [Point, Point
   ],
 };
 
+/** The same of the three that keep time together: the spring's, the first last wheel's and the second's. */
+export const TRIO_AXLES: Readonly<Record<TrioKind, readonly [Point, Point, Point]>> = {
+  band: [
+    [0, -1.62],
+    [-1.58, -1.62],
+    [1.58, -1.62],
+  ],
+  fry: [
+    [0, -1.7],
+    [-1.2, -1.7],
+    [1.9, -1.7],
+  ],
+  swings: [
+    [0, -1.7],
+    [-1.76, -1.7],
+    [1.76, -1.7],
+  ],
+};
+
 /** The steps from the spring to its part of a rig, and those from the last wheel to the other; and from another last wheel, where there are two. */
 export function halves(plan: RigPlan): readonly (readonly Step[])[] {
   if (plan.kind === 'cakes') return [plan.belt, plan.star];
@@ -603,6 +653,11 @@ export function halves(plan: RigPlan): readonly (readonly Step[])[] {
     const first: Point = plan.kind === 'slate' ? holdOf(plan)[1] : [plan.along, -plan.tall / 2 - pinionR(plan)];
     return [by(plan.spring, first), ...plan.cranks.map((crank) => by(crank.chain, armOf(plan, crank)[1]))];
   }
+  if (isTrio(plan))
+    return plan.parts.map(({ chain: [from, to] }, i): Step[] => {
+      const [x, y] = TRIO_AXLES[plan.kind][i];
+      return [{ by: 'chain', from, to, at: [plan.at[0] + x * plan.scale, plan.at[1] + y * plan.scale] }];
+    });
   const { at, flip, scale } = plan,
     step = ([from, to]: readonly [number, number], [x, y]: Point): Step[] => [
       { by: 'chain', from, to, at: [at[0] + (flip ? -x : x) * scale, at[1] + y * scale] },
@@ -811,7 +866,7 @@ export const reachOf = (teeth: number, scale: number) => (teeth / 16) * scale;
  * opposite ways: a hand's end is under the star's axle and a cake is over the belt's, and two trains that go round
  * opposite ways come to the two crossings alike. A stage's second player will have either, and `way` says which.
  */
-export function rigWants(plan: Exclude<RigPlan, DrawnPlan>, way = 1): Fraction {
+export function rigWants(plan: Exclude<RigPlan, DrawnPlan | TrioPlan>, way = 1): Fraction {
   if (isBoxed(plan)) {
     const { spring, last, beats } = plan;
     return fraction(way * spring[0] * last[1] * beats[0], spring[1] * last[0] * beats[1]);
@@ -823,6 +878,12 @@ export function rigWants(plan: Exclude<RigPlan, DrawnPlan>, way = 1): Fraction {
   const a = turnsOf(spring),
     b = turnsOf(last);
   return fraction(-a.n * share.n * b.d, a.d * share.d * b.n);
+}
+
+/** The speed that brings one of a trio's two last wheels into time with the spring's part, whichever way round it goes. */
+export function trioWants({ parts: [spring, ...lasts] }: TrioPlan, which: 0 | 1, way = 1): Fraction {
+  const last = lasts[which];
+  return fraction(way * spring.chain[0] * last.chain[1] * spring.beats, spring.chain[1] * last.chain[0] * last.beats);
 }
 
 /** How far out two wheels that mesh may be and still be seen to, in wheel sizes. */
@@ -1068,7 +1129,9 @@ function readRig(raw: unknown, dials: readonly Dial[], middle: Point, refuse: Re
     const place = readPlace(fields(raw), middle, refuse);
     return (kind === 'draughtsman' ? readDraughtsman : readDrawn)(scale, fields(raw), dials, place, refuse);
   }
-  let plan: Exclude<RigPlan, DrawnPlan>;
+  const three = TRIOS.find((k) => k === kind);
+  if (three) return readTrio(three, scale, fields(raw), dials, middle, refuse);
+  let plan: Exclude<RigPlan, DrawnPlan | TrioPlan>;
   if (kind === 'cakes') {
     if (!whole(hands) || hands < 3 || !whole(apart) || apart < 1)
       refuse('its rig has too few hands, or cakes no way apart');
@@ -1114,6 +1177,50 @@ function readRig(raw: unknown, dials: readonly Dial[], middle: Point, refuse: Re
     is = rigWants(plan, Math.sign(want.n));
   if (!sameFraction(is, want)) refuse(`its rig wants ${is.n}/${is.d} of it, and the level ${want.n}/${want.d}`);
   if (isHalt(plan)) inBeat(plan, dials[0], refuse);
+  return plan;
+}
+
+/**
+ * Three who keep time, on an easel. Each of its two last wheels wants the speed that brings it in step with the spring's part,
+ * whatever the other does, so each of them is asked for by itself.
+ */
+function readTrio(
+  kind: TrioKind,
+  scale: number,
+  raw: Record<string, unknown>,
+  dials: readonly Dial[],
+  middle: Point,
+  refuse: Refuse,
+): TrioPlan {
+  const { bill, easel, parts } = raw;
+  const on =
+    (BILLS[kind] as readonly Bill[]).find((b) => b === bill) ?? refuse('its rig has a bill that nobody has written');
+  if (easel !== true) refuse(`its rig is a ${kind} that is not on an easel`);
+  if (list(parts).length !== 3) refuse(`its rig is a ${kind} with other than three to keep time`);
+  const worked = (of: unknown): Worked => {
+    const { chain, beats } = fields(of),
+      [a, b] = list(chain);
+    if (list(chain).length !== 2 || !whole(a) || !whole(b) || a < 6 || b < 6)
+      refuse(`its rig is a ${kind} with a wheel of fewer than 6 teeth, or not a whole number`);
+    if (!whole(beats) || beats < 1)
+      refuse(`its rig is a ${kind} with no beats to a turn of an axle, or not a whole number`);
+    return { chain: [a, b], beats };
+  };
+  const [spring, blue, yellow] = list(parts);
+  const plan: TrioPlan = {
+    kind,
+    bill: on,
+    scale,
+    at: easelAt(middle),
+    easel: true,
+    parts: [worked(spring), worked(blue), worked(yellow)],
+  };
+  if (dials.length !== 2) refuse(`its rig is for two wheels to bring right, and the level has ${dials.length}`);
+  dials.forEach(({ want }, i) => {
+    const is = trioWants(plan, i ? 1 : 0, Math.sign(want.n));
+    if (!sameFraction(is, want))
+      refuse(`its rig wants ${is.n}/${is.d} of the ${i ? 'yellow' : 'blue'} wheel, and the level ${want.n}/${want.d}`);
+  });
   return plan;
 }
 

@@ -190,7 +190,7 @@ describe.each(KINDS)('%s', (kind) => {
 
   it('is there at once on a plate that was found right, with what has gone by done well', () => {
     const { halt } = new Bench(2, 1, kind);
-    halt.step({ gone: 0, speed: 0.5, other: 0, turned: 0, jumps: 2, beat: 0.6, dt: 1 / 60, right: true, lit: true, atOnce: true, calm: false }); // prettier-ignore
+    halt.step({ gone: 0, speed: 0.5, other: 0, turned: 0, jumps: 2, beat: 0.6, dt: 1 / 60, right: true, well: [true, false], lit: true, atOnce: true, calm: false }); // prettier-ignore
     expect(halt.inStep).toBe(true);
     expect(isWell(halt.last)).toBe(true);
     for (const one of lying(halt)) expect(isWell(one)).toBe(one.past > 0.5);
@@ -333,7 +333,7 @@ describe('who gets on', () => {
 
   it('is on already where the plate was found right, and each of those is another', () => {
     const { halt } = new Bench(2, 1, 'wheel');
-    halt.step({ gone: 0, speed: 0.5, other: 0, turned: 0, jumps: 2, beat: 0, dt: 1 / 60, right: true, lit: true, atOnce: true, calm: false }); // prettier-ignore
+    halt.step({ gone: 0, speed: 0.5, other: 0, turned: 0, jumps: 2, beat: 0, dt: 1 / 60, right: true, well: [true, false], lit: true, atOnce: true, calm: false }); // prettier-ignore
     const on = lying(halt).flatMap(({ past, who }) => (past > 0.5 ? [who] : []));
     expect(on.length).toBeGreaterThanOrEqual(4);
     expect(on).toEqual(on.map((_, i) => halt.served - on.length + i).reverse());

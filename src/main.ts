@@ -308,7 +308,7 @@ async function main() {
     round.muted = sound.muted;
     round.installable = offer.offered;
     round.easel = gaze.apart;
-    round.draws = !rig.halt;
+    round.draws = !rig.halt && !rig.trio;
     round.away = gaze.away;
     round.over = gaze.over > 0.5;
     page.show(round);
