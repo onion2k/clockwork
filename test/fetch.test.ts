@@ -1,6 +1,7 @@
 /** The dog who runs out for a stick: what he does for what the plate does, where all of it stands, and how it is drawn. */
 import { describe, expect, it } from 'vitest';
-import { AWAY, Fetch, FIELD, HOME, type Dog } from '../src/fetch';
+import { AWAY, Fetch, FIELD, HOME, whereDog, type Dog } from '../src/fetch';
+import { checkRig } from '../src/invariants';
 import { FETCH, fetchTurns, halves, readLevel, type FetchPlan, type Level } from '../src/level';
 import type { Pool } from '../src/pool';
 import { Rig } from '../src/rig';
@@ -9,6 +10,8 @@ import { isPlain, Room } from '../src/room';
 import { amiss, seat } from '../src/seat';
 import { PLATE } from '../src/view';
 import { deep, ROOM } from '../src/well';
+import { newGame } from './helpers';
+import { contentOf } from './plates';
 import { told } from './staging';
 
 const RIG = { kind: 'fetch', scale: 1, last: [20, 10], along: 0, rod: -1 };
@@ -163,6 +166,39 @@ describe('what the dog does', () => {
     // turned over by hand with him at home, he is in the way of it, and it stops against him
     for (let i = 0; i <= 20; i++) goes({ at: 0, up: true, lift: i / 20, changing: true });
     expect(fetch.gate).toBe(0);
+  });
+});
+
+describe('what is wrong with a dog', () => {
+  it('is nothing, wherever he is; and is told of one who has got out, or a gate that has', () => {
+    const fetch = newDog();
+    for (const at of [0, 0.3, 1])
+      for (const up of [false, true]) expect(going(fetch, { at, up }, 0.1, 9).amiss()).toEqual([]);
+    for (const [what, v] of [
+      ['at', 1.2],
+      ['gate', -1.1],
+      ['round', NaN],
+      ['gone', Infinity],
+    ] as const) {
+      const lost = newDog();
+      lost[what] = v;
+      expect(lost.amiss(), what).toHaveLength(1);
+    }
+  });
+
+  it('is asked of the level’s rig, and he is where the game has him', () => {
+    const level = plate(),
+      rig = new Rig(),
+      { game } = newGame(null, contentOf([level])),
+      dog = { at: 0, up: false, lift: 0, changing: false };
+    expect(whereDog({ ...game, shuttle: null }, dog)).toBe(null);
+    game.motion = { lift: 0.4, changing: true } as typeof game.motion;
+    game.shuttle = { at: 0.7 } as typeof game.shuttle;
+    game.up = true;
+    expect(whereDog(game, dog)).toEqual({ at: 0.7, up: true, lift: 0.4, changing: true });
+    rig.opened(level);
+    rig.fetch!.at = 2;
+    expect(checkRig(rig, game).join()).toMatch(/of a dog/);
   });
 });
 

@@ -61,6 +61,7 @@ while (Date.now() < end) {
   dial.forEach(at); if (xs.length !== 1 + dial.length) continue; ws.forEach(at);
   if (rnd() < 0.35) { const [x, y] = pick(xs), [dx, dy] = pick(ways(2 + int(4))); if (!xs.some((h) => h[0] === x + dx && h[1] === y + dy)) xs.push([x + dx, y + dy]); }
   if (xs.length > 1 + dial.length + 4 + (dogs ? 0 : more) || new Set(ws.map((w) => `${w.x},${w.y},${w.tier}`)).size !== ws.length || ws.some((w) => w.x === 0 && w.y === 0)) continue;
+  if (xs.some(([x, y], i) => xs.some(([u, v], j) => j < i && Math.hypot(x - u, y - v) < 2))) continue; // the reader's rule, which two of the first ten broke
   if (ws.some((w) => !w.dial && dial.some((d) => d.x === w.x && d.y === w.y))) continue;
   const box = (k: 0 | 1) => { const r = [{ x: 0, y: 0, size: 1 }, ...ws]; return [Math.min(...r.map((w) => (k ? w.y : w.x) - w.size)), Math.max(...r.map((w) => (k ? w.y : w.x) + w.size))]; };
   const [x0, x1] = box(0), [y0, y1] = box(1); if (x1 - x0 > WIDE || y1 - y0 > H) continue;

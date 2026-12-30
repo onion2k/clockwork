@@ -16,6 +16,7 @@ import { Hands } from './drag';
 import { reliefs } from './finishes';
 import { frameCost } from './frame-cost';
 import { Clues } from './clue';
+import { whereDog } from './fetch';
 import { Gilding } from './gilding';
 import { Gaze } from './gaze';
 import { Orbit } from './orbit';
@@ -97,8 +98,12 @@ async function main() {
 
   // ---- the game, and what it says has happened ----
 
-  const placeOf = placing(PARTS),
-    progress = new Progress();
+  // levels that are being tried, which are not the game's and are not fetched with it: only this address asks for them
+  const tried =
+      new URLSearchParams(location.search).get('trial') === 'shift' ? (await import('./trial')).trial() : null,
+    parts = tried?.parts ?? PARTS,
+    placeOf = tried?.placeOf ?? placing(PARTS),
+    progress = new Progress(tried?.store);
   /** What has happened, a line each, for the test API. */
   const eventLog: string[] = [];
   const log = (line: string) => {
@@ -143,6 +148,10 @@ async function main() {
       log('sound lock');
     },
     freed: () => log('freed'),
+    turned(up) {
+      log(`turned ${up ? 'up' : 'down'}`);
+      clues.turned(game.half.dials);
+    },
     ran: () => log('ran'),
     ended: (right) => log(`ended ${right}`),
     solved(id, spent, best) {
@@ -158,10 +167,11 @@ async function main() {
   let shift = 0;
   const clock = () => Math.max(0, dayOf(new Date()) + shift);
   let today = clock();
-  const game = new Game(progress, events, { ...CONTENT, days: daysAt(store, today) });
+  const game = new Game(progress, events, tried?.content ?? { ...CONTENT, days: daysAt(store, today) });
   /** The days of the date it now is put in, where that has changed. */
   const turnOver = () => {
-    if (clock() !== today) game.setDays(daysAt(store, (today = clock())));
+    // what is tried has no days
+    if (!tried && clock() !== today) game.setDays(daysAt(store, (today = clock())));
   };
   const works = new Works(),
     toy = new Toy(),
@@ -189,11 +199,14 @@ async function main() {
       guideOf(game.level),
       game.level.waits,
     );
+    clues.wants(game.half.dials);
     gilding.opened(game.gold);
     right.length = game.level.dials.length;
     gaze.opened(onEasel(game.level));
   }
   laid();
+  /** Where the dog is, on a level that has one: one thing, written over each frame. */
+  const dog = { at: 0, up: false, lift: 0, changing: false };
   const inAir = new Float32Array(MOST * FLOATS);
 
   const hands = new Hands(game);
@@ -236,7 +249,7 @@ async function main() {
     turnOver();
     page.list(
       game.marks(),
-      PARTS.map(({ name, chapters }) => ({
+      parts.map(({ name, chapters }) => ({
         name,
         chapters: chapters.map((c) => ({ name: c.name, levels: c.levels.length })),
       })),
@@ -530,6 +543,7 @@ async function main() {
     for (let size = 1; size <= 4; size++) left[size - 1] = game.left(size as Size);
     picture.level = game.level;
     picture.spring = motion.spring;
+    picture.lift = motion.lift;
     picture.dials = motion.dials;
     const hint = game.shown?.part ?? null;
     picture.hint = hint && !isChain(hint) ? hint : null;
@@ -620,7 +634,7 @@ async function main() {
     const round = !orbit.still || !!hands.turn;
     orbit.step(dt, hands.turn);
     if (gaze.over !== from || round) aim();
-    rig.watch(dt, game.motion, solvedFor());
+    rig.watch(dt, game.motion, solvedFor(), whereDog(game, dog));
     sound.frame();
     for (let i = 0; i < toy.rang.length; i++)
       if (toy.rang[i] && toy.kind) {

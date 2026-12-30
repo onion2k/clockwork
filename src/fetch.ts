@@ -25,6 +25,22 @@ export interface Dog {
   readonly changing: boolean;
 }
 
+/** What a game says of that: a `Game` is one. */
+interface Running {
+  readonly shuttle: { readonly at: number } | null;
+  readonly up: boolean;
+  readonly motion: { readonly lift: number; readonly changing: boolean };
+}
+/** Where he is in this game, written into `dog`, which is had again every frame; null where the level has none. */
+export function whereDog({ shuttle, up, motion }: Running, dog: { -readonly [K in keyof Dog]: Dog[K] }): Dog | null {
+  if (!shuttle) return null;
+  dog.at = shuttle.at;
+  dog.up = up;
+  dog.lift = motion.lift;
+  dog.changing = motion.changing;
+  return dog;
+}
+
 /** Where the stick is: with whoever throws it, in the air, where it fell, or in his mouth. */
 export type Stick = 'hand' | 'air' | 'lies' | 'mouth';
 
@@ -108,5 +124,21 @@ export class Fetch {
     if (up !== this.was) this.from = this.gate;
     this.was = up;
     this.gate = changing ? this.from + (over - this.from) * (up ? lift : 1 - lift) : over;
+  }
+
+  /** What is wrong with him: that he, the gate or the band is nowhere, or that he has the stick and has not been for it. */
+  amiss(): string[] {
+    const out: string[] = [];
+    if (!Number.isFinite(this.gone)) out.push('the band that the dog runs on is nowhere');
+    for (const [what, v, least] of [
+      ['of the way out is where he is seen', this.at, 0],
+      ['of the way round is how he faces', this.round, 0],
+      ['of the way down is how he sits', this.sat, 0],
+      ['of the way over is where the gate is', this.gate, -1],
+    ] as const)
+      if (!(v >= least && v <= 1)) out.push(`${v} ${what}, of a dog`);
+    if (this.stick === 'air' && !(this.flown >= 0 && this.flown < 1))
+      out.push(`the stick is ${this.flown} of the way through the air`);
+    return out;
   }
 }

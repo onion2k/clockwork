@@ -23,6 +23,7 @@ import { LEVELS } from '../src/levels';
 import { fromSaved, type SavedPiece } from '../src/progress';
 import type { Piece } from '../src/train';
 import { start, watch } from './game';
+import type { GameState } from '../src/debug';
 import { HALTED } from './halting';
 
 // as many at a time as there are workers: what else the machine is at does not move a pixel
@@ -45,6 +46,7 @@ const TOLERANCE = { maxDiffPixels: 0, threshold: 0.02 };
  */
 const DESKTOP_PAGE = { ...TOLERANCE, maxDiffPixels: 1 };
 
+type DogState = Pick<GameState, 'dog' | 'up' | 'changing'>;
 /** The first Sunday's, which is a day whose spring waits. */
 const SUNDAY = readDays(JSON.parse(readFileSync('src/days/days.json', 'utf8')) as DaysFile)[6].level;
 
@@ -855,6 +857,41 @@ test.describe('the page round the plate', () => {
           await expect(page).toHaveScreenshot(`stop-${kind}-${how}.png`, TOLERANCE);
           expect(problems).toEqual([]);
         });
+  });
+
+  test.describe('a dog who runs out and home, at ?trial=shift', () => {
+    test.use({ viewport: { width: 270, height: 600 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
+
+    // on his way out on one plate and home on another; the red wheel between the tiers, as he comes about; and a train that
+    // only takes him out, where he sits down with the stick
+    for (const [how, id, on, when] of [
+      ['out', 'dog-3', 7, (s: DogState) => !s.up && s.dog! > 0.5],
+      ['home', 'dog-5', 8, (s: DogState) => s.up && s.dog! < 0.5],
+      ['turns', 'dog-4', 7, (s: DogState) => s.changing],
+      ['stuck', 'dog-1', 2, (s: DogState) => s.up && !s.changing],
+    ] as const)
+      test(how, async ({ page }) => {
+        const problems = watch(page);
+        await start(page, { paused: true, trial: 'shift' });
+        const wrong = await page.evaluate(
+          ([level, pieces]) => {
+            const g = window.game!;
+            g.open(level);
+            const refused = g.answers()[0].slice(0, pieces).map((piece) => g.place(piece)); // prettier-ignore
+            return [...refused.filter(Boolean), ...g.invariants()];
+          },
+          [id, on] as const,
+        );
+        expect(wrong).toEqual([]);
+        // a frame at a time until it is so, and then as many as it takes to be at the middle of it
+        for (let i = 0; !when(await page.evaluate(() => window.game!.state())); i++) {
+          expect(i).toBeLessThan(400);
+          await page.evaluate(() => window.game!.step(6));
+        }
+        await page.evaluate((n) => window.game!.step(n), how === 'turns' ? 16 : how === 'stuck' ? 90 : 1);
+        await expect(page).toHaveScreenshot(`dog-${how}-phone.png`, TOLERANCE);
+        expect(problems).toEqual([]);
+      });
   });
 
   test('a desktop, with an easel beside the plate', async ({ page }) => {

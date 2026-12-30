@@ -49,6 +49,7 @@ import {
   type Tier,
 } from '../src/train';
 import { Rig } from '../src/rig';
+import { whereDog } from '../src/fetch';
 import { Toy } from '../src/toy';
 import { planTray } from '../src/tray';
 import { PLATE, TIER_Z, TRAY, UNIT, eyeFor, holeAt, leaned, seenAt } from '../src/view';
@@ -151,6 +152,7 @@ export function fuzz(seed: number, frames: number, content?: Content, calendar?:
     // and the level's toy or rig, which is another's as soon as another is open
     const toy = new Toy(),
       rig = new Rig(),
+      dog = { at: 0, up: false, lift: 0, changing: false },
       clues = new Clues(),
       right: boolean[] = [];
     let toyOf: Level | null = null;
@@ -745,7 +747,7 @@ export function fuzz(seed: number, frames: number, content?: Content, calendar?:
       for (let i = 0; i < right.length; i++) right[i] = game.reading(i) === 'right';
       clues.step(DT, right, game.wants);
       toy.step(game.motion.dials, game.solvedFor);
-      rig.watch(DT, game.motion, game.solvedFor);
+      rig.watch(DT, game.motion, game.solvedFor, whereDog(game, dog));
       if (rig.rang) count(happened, 'rig');
       if ((rig.trains?.stopped ?? -1) >= 0) count(happened, 'stopped');
       if (rig.stage?.jolted) count(happened, 'knocked');

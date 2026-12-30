@@ -17,7 +17,7 @@
  *
  * A garden that has nothing but its stones to say how to rake it has none of them at all.
  */
-import { sameFraction, type Fraction, type Guide } from './level';
+import { sameFraction, type Dial, type Fraction, type Guide } from './level';
 import type { Wants } from './train';
 
 /** How long they are bright, in seconds from the level's opening, and how long over dimming. */
@@ -61,6 +61,8 @@ export class Clues {
   /** How bright each last wheel's arrow is, from nothing to one, by its place in the level; and the spring's. */
   readonly each: number[] = Array<number>(MOST_WANTED).fill(0);
   spring = 0;
+  /** How fast each of those should go for the spring's one, backwards where that is under nothing: which way its arrow goes, and how long it is. */
+  readonly goals: number[] = Array<number>(MOST_WANTED).fill(0);
   /**
    * By its hole, how bright that of each wheel joined to them is; how fast it is asked to go for the spring's one,
    * backwards where that is under nothing; and which of them asks it. One going out says to the last what it said.
@@ -92,6 +94,18 @@ export class Clues {
     this.asked.fill(0);
     this.own.fill(false);
     for (const hole of holes) this.own[hole] = true;
+  }
+
+  /** What is wanted of the last wheels, which is a level's as it opens. */
+  wants(dials: readonly Pick<Dial, 'want'>[]) {
+    dials.forEach(({ want }, i) => (this.goals[i] = want.n / want.d));
+  }
+
+  /** Something else is wanted of them now, the spring's wheel having changed over: they are as bright for it as when the level was opened. */
+  turned(dials: readonly Pick<Dial, 'want'>[]) {
+    this.wants(dials);
+    this.since = 0;
+    this.from.fill(0);
   }
 
   /** `right` is how many of the first there are, and whether each goes as it should; `wants` what is asked of the rest. */

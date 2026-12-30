@@ -7,7 +7,7 @@ from [artshape-sound](https://github.com/onion2k/artshape-sound). The README
 says what the game is; this file says how it is made. The house rules in
 `~/.claude/CLAUDE.md` apply too. `plans/clockwork.md` is what is being built,
 part by part, and `plans/chains.md`, `plans/dials.md`, `plans/flourishes.md` and `plans/mechanisms.md` what
-came after. `plans/machines.md`, `plans/more.md`, `plans/under.md`, `plans/carved.md`, `plans/chalk.md`, `plans/drawings.md`, `plans/toys.md`, `plans/trial.md`, `plans/twenty.md`, `plans/gold.md`, `plans/zen.md`, `plans/waits.md`, `plans/liked.md`, `plans/stepper.md`, `plans/stamp.md`, `plans/full.md`, `plans/fewer.md`, `plans/makedo.md` and `plans/days.md` are what is being built now. `plans/differentials.md` is what was built, played and taken out.
+came after. `plans/machines.md`, `plans/more.md`, `plans/under.md`, `plans/carved.md`, `plans/chalk.md`, `plans/drawings.md`, `plans/toys.md`, `plans/trial.md`, `plans/twenty.md`, `plans/gold.md`, `plans/zen.md`, `plans/waits.md`, `plans/liked.md`, `plans/stepper.md`, `plans/stamp.md`, `plans/full.md`, `plans/fewer.md`, `plans/makedo.md`, `plans/days.md` and `plans/shifting.md` are what is being built now. `plans/differentials.md` is what was built, played and taken out.
 
 ## The factory
 
@@ -65,7 +65,7 @@ which does not load is said by name, and not by every file that has it at its to
     npm run check:quick    formatting, types, lint, unit tests (the pre-commit hook; ~40 s)
     npm run check          all of it: check:quick, fuzz, determinism, leaks, levels, bench, smoke with perf and look (eight minutes, six and a half of them the browser)
     npm test               unit tests (Vitest, test/)
-    npm run fuzz           the game played at random; -- --seed N plays one failure again, -- --days plays the days, with midnight coming now and then, and -- --stop the game's own that have a wheel that ticks, which a seed seldom comes to
+    npm run fuzz           the game played at random; -- --seed N plays one failure again, -- --days plays the days, with midnight coming now and then, -- --stop the game's own that have a wheel that ticks, which a seed seldom comes to, and -- --shift what is at ?trial=shift
     npm run make           plates that a script makes, best first; -- --level <id> for a level there is, and -- --third writes scripts/trial-gold.json (-- --trial and --twenty those played before it)
     npm run felt           what the tallies of what was tried say: -- sessions/phone.txt, or a recording, or both in the order they were played; --levels for every level
     npm run determinism | leaks | levels | bench | perf | look | smoke
@@ -159,6 +159,13 @@ it.
   once (`halt`). The save knows none of it, so that a level always opens waiting and a right plate is given away by nothing. Only the
   spring's wheel and the blue one have arrows, both bright until it is solved, and the line says which way the blue one went and never
   what to do about it.
+- The spring's wheel may change over (`Dial.back`, `plans/shifting.md`), and only on levels that are being tried: it is on the lower tier as a level
+  opens, and goes to the upper and back while it is played, so that the same plate has to do two things. A level that has it is two, itself and itself turned
+  over (`Level.over`), and whatever asks how a plate goes asks one of them: `Game.half` is the one that is on. `solved` asks both. Its place is kept clear
+  on both tiers, and no chain goes round it. `shuttle.ts` is where the dog is that it is changed over by, which is the game's and not the picture's: the last wheel
+  runs him out and home, and he pushes it over as he comes to an end. One who is only pressed against an end changes nothing until the plate is right. A tap
+  changes it over too, so that the way home can be looked at before there is a way out. While it is between the tiers it alone turns, as far as its teeth need to come down
+  into the gaps of the next (`Motion.turnOver`), and all else stands. The save knows none of it. No more than thirteen plates that are properly different were found for it, so it is a chapter at the most.
 - `src/motion.ts` is how far round everything is: the wheels in their teeth,
   the dials' hands and frames, the shudder. `phase.ts` says where teeth stand,
   and `chain.ts` how a chain lies round two wheels, where each link is, and
@@ -246,6 +253,10 @@ it.
   chain is seen whatever wheels are on. `rigs.ts` draws the window, the well under it and the slots, and lets down what is
   in the well, which is written as if it stood on the plate. A link that its own slot does not show is not drawn.
   A well has two lamps of its own under the lip of its window (`lighting.ts`), which light nothing on the plate.
+- The dog (`fetch.ts`, drawn by `machines/fetch.ts`) is the rig of a level whose spring's wheel changes over, and of no other. The spring runs no half of it: there is one chain,
+  from the last wheel, which takes along the band he runs on, and a rod from the gate that he pushes to the spring's wheel, seen in a slot as a chain is (`rodOf` in `seat.ts`).
+  It is told where he is, and how high that wheel stands, and is asked nothing. The band has no end, so it goes on under him where he can go no further. Its window is as wide as the
+  plate and always at its foot, so a plate with one has no scrolls there (`isPlain` in `room.ts`), and its holes are all over that.
 - What has to stop (`HALTS` in `level.ts`) is the only sort of rig that a wheel which ticks may turn, and has to have one, and `src/halts.ts` is what it is
   doing, whichever it is. A stamp was the first: a sifter of sugar that the spring lets down on a belt of biscuits, which the last wheel takes along, and which has to stand while the sifter is down. It is there because on the first levels
   with that wheel a whole one would have done as well. So a whole one fits there, turns the belt, and smears every star, and the levels gate refuses
@@ -342,7 +353,9 @@ it.
   another date, and the one that is open stays open, whatever the date. What is kept of a day goes with it, four weeks on, and never that of a day still to
   come, which a clock put back would lose. It has no _Next_, counts nothing and says nothing of a day that was missed. It is dressed as the last level of a part is, and is
   numbered by the day of the month. The smoke tests are all on 13 January 2027 (`TEST_DATE`), or the pictures of the list would change by the day.
-- What was tried was at `?trial`, and those pages are closed: the addresses open the game, and a tally that is in a player's storage is left there. The plates of
+- What is being tried is at `?trial=shift` (`src/trial`), which the game fetches only there: five levels with a dog, and a save of their own. It has no days, keeps no tally and
+  asks nothing: what is made of it is said by whoever played it. The levels gate, the fuzzer (`-- --shift`) and `smoke/shift.spec.ts` hold them.
+- What was tried before was at `?trial`, and those pages are closed: the addresses open the game, and a tally that is in a player's storage is left there. The plates of
   every set are kept as `scripts/trial-*.json`, which `tried.ts` there reads, and `scripts/felt.ts` reads the tallies that were sent (`tally.ts` has their shape), which are in `sessions/` as they came: it sets
   the pretend player's rating beside each and says of every thing that `plans/trial.md`, `twenty.md`, `gold.md`, `waits.md`, `stepper.md` and `stamp.md` asked whether it
   holds. Two of the five with a stamp are still in the game, which `test/levels.test.ts` holds to be the same plates; `fuzz -- --stop` and
@@ -479,6 +492,11 @@ For anything new on the plate, check what it does:
   each that got on and by none for the rest; the train changed with somebody half on; found solved, with all on already; the wheel going back, whose riders got on at the far side
 - **what is crossed by a stroke, and not worked on:** ducks who wait twice as often as they should, and three times to two, from wherever the train before left them; who
   stand and go nowhere; who walk back; a cart that is still in the road as they set out; the one that was bumped, who is gone from the row and is not to be seen twice
+- **a spring's wheel that changes over:** tapped on a bare plate, in the middle of a run, while it is on its way, with a wheel in the hand or one ready in the tray, and once the
+  plate is right; a wheel put where it would come up, or a chain round it, both refused; a lock on one half only; the gold, the arrows and the line, which are of the half that is on;
+  undo, clear, a hint and another level while it is up; a slow frame as he comes to an end
+- **the dog:** a plate changed in the middle of a run and with the stick in his mouth; one that takes him only out, or only presses him against an end, where he runs on the spot;
+  opened solved, at home; turned about half way by a tap, before he has the stick and after; less motion asked for
 - **a wheel that is rusted on:** pressed, dragged and tapped, saying so; on either tier, with nothing to be put
   under it; a stack over one, held to be looked into, then dragged; a chain round it; in a train that locks;
   cleared, undone and hinted round; the last thing on a plate that is otherwise bare
@@ -567,7 +585,7 @@ middle of a chain's lane as well. `unchain` and `moveChain` are the chain's own
 gate's; `slow(ms)` tells the ladder of a late, slow frame, and `rung` says where it
 stands. `machine` is what the machine round the puzzle says, `toy` and `rig` what the level's toy or rig is doing and
 `toyBox` the box it fills on the screen, `gaze` how far over to an easel the eye is, `turned` how far round the plate and `turnTo` what puts it there, `clues` how bright the arrows are and what each asks, `gold` what is known to be right and how bright each of it is, and `app` where the worker has got to and
-whether there is an offer to install. `day(n)` puts the page at the day of that number, as if the clock had gone to it. `run` lets the spring of a level that waits go, and `state().waiting` says it is held. `state().stepLeft` is whether the tray still has its stepper. `hand`, `inTray`
+whether there is an offer to install. `day(n)` puts the page at the day of that number, as if the clock had gone to it. `run` lets the spring of a level that waits go, and `state().waiting` says it is held. `swap` changes the spring's wheel over as a tap does, `state().up` and `changing` say which tier it is on and whether it is on its way, and `state().dog` how far out he is. `state().stepLeft` is whether the tray still has its stepper. `hand`, `inTray`
 and `extent` (the boxes the plate and tray fill on the screen) are for tests
 that press and measure the real page, and `state().shown` is the step a hint is showing. Unit
 tests get a game without a page from `newGame()` in `test/helpers.ts`, and

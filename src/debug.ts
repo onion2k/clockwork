@@ -192,6 +192,8 @@ export interface GameApi {
    * hole, how bright each one's is and how fast it is asked to go.
    */
   clues(): { each: number[]; spring: number; joined: Record<number, { bright: number; asked: number }> };
+  /** How fast the arrow round each last wheel says to go, for the spring's one, and backwards where that is under nothing. */
+  goals(): number[];
   /** What is known to be right on the plate, and how brightly each of it is lit, from 0 to 1. */
   gold(): { piece: Piece; bright: number }[];
   /** What is looked at, where a level's drawing is beside its plate. */
@@ -432,6 +434,7 @@ export function createApi(host: DebugHost): GameApi {
         ),
       };
     },
+    goals: () => host.clues().goals.slice(0, game.level.dials.length),
     gold: () => game.gold.map((piece) => ({ piece: copy(piece), bright: host.gilding().of(piece) })),
     gaze: () => host.gaze(),
     turned: () => host.turned(),

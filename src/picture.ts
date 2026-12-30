@@ -418,8 +418,8 @@ export class PlateScene {
     const { clues } = picture;
     const dyeOf = (dial: number) => (level.rig ? CLUE_STONES[dial] : CLUE_GOLD);
     for (let i = 0; i < level.dials.length; i++) {
-      const { hole, tier, size, want } = level.dials[i];
-      this.clue(level, eye, hole, tier, size, want.n / want.d, picture.dials[i].frame, clues.each[i], dyeOf(i));
+      const { hole, tier, size } = level.dials[i];
+      this.clue(level, eye, hole, tier, size, clues.goals[i], picture.dials[i].frame, clues.each[i], dyeOf(i));
     }
     for (let hole = 1; hole < level.holes.length; hole++) {
       const bright = clues.joined[hole],

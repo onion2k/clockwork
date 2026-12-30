@@ -402,6 +402,7 @@ export function checkRig(rig: Rig, { level, solved }: Game): string[] {
     if (done > 0 && off > 0.01) out.push(`the picture is right, and the chalk is ${off} off what is painted`);
   }
   if (rig.halt) out.push(...rig.halt.amiss());
+  if (rig.fetch) out.push(...rig.fetch.amiss());
   if (rig.stage) {
     const { a, b, act, jolt } = rig.stage;
     if (!Number.isFinite(a + b)) out.push(`something on the stage of the ${kind} is nowhere`);

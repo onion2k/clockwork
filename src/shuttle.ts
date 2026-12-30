@@ -4,10 +4,10 @@
  * is the game's and not the picture's, since it moves that wheel. It keeps no time: it is told how far the blue wheel has
  * gone round, so that a dog is where the wheels have put him and nowhere else.
  */
-import type { Level } from './level';
+import { fetchTurns, type Level } from './level';
 
-/** How many turns of the blue wheel take him from one end to the other: one on every level, until a plan gears him. */
-export const runOf = (_level: Level): number => 1;
+/** How many turns of the blue wheel take him from one end to the other, on this level: as many as his band takes, or one where he has none. */
+export const runOf = ({ over, rig }: Level): number => (rig?.kind === 'fetch' ? fetchTurns(rig) : over ? 1 : 0);
 
 export class Shuttle {
   /** How far out he is: 0 at home and 1 at the far end. */
