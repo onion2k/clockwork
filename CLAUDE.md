@@ -65,7 +65,7 @@ which does not load is said by name, and not by every file that has it at its to
     npm run check:quick    formatting, types, lint, unit tests (the pre-commit hook; ~40 s)
     npm run check          all of it: check:quick, fuzz, determinism, leaks, levels, bench, smoke with perf and look (eight minutes, six and a half of them the browser)
     npm test               unit tests (Vitest, test/)
-    npm run fuzz           the game played at random; -- --seed N plays one failure again, -- --days plays the days, with midnight coming now and then, -- --stop the game's own that have a wheel that ticks, which a seed seldom comes to, and -- --shift what is at ?trial=shift
+    npm run fuzz           the game played at random; -- --seed N plays one failure again, -- --days plays the days, with midnight coming now and then, -- --stop and -- --back the game's own that have a wheel that ticks or a spring's that changes over, which a seed seldom comes to, and -- --shift what is at ?trial=shift
     npm run make           plates that a script makes, best first; -- --level <id> for a level there is, and -- --third writes scripts/trial-gold.json (-- --trial and --twenty those played before it)
     npm run felt           what the tallies of what was tried say: -- sessions/phone.txt, or a recording, or both in the order they were played; --levels for every level
     npm run determinism | leaks | levels | bench | perf | look | smoke
@@ -137,16 +137,16 @@ it.
   picture it goes up off its axle, round and down (`facing.ts`), and to the game it is there at once.
 - `src/levels.ts` is the levels by the three parts the list shows (`PARTS`), the toys, the drawings and those that stop and start, each numbered
   from one by itself (`placeOf`). There were seventy-two of each (`plans/full.md`), and the machines were too often the same: there are
-  fifty-four, seventy-two and thirty-six now (`plans/fewer.md`, and six more by `plans/pair.md`), where a toy or a machine of the first part is on two levels, six apart at the least, and one that has to stop is on three.
+  sixty, sixty-six and thirty-six now (`plans/fewer.md`, six more by `plans/pair.md`, and six for six by `plans/chapters.md`), where a toy or a machine of the first part is on two levels, six apart at the least, and one that has to stop is on three.
   They are in chapters, each a file of data in `src/chapters`, written in the
   words of `making.ts`. A chapter brings in one thing, is easy where it begins and is not where it ends, which
   `test/levels.test.ts` holds. The part that stops and starts is the wheel that ticks, from few pieces to
   many. It is in three shifts, _early_, _day_ and _late_, and each has every one of the twelve machines once: a picture show, a theatre, a hen, a milk round,
   a sewing room, a bread knife, a stamp, a big wheel, a station, a lift, a duck crossing and a heron. Five of the stamp's levels were played by Chris, who had them put in, and two of those are there still. All of the drawings but the first and the gardens bring in nothing: they are the made levels that
   Chris liked, in steps by how long each took (`plans/liked.md`), and are asked the rest and not that. In _Two at once_, after the toys that teach, there are two wheels to bring right on each
-  plate, a blue one and a yellow, and a machine with a part for each (`plans/pair.md`). The last two chapters of the toys are about the tray (`plans/makedo.md`).
+  plate, a blue one and a yellow, and a machine with a part for each (`plans/pair.md`). In _There and back_ the spring's wheel changes over, and somebody runs out and home by it: a dog, a mole and a bear, on two levels each and three apart (`plans/chapters.md`). The last two chapters of the toys are about the tray (`plans/makedo.md`).
   In _As you like_ any wheels may be had, and in _Make do_ the one that would be reached for is missing (`Tray.lost`): the tray has an empty place for it, which is its
-  outline and a cup that is never filled, and nothing but the tray, the hands and the line knows of it, for it is not in `sizes`. Sixty of the drawings were toys: each kept its
+  outline and a cup that is never filled, and nothing but the tray, the hands and the line knows of it, for it is not in `sizes`. Most of the drawings were toys: each kept its
   id, its tray and its speed, so that what was solved is solved, and some have a roomier plate for the same puzzle. No two levels draw the same
   thing, and there are never more than three of a sort running. `src/solve.ts` finds every answer
   to a level, and `src/hint.ts` the way from any plate to one. The levels
@@ -166,7 +166,7 @@ it.
   once (`halt`). The save knows none of it, so that a level always opens waiting and a right plate is given away by nothing. Only the
   spring's wheel and the blue one have arrows, both bright until it is solved, and the line says which way the blue one went and never
   what to do about it.
-- The spring's wheel may change over (`Dial.back`, `plans/shifting.md`), and only on levels that are being tried: it is on the lower tier as a level
+- The spring's wheel may change over (`Dial.back`, `plans/shifting.md`), on the levels of _There and back_ and no other: it is on the lower tier as a level
   opens, and goes to the upper and back while it is played, so that the same plate has to do two things. A level that has it is two, itself and itself turned
   over (`Level.over`), and whatever asks how a plate goes asks one of them: `Game.half` is the one that is on. `solved` asks both. Its place is kept clear
   on both tiers, and no chain goes round it. `shuttle.ts` is where the dog is that it is changed over by, which is the game's and not the picture's: the last wheel
@@ -260,7 +260,9 @@ it.
   chain is seen whatever wheels are on. `rigs.ts` draws the window, the well under it and the slots, and lets down what is
   in the well, which is written as if it stood on the plate. A link that its own slot does not show is not drawn.
   A well has two lamps of its own under the lip of its window (`lighting.ts`), which light nothing on the plate.
-- The dog (`fetch.ts`, drawn by `machines/fetch.ts`) is the rig of a level whose spring's wheel changes over, and of no other. The spring runs no half of it: there is one chain,
+- Whoever runs out and home (`fetch.ts`) is the rig of a level whose spring's wheel changes over, and of no other: a dog for a stick, a mole for a carrot, or a bear for honey, by one word in its plan (`FetchPlan.who`, one of `RUNNERS`). What is said of the dog is so of all three, for
+  they differ in the picture alone and in what is heard: `machines/errand.ts` has the band, the gate and its rod, and `machines/fetch.ts`, `mole.ts` and `bear.ts` each of them with what they are out for, which goes by the four states of the dog's stick. One who is pressed against an end is `stuck`, and earth
+  comes down on the mole for it and the bees are round the bear; one whom nothing takes along sits down. The spring runs no half of it: there is one chain,
   from the last wheel, which takes along the band he runs on, and a rod from the gate that he pushes to the spring's wheel, seen in a slot as a chain is (`rodOf` in `seat.ts`).
   It is told where he is, and how high that wheel stands, and is asked nothing. The band has no end, so it goes on under him where he can go no further. Its window is as wide as the
   plate and always at its foot, so a plate with one has no scrolls there (`isPlain` in `room.ts`), and its holes are all over that.
@@ -520,6 +522,7 @@ For anything new on the plate, check what it does:
   undo, clear, a hint and another level while it is up; a slow frame as he comes to an end
 - **the dog:** a plate changed in the middle of a run and with the stick in his mouth; one that takes him only out, or only presses him against an end, where he runs on the spot;
   opened solved, at home; turned about half way by a tap, before he has the stick and after; less motion asked for
+- **the mole and the bear:** all that the dog is asked; stuck out there, and then sat down; the carrot and the pot in the hand as another train is put on; less motion asked for, where no earth falls and no bee flies
 - **two that tick:** turned in the middle of a jump, when nothing turns them, and with only one of them on; the wheel under one lifted, or both; one moved to a hole of the other sort; undo after one is turned;
   a hint where that is all there is left; two in the tray, one in the hand and one on the plate; a wheel put in the teeth of both; a save with one, and one from before there were two
 - **the goats:** one wheel right and the other bare; one that never waits, beside one that does; both going back; both in the water as the plate comes right; one half way over as the train changes, or as it locks; the

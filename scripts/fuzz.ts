@@ -5,6 +5,7 @@
  *   npm run fuzz -- --seeds 1-50 --frames 50000
  *   npm run fuzz -- --seed 17            one seed again, with what was done before it went wrong
  *   npm run fuzz -- --stop               the game's own that have a wheel that ticks
+ *   npm run fuzz -- --back               the game's own whose spring's wheel changes over
  *   npm run fuzz -- --shift              what is being tried at ?trial=shift
  *   npm run fuzz -- --days               the puzzles for each day, with midnight coming now and then
  *
@@ -28,11 +29,18 @@ function calendar(): (n: number) => Days {
   return (n) => daysAt(store, n);
 }
 
+/** The game's own that are so, and their answers. */
+const ours = (so: (level: (typeof LEVELS)[number]) => unknown): Content => ({
+  levels: LEVELS.filter(so),
+  answers: answers as unknown as Content['answers'],
+});
+
 /** Which levels a seed plays, by the flag that asks for them; the game's where there is none. */
 const SETS: Readonly<Record<string, () => Content>> = {
   days: () => CONTENT,
   shift: () => TRIED_CONTENT,
-  stop: () => ({ levels: LEVELS.filter(({ steps }) => steps), answers: answers as unknown as Content['answers'] }),
+  stop: () => ours(({ steps }) => steps),
+  back: () => ours(({ over }) => over),
 };
 
 if (!isMainThread) {

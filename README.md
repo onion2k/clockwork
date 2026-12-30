@@ -63,8 +63,11 @@ turns all of these as well, and blurs the picture, throws the puppets over, brea
 the thread, tears the bread, smears the star, goes by with nobody on it, bumps the ducks, and
 leaves the heron with nothing.
 
-There are a hundred and sixty-two levels in three parts, fifty-four with a toy or a
-machine, seventy-two that draw, and thirty-six that stop and start, each part in
+On six of the levels the red wheel changes over at each end of a run, so that the same wheels
+have to take a dog out for a stick and home with it, or a mole for a carrot, or a bear for honey.
+
+There are a hundred and sixty-two levels in three parts, sixty with a toy or a
+machine, sixty-six that draw, and thirty-six that stop and start, each part in
 chapters and all of it open from the start. Beside those there is a puzzle for each day,
 the same one for everybody, and each day of the week has its own sort. Play them at
 https://onion2k.github.io/clockwork/, on a phone or a desktop with WebGPU, or
@@ -206,7 +209,7 @@ gates hold, and the edge cases a new thing has to meet. `.claude/settings.json` 
     src/rig.ts         what a level's rig is doing: the machine that is solved, where there is no dial
     src/stage.ts       the same for those of its kinds that are two players on a stage
     src/drawing.ts     the same for a bed of sand that is raked under a crank, or a slate that is chalked on, and how like the right one a wrong one is
-    src/fetch.ts       the same for a dog who runs out for a stick and home; src/shuttle.ts is where he is, for he moves the spring's wheel
+    src/fetch.ts       the same for a dog, a mole or a bear who runs out for something and home; src/shuttle.ts is where he is, for he moves the spring's wheel
     src/bridge.ts      the same for two rows of goats at a bridge that holds one of them; src/facing.ts is how a wheel that ticks is seen to be turned
     src/draughtsman.ts the same for a chalk between two cams; src/pictures.ts has what it draws
     src/seat.ts        where all of it is under the plate, and what is cut for it to be seen: well and window have how

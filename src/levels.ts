@@ -6,6 +6,7 @@
  * stops the game, and the tests, by name.
  *
  * In _Two at once_, after those that teach, there are two wheels to bring right on every plate, and a machine with a part for each (plans/pair.md).
+ * In _There and back_ the spring's wheel changes over, and somebody runs out and home by it (plans/chapters.md).
  *
  * The last two chapters of the toys are about the tray, and not about what is on the plate (plans/makedo.md): in _As you like_ any wheels may be had,
  * and there are ten ways or more; in _Make do_ the one that would be reached for is missing. Six of the drawings, between the first of them and the
@@ -25,6 +26,7 @@ import { chalk } from './chapters/chalk';
 import { clean } from './chapters/clean';
 import { day } from './chapters/day';
 import { doodles } from './chapters/doodles';
+import { errands } from './chapters/errands';
 import { early } from './chapters/early';
 import { fine } from './chapters/fine';
 import { finishing } from './chapters/finishing';
@@ -64,6 +66,7 @@ export const PARTS: readonly Part[] = [
       { name: 'Rusted on', levels: rusted },
       { name: 'All together', levels: together },
       { name: 'Two at once', levels: pair },
+      { name: 'There and back', levels: errands },
       { name: 'As you like', levels: liking },
       { name: 'Make do', levels: makedo },
     ],

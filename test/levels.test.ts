@@ -7,6 +7,7 @@ import {
   drawingOf,
   faults,
   hollow,
+  homeAgain,
   idle,
   misdrawn,
   needless,
@@ -32,10 +33,12 @@ import {
   onEasel,
   PLAYS,
   readLevel,
+  RUNNERS,
   STAGES,
   TOYS,
   TRIOS,
   type DrawnPlan,
+  type FetchPlan,
   type HaltPlan,
   type Level,
   type Size,
@@ -61,6 +64,8 @@ const odds = JSON.parse(readFileSync('scripts/levels-baseline.json', 'utf8')) as
 const TAUGHT = ['Wheels', 'The chain', 'Rusted on', 'All together', 'First drawings', 'Zen garden'],
   /** The one with two wheels to bring right on every plate (plans/pair.md), which brings in no piece. */
   PAIRED = ['Two at once'],
+  /** The one whose spring's wheel changes over on every plate (plans/chapters.md), and somebody runs out and home by it. */
+  ERRANDS = ['There and back'],
   TRAYED = ['As you like', 'Make do'],
   DRAWN = ['Doodles', 'Clean slate', 'Steady hand', 'Flourishes', 'Fine lines', 'Finishing touches'],
   /** Those with a wheel that ticks, each with every machine that has to stop once (plans/fewer.md). */
@@ -116,6 +121,14 @@ describe('the levels', LONG, () => {
       ['Hold the mustard', 1, 5],
       ['To and fro', 1, 5],
     ],
+    'There and back': [
+      ['Fetch', 1, 4],
+      ['Rooting about', 1, 5],
+      ['The long way home', 1, 6],
+      ['Good dog', 1, 6],
+      ['Dig deep', 1, 6],
+      ['Sticky paws', 1, 7],
+    ],
     'As you like': [
       ['Take your pick', 10, 2],
       ['The scenic route', 13, 2],
@@ -150,7 +163,6 @@ describe('the levels', LONG, () => {
       ['Nice and easy', 1, 3],
       ['Stay put', 1, 4],
       ['Low road', 1, 2],
-      ['Cross purposes', 1, 2],
       ['High road', 1, 3],
       ['Close shave', 1, 3],
       ['Twist', 1, 3],
@@ -163,7 +175,6 @@ describe('the levels', LONG, () => {
       ['Daisy chain', 1, 3],
       ['Slow and steady', 1, 3],
       ['Change of heart', 1, 3],
-      ['Short cut', 1, 3],
       ['Long shot', 1, 3],
       ['Small hours', 1, 3],
       ['Three of a kind', 1, 3],
@@ -183,7 +194,6 @@ describe('the levels', LONG, () => {
       ['Dead of night', 1, 4],
     ],
     Flourishes: [
-      ['Full tilt', 1, 4],
       ['Belt and braces', 1, 4],
       ['Rust and ruin', 1, 4],
       ['Sore thumb', 1, 4],
@@ -199,15 +209,12 @@ describe('the levels', LONG, () => {
     'Fine lines': [
       ['Weathered', 1, 5],
       ['Old friend', 1, 5],
-      ['Round the houses', 1, 4],
       ['Idle hands', 1, 4],
       ['Lights out', 1, 4],
       ['Cross country', 1, 4],
       ['Far and wide', 1, 4],
       ['Rough company', 1, 4],
-      ['Second thoughts', 1, 4],
       ['Night shift', 1, 4],
-      ['Odd one out', 1, 4],
     ],
     'Finishing touches': [
       ['Turn about', 1, 5],
@@ -346,6 +353,27 @@ describe('the levels', LONG, () => {
     expect(new Set(together.map((l) => l.crossed))).toEqual(new Set([true, false]));
   });
 
+  it('have a chapter whose spring changes over, with each of those who run on two levels of it, from few pieces to many', async () => {
+    const all = await chapters(),
+      errands = all.filter(({ name }) => ERRANDS.includes(name)).flatMap(({ levels }) => levels);
+    // what somebody runs out and home by is there and nowhere else, and so is a spring that does
+    for (const l of all.flatMap(({ levels }) => levels))
+      expect([l.over !== undefined, l.rig?.kind === 'fetch'], l.id).toEqual([errands.includes(l), errands.includes(l)]);
+    // each of them in turn, and the same again
+    expect(errands.map((l) => (l.rig as FetchPlan).who)).toEqual([...RUNNERS, ...RUNNERS]);
+    expect(homeAgain(errands)).toEqual([]);
+    for (const l of errands) {
+      expect([l.dials.length, l.rusted, l.tray.kind], l.id).toEqual([1, [], 'parts']);
+      expect(answers({ ...l, chains: 0 }).length, l.id).toBe(l.chains ? 0 : 1);
+    }
+    const pieces = errands.map((l) => answers(l)[0].length);
+    expect(pieces).toEqual([...pieces].sort((a, b) => a - b));
+    expect(pieces[0]).toBeLessThan(pieces.at(-1)!);
+    // none of them is to be had by luck, and the first is the likeliest
+    expect(Math.max(...errands.map(({ id }) => odds[id]))).toBe(odds[errands[0].id]);
+    expect(odds[errands[0].id]).toBeLessThan(0.06);
+  });
+
   it('have a chapter of any wheels, and one with a wheel missing, which says so once, and each is what the gate asks', async () => {
     const all = await chapters(),
       [liking, makedo] = TRAYED.map((name) => all.find((c) => c.name === name)!.levels);
@@ -376,7 +404,7 @@ describe('the levels', LONG, () => {
         levels.map((l) => ({ l, name, done: finished(l, file[l.id][0]) })),
       ),
       made = (name: string) => DRAWN.includes(name);
-    expect(all.filter(({ name }) => made(name))).toHaveLength(63);
+    expect(all.filter(({ name }) => made(name))).toHaveLength(57);
     all.forEach(({ l, name, done }, i) => {
       if (!made(name)) return;
       expect([l.tray.kind, l.tells], l.id).toEqual(['parts', '']);
@@ -422,13 +450,16 @@ describe('the levels', LONG, () => {
     const { PARTS } = await import('../src/levels'),
       toys = PARTS[0].chapters.flatMap(({ levels }) => levels),
       // three who keep time are another thing with each bill, and are told apart by the two
-      what = toys.map((l) => l.toy ?? (l.rig && isTrio(l.rig) ? `${l.rig.kind} ${l.rig.bill}` : l.rig!.kind)),
+      what = toys.map(
+        (l) =>
+          l.toy ?? (l.rig!.kind === 'fetch' ? l.rig.who : isTrio(l.rig!) ? `${l.rig.kind} ${l.rig.bill}` : l.rig!.kind),
+      ),
       bills = TRIOS.flatMap((kind) => BILLS[kind].map((bill) => `${kind} ${bill}`)),
       where = new Map<string, number[]>();
     what.forEach((kind, i) => where.set(kind, [...(where.get(kind) ?? []), i]));
     // every one there is, so that none is lost
     expect([...where.keys()].filter((kind) => !bills.includes(kind)).sort()).toEqual(
-      [...TOYS, 'cakes', 'trains', ...STAGES].sort(),
+      [...TOYS, 'cakes', 'trains', ...STAGES, ...RUNNERS].sort(),
     );
     // and every show there is of those who keep time
     expect([...where.keys()].filter((kind) => bills.includes(kind)).sort()).toEqual([...bills].sort());
@@ -439,7 +470,10 @@ describe('the levels', LONG, () => {
         continue;
       }
       expect(at.length, kind).toBe(2);
-      expect(at[1] - at[0], kind).toBeGreaterThanOrEqual(6);
+      // those who run have a chapter to themselves, and are no nearer than there are of them
+      expect(at[1] - at[0], kind).toBeGreaterThanOrEqual(
+        (RUNNERS as readonly string[]).includes(kind) ? RUNNERS.length : 6,
+      );
     }
     // and no two of one kind are one after the other, whatever they have on
     toys.slice(1).forEach(({ id, rig }, i) => {
@@ -502,14 +536,14 @@ describe('the levels', LONG, () => {
   it('are in three parts, the toys and what is drawn and what stops, each numbered from one by itself', async () => {
     const { PARTS, CHAPTERS, placing } = await import('../src/levels');
     expect(PARTS.map(({ name, chapters }) => [name, chapters.map((c) => c.name)])).toEqual([
-      ['Toys', [...TAUGHT.slice(0, 4), ...PAIRED, ...TRAYED]],
+      ['Toys', [...TAUGHT.slice(0, 4), ...PAIRED, ...ERRANDS, ...TRAYED]],
       ['Drawings', ['First drawings', ...DRAWN, 'Zen garden']],
       ['Stop and start', SHIFTS],
     ]);
     expect(PARTS.flatMap(({ chapters }) => chapters)).toEqual(CHAPTERS);
     const [toys, drawings, stopping] = PARTS.map(({ chapters }) => chapters.flatMap(({ levels }) => levels));
     // as many as there are without a toy or a machine coming round too often, by plans/fewer.md
-    expect([toys.length, drawings.length, stopping.length]).toEqual([54, 72, 36]);
+    expect([toys.length, drawings.length, stopping.length]).toEqual([60, 66, 36]);
     // each sets something working that is not a drawing, or else is one
     for (const l of toys) expect(l.toy !== null || (l.rig !== null && !isDrawn(l.rig)), l.id).toBe(true);
     for (const l of drawings) expect(l.rig !== null && isDrawn(l.rig), l.id).toBe(true);
@@ -556,6 +590,7 @@ describe('the levels', LONG, () => {
       'stuck-fast',
       'crossed-over',
       'strike-up',
+      'fetch',
       'take-your-pick',
       'short-of-one',
       'first-flower',

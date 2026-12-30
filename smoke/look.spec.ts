@@ -25,6 +25,7 @@ import type { Piece } from '../src/train';
 import { start, watch } from './game';
 import type { GameState } from '../src/debug';
 import { HALTED } from './halting';
+import { ONE_WAY } from './running';
 import { PAIRED } from './pairing';
 
 // as many at a time as there are workers: what else the machine is at does not move a pixel
@@ -133,9 +134,11 @@ test.describe('on a phone', () => {
   // each kind there is, on the first two levels that have it, and the smallest there is: in step, in the window it is
   // seen through
   const RIGGED = LEVELS.flatMap(({ id, rig }) => (rig ? [{ id, rig }] : []));
-  const least = Math.min(...RIGGED.map(({ rig }) => rig.scale));
+  const least = Math.min(...RIGGED.map(({ rig }) => rig.scale)),
+    // each of those who run out and home is as good as a kind
+    sort = ({ rig }: (typeof RIGGED)[number]) => (rig.kind === 'fetch' ? rig.who : rig.kind);
   for (const { id, rig } of RIGGED.filter(
-    ({ rig }, i) => rig.scale === least || RIGGED.slice(0, i).filter((o) => o.rig.kind === rig.kind).length < 2,
+    (one, i) => one.rig.scale === least || RIGGED.slice(0, i).filter((o) => sort(o) === sort(one)).length < 2,
   ))
     test(`the rig of ${id}`, async ({ page }) => {
       const problems = watch(page);
@@ -893,6 +896,40 @@ test.describe('the page round the plate', () => {
         await expect(page).toHaveScreenshot(`dog-${how}-phone.png`, TOLERANCE);
         expect(problems).toEqual([]);
       });
+  });
+
+  test.describe('a mole and a bear who run out and home', () => {
+    test.use({ viewport: { width: 270, height: 600 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
+
+    // as each comes about at the far end with what they went for, and stuck there by a train that turns the one way whatever
+    // the red wheel does: earth on the one, and bees round the other
+    for (const [who, level] of [
+      ['mole', 'rooting-about'],
+      ['bear', 'sticky-paws'],
+    ] as const)
+      for (const how of ['turns', 'stuck'] as const)
+        test(`${who}, ${how}`, async ({ page }) => {
+          const problems = watch(page);
+          await start(page, { paused: true });
+          const wrong = await page.evaluate(
+            ([level, one]) => {
+              const g = window.game!;
+              g.open(level);
+              const refused = (one ?? g.answers()[0]).map((piece) => g.place(piece)).filter(Boolean);
+              return [...refused, ...g.invariants()];
+            },
+            [level, how === 'stuck' ? ONE_WAY[level] : null] as const,
+          );
+          expect(wrong).toEqual([]);
+          const when = (s: DogState) => (how === 'turns' ? s.changing : s.up && !s.changing);
+          for (let i = 0; !when(await page.evaluate(() => window.game!.state())); i++) {
+            expect(i).toBeLessThan(400);
+            await page.evaluate(() => window.game!.step(6));
+          }
+          await page.evaluate((n) => window.game!.step(n), how === 'turns' ? 20 : 150);
+          await expect(page).toHaveScreenshot(`${who}-${how}-phone.png`, TOLERANCE);
+          expect(problems).toEqual([]);
+        });
   });
 
   test.describe('two goats at a bridge that holds one, at ?trial=shift', () => {

@@ -57,6 +57,8 @@ const seat = (level: Level): Seat | null => {
   return seats.get(level)!;
 };
 const HIGH = gone('high-wire');
+/** How many chains drive a level's rig: one from the spring and one from each last wheel, but where somebody runs out and home the spring's works its own wheel. */
+const chainsTo = (level: Level): number => level.dials.length + (level.rig!.kind === 'fetch' ? 0 : 1);
 const GAP = LEVELS.find((level) => level.id === 'the-gap')!;
 const SMITHS = LEVELS.find((level) => level.id === 'up-and-over')!;
 
@@ -113,9 +115,11 @@ describe('what of a rig is where', () => {
   it('is each chain under the plate, from the hole that drives it to the axle it comes to', () => {
     for (const level of RIGGED) {
       const { under, scale } = seat(level)!;
-      expect(under).toHaveLength(1 + level.dials.length);
-      halves(level.rig!).forEach(([chain], half) => {
-        const { from, to, teeth, half: its } = under[half];
+      expect(under).toHaveLength(chainsTo(level));
+      const driven = halves(level.rig!).flatMap((steps, half) => steps.slice(0, 1).map((chain) => ({ chain, half })));
+      expect(driven).toHaveLength(under.length);
+      driven.forEach(({ chain, half }, i) => {
+        const { from, to, teeth, half: its } = under[i];
         near(from, holeAt(level, half ? level.dials[half - 1].hole : 0));
         near(to, inWell(level, chain.at));
         expect(teeth).toEqual([chain.from, chain.to]);
@@ -475,7 +479,7 @@ describe('the ports that its chains are seen through', LONG, () => {
   it('are one to each chain, small, and longer than they are wide, or they would be taken for a hole', () => {
     for (const level of RIGGED) {
       const { ports, window } = seat(level)!;
-      expect(ports, level.id).toHaveLength(1 + level.dials.length);
+      expect(ports, level.id).toHaveLength(chainsTo(level));
       for (const port of ports) {
         const long = sized(port) + 2 * port!.r;
         expect(port!.r, level.id).toBe(2.5);
@@ -491,10 +495,10 @@ describe('the ports that its chains are seen through', LONG, () => {
   it('lie along one run of the chain, where it is seen on the plate’s face and not where it is', () => {
     for (const level of RIGGED) {
       const { ports, under, scale } = seat(level)!;
-      under.forEach((chain, half) => {
-        const { from, to } = ports[half]!,
+      under.forEach((chain, i) => {
+        const { from, to } = ports[i]!,
           // the spring's is the deeper, for the other to pass over it
-          deep = (half ? 7 : 8.9) * Math.tan((17 * Math.PI) / 180);
+          deep = (chain.half ? 7 : 8.9) * Math.tan((17 * Math.PI) / 180);
         const on = strands(chain, scale).filter(([a, b]) => fromLine(from, a, b) < 1e-9 && fromLine(to, a, b) < 1e-9);
         expect(on, level.id).toHaveLength(1);
         // each run goes from the one wheel to the other, and just touches both

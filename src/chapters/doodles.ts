@@ -101,22 +101,6 @@ export const doodles: readonly Level[] = [
     CHAIN,
   ),
   level(
-    'Cross purposes',
-    [
-      [6, 0],
-      [0, 4],
-      [3, 4],
-      [6, 4],
-      [4, 0],
-      [6, 2],
-    ],
-    [[1, 2, 1, 1, 1]],
-    [3, 2.5],
-    parts(1, 2, 2),
-    picture('apple', 'rose', [1, -55, 7.5, 115, -10, [10, 12]], [1, -54, 7, 135, -9.5, [10, 24]]),
-    BELT,
-  ),
-  level(
     'High road',
     [
       [5, 0],

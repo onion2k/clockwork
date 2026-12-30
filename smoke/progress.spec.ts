@@ -217,6 +217,7 @@ test('every kind of rig is on some level', () => {
     'cuckoo',
     'draughtsman',
     'ducks',
+    'fetch',
     'frog',
     'fry',
     'hen',
