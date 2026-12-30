@@ -246,8 +246,8 @@ export const FETCH = { teeth: 12, wheel: 14.4 / Math.PI, run: 30, down: 1.95 + 1
 export const fetchTurns = ({ last: [from, to] }: FetchPlan): number =>
   ((FETCH.run / FETCH.wheel) * to) / (from * 2 * Math.PI);
 
-/** Where two rows have to take turns, for it holds one: goats at a bridge, and waiters at a swing door. */
-export const TURNERS = ['bridge', 'door'] as const;
+/** Where two rows have to take turns, for it holds one: goats at a bridge, waiters at a swing door, robins at a nest, and penguins at a hole in the ice. */
+export const TURNERS = ['bridge', 'door', 'nest', 'icehole'] as const;
 export type TurnerKind = (typeof TURNERS)[number];
 /**
  * Two rows at a place that holds one, on an easel. Each of a level's two last wheels takes a row over by the teeth of

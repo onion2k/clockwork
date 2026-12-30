@@ -1,6 +1,7 @@
 /**
  * What two rows are doing at a place that holds one of them: goats at a bridge,
- * and waiters at a swing door, who are told of here as goats are. Each of
+ * waiters at a swing door, robins at a nest and penguins at a hole in the ice,
+ * who are all told of here as goats are. Each of
  * a level's two last wheels takes a row over, from its own side to the other,
  * and each goes by jumps: a goat goes over in one, and stands on the bank for
  * the wait. Where the two wheels take turns there is never more than one of

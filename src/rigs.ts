@@ -55,6 +55,8 @@ import { drawTheatre } from './machines/theatre';
 import { drawHoist } from './machines/hoist';
 import { drawBridge } from './machines/bridge';
 import { drawDoor } from './machines/door';
+import { drawNest } from './machines/nest';
+import { drawIcehole } from './machines/icehole';
 import { drawBear } from './machines/bear';
 import { drawDog } from './machines/fetch';
 import { drawMole } from './machines/mole';
@@ -193,7 +195,12 @@ const HALTING: Readonly<Record<HaltKind, typeof drawStamp>> = {
 /** And each of those who run out and home. */
 const RUNNING: Readonly<Record<Runner, typeof drawDog>> = { dog: drawDog, mole: drawMole, bear: drawBear };
 /** And each of those at which two rows take turns. */
-const CROSSING: Readonly<Record<TurnerKind, typeof drawBridge>> = { bridge: drawBridge, door: drawDoor };
+const CROSSING: Readonly<Record<TurnerKind, typeof drawBridge>> = {
+  bridge: drawBridge,
+  door: drawDoor,
+  nest: drawNest,
+  icehole: drawIcehole,
+};
 /** And each of those with a part for each of two last wheels. */
 const KEEPING: Readonly<Record<TrioKind, typeof drawBand>> = { band: drawBand, fry: drawFry, swings: drawSwings };
 

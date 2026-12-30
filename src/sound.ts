@@ -198,6 +198,32 @@ const RIGS = {
     punch: 0.6,
     volume: 0.08,
   },
+  // a chirp, from somebody who has been fed
+  nest: {
+    ...DEFAULT_PATCH,
+    wave: 'sine',
+    frequency: 1900,
+    slide: 2600,
+    attack: 0.004,
+    sustain: 0.03,
+    release: 0.09,
+    punch: 0.3,
+    volume: 0.07,
+    vibratoDepth: 5,
+    vibratoRate: 16,
+  },
+  // somebody gone into the water, with hardly a splash
+  icehole: {
+    ...DEFAULT_PATCH,
+    wave: 'sine',
+    frequency: 300,
+    slide: 900,
+    attack: 0.006,
+    sustain: 0.03,
+    release: 0.12,
+    punch: 0.4,
+    volume: 0.09,
+  },
   // a bark: down, and gone
   dog: {
     ...DEFAULT_PATCH,

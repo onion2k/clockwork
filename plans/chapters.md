@@ -1,6 +1,6 @@
 # Clockwork: a chapter of each, "There and back" and "Taking turns"
 
-State: agreed by Chris, 2026-12-30. The room in the download is made, and _There and back_ is built, with the six chalk drawings out; _Taking turns_ is next.
+State: agreed by Chris, 2026-12-30. The room in the download is made, and _There and back_ is live, with the six chalk drawings out. Of _Taking turns_ the waiters, the robins and the penguins are drawn, and its levels are next.
 
 ## Context
 
