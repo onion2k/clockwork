@@ -1,6 +1,8 @@
 # Clockwork: gold on the pieces that are right
 
-State: agreed by Chris, 2026-12-27.
+State: agreed by Chris, 2026-12-27. **Changed on 2026-12-30:** after a day of play Chris said that the gold was a help and came too often, and
+slightly spoiled a puzzle for one who was working it out. It no longer comes by itself at a dead end, nor anywhere. It is what _Hint_ says
+first, and pressed again _Hint_ shows the next piece, as it did. What follows is what was agreed before that.
 
 ## Context
 

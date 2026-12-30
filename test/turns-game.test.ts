@@ -15,7 +15,7 @@ import type { Part, Piece } from '../src/train';
 import { planTray } from '../src/tray';
 import { eyeFor, holeAt, seenAt, TIER_Z, TRAY } from '../src/view';
 import { words } from '../src/words';
-import { DT, newGame, on, play } from './helpers';
+import { DT, newGame, on } from './helpers';
 import { contentOf, TURN_CONTENT, TURNS } from './plates';
 
 const stepper = (hole: number, faces?: 0 | 1): Part => ({
@@ -141,9 +141,11 @@ describe('the turn of one', () => {
     told.length = 0;
     expect(game.face(3)).toBe(true);
     expect([game.solved, game.atOnce, game.spent]).toEqual([false, true, 2]);
-    // a dead end, with everything in the answer to keep
-    expect(game.gold).toHaveLength(4);
-    expect(told).toEqual(['faced 3', 'ended 4']);
+    expect(told).toEqual(['faced 3']);
+    // all of it is in the answer and is to be kept, for one who asks, and what is left is to turn one
+    expect([game.ask(), game.gold.length, told.at(-1)]).toEqual([true, 4, 'gilded 4']);
+    expect([game.ask(), game.shown?.do]).toEqual([false, 'turn']);
+
     sound(game);
   });
 
@@ -182,7 +184,7 @@ describe('the turn of one', () => {
     const { game, store } = together();
     expect(game.progress.save.plates['turns-four']).toContainEqual(['step', 3, 0]);
     const again = newGame(store.json, TURN_CONTENT).game;
-    expect([again.placed, again.atOnce, again.gold.length]).toEqual([game.placed, true, 4]);
+    expect([again.placed, again.atOnce]).toEqual([game.placed, true]);
     sound(again);
   });
 
@@ -205,26 +207,13 @@ describe('the turn of one', () => {
 });
 
 describe('the line', () => {
-  it('says that both go at once, before anything of the dead end', () => {
+  it('says that both go at once, before anything of what is right', () => {
     const { game } = together();
-    play(game, 60);
+    game.ask();
     expect(game.told).toBe('some');
     expect(words(game, null)).toBe(AT_ONCE);
     game.face(3);
     expect(words(game, null)).toBe('Solved');
-  });
-
-  it('is a dead end with a wheel to spare and somewhere for it to go, as much as with none', () => {
-    const spare: Level = {
-      ...TURNS[0],
-      id: 'turns-spare',
-      holes: [...TURNS[0].holes, [3, 0]],
-      tray: { kind: 'parts', sizes: [2, 2, 1] },
-    };
-    const { game } = newGame(null, contentOf([spare]));
-    put(game, ...UNDER, stepper(3, 0), stepper(4, 0));
-    play(game, 60);
-    expect([game.atOnce, game.told, game.gold.length]).toEqual([true, 'some', 4]);
   });
 
   it('says the same of the hint to turn one, and nothing of it with a wheel in the hand or one right', () => {

@@ -16,8 +16,8 @@
  * What is asked of a wheel is what it would do in every answer that has all
  * that is on, and nothing is asked of one that turns.
  * What is gold is on the plate, and all of it is right together: some one
- * answer has it. At a dead end that answer has no more on, and something is
- * left that is wrong. No hint is to take a gold one off.
+ * answer has it. What has been told of and is not gold is wrong by that answer.
+ * No hint is to take a gold one off.
  * While the spring of a level that waits is held, nothing on it turns or shudders, and it is not solved, locked or gold;
  * what the plate says of those is true only while it runs.
  * Where the spring's wheel changes over, the plate says how it goes with that wheel as it stands; while it is between the
@@ -32,7 +32,7 @@
 import { followChain } from './chain';
 import { numberOfDay } from './days';
 import { asItWas, UNDO_LIMIT, whole, type Game } from './game';
-import { deadEnd, holding } from './gold';
+import { holding } from './gold';
 import { has } from './hint';
 import type { Clues } from './clue';
 import { guideOf, sameFraction, type Level } from './level';
@@ -249,15 +249,13 @@ export function checkInvariants(game: Game): string[] {
   if (gold.length && game.solved) out.push('something is gold on a plate that is solved');
   const agree = holding(answers, gold);
   if (answers.length && !agree.length) out.push('no one answer has all that is gold');
-  // one that waits tells of no dead end, and one whose spring's wheel is changing over, or has with something in the hand,
-  // has not been asked yet
-  const unasked = !!level.over && (changing || !!game.held);
-  if (!level.waits && !unasked && agree.length && deadEnd(half, game.placed)) {
-    // one that only wants a tap may have all of it right
-    if (gold.length === game.placed.length && !right) out.push('a dead end is all of it gold');
-    const missed = agree.map((answer) => game.placed.find((p) => has(answer, p) && !has(gold, p)));
-    if (missed.every(Boolean)) out.push(`at a dead end, ${name(missed[0]!)} is right and is not gold`);
+  if (agree.length && !game.solved) {
+    // what has been told of and is not gold was said to be wrong, and is so by one answer that has all the gold there is
+    const { untold } = game,
+      missed = agree.map((answer) => game.placed.find((p) => has(answer, p) && !has(gold, p) && !has(untold, p)));
+    if (missed.every(Boolean)) out.push(`${name(missed[0]!)} is right, and was said not to be`);
   }
+
   const { shown } = game;
   if (shown?.do === 'lift' && has(gold, shown.part))
     out.push(`a hint would take off ${name(shown.part)}, which is gold`);

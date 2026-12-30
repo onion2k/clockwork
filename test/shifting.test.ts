@@ -7,7 +7,6 @@ import { follow as followHints } from '../scripts/fuzzer';
 import { faults, homeAgain } from '../scripts/levels';
 import { arrivals } from '../src/arrival';
 import { Hands } from '../src/drag';
-import { deadEnd } from '../src/gold';
 import type { Content, Game } from '../src/game';
 import { checkInvariants } from '../src/invariants';
 import { readLevel, type Level, type Size, type Tier } from '../src/level';
@@ -733,52 +732,28 @@ describe('the game', () => {
     expect(differs).toBeDefined();
   });
 
-  /** Right with the red wheel down, or at least on its way, and wrong with it up: a dead end only there. */
-  const half = () => first((l, p) => p.length > 1 && !deadEnd(l, p) && deadEnd(l.over!, p));
-
-  it('asks about gold again as a change-over lands, and says so', () => {
-    const [at, pieces] = half();
-    const { game, told } = newShift(at);
-    put(game, pieces);
-    expect([game.gold.length, game.told]).toEqual([0, null]);
-    told.length = 0;
-    game.swap();
-    watch(game, 30);
-    expect(told).toEqual(['turned true']);
-    watch(game, 30);
-    expect(told.filter((t) => t.startsWith('ended'))).toHaveLength(1);
-    // half a second after it lands, as after anything is put on
-    watch(game, 30);
-    expect(game.told).not.toBe(null);
-    expect(words(game, null)).toMatch(/gold|None of these/);
-    // and what was said of one half is not said of the other
-    game.swap();
-    expect(game.told).toBe(null);
-  });
-
-  it('asks about gold only once what is in the hand is let go or put back', () => {
-    const [at, pieces] = first(
-      (l, p) =>
-        p.length > 1 &&
-        !deadEnd(l, p) &&
-        deadEnd(l.over!, p) &&
-        l.tray.kind === 'parts' &&
-        l.tray.sizes.length > p.length,
-    );
-    const sizes = at.tray.kind === 'parts' ? at.tray.sizes : [];
-    for (const end of ['back', 'away'] as const) {
+  it('turns nothing gold of itself, in either half or on the way, and what is asked in one is so in the other', () => {
+    let some = 0;
+    for (const at of SHIFTS) {
       const { game, told } = newShift(at);
-      put(game, pieces);
-      const left = sizes.find((s) => game.left(s) > 0)!;
+      const [first] = answer(game);
+      put(game, [first]);
+      for (let n = 0; n < 2; n++) {
+        game.swap();
+        watch(game, 90);
+      }
+      expect([game.gold, game.told]).toEqual([[], null]);
+      // asked while it is between the two, which is as good a time as any
       game.swap();
-      expect(game.take(left)).toBe(null);
-      told.length = 0;
+      watch(game, 10);
+      expect([game.motion.changing, game.ask()]).toEqual([true, true]);
+      expect(game.gold).toEqual([first]);
       watch(game, 90);
-      expect(told.filter((t) => t.startsWith('ended'))).toEqual([]);
-      if (end === 'back') game.putBack();
-      else game.drop(null);
-      expect(told.filter((t) => t.startsWith('ended'))).toHaveLength(1);
+      expect(game.gold).toEqual([first]);
+      expect(told.filter((t) => t.startsWith('gilded'))).toEqual(['gilded 1']);
+      some++;
     }
+    expect(some).toBeGreaterThan(2);
   });
 
   it('sets the plate afresh where what is in the hand was taken before a change-over, or during one', () => {

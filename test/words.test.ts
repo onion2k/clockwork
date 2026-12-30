@@ -152,15 +152,15 @@ describe('the tier a wheel goes to', () => {
 
 describe('what is gold', () => {
   it('is said of one and of more, and that there is none', () => {
-    expect(say({ told: 'some', spent: 2 })).toBe('The gold ones are right');
-    expect(say({ told: 'one', spent: 2 })).toBe('The gold one is right');
-    expect(say({ told: 'none', spent: 2 })).toBe('None of these is right yet');
+    expect(say({ told: 'some', spent: 2 })).toBe('The gold ones are right. Hint again for more');
+    expect(say({ told: 'one', spent: 2 })).toBe('The gold one is right. Hint again for more');
+    expect(say({ told: 'none', spent: 2 })).toBe('None is right yet. Hint again for more');
   });
 
   it('comes before a lock, the other tier, what can never come right and what is wrong with the dials', () => {
     const rest = { spent: 1, locked: true, offered: on(1, 1, 2), never: true, readings: ['fast'] as Reading[] };
-    expect(say({ ...rest, told: 'one' })).toBe('The gold one is right');
-    expect(say({ ...rest, told: 'one', level: RIGGED })).toBe('The gold one is right');
+    expect(say({ ...rest, told: 'one' })).toBe('The gold one is right. Hint again for more');
+    expect(say({ ...rest, told: 'one', level: RIGGED })).toBe('The gold one is right. Hint again for more');
   });
 
   it('gives way to a refusal, the wheel in the hand, a hint and a solving', () => {
@@ -438,7 +438,7 @@ describe('a garden with nothing but its stones to go by', () => {
     expect(say({ ...given, going: 1 })).toBe('Goes on top');
     expect(say({ ...given, shown: ADD })).toBe('This one goes here');
     expect(say({ ...given, solved: true })).toBe('Solved');
-    expect(say({ ...given, told: 'none' })).toBe('None of these is right yet');
+    expect(say({ ...given, told: 'none' })).toBe('None is right yet. Hint again for more');
     expect(say({ ...given, locked: true })).toBe('Locked');
     expect(say({ ...given, offered: on(1, 1, 2) })).toBe('Tap it to move it up');
     expect(say({ ...given, level: { ...stones, tells: 'Rake' } })).toBe('Rake');

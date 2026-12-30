@@ -31,7 +31,7 @@ export interface Telling {
   readonly solved: boolean;
   readonly spent: number;
   readonly locked: boolean;
-  /** How many have just turned gold, where the plate can go no further. */
+  /** How many have just turned gold, where that has been asked. */
   readonly told: Told | null;
   /** Whether there is anything to say of the two tiers yet; and the wheel just let go, as a tap would have it. */
   readonly tiered: boolean;
@@ -101,11 +101,11 @@ const WHEEL = { add: 'This one goes here', lift: 'Take this one off' },
 const GOES = ['Goes underneath', 'Goes on top'] as const,
   TAPPED = ['Tap it to move it down', 'Tap it to move it up'] as const;
 
-/** What is said of those that are gold, or that there are none, when a plate has come to a dead end. */
+/** What is said of those that are gold, or that there are none, when it is asked: and that there is more to be had. */
 const GOLD: Record<Told, string> = {
-  none: 'None of these is right yet',
-  one: 'The gold one is right',
-  some: 'The gold ones are right',
+  none: 'None is right yet. Hint again for more',
+  one: 'The gold one is right. Hint again for more',
+  some: 'The gold ones are right. Hint again for more',
 };
 
 /** Two dials that ask two things of what joins them, or a ring that would lock as soon as it was turned. */

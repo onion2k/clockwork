@@ -193,12 +193,15 @@ it.
   left to find is the gap. It is there because on nearly every level nothing that has to come right moves until the last wheel
   goes on. Once the spring turns them they are asked nothing; two dials that ask two things of what joins them, or a ring that
   would lock by itself, ask nothing either, and the line says so.
-- `src/gold.ts` is what is told to a player who has got as far as a plate can go and has it wrong: a dead end (`deadEnd`: a
-  dial going wrong, a lock, what is joined so that it can never come right, or nothing left that would go on anywhere), and
-  what of it is right (`learnt`). It says nothing before one, so that there is still a puzzle. The game keeps what is `known`
-  for as long as the level is open and not in the save, and what of that is on the plate is `gold`: it is always part of one
+- `src/gold.ts` is what of a plate is right (`learnt`), and it is told to a player who asks and to nobody else. It is what Hint
+  says first (`Game.ask`): where anything is on the plate that nothing has been said of (`untold`), what is right turns gold, and
+  the next press, or the first where there is nothing to tell, shows the next step (`Game.hint`). It came by itself at every
+  dead end until 2026-12-30, and Chris had it put behind the button: it came too often, and spoiled a puzzle for one who was
+  working it out. What is put on where a hint showed it is known to be right with no asking, so that one who plays by them
+  has a step for each press. The game keeps what is `known`, and what was said to be `wrong`,
+  for as long as the level is open and not in the save, and what of the first is on the plate is `gold`: it is always part of one
   answer, so that nothing is gold and then not, and a hint goes to an answer that has it, so that none is ever to come off.
-  `gilding.ts` is how bright each is: half a second after, so that what is wrong is seen to go wrong first, then bright, and
+  A level that waits has none, for that would give a right plate away. `gilding.ts` is how bright each is: bright as it is asked, and
   then steady. The line is outside the teeth and heavy, for one on the metal could not be told from brass on a phone.
 - The plate is drawn by `src/picture.ts`, handed a `Picture` of the game each
   frame. `cogs.ts` has the shapes, `finishes.ts` what they are made of,
@@ -517,7 +520,7 @@ For anything new on the plate, check what it does:
 - **what is crossed by a stroke, and not worked on:** ducks who wait twice as often as they should, and three times to two, from wherever the train before left them; who
   stand and go nowhere; who walk back; a cart that is still in the road as they set out; the one that was bumped, who is gone from the row and is not to be seen twice
 - **a spring's wheel that changes over:** tapped on a bare plate, in the middle of a run, while it is on its way, with a wheel in the hand or one ready in the tray, and once the
-  plate is right; a wheel put where it would come up, or a chain round it, both refused; a lock on one half only; the gold, the arrows and the line, which are of the half that is on;
+  plate is right; a wheel put where it would come up, or a chain round it, both refused; a lock on one half only; the arrows and the line, which are of the half that is on, and the gold, which is of both;
   undo, clear, a hint and another level while it is up; a slow frame as he comes to an end
 - **the dog:** a plate changed in the middle of a run and with the stick in his mouth; one that takes him only out, or only presses him against an end, where he runs on the spot;
   opened solved, at home; turned about half way by a tap, before he has the stick and after; less motion asked for
@@ -539,16 +542,18 @@ For anything new on the plate, check what it does:
   and without; a tray of four sizes and a chain at 270 across; what a hint, an undo and a clear leave of it, which is all of it
 - **a budget:** solved at par, over it, under it and at its cap; the long way and then the short, and back; a record from a plate that has changed
 - **hints:** asked for from an empty plate, a wrong one, a locked one and a
-  solved one; a wheel put in by hand where an `add` shows lands on its tier;
+  solved one; the first press where there is something to tell, and the second; a wheel put in by hand where an `add` shows lands on its tier;
   the answers written again when a rule or a level changes
 - **the arrows:** a level opened solved, which has none; two wheels with one of them right; a wheel right and then not, whose
   arrow comes back faint; a lock, where the spring's stands with it; a wheel put where a faint one lies; another level opened
   while they are bright; those of the wheels joined to one: a stack, a chain, a belt, one that is rusted on and there from the start,
   one lifted while its arrow is there, two dials that agree and two that do not
-- **the gold:** a dead end of each sort, with one, some and none of it right; two dials with one right; a budget at its cap; a
+- **the gold:** asked for with one, some, none and all of what is on right; asked again, and after something is put on, taken off, turned or
+  put where a hint showed; never there without asking, wrong, jammed or opened as it was left; with a wheel in the hand, which goes back; two dials with one right; a budget at its cap; a
   level with more answers than one, played on till another is nearer; a gold one lifted, put back, moved, undone, cleared and
-  looked under; a chain that goes with its wheel; a stack with only its lower wheel right, of one size; opened at a dead end,
-  where it is there at once and nothing is said; solved, where there is none
+  looked under; a chain that goes with its wheel; a stack with only its lower wheel right, of one size; asked for while the spring's wheel is on its way;
+  a level that waits, which has none; two that tick at once, all of it gold; solved, where there is none
+
 - **the page:** what the line says of it, and in which order; pressed in the
   middle of a drag; pressed from the keyboard, and not while the list is open;
   nothing under 44 px, off the screen or over the plate or the tray at
@@ -609,8 +614,8 @@ For anything new on the plate, check what it does:
 
 `window.game`, in `src/debug.ts`, and its types are shared with the smoke
 tests, so a call that is not there does not compile. A test sets a scene
-with `pause`, `open`, `place`, `lift`, `move`, `undo`, `restart` and `hint`,
-plays it with `step(frames)`, and reads it back with `state`, `levels`,
+with `pause`, `open`, `place`, `lift`, `move`, `undo`, `restart`, `hint` (the step)
+and `ask` (the button, which tells what is right first), plays it with `step(frames)`, and reads it back with `state`, `levels`,
 `days`, `answers`, `events`, `invariants`, `save` and `where(hole)`, which gives the
 middle of a chain's lane as well. `unchain` and `moveChain` are the chain's own
 `lift` and `move`, and `onChain` a point of the run it is taken by. `mute` and `wake`

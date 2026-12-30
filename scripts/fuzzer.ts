@@ -27,7 +27,7 @@
 import { Clues } from '../src/clue';
 import { Hands } from '../src/drag';
 import { Orbit } from '../src/orbit';
-import { deadEnd } from '../src/gold';
+
 import { CONTENT, Game, type Content, type Days, type GameEvents, type Place } from '../src/game';
 import type { Step } from '../src/hint';
 import { guideOf, type Level, type Size } from '../src/level';
@@ -129,12 +129,11 @@ export function fuzz(seed: number, frames: number, content?: Content, calendar?:
       get: (_, name: string) => () => {
         // a finger that turns the scene is counted as `turned`, so the wheel's turning over is told apart
         count(happened, name === 'turned' ? 'changed over' : name);
-        if (name === 'ended') told = true;
       },
     },
   );
-  /** Whether the level that is open has been at a dead end, without which nothing on it may be gold. */
-  let told = false;
+  /** The level that Hint has been pressed on since it was opened, without which nothing on it may be gold. */
+  let asked = null as Level | null;
   const log: string[] = [];
   let frame = 0;
   const fail = (problems: string[]): FuzzResult => ({
@@ -388,8 +387,8 @@ export function fuzz(seed: number, frames: number, content?: Content, calendar?:
           hands = new Hands(game);
           onScreen(screen);
           fingers.length = 0;
-          // it opens with the spring's wheel down, which may be a dead end that it was not at before
-          if (game.level.over) told ||= deadEnd(game.level, game.placed);
+          asked = null;
+
           const now = JSON.stringify(game.placed);
           if (!lost && now !== before) return `loaded mid-drag as ${now}, and before it was ${before}`;
           did('reload mid-drag');
@@ -419,6 +418,8 @@ export function fuzz(seed: number, frames: number, content?: Content, calendar?:
       count(done, named(isChain(part) ? 'chain' : part.ticks ? 'step' : null, 'hint by hand'));
       if (!game.placed.some((p) => same(p, part)))
         return `the hint to add ${JSON.stringify(part)} landed elsewhere: ${JSON.stringify(game.placed)}`;
+      if (!game.level.waits && !game.solved && !game.gold.some((p) => same(p, part)))
+        return `the hint to add ${JSON.stringify(part)} was followed, and that is not gold`;
     };
 
     /** Everything a player can make happen, each as often as it is weighted. */
@@ -540,7 +541,17 @@ export function fuzz(seed: number, frames: number, content?: Content, calendar?:
         () => {
           // asked after a change, the hint is the next step and can be done; asked again, it is one further on
           const first = game.shown === null;
-          const step = game.hint();
+          asked = game.level;
+          // the button tells what is right before it shows a step, and the step can be had without it
+          if (random() < 0.3) game.hint();
+          else if (game.ask()) {
+            did('ask', String(game.gold.length));
+            if (random() < 0.4) return;
+            if (game.ask()) return 'told what is right twice, with nothing put on between';
+          }
+
+          const step = game.shown;
+
           did('hint', JSON.stringify(step));
           // there is nothing to show of a plate that is right, whether or not its spring has been let go
           if (!step) return game.solved || solved(game.level, game.placed) ? undefined : 'no hint, and not solved';
@@ -562,7 +573,8 @@ export function fuzz(seed: number, frames: number, content?: Content, calendar?:
           hands = new Hands(game);
           onScreen(screen);
           fingers.length = 0;
-          if (game.level.over) told ||= deadEnd(game.level, game.placed);
+          asked = null;
+
           const now = JSON.stringify([game.level.id, game.placed, game.progress.save.solved]);
           // a day that has gone is not opened again, and nothing of it is kept
           if (!lost && now !== was) return `loaded as ${now}, and saved as ${was}`;
@@ -786,12 +798,11 @@ export function fuzz(seed: number, frames: number, content?: Content, calendar?:
           game.level.waits,
         );
         right.length = game.level.dials.length;
-        // one opened as it was left may be at one already
-        told = deadEnd(game.level, game.placed);
+        if (asked !== game.level) asked = null;
       }
       if (game.gold.length) {
         count(happened, 'gold');
-        if (!told) return fail(['something is gold on a level that has been at no dead end']);
+        if (asked !== game.level) return fail(['something is gold, and nobody has asked for a hint']);
       }
       for (let i = 0; i < right.length; i++) right[i] = game.reading(i) === 'right';
       clues.step(DT, right, game.wants);

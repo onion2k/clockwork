@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { homeAgain, luck, needless, unmet } from '../scripts/levels';
-import { deadEnd, learnt } from '../src/gold';
+import { learnt } from '../src/gold';
 import { steps } from '../src/hint';
 import { readLevel, type Level, type Size, type Tier } from '../src/level';
 import { asSaved, fromSaved, memoryStore, Progress, type SavedPiece } from '../src/progress';
@@ -145,7 +145,6 @@ describe('what solves it', () => {
     expect([turning[1]?.by, turning[2]?.by]).toEqual([3, 3]);
     expect([allRight(one, placed), solved(one, placed)]).toEqual([false, false]);
     expect(wanted(one, placed).never).toBe(true);
-    expect(deadEnd(one, placed)).toBe(true);
   });
 
   it('is not never where the two have a stepper each', () => {
@@ -288,14 +287,10 @@ describe('a hint', () => {
   });
 });
 
-describe('a dead end', () => {
-  const both = [on(3, 0, 2), on(4, 0, 2), stepper(3, 0), stepper(4, 0)];
-
-  it('is every dial right and both going at once, with all that is in the answer right', () => {
-    expect(deadEnd(FOUR, both)).toBe(true);
+describe('what is right of a plate', () => {
+  it('is all that is in the answer, where every dial is right and both go at once', () => {
+    const both = [on(3, 0, 2), on(4, 0, 2), stepper(3, 0), stepper(4, 0)];
     expect(learnt(both, [], [ANSWER]).filter((p) => both.some((q) => same(p, q)))).toHaveLength(4);
-    expect(deadEnd(FOUR, ANSWER)).toBe(false);
-    expect(deadEnd(FOUR, both.slice(0, 3))).toBe(false);
   });
 });
 

@@ -90,7 +90,7 @@ with `npm run dev`:
 - **Look round it:** drag the bare plate, or drag with two fingers anywhere, and the
   whole of it turns a little way under your finger. Let go and it swings back.
 - **Above the plate:** the list of levels, the level's number and name, and a
-  hint, which shows one thing to put on or take off.
+  hint, which says what is right, and then shows one thing to put on or take off.
 - **Round the wheels:** an arrow that goes the way a wheel should, and as fast, with a
   longer tail for a faster one. It is bright as a level opens, and then faint. A
   wheel joined to one that has to come right has one too, so that a train can be
@@ -106,9 +106,9 @@ with `npm run dev`:
   levels in each are solved; in the one that is open, a gold mark for a level solved, a ruby for one solved with
   fewer wheels than its par, the sound, on or off, and _Install_ where the
   browser offers it.
-- **Gold:** when the plate can go no further as it is, with a wheel going wrong, or all of it
-  locked, or nothing left that will go on, a gold line lights round each thing that is
-  right. It stays till that is taken off.
+- **Hint:** pressed once, a gold line lights round each thing on the plate that is right, and stays
+  till that is taken off. Pressed again, it shows the next thing to do. On a bare plate it does that at once. Nothing is
+  said to be right that is not asked about.
 - **Keys:** Ctrl or Cmd and Z undoes, `h` asks for a hint, `m` mutes, Escape
   puts back what is being dragged. Every button can be reached and pressed
   from the keyboard; wheels are moved by touch or mouse only.

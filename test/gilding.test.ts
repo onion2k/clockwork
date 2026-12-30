@@ -1,6 +1,6 @@
 /** How the light round what is right comes and stays: when, how bright, and round which. */
 import { describe, expect, it } from 'vitest';
-import { GOLD_AFTER } from '../src/gold';
+
 import { COMES_OVER, Gilding, GLOWS_FOR, SETTLES_OVER, STEADY } from '../src/gilding';
 import type { Piece } from '../src/train';
 import { chain, on } from './helpers';
@@ -9,9 +9,9 @@ const DT = 1 / 60;
 const LOW = on(2, 0, 1),
   HIGH = on(2, 1, 3),
   CHAIN = chain(1, 4, 1);
-const begun = (gold: readonly Piece[] = []) => {
+const begun = () => {
   const gilding = new Gilding();
-  gilding.opened(gold);
+  gilding.opened();
   const go = (seconds: number, of: readonly Piece[], calm = false) => {
     for (let i = 0; i < Math.round(seconds / DT); i++) gilding.step(DT, of, calm);
   };
@@ -19,11 +19,9 @@ const begun = (gold: readonly Piece[] = []) => {
 };
 
 describe('the light round a piece that is right', () => {
-  it('waits, comes, is bright for a moment and then is steady', () => {
+  it('comes as it is asked for, is bright for a moment and then is steady', () => {
     const { gilding, go } = begun();
-    go(GOLD_AFTER - DT, [LOW]);
-    expect(gilding.of(LOW)).toBe(0);
-    go(COMES_OVER / 2 + DT, [LOW]);
+    go(COMES_OVER / 2, [LOW]);
     expect(gilding.of(LOW)).toBeGreaterThan(0.2);
     expect(gilding.of(LOW)).toBeLessThan(0.8);
     go(COMES_OVER / 2, [LOW]);
@@ -63,29 +61,27 @@ describe('the light round a piece that is right', () => {
     go(9, [LOW]);
     go(DT, []);
     expect(gilding.of(LOW)).toBe(0);
-    go(GOLD_AFTER - DT, [LOW]);
-    expect(gilding.of(LOW)).toBe(0);
-    go(COMES_OVER + 2 * DT, [LOW]);
+    go(DT, [LOW]);
+    expect(gilding.of(LOW)).toBeLessThan(0.1);
+    go(COMES_OVER, [LOW]);
     expect(gilding.of(LOW)).toBeCloseTo(1);
   });
 
   it('comes to one while another that was there before it is steady', () => {
     const { gilding, go } = begun();
     go(9, [LOW]);
-    go(GOLD_AFTER + COMES_OVER + DT, [LOW, HIGH]);
+    go(COMES_OVER + DT, [LOW, HIGH]);
     expect(gilding.of(LOW)).toBeCloseTo(STEADY);
     expect(gilding.of(HIGH)).toBeCloseTo(1);
   });
 
-  it('is there from the first on a plate that is opened with it, and none of the last level’s is', () => {
-    const { gilding, go } = begun([LOW]);
-    go(DT, [LOW]);
-    expect(gilding.of(LOW)).toBeCloseTo(STEADY);
+  it('has none of the last level’s when another is opened, and begins again there', () => {
+    const { gilding, go } = begun();
     go(9, [LOW, HIGH]);
-    gilding.opened([]);
+    gilding.opened();
     expect([gilding.of(LOW), gilding.of(HIGH)]).toEqual([0, 0]);
     go(DT, [LOW]);
-    expect(gilding.of(LOW)).toBe(0);
+    expect(gilding.of(LOW)).toBeLessThan(0.1);
   });
 
   it('is there at once, and steady, for one who has asked for less motion', () => {

@@ -122,6 +122,7 @@ describe('what must always hold', () => {
     const { game } = newGame();
     game.open('nothing-obvious');
     for (const p of [on(2, 0, 1), on(4, 0, 1), on(4, 1, 3)]) game.place(p);
+    game.ask();
     expect(game.gold).toHaveLength(2);
     expect(checkInvariants(game)).toEqual([]);
     const { gold } = game;
@@ -130,7 +131,13 @@ describe('what must always hold', () => {
     force(game, 'gold', [...gold, on(4, 1, 3)]);
     expect(said(game)).toContain('no one answer has all that is gold');
     force(game, 'gold', gold.slice(1));
-    expect(said(game)).toContain('at a dead end, a 1 at hole 2 tier 0 is right and is not gold');
+    expect(said(game)).toContain('a 1 at hole 2 tier 0 is right, and was said not to be');
+    // which is no fault of one that nothing has been said of
+    const { game: other } = newGame();
+    other.open('nothing-obvious');
+    for (const p of [on(2, 0, 1), on(4, 0, 1), on(4, 1, 3)]) other.place(p);
+    expect(checkInvariants(other)).toEqual([]);
+
     game.open('first-turn');
     game.place(on(1, 0, 2));
     expect(game.solved).toBe(true);
@@ -138,19 +145,14 @@ describe('what must always hold', () => {
     expect(said(game)).toContain('something is gold on a plate that is solved');
   });
 
-  it('reports a dead end that is all of it gold, and a hint to take a gold one off', () => {
+  it('reports a hint to take a gold one off', () => {
     const { game } = newGame();
     game.open('nothing-obvious');
     for (const p of [on(2, 0, 1), on(4, 0, 1), on(4, 1, 3)]) game.place(p);
+    game.ask();
+
     force(game, 'shown', { do: 'lift', part: on(2, 0, 1) });
     expect(said(game)).toContain('a hint would take off a 1 at hole 2 tier 0, which is gold');
-    // an answer that has all of a dead end in it is not one
-    const wrong = newGame(null, {
-      levels: [game.level],
-      answers: { [game.level.id]: [[on(2, 0, 1), on(4, 0, 1), on(4, 1, 3)]] },
-    }).game;
-    for (const p of [on(2, 0, 1), on(4, 0, 1), on(4, 1, 3)]) wrong.place(p);
-    expect(said(wrong)).toContain('a dead end is all of it gold');
   });
 
   it('asks nothing of the gold on a level that has no answers written, nor of an answer that has more on than the gold one', () => {
@@ -160,6 +162,7 @@ describe('what must always hold', () => {
     const at = (answers: Record<string, Part[][]>) => {
       const made = newGame(null, { levels: [level], answers }).game;
       for (const p of [on(2, 0, 1), on(4, 0, 1), on(4, 1, 3)]) made.place(p);
+      made.ask();
       return made;
     };
     expect(said(at({}))).not.toMatch(/gold/);

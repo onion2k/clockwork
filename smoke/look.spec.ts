@@ -189,7 +189,7 @@ test.describe('on a phone', () => {
     ['gold-chain-phone', 'two-for-one', 250, [[3, 0, 1], ['chain', 0, 0, 3], [4, 1, 2], [4, 0, 1]]], // prettier-ignore
     ['gold-belt-phone', 'hand-in-hand', 250, [[3, 1, 2], ['chain', 1, 1, 3], [3, 0, 1]]], // prettier-ignore
   ] as [string, string, number, SavedPiece[]][])
-    test(`what is right gone gold, at a dead end: ${picture}`, async ({ page }) => {
+    test(`what is right gone gold, as it is asked: ${picture}`, async ({ page }) => {
       const problems = watch(page);
       await page.setViewportSize({ width: 270, height: 600 });
       await start(page, { paused: true });
@@ -201,6 +201,7 @@ test.describe('on a phone', () => {
           g.restart();
           g.step(300);
           const refused = on.map((piece) => g.place(piece));
+          g.ask();
           g.step(n);
           return refused.every((why) => !why) && g.gold().length;
         },
