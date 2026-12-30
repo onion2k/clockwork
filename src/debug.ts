@@ -139,6 +139,12 @@ export interface RigState {
   cakes: { gone: number; hands: number; topped: number; loose: number } | null;
   trains: { red: number; blue: number; stopped: number } | null;
   stage: { a: number; b: number; red: number; blue: number; jolt: number } | null;
+  trio: {
+    a: number;
+    b: [number, number];
+    inStep: [boolean, boolean];
+    made: [number, number];
+  } | null;
   halt: { strokes: number; gone: number; up: number; inStep: boolean; things: Halted[] } | null;
   drawing: { gone: number; done: number; lifted: number; off: number[]; marks: number[]; over: number[] } | null;
   draughtsman: { gone: number; blue: number; done: number; felt: number; off: number; marks: number } | null;
@@ -179,7 +185,9 @@ export interface GameApi {
    * The level's rig: which it is, or null; its lamps from 0 to 1; how many cakes have gone by and how many hands, how many
    * of the cakes on the belt have a cherry and how many cherries are loose; and where the two trains are, and at which
    * crossing the blue one is stopped, or -1; and on a stage how many beats each of the two has gone through, how far
-   * through its part each is seen to be, and how hard one has just been knocked; and of what has to stop how many
+   * through its part each is seen to be, and how hard one has just been knocked; and of three who keep time how many beats
+   * the spring's and each of the others have gone through, whether each of those is in time, and what each did last, which is
+   * 1 for a beat in time, -1 for one that was not and 0 for nothing yet; and of what has to stop how many
    * strokes it has made, how many things have gone by, how high the stroke is, and what is in that row; and of a drawing how far what is drawn on
    * has gone, how much of the one that stays is made, how far the sponge is lifted, and of each crank how far its chalk is
    * off what is painted and how many marks there are of it to be seen, and which of a bed of sand's stones, by their places
@@ -383,7 +391,7 @@ export function createApi(host: DebugHost): GameApi {
       return { kind, turned: [...turned], shafts, lamps };
     },
     rig() {
-      const { kind, cakes, trains, stage, halt, drawing, draughtsman, bridge, lamps } = host.rig();
+      const { kind, cakes, trains, stage, halt, trio, drawing, draughtsman, bridge, lamps } = host.rig();
       return {
         kind,
         lamps,
@@ -395,6 +403,7 @@ export function createApi(host: DebugHost): GameApi {
         },
         trains: trains && { red: trains.red, blue: trains.blue, stopped: trains.stopped },
         stage: stage && { a: stage.a, b: stage.b, red: stage.act.red, blue: stage.act.blue, jolt: stage.jolt },
+        trio: trio && { a: trio.a, b: [...trio.b], inStep: [...trio.inStep], made: [...trio.made] },
         halt: halt && {
           strokes: halt.a,
           gone: halt.b,

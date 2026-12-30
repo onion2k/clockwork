@@ -381,14 +381,19 @@ describe('the solver', () => {
   it('gives how every hole goes both ways, on a level that turns over and on no other', () => {
     let calls = 0;
     for (const at of SHIFTS)
-      answers(at, undefined, (turning, up) => {
+      answers(at, undefined, (turning, _on, up) => {
         calls++;
         // never of a train that locks that way, which is no answer whatever is added to it
         expect(Array.isArray(up)).toBe(true);
         expect(up).toHaveLength(turning.length);
       });
     expect(calls).toBeGreaterThan(0);
-    answers(level('first-turn'), undefined, (...given) => expect(given).toHaveLength(1));
+    let others = 0;
+    answers(level('first-turn'), undefined, (_turning, _on, up) => {
+      others++;
+      expect(up).toBe(undefined);
+    });
+    expect(others).toBeGreaterThan(0);
   });
 });
 

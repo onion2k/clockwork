@@ -73,7 +73,7 @@ export interface Boards {
 /** Them made for one level: all of it stands on the middle of the rig, and is a mirror's picture where that is the other way about. */
 export function boardsOf(
   level: Level,
-  { at, flip, scale: k }: Pick<Boxed, 'at' | 'flip' | 'scale'>,
+  { at, flip = false, scale: k }: Pick<Boxed, 'at' | 'scale'> & Partial<Pick<Boxed, 'flip'>>,
   put: Put,
   pool: Make,
 ): Boards {

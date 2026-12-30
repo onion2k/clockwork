@@ -12,7 +12,7 @@ import { amiss, seat } from '../src/seat';
 import { isChain, wheelsOf, type Piece } from '../src/train';
 import { TRIED_CONTENT } from '../src/trial';
 import { EASEL } from '../src/view';
-import { standsOnItsBoard } from './held';
+import { keepsToItsBoard } from './held';
 import { DT, newGame } from './helpers';
 
 const GOATS = TRIED_CONTENT.levels.filter(({ steps }) => steps === 2);
@@ -102,22 +102,21 @@ describe('a level with goats at a bridge', () => {
     ] as const;
     let was = 0;
     const jumped = (beats: number) => Math.floor(beats) + Math.min(1, Math.max(0, (beats - Math.floor(beats) - 0.25) * 2)); // prettier-ignore
-    standsOnItsBoard(
+    keepsToItsBoard(
       level,
-      how.map(([half, speed, jumps]) => [speed, jumps, half === 1 && speed > 0]),
-      (rig, which, spring, dt) => {
-        const [half, speed, jumps] = how[which],
-          turns = -spring / (Math.PI * 2),
+      how.map(([half, speed, jumps]) => (rig, spring) => {
+        const turns = -spring / (Math.PI * 2),
+          right = half === 1 && speed > 0,
           going = (i: number): Going => {
             const at = (t: number) => jumps * t + (i ? half / 2 : 0),
               by = jumps ? (jumped(at(turns)) - jumped(at(was))) / jumps : turns - was;
             return { turned: signs[i] * speed * by * Math.PI * 2, speed: signs[i] * speed, jumps, beat: at(turns) - Math.floor(at(turns)) }; // prettier-ignore
-          },
-          right = half === 1 && speed > 0;
-        rig.bridge!.step([going(0), going(1)], { gone: (turns - was) * Math.PI * 2, dt, right, lit: right, atOnce: false }); // prettier-ignore
+          };
+        rig.bridge!.step([going(0), going(1)], { gone: (turns - was) * Math.PI * 2, dt: 8 / 60, right, lit: right, atOnce: false }); // prettier-ignore
         was = turns;
         if (right) expect(rig.bridge!.fell.since).toBe(Infinity);
-      },
+        return [signs[0] * speed, signs[1] * speed];
+      }),
     );
   });
 });

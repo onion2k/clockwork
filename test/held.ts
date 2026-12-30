@@ -32,6 +32,7 @@ import { SIZES, type Level, type Point, type StagePlan } from '../src/level';
 import { reach, type Seat } from '../src/seat';
 import { beyond } from '../src/window';
 import { Stage } from '../src/stage';
+import type { Motion } from '../src/motion';
 import { Rig } from '../src/rig';
 import { Rigs } from '../src/rigs';
 import { planTray } from '../src/tray';
@@ -414,9 +415,41 @@ export const MOST_ON_A_BOARD = 40_000;
 export function standsOnItsBoard(
   level: Level,
   goes: readonly (readonly [speed: number, jumps: number, right: boolean])[],
-  /** What else is told how it goes, each time: what has two wheels to bring right is not told of the other by `Rig.step`. */
-  also: (rig: Rig, which: number, spring: number, dt: number) => void = () => {},
 ) {
+  keepsToItsBoard(
+    level,
+    goes.map(([speed, jumps, right]) => (rig, spring, n) => {
+      const beat = jumps ? ((-spring / (Math.PI * 2)) * jumps) % 1 : 0;
+      rig.step(8 / 60, spring, speed, right ? n / 10 : -1, 0, speed * spring, jumps, beat);
+      return [speed, 0];
+    }),
+  );
+}
+/** The same of three who keep time, driven by both last wheels, each of which is right by itself: as fast as it should go so many times over. */
+export function threeStandOnTheirBoard(level: Level, goes: readonly (readonly [blue: number, yellow: number])[]) {
+  const wants = level.dials.map(({ want }) => want.n / want.d);
+  keepsToItsBoard(
+    level,
+    goes.map((share) => (rig, spring, n) => {
+      const speeds = wants.map((want, i) => want * share[i]),
+        right = share.map((of) => of === 1),
+        motion = {
+          spring,
+          dials: wants.map(() => ({ hand: NaN })),
+          beat: 0,
+          turning: (i: number) => speeds[i],
+          jumpsOf: () => 0,
+          reading: (i: number) => (right[i] ? ('right' as const) : ('slow' as const)),
+        };
+      rig.watch(8 / 60, motion as unknown as Motion, right.every(Boolean) ? n / 10 : -1);
+      return [speeds[0], speeds[1]];
+    }),
+  );
+}
+
+/** A step of a rig, with the spring so far round and so many steps after it was driven so; and how fast each last wheel goes for the spring's one. */
+type Drives = (rig: Rig, spring: number, n: number) => readonly [last: number, other: number];
+export function keepsToItsBoard(level: Level, goes: readonly Drives[]) {
   const rigs = new Rigs(),
     { pools: still } = rigs.still(level),
     scale = level.rig!.scale,
@@ -452,15 +485,14 @@ export function standsOnItsBoard(
   const moving = rigs.pools.filter((pool) => pool.down > 0);
   let drawn = 0,
     fullest = 0;
-  for (const [which, [speed, jumps, right]] of goes.entries())
+  for (const drive of goes)
     for (let n = 0; n < 160; n++) {
       const spring = -(drawn / 60) * 0.9 * 8;
-      rig.step(8 / 60, spring, speed, right ? n / 10 : -1, 0, speed * spring, jumps, jumps ? ((-spring / (Math.PI * 2)) * jumps) % 1 : 0); // prettier-ignore
-      also(rig, which, spring, 8 / 60);
+      const [last, other] = drive(rig, spring, n);
       drawn++;
       if (n % 8) continue;
       for (const pool of rigs.pools) pool.count = 0;
-      rigs.write(rig, spring, spring * speed, 0);
+      rigs.write(rig, spring, spring * last, spring * other);
       fullest = Math.max(fullest, [...still, ...rigs.pools].reduce((sum, p) => sum + (p.count * p.mesh.indices.length) / 3, 0)); // prettier-ignore
       moving.forEach((pool, i) => {
         expect(pool.count, `what moves ${i}`).toBeLessThanOrEqual(pool.most);

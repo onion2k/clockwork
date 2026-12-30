@@ -5,6 +5,8 @@
  * found by search, and plans/dials.md and plans/more.md say what was looked for. Every one goes through the reader, so that a level that will not do
  * stops the game, and the tests, by name.
  *
+ * In _Two at once_, after those that teach, there are two wheels to bring right on every plate, and a machine with a part for each (plans/pair.md).
+ *
  * The last two chapters of the toys are about the tray, and not about what is on the plate (plans/makedo.md): in _As you like_ any wheels may be had,
  * and there are ten ways or more; in _Make do_ the one that would be reached for is missing. Six of the drawings, between the first of them and the
  * gardens, bring nothing in. They are levels that a script made and Chris liked (plans/liked.md), or that had a toy until there were as many drawings
@@ -31,6 +33,7 @@ import { hand } from './chapters/hand';
 import { late } from './chapters/late';
 import { liking } from './chapters/liking';
 import { makedo } from './chapters/makedo';
+import { pair } from './chapters/pair';
 import { rusted } from './chapters/rusted';
 import { together } from './chapters/together';
 import { wheels } from './chapters/wheels';
@@ -60,6 +63,7 @@ export const PARTS: readonly Part[] = [
       { name: 'The chain', levels: linked },
       { name: 'Rusted on', levels: rusted },
       { name: 'All together', levels: together },
+      { name: 'Two at once', levels: pair },
       { name: 'As you like', levels: liking },
       { name: 'Make do', levels: makedo },
     ],

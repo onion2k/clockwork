@@ -2,7 +2,10 @@
  * The last thing that a machine which has to stop has made, very small, for the
  * page's button that goes over to it: a picture or a smear, an egg in its cup
  * or a broken one, a bottle that is full or milk all round it. It is what the
- * machine says it did, and nothing here knows how that came about.
+ * machine says it did, and nothing here knows how that came about. Of three who
+ * keep time it is the last thing that each of the other two did, the blue one's
+ * at the left and the yellow one's at the right, so that it is seen from the
+ * plate which of them is wrong.
  *
  * It is drawn in a square from -1 to 1 each way, with up being up.
  */
@@ -10,8 +13,9 @@ import { PLANKS, SITS, type Bridge } from './bridge';
 import type { Dye } from './carve';
 import { PICTURE, pictures } from './films';
 import type { Halt } from './halts';
-import type { HaltKind, HaltPlan, PlayKind } from './level';
+import type { HaltKind, HaltPlan, PlayKind, TrioKind } from './level';
 import { partOf } from './story';
+import type { Struck } from './trio';
 
 type To = CanvasRenderingContext2D;
 type Line = readonly (readonly [number, number])[];
@@ -59,6 +63,8 @@ const BLUE = '#3f78d8',
   SHADE = '#2450a0',
   SHELL = '#ecc79c',
   WHITE = '#f7f3e8',
+  YELLOW = '#f0b429',
+  ASH = '#97939b',
   YOLK = '#ffb41c',
   GLASS = '#bfe0e2',
   DARK = '#1c3a40',
@@ -300,6 +306,64 @@ const HERDS: readonly (readonly [coat: string, collar: string])[] = [
   [WHITE, BLUE],
   ['#96602f', BRASS],
 ];
+
+const starred = (to: To, colour: string, x: number, y: number, r: number) =>
+  shape(to, colour, Array.from({ length: 10 }, (_, i) => {
+    const far = i % 2 ? r * 0.45 : r,
+      a = Math.PI / 2 - (i / 10) * 2 * Math.PI;
+    return [x + far * Math.cos(a), y + far * Math.sin(a)];
+  })); // prettier-ignore
+
+/** What each of the two did last, of three who keep time: nothing yet, what it should, or not. */
+const KEPT: Readonly<Record<TrioKind, (to: To, colour: string, last: Struck, which: number) => void>> = {
+  // a cake that has gone up from its pan, and a drop of what is poured; or one that has flopped, and a splash
+  fry: (to, colour, last, which) => {
+    const wrong = last < 0;
+    if (which) {
+      if (!wrong) {
+        shape(to, colour, [[0, 0.74], [0.32, -0.02], [-0.32, -0.02]]); // prettier-ignore
+        oval(to, colour, 0, -0.2, 0.37);
+      } else {
+        oval(to, ASH, 0, -0.42, 0.52, 0.17);
+        for (const [x, y, r] of [[-0.42, 0.02, 0.1], [0, 0.22, 0.13], [0.4, -0.02, 0.1]] as const) oval(to, ASH, x, y, r); // prettier-ignore
+      }
+      return;
+    }
+    line(to, wrong ? ASH : colour, 0.2, [[-0.5, -0.24], [-0.34, -0.5], [0.24, -0.5], [0.4, -0.24]]); // prettier-ignore
+    oval(to, wrong ? ASH : '#e39a45', wrong ? 0.16 : -0.06, wrong ? 0.36 : 0.3, 0.42, 0.17, wrong ? -0.9 : 0.2);
+  },
+  // two hands that have met, and the star over them; or one that has nobody's to take
+  swings: (to, colour, last, which) => {
+    const wrong = last < 0;
+    // each is on the side of the spring's that it is on
+    if (which) to.scale(-1, 1);
+    line(to, colour, 0.24, [[-0.62, -0.5], wrong ? [-0.3, -0.34] : [-0.06, -0.12]]); // prettier-ignore
+    line(to, wrong ? '#5a5560' : '#d6452f', 0.24, [[0.62, -0.5], wrong ? [0.44, -0.4] : [0.06, -0.12]]); // prettier-ignore
+    if (!wrong) starred(to, '#ffd76a', 0, 0.42, 0.34);
+    else for (const s of [-1, 1]) line(to, ASH, 0.11, [[s * 0.06, 0.62], [s * 0.2, 0.36], [s * 0.05, 0.16]]); // prettier-ignore
+  },
+  // a note, or a broken one that has fallen over
+  band: (to, colour, last) => {
+    const broken = last < 0,
+      ink = broken ? ASH : colour;
+    if (broken) to.rotate(0.5);
+    if (broken) for (const s of [-1, 1]) oval(to, ink, s * 0.17 - 0.06, -0.52 + s * 0.05, 0.15, 0.2, 0.5 + s * 0.3);
+    else oval(to, ink, -0.1, -0.5, 0.3, 0.22, 0.4);
+    line(to, ink, 0.1, broken ? [[0.2, -0.46], [0.3, -0.02], [0.02, 0.16], [0.26, 0.5]] : [[0.16, -0.44], [0.16, 0.66]]); // prettier-ignore
+    line(to, ink, 0.13, broken ? [[0.26, 0.5], [0.5, 0.2], [0.44, -0.04]] : [[0.16, 0.66], [0.46, 0.36], [0.42, 0.04]]); // prettier-ignore
+  },
+};
+export function drawKept(to: To, kind: TrioKind, made: readonly [Struck, Struck]) {
+  for (let i = 0; i < 2; i++) {
+    to.save();
+    to.translate(i ? 0.38 : -0.44, i ? -0.06 : 0.06);
+    to.scale(0.82, 0.82);
+    // one that has done nothing yet is hardly there
+    if (!made[i]) to.globalAlpha = 0.3;
+    KEPT[kind](to, i ? YELLOW : BLUE, made[i], i);
+    to.restore();
+  }
+}
 
 export class Latest {
   /** The film's pictures, each of its shapes with its colour as the page says one. */

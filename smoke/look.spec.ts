@@ -25,6 +25,7 @@ import type { Piece } from '../src/train';
 import { start, watch } from './game';
 import type { GameState } from '../src/debug';
 import { HALTED } from './halting';
+import { PAIRED } from './pairing';
 
 // as many at a time as there are workers: what else the machine is at does not move a pixel
 test.describe.configure({ mode: 'parallel' });
@@ -933,6 +934,39 @@ test.describe('the page round the plate', () => {
         await expect(page).toHaveScreenshot(`goats-${how}-phone.png`, TOLERANCE);
         expect(problems).toEqual([]);
       });
+  });
+
+  // the first show of each, on the narrowest phone there is: `the rig of` every level has the rest of them right, on a wider one
+  test.describe('three who keep time', () => {
+    test.use({ viewport: { width: 270, height: 600 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
+
+    // all of them, and with either wheel right by itself, from the board; and with the yellow one wrong on the button, from the plate
+    for (const { kind, levels } of PAIRED)
+      for (const how of ['right', 'blue', 'yellow', 'button'] as const)
+        test(`${kind}, ${how}`, async ({ page }) => {
+          const problems = watch(page);
+          await start(page, { paused: true });
+          const [one] = levels;
+          const wrong = await page.evaluate(
+            ([id, on, over]) => {
+              const g = window.game!;
+              g.open(id);
+              const refused = on.map((piece) => g.place(piece)).filter(Boolean);
+              g.step(1000);
+              if (over && !g.gaze().away) document.querySelector<HTMLButtonElement>('#easel')!.click();
+              g.step(60);
+              return [...refused, ...g.invariants()];
+            },
+            [
+              one.id,
+              how === 'right' ? one.answer : how === 'yellow' ? one.yellow : one.blue,
+              how !== 'button',
+            ] as const,
+          );
+          expect(wrong).toEqual([]);
+          await expect(page).toHaveScreenshot(`pair-${kind}-${how}.png`, TOLERANCE);
+          expect(problems).toEqual([]);
+        });
   });
 
   test('a desktop, with an easel beside the plate', async ({ page }) => {

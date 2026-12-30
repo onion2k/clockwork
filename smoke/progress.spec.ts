@@ -209,6 +209,7 @@ const RIGGED = LEVELS.filter((l) => l.rig),
 test('every kind of rig is on some level', () => {
   expect(RIGGED.length).toBeGreaterThan(50);
   expect([...new Set(RIGGED.map((l) => l.rig!.kind))].sort()).toEqual([
+    'band',
     'bears',
     'boat',
     'bread',
@@ -217,6 +218,7 @@ test('every kind of rig is on some level', () => {
     'draughtsman',
     'ducks',
     'frog',
+    'fry',
     'hen',
     'heron',
     'hoist',
@@ -233,6 +235,7 @@ test('every kind of rig is on some level', () => {
     'stamp',
     'station',
     'sweets',
+    'swings',
     'theatre',
     'trains',
     'wheel',
@@ -313,6 +316,15 @@ for (const share of SHARES)
           expect(marks, id).toHaveLength(1);
           expect(marks[0], id).toBeLessThan(0.02);
         }
+      } else if (was.dark.trio) {
+        // the spring's keeps time from the start by itself, and then both of the others do
+        const { dark, lit } = { dark: was.dark.trio, lit: was.lit.trio! };
+        expect([dark.a > 0.3, dark.made, dark.inStep], id).toEqual([true, [0, 0], [false, false]]);
+        expect([lit.made, lit.inStep], id).toEqual([
+          [1, 1],
+          [true, true],
+        ]);
+        expect(Math.min(...lit.b) > 5, id).toBe(true);
       } else {
         // the spring's player is at it from the start and the other waits, and then both are
         const { a, b } = was.dark.stage!,

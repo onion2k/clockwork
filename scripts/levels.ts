@@ -16,10 +16,12 @@ import {
   guideOf,
   isDrawn,
   isHalt,
+  isTrio,
   loopsOf,
   pinionR,
   sameFraction,
   type CrankedPlan,
+  type Dial,
   type Fraction,
   type Level,
   type Size,
@@ -30,6 +32,7 @@ import { amiss } from '../src/seat';
 import { answers } from '../src/solve';
 import { LEAST_ROOM, stand } from '../src/stand';
 import {
+  dialRight,
   chainsOf,
   fits,
   fixed,
@@ -229,7 +232,13 @@ export function faults(levels: readonly Level[], figures: readonly Figures[], go
  */
 export function idle(levels: readonly Level[]): string[] {
   return levels.flatMap((level) => {
-    if (level.rig) return [...amiss(level).map((why) => `${level.id}: ${why}`), ...misdrawn(level), ...missed(level)];
+    if (level.rig)
+      return [
+        ...amiss(level).map((why) => `${level.id}: ${why}`),
+        ...misdrawn(level),
+        ...missed(level),
+        ...lopsided(level),
+      ];
     if (!level.toy) return [`${level.id}: its dials set nothing working`];
     const at = stand(level);
     if (!at) return [`${level.id}: there is no place for the ${level.toy}`];
@@ -343,6 +352,45 @@ export function missed(level: Level): string[] {
 }
 
 /**
+ * What is wrong with a level with three who keep time, where the point is that one of its two wheels is seen and heard to be
+ * wrong while the other is right: either way round there has to be a train on its plate that does that. One that only ever
+ * turns at the right speed or stands shows nothing that is wrong. And a wheel that is right by itself is something to keep, so on no
+ * more than half of the trains that have it so may that be by a way that no answer has, which would have to come off again (`plans/pair.md`).
+ */
+export function lopsided(level: Level): string[] {
+  if (!level.rig || !isTrio(level.rig)) return [];
+  const found = answers(level).map((on) => new Set(on.map((p) => JSON.stringify(p)))),
+    /** Whether it would still be right with nothing on the plate but what one of the answers has there. */
+    stays = (on: readonly Piece[], dial: Dial) =>
+      found.some((has) => {
+        const left = speeds(
+          level,
+          on.filter((p) => has.has(JSON.stringify(p))),
+        );
+        return left !== 'locked' && dialRight(dial, left[dial.hole]);
+      }),
+    // how often each of the two is right by itself, how often the other is going then, and how often it is not to stay
+    alone = [0, 1].map(() => ({ all: 0, seen: 0, lost: 0 }));
+  answers(level, undefined, (turning, on) => {
+    const right = level.dials.map((dial) => dialRight(dial, turning[dial.hole]));
+    for (const i of [0, 1]) {
+      if (!right[i] || right[1 - i]) continue;
+      alone[i].all++;
+      if (turning[level.dials[1 - i].hole]) alone[i].seen++;
+      if (!stays(on, level.dials[i])) alone[i].lost++;
+    }
+  });
+  return (['blue', 'yellow'] as const).flatMap((one, i) => {
+    const { all, seen, lost } = alone[i];
+    if (!seen)
+      return [`${level.id}: the ${one} wheel is never right with the ${i ? 'blue' : 'yellow'} one going wrong`];
+    return lost * 2 > all
+      ? [`${level.id}: the ${one} wheel is right by itself ${all} ways, and ${lost} of them are no part of an answer`]
+      : [];
+  });
+}
+
+/**
  * What is wrong with a level whose rig has to stop: the wheel that stops is only wanted there because a whole one in its place
  * spoils what it makes. So some train of whole ones has to move the row, and the way that it should go, or there is nothing to
  * see that by, and the wheel that ticks is again one that might as well be any other (`plans/stamp.md`).
@@ -393,7 +441,7 @@ export function homeAgain(levels: readonly Level[]): string[] {
       [{ want: back }] = over.dials,
       wrong = new Set<string>(),
       said = (at: Fraction) => `${at.n}/${at.d}`;
-    const found = answers(level, undefined, (turning, up) => {
+    const found = answers(level, undefined, (turning, _on, up) => {
       const out = turning[hole],
         home = up![hole];
       if (!out || !home || Math.sign(out.n) !== Math.sign(want.n) || Math.sign(home.n) !== Math.sign(back.n)) return;

@@ -50,9 +50,11 @@ export const POURED: Finish = {
 
 /** The colours the machines share, so that the six of them look to be by one hand. */
 export const DYE = {
-  /** The spring's half and the last wheel's, whatever they are on. */
+  /** The spring's part and the last wheel's, whatever they are on. */
   red: [0.66, 0.055, 0.035],
   blue: [0.045, 0.19, 0.68],
+  /** And that of another last wheel, where a level has two. */
+  yellow: [0.88, 0.5, 0.02],
   brass: [0.86, 0.52, 0.17],
   copper: [0.72, 0.26, 0.12],
   steel: [0.6, 0.64, 0.7],

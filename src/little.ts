@@ -11,7 +11,7 @@
  */
 import type { Drawing, Marks } from './drawing';
 import { BOARD, CASE, SLATE, type ChalkDye, type Garden } from './level';
-import { crossing, Latest } from './latest';
+import { crossing, drawKept, Latest } from './latest';
 import type { Rig } from './rig';
 
 /** What each stick draws, as the page says a colour. */
@@ -49,8 +49,8 @@ export class Little {
   }
 
   /** Draws it, if it is time to. `dt` is how long since it was last asked. */
-  draw({ drawing, draughtsman, halt, bridge }: Rig, dt: number) {
-    const of = drawing ?? draughtsman ?? halt ?? bridge;
+  draw({ drawing, draughtsman, halt, bridge, trio }: Rig, dt: number) {
+    const of = drawing ?? draughtsman ?? halt ?? bridge ?? trio;
     this.since += dt;
     if (!of || (of === this.of && this.since < EVERY)) return;
     if (of !== this.of) this.latest = halt && new Latest(halt.plan);
@@ -101,6 +101,9 @@ export class Little {
     } else if (bridge) {
       scaled(1);
       crossing(to, bridge);
+    } else if (trio) {
+      scaled(1);
+      drawKept(to, trio.plan.kind, trio.made);
     }
   }
 

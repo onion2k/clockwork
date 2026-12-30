@@ -460,6 +460,41 @@ const RIGS = {
     punch: 0.5,
     volume: 0.08,
   },
+  // a drum and a pair of cymbals, on the one beat
+  band: {
+    ...DEFAULT_PATCH,
+    wave: 'triangle',
+    frequency: 130,
+    slide: -60,
+    attack: 0,
+    sustain: 0.05,
+    release: 0.3,
+    punch: 0.6,
+    volume: 0.12,
+  },
+  // butter in a hot pan
+  fry: {
+    ...DEFAULT_PATCH,
+    wave: 'noise',
+    frequency: 3200,
+    slide: 900,
+    attack: 0.01,
+    sustain: 0.12,
+    release: 0.35,
+    volume: 0.05,
+  },
+  // two hands that meet
+  swings: {
+    ...DEFAULT_PATCH,
+    wave: 'noise',
+    frequency: 1300,
+    slide: -500,
+    attack: 0,
+    sustain: 0.02,
+    release: 0.12,
+    punch: 0.6,
+    volume: 0.12,
+  },
   // the last of a line, joined to the first: a glass that is touched
   slate: {
     ...DEFAULT_PATCH,

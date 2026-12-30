@@ -9,6 +9,7 @@ import { roman, words, type Telling } from '../src/words';
 import { chain, on } from './helpers';
 import { garden, level } from './plates';
 import { LEVELS } from '../src/levels';
+import { banded } from './keeping';
 
 // with nothing to tell, so that what is said of a bare plate is what is read off it
 const exact: Level = { ...level('first-turn'), tells: '' };
@@ -369,6 +370,20 @@ describe('what is said on a level with a rig', () => {
     expect(of('right', 'right')).toBe('');
     // and a wheel drawn to one of them may have been meant for either
     expect(say({ level: pair, said: 'the dial' })).toBe('Nothing goes on that wheel');
+  });
+
+  it('says of a band each of its two wheels that is wrong, whatever the pair of them is at', () => {
+    const band: Level = { ...banded(), tells: '' };
+    const SAID = { still: 'still', backwards: 'backwards', slow: 'too slow', fast: 'too fast', right: '' } as const;
+    for (const blue of Object.keys(SAID) as (keyof typeof SAID)[])
+      for (const yellow of Object.keys(SAID) as (keyof typeof SAID)[]) {
+        const all = [SAID[blue] && `blue wheel: ${SAID[blue]}`, SAID[yellow] && `yellow wheel: ${SAID[yellow]}`]
+          .filter(Boolean)
+          .join(', ');
+        expect(say({ level: band, readings: [blue, yellow] }), `${blue} ${yellow}`).toBe(
+          all.charAt(0).toUpperCase() + all.slice(1),
+        );
+      }
   });
 
   it('is that nothing goes on that wheel, and on any other that nothing goes on a dial', () => {

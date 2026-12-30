@@ -70,13 +70,13 @@ interface Train {
 /**
  * Every train of at most `most` wheels from the level's tray that solves it, with no piece in it that is not needed.
  * An answer lists its wheels and then its chain, and so goes on in the order it is listed. `told` is given how fast every
- * hole goes with each train that is looked at on the way, which is every one that turns and solves nothing yet, and each
+ * hole goes with each train that is looked at on the way, and what is in it, which is every one that turns and solves nothing yet, and each
  * that does solve it; and where the spring's wheel changes over, how fast they go with it on the upper tier as well.
  */
 export function answers(
   level: Level,
   most?: number,
-  told?: (turning: readonly (Turning | null)[], up?: readonly (Turning | null)[]) => void,
+  told?: (turning: readonly (Turning | null)[], on: readonly Piece[], up?: readonly (Turning | null)[]) => void,
 ): Piece[][] {
   const whole = level.tray.kind === 'budget' ? level.tray.cap : level.tray.sizes.length;
   const limit = Math.min(most ?? whole, whole);
@@ -120,8 +120,8 @@ export function answers(
     const other = level.over ? speeds(level.over, pieces) : null;
     if (other === 'locked') return;
     const turns = (hole: number) => !!(turning[hole] || other?.[hole]);
-    if (other) told?.(turning, other);
-    else told?.(turning);
+    if (other) told?.(turning, pieces, other);
+    else told?.(turning, pieces);
     if (allRight(level, pieces)) {
       // Taking a piece out can stop a dial but cannot give it another speed, so a piece is needed where the level is
       // no longer solved without it. Whatever is added to a solved train is not needed, so it is grown no further.

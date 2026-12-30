@@ -7,7 +7,7 @@ from [artshape-sound](https://github.com/onion2k/artshape-sound). The README
 says what the game is; this file says how it is made. The house rules in
 `~/.claude/CLAUDE.md` apply too. `plans/clockwork.md` is what is being built,
 part by part, and `plans/chains.md`, `plans/dials.md`, `plans/flourishes.md` and `plans/mechanisms.md` what
-came after. `plans/machines.md`, `plans/more.md`, `plans/under.md`, `plans/carved.md`, `plans/chalk.md`, `plans/drawings.md`, `plans/toys.md`, `plans/trial.md`, `plans/twenty.md`, `plans/gold.md`, `plans/zen.md`, `plans/waits.md`, `plans/liked.md`, `plans/stepper.md`, `plans/stamp.md`, `plans/full.md`, `plans/fewer.md`, `plans/makedo.md`, `plans/days.md` and `plans/shifting.md` are what is being built now. `plans/differentials.md` is what was built, played and taken out.
+came after. `plans/machines.md`, `plans/more.md`, `plans/under.md`, `plans/carved.md`, `plans/chalk.md`, `plans/drawings.md`, `plans/toys.md`, `plans/trial.md`, `plans/twenty.md`, `plans/gold.md`, `plans/zen.md`, `plans/waits.md`, `plans/liked.md`, `plans/stepper.md`, `plans/stamp.md`, `plans/full.md`, `plans/fewer.md`, `plans/makedo.md`, `plans/days.md`, `plans/pair.md` and `plans/shifting.md` are what is being built now. `plans/differentials.md` is what was built, played and taken out.
 
 ## The factory
 
@@ -137,13 +137,14 @@ it.
   picture it goes up off its axle, round and down (`facing.ts`), and to the game it is there at once.
 - `src/levels.ts` is the levels by the three parts the list shows (`PARTS`), the toys, the drawings and those that stop and start, each numbered
   from one by itself (`placeOf`). There were seventy-two of each (`plans/full.md`), and the machines were too often the same: there are
-  forty-eight, seventy-two and thirty-six now (`plans/fewer.md`), where a toy or a machine of the first part is on two levels, six apart at the least, and one that has to stop is on three.
+  fifty-four, seventy-two and thirty-six now (`plans/fewer.md`, and six more by `plans/pair.md`), where a toy or a machine of the first part is on two levels, six apart at the least, and one that has to stop is on three.
   They are in chapters, each a file of data in `src/chapters`, written in the
   words of `making.ts`. A chapter brings in one thing, is easy where it begins and is not where it ends, which
   `test/levels.test.ts` holds. The part that stops and starts is the wheel that ticks, from few pieces to
   many. It is in three shifts, _early_, _day_ and _late_, and each has every one of the twelve machines once: a picture show, a theatre, a hen, a milk round,
   a sewing room, a bread knife, a stamp, a big wheel, a station, a lift, a duck crossing and a heron. Five of the stamp's levels were played by Chris, who had them put in, and two of those are there still. All of the drawings but the first and the gardens bring in nothing: they are the made levels that
-  Chris liked, in steps by how long each took (`plans/liked.md`), and are asked the rest and not that. The last two chapters of the toys are about the tray (`plans/makedo.md`).
+  Chris liked, in steps by how long each took (`plans/liked.md`), and are asked the rest and not that. In _Two at once_, after the toys that teach, there are two wheels to bring right on each
+  plate, a blue one and a yellow, and a machine with a part for each (`plans/pair.md`). The last two chapters of the toys are about the tray (`plans/makedo.md`).
   In _As you like_ any wheels may be had, and in _Make do_ the one that would be reached for is missing (`Tray.lost`): the tray has an empty place for it, which is its
   outline and a cup that is never filled, and nothing but the tray, the hands and the line knows of it, for it is not in `sizes`. Sixty of the drawings were toys: each kept its
   id, its tray and its speed, so that what was solved is solved, and some have a roomier plate for the same puzzle. No two levels draw the same
@@ -296,6 +297,15 @@ it.
   and `NOBODY` while it is empty. Whoever is first steps on as it stands, and they alone are gone from the line; what goes by is left empty, and is no worse for
   being stood at twice, so what is right is asked of `Halt.good` and never of the marks. `machines/folk.ts` has the animals, eight of them, so that nobody gets off as
   their double gets on.
+- Three who keep time (`TRIOS` in `level.ts`) are the rig of a level with two last wheels, always on a board beside the plate: a band, a cook with a row of
+  pans, and three on swings, with two shows of each (`BILLS`). The spring works one of them, the blue wheel another and the yellow the third, once each to a beat.
+  `src/trio.ts` is when: each of the two comes into time with the spring's by itself as its own wheel is right (`Told.well`), whatever the other is doing, and one
+  that is wrong is brought to where every beat of it is as far off as it can be. What the three do is in `src/acts`, with what they share in `attending.ts`: one of them looks round at
+  whoever was wrong, and they are heard once. What each of the two does has to be seen to be right or wrong whatever the other does, which is why the cakes are in the pans from the
+  first and the blue wheel tosses them: poured by one and tossed by the other, there would be nothing to toss where the first was wrong. The levels gate asks
+  that of the plates too (`lopsided`): on each of them either wheel can be right while the other is going, and wrong, and what makes one right by itself is mostly part of the answer, or it
+  would be no use to have been told that it is. The button has the last thing that each of the two did (`drawKept`). `machines/troupe.ts` is
+  whoever has arms that a machine moves.
 - Each machine is a file of its own in `src/machines`, and knows nothing of the others: `boards.ts` is what they are put on
   with, and `bakery.ts` the oven that two of them have. They are carved in the round (`carve.ts`) and painted by the vertex, so that a figure in all its colours is one
   thing to draw, and are held to the five points in `plans/carved.md`: every thing has a form, what moves is seen to be
@@ -570,6 +580,9 @@ For anything new on the plate, check what it does:
   undone, cleared, moved or hinted while it runs, and after it is solved; _Let go_ with a wheel in the hand; a right plate loaded again
   before it is let go, and after; another level opened while it runs, one that waits and one that does not; muted or the list opened
   while it runs; less motion asked for
+- **three who keep time:** both wrong, each way of one right, and both; right and then not, where only the one that was changed goes out of time; one that stands
+  while the other goes, and one going backwards; a lock, which stops all three; a wheel lifted with a cake in the air; found solved, in time at once and never heard; less motion asked
+  for, where nothing flies; a hint, which never undoes one that is gold, and does take off one that is right by a way no answer has; the button before anything was made, and after something was spoilt; the line at 270 across with something wrong of both
 - **a garden with no pattern:** a right wheel, and a wrong one before and after it has run over a stone; the train changed,
   locked, or made right after that; a wheel that is lifted, whose crank stands while the bed goes under it; a long bed, whose
   stones come round again; with the arrows and without; a phone, where the button is what marks the stone
