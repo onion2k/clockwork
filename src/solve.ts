@@ -45,13 +45,13 @@ interface Train {
 /**
  * Every train of at most `most` wheels from the level's tray that solves it, with no piece in it that is not needed.
  * An answer lists its wheels and then its chain, and so goes on in the order it is listed. `told` is given how fast every
- * hole goes with each train that is looked at on the way, which is every one that turns and solves nothing yet, and each
+ * hole goes with each train that is looked at on the way, and what is in it, which is every one that turns and solves nothing yet, and each
  * that does solve it.
  */
 export function answers(
   level: Level,
   most?: number,
-  told?: (turning: readonly (Fraction | null)[]) => void,
+  told?: (turning: readonly (Fraction | null)[], on: readonly Piece[]) => void,
 ): Piece[][] {
   const whole = level.tray.kind === 'budget' ? level.tray.cap : level.tray.sizes.length;
   const limit = Math.min(most ?? whole, whole);
@@ -91,7 +91,7 @@ export function answers(
     const turning = speeds(level, pieces);
     // a locked train stays locked, whatever is added to it
     if (turning === 'locked') return;
-    told?.(turning);
+    told?.(turning, pieces);
     if (solved(level, pieces)) {
       // Taking a piece out can stop a dial but cannot give it another speed, so a piece is needed where the level is
       // no longer solved without it. Whatever is added to a solved train is not needed, so it is grown no further.

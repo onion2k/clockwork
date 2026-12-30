@@ -17,6 +17,7 @@ import {
   work,
   type Answers,
   type Figures,
+  lopsided,
   type Fits,
   type Randoms,
 } from '../scripts/levels';
@@ -25,12 +26,15 @@ import {
   fraction,
   guideOf,
   HALTS,
+  BILLS,
   isDrawn,
+  isTrio,
   onEasel,
   PLAYS,
   readLevel,
   STAGES,
   TOYS,
+  TRIOS,
   type DrawnPlan,
   type HaltPlan,
   type Level,
@@ -55,6 +59,8 @@ const odds = JSON.parse(readFileSync('scripts/levels-baseline.json', 'utf8')) as
 
 /** The chapters that bring a thing in, those that are about the tray (plans/makedo.md), and those that are drawn after the first, which bring in nothing. */
 const TAUGHT = ['Wheels', 'The chain', 'Rusted on', 'All together', 'First drawings', 'Zen garden'],
+  /** The one with two wheels to bring right on every plate (plans/pair.md), which brings in no piece. */
+  PAIRED = ['Two at once'],
   TRAYED = ['As you like', 'Make do'],
   DRAWN = ['Doodles', 'Clean slate', 'Steady hand', 'Flourishes', 'Fine lines', 'Finishing touches'],
   /** Those with a wheel that ticks, each with every machine that has to stop once (plans/fewer.md). */
@@ -101,6 +107,14 @@ describe('the levels', LONG, () => {
       ['Both sides', 1, 4],
       ['Tight corner', 1, 3],
       ['The last word', 1, 3],
+    ],
+    'Two at once': [
+      ['Strike up', 1, 3],
+      ['Flip side', 1, 4],
+      ['Big top', 1, 4],
+      ['Serenade', 1, 4],
+      ['Hold the mustard', 1, 5],
+      ['To and fro', 1, 5],
     ],
     'As you like': [
       ['Take your pick', 10, 2],
@@ -276,6 +290,7 @@ describe('the levels', LONG, () => {
     const [wheels, linked, rusted, together] = all.map(({ levels }) => levels),
       its = (...names: string[]) => all.filter(({ name }) => names.includes(name)).flatMap(({ levels }) => levels),
       stopping = its(...SHIFTS),
+      paired = its(...PAIRED),
       zen = its('Zen garden'),
       // what brings them together begins with the belt on its own, and from `Hand in hand` on there is rust with it as well
       mixed = together.findIndex(({ id }) => id === 'hand-in-hand'),
@@ -312,7 +327,18 @@ describe('the levels', LONG, () => {
     // every one of the second part draws, on an easel, and no other does; what stops is on one too, but for the stamp; and what loop it has is needed
     const drawn = its('First drawings', ...DRAWN, 'Zen garden');
     for (const l of all.flatMap(({ levels }) => levels))
-      expect([l.rig !== null && isDrawn(l.rig), onEasel(l)], l.id).toEqual([drawn.includes(l), drawn.includes(l) || (stopping.includes(l) && l.rig!.kind !== 'stamp')]); // prettier-ignore
+      expect([l.rig !== null && isDrawn(l.rig), onEasel(l)], l.id).toEqual([drawn.includes(l), drawn.includes(l) || paired.includes(l) || (stopping.includes(l) && l.rig!.kind !== 'stamp')]); // prettier-ignore
+    // two wheels to bring right are what a machine with a part for each of them is for, and it is nowhere else; either can be right by itself, and what loop there is is needed
+    for (const l of all.flatMap(({ levels }) => levels))
+      expect(l.rig !== null && isTrio(l.rig), l.id).toBe(paired.includes(l));
+    for (const l of paired) {
+      expect([l.dials.length, l.rusted, l.tray.kind], l.id).toEqual([2, [], 'parts']);
+      expect(lopsided(l), l.id).toEqual([]);
+      expect(answers({ ...l, chains: 0 }).length, l.id).toBe(l.chains ? 0 : 1);
+    }
+    // from few pieces to many
+    const pieces = paired.map((l) => answers(l)[0].length);
+    expect(Math.max(...pieces.slice(0, 3))).toBeLessThanOrEqual(Math.min(...pieces.slice(3)));
     for (const l of drawn.filter(({ chains }) => chains)) expect(answers({ ...l, chains: 0 }), l.id).toEqual([]);
     // the gardens have only their stones to go by, and no other level does without its picture
     for (const l of drawn) expect(guideOf(l), l.id).toBe(zen.includes(l) ? 'stones' : 'pressed');
@@ -395,15 +421,30 @@ describe('the levels', LONG, () => {
   it('set each toy and machine of the first part working on two levels, well apart, and none that look alike when done', async () => {
     const { PARTS } = await import('../src/levels'),
       toys = PARTS[0].chapters.flatMap(({ levels }) => levels),
-      what = toys.map((l) => l.toy ?? l.rig!.kind),
+      // three who keep time are another thing with each bill, and are told apart by the two
+      what = toys.map((l) => l.toy ?? (l.rig && isTrio(l.rig) ? `${l.rig.kind} ${l.rig.bill}` : l.rig!.kind)),
+      bills = TRIOS.flatMap((kind) => BILLS[kind].map((bill) => `${kind} ${bill}`)),
       where = new Map<string, number[]>();
     what.forEach((kind, i) => where.set(kind, [...(where.get(kind) ?? []), i]));
     // every one there is, so that none is lost
-    expect([...where.keys()].sort()).toEqual([...TOYS, 'cakes', 'trains', ...STAGES].sort());
+    expect([...where.keys()].filter((kind) => !bills.includes(kind)).sort()).toEqual(
+      [...TOYS, 'cakes', 'trains', ...STAGES].sort(),
+    );
+    // and every show there is of those who keep time
+    expect([...where.keys()].filter((kind) => bills.includes(kind)).sort()).toEqual([...bills].sort());
     for (const [kind, at] of where) {
+      // a bill is on one level and no more
+      if (bills.includes(kind)) {
+        expect(at.length, kind).toBe(1);
+        continue;
+      }
       expect(at.length, kind).toBe(2);
       expect(at[1] - at[0], kind).toBeGreaterThanOrEqual(6);
     }
+    // and no two of one kind are one after the other, whatever they have on
+    toys.slice(1).forEach(({ id, rig }, i) => {
+      if (rig && isTrio(rig)) expect(toys[i].rig?.kind, id).not.toBe(rig.kind);
+    });
     const done = toys.map((l) => finished(l, file[l.id][0]));
     done.forEach((one, i) =>
       done.slice(0, i).forEach((was, j) => {
@@ -461,14 +502,14 @@ describe('the levels', LONG, () => {
   it('are in three parts, the toys and what is drawn and what stops, each numbered from one by itself', async () => {
     const { PARTS, CHAPTERS, placing } = await import('../src/levels');
     expect(PARTS.map(({ name, chapters }) => [name, chapters.map((c) => c.name)])).toEqual([
-      ['Toys', [...TAUGHT.slice(0, 4), ...TRAYED]],
+      ['Toys', [...TAUGHT.slice(0, 4), ...PAIRED, ...TRAYED]],
       ['Drawings', ['First drawings', ...DRAWN, 'Zen garden']],
       ['Stop and start', SHIFTS],
     ]);
     expect(PARTS.flatMap(({ chapters }) => chapters)).toEqual(CHAPTERS);
     const [toys, drawings, stopping] = PARTS.map(({ chapters }) => chapters.flatMap(({ levels }) => levels));
     // as many as there are without a toy or a machine coming round too often, by plans/fewer.md
-    expect([toys.length, drawings.length, stopping.length]).toEqual([48, 72, 36]);
+    expect([toys.length, drawings.length, stopping.length]).toEqual([54, 72, 36]);
     // each sets something working that is not a drawing, or else is one
     for (const l of toys) expect(l.toy !== null || (l.rig !== null && !isDrawn(l.rig)), l.id).toBe(true);
     for (const l of drawings) expect(l.rig !== null && isDrawn(l.rig), l.id).toBe(true);
@@ -514,6 +555,7 @@ describe('the levels', LONG, () => {
       'last-of-all',
       'stuck-fast',
       'crossed-over',
+      'strike-up',
       'take-your-pick',
       'short-of-one',
       'first-flower',

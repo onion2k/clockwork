@@ -11,6 +11,8 @@ import {
   type StageKind,
   type Step,
   type TrainsPlan,
+  isTrio,
+  trioWants,
 } from '../src/level';
 import type { Stage } from '../src/stage';
 import { LEVELS } from '../src/levels';
@@ -142,13 +144,18 @@ describe('what a rig wants', () => {
   });
 
   it('is on every level that has one the speed that solves it', () => {
-    expect(LEVELS.filter((l) => l.rig).length).toBe(132);
+    expect(LEVELS.filter((l) => l.rig).length).toBe(138);
     const rigged = LEVELS.filter((l) => l.rig);
     // every kind there is
-    expect(new Set(rigged.map((l) => l.rig!.kind)).size).toBe(27);
-    // one that draws has a speed to each of its cranks, which `test/drawing.test.ts` has
+    expect(new Set(rigged.map((l) => l.rig!.kind)).size).toBe(30);
+    // one that draws has a speed to each of its cranks, which `test/drawing.test.ts` has, and three who keep time one to each of two
     for (const { rig, dials } of rigged)
-      if (!isDrawn(rig!)) expect(sameFraction(rigWants(rig!, Math.sign(dials[0].want.n)), dials[0].want)).toBe(true);
+      if (isTrio(rig!))
+        dials.forEach(({ want }, i) => {
+          expect(sameFraction(trioWants(rig, i ? 1 : 0, Math.sign(want.n)), want)).toBe(true);
+        });
+      else if (!isDrawn(rig!))
+        expect(sameFraction(rigWants(rig!, Math.sign(dials[0].want.n)), dials[0].want)).toBe(true);
   });
 
   it('is refused, by the name of its level, where it is not a rig', () => {
