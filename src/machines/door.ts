@@ -12,16 +12,14 @@ import { mergeMeshes, type Mesh } from 'artshape-render/mesh/types';
 import { FALLS, GORGE, SITS, WAITS } from '../bridge';
 import { ball, blocked, darker, DYE, dyed, faded, limb, MATT, metalled, rise, shifted, sized, tipped, VARNISH, type Dye } from '../carve'; // prettier-ignore
 import { each } from '../craft';
-import { barsOf, HERD, type BridgePlan, type Level } from '../level';
+import type { BridgePlan, Level } from '../level';
 import { flame, IRON, plank, spun, trimmed } from './bakery';
 import { boardsOf, type Make, type Put, type Write } from './boards';
 import { figure, head, type Folk } from './folk';
-import { along, footing, lampsOf, PITCH, rack, TOOTH, toothed } from './shafts';
+import { footing, lampsOf } from './shafts';
+import { FOOT, post, REACH, takes, WIDE } from './taken';
 
-const WIDE = GORGE.w + 1,
-  REACH = GORGE.w / 2,
-  TAU = Math.PI * 2,
-  TEETH = Math.round((TAU * HERD.wheel) / TOOTH);
+const TAU = Math.PI * 2;
 
 // ---- where things are, by the rig's own measure and from the middle of the box ----
 
@@ -30,10 +28,8 @@ const PATH = 4.2,
   MIDDLE = 4.4,
   RAKE = 0.65,
   LANES = [5.9, 2.9] as const;
-/** The foot of the floor's front, how far off the back that is, and each of the two bars. */
-const FOOT = -4.4,
-  FACE = 8.2,
-  BARS = [7, 8.6] as const;
+/** How far off the back the floor's front is. */
+const FACE = 8.2;
 /** How far from the middle one of them is last seen, behind the curtain by then or the cupboard; how far before it one has its plate, and how far out that goes. */
 const GONE = 23.6,
   HELD = 3.5,
@@ -271,8 +267,7 @@ const DINER = { x: 17.9, y: floorAt(1) + 3.8, z: 1.75, large: 1.22 } as const;
 
 export function drawDoor(level: Level, plan: BridgePlan, put: Put, pool: Make): Write {
   const boards = boardsOf(level, { ...plan, flip: false }, put, pool),
-    { set, actor, show, pose } = boards,
-    bars = barsOf(plan);
+    { set, actor, show, pose } = boards;
 
   // ---- what stands still ----
 
@@ -287,38 +282,26 @@ export function drawDoor(level: Level, plan: BridgePlan, put: Put, pool: Make): 
 
   // ---- what moves ----
 
-  const rows = ROWS.map((row, i) => {
-    const way = plan.ways[i],
-      { bar } = bars[i],
-      z = BARS[i],
-      lane = LANES[i],
-      path = floorAt(lane),
-      teeth = rack(z, 1.5, row.has),
-      long = path + 1.7 - bar;
-    return {
-      way,
-      z,
-      lane,
-      path,
-      bar,
-      axle: bars[i].wheel,
-      over: plan.over[i],
-      teeth: actor(plan.over[i] ? tipped(teeth, 2, Math.PI) : teeth, VARNISH, Math.ceil((2 * REACH) / TOOTH) + 2),
-      wheel: actor(toothed(HERD.wheel, TEETH, row.has, 1.5), VARNISH),
-      rods: actor(
-        mergeMeshes([
-          dyed(shifted(spun(1, 12, [0.62, 0, 0.62, long, 0, long]), 0, bar, lane), row.has),
-          dyed(plank(0, bar + (plan.over[i] ? -1.4 : 1.4), 2.6, 1.1, lane - 0.3, z - lane + 0.5), row.has),
-        ]),
-        VARNISH,
-        3,
-      ),
-      waiters: actor(trimmed(waiter(row, way)), MATT, 3),
-      legs: [false, true].map((far) => actor(trimmed(leg(far)), MATT, 3)),
-      loads: actor(trimmed(i ? pile() : mergeMeshes([dish(), shifted(heap(), 0, 0.5)])), MATT, 3),
-      floored: actor(trimmed(floored(row, way)), MATT),
-    };
-  });
+  const taken = takes(
+      boards,
+      plan,
+      ROWS.map(({ has }) => has),
+    ),
+    rows = ROWS.map((row, i) => {
+      const way = plan.ways[i],
+        lane = LANES[i],
+        path = floorAt(lane);
+      return {
+        way,
+        lane,
+        path,
+        rods: actor(post(taken.rows[i], lane, path + 1.7, row.has), VARNISH, 3),
+        waiters: actor(trimmed(waiter(row, way)), MATT, 3),
+        legs: [false, true].map((far) => actor(trimmed(leg(far)), MATT, 3)),
+        loads: actor(trimmed(i ? pile() : mergeMeshes([dish(), shifted(heap(), 0, 0.5)])), MATT, 3),
+        floored: actor(trimmed(floored(row, way)), MATT),
+      };
+    });
   const door = actor(leaf(), MATT),
     plates = actor(dish(1.9), MATT, PLATES),
     fires = actor(flame(), MATT, 2),
@@ -330,36 +313,27 @@ export function drawDoor(level: Level, plan: BridgePlan, put: Put, pool: Make): 
       down = fell.since < SITS;
     // how far round the door is: with whoever is in it, and after them with a swing or two
     let swung = 0;
-    rows.forEach(({ way, z, lane, path, bar, axle, over, teeth, wheel, rods, waiters, legs, loads }, i) => {
-      const row = bridge!.rows[i],
-        gone = way * row.gone * HERD.apart,
-        x0 = -way * HERD.aside,
-        up = over ? -1 : 1;
-      along(REACH, 0, gone / PITCH, (x) => show(teeth, x, bar), TOOTH);
-      show(wheel, x0, axle, z, up * (Math.PI / 2 - (gone - x0) / HERD.wheel) + TAU / (2 * TEETH));
-
-      for (let n = row.first - 1; n <= row.first + 1; n++) {
-        const x = gone - way * n * HERD.apart;
-        if (Math.abs(x) > REACH + 2) continue;
-        show(rods, x, 0);
-        if (row.isWet(n)) continue;
-        // it is pushed as they come to it, and swings back behind them
-        const past = way * x;
-        if (past > -5.4 && past < 12) {
-          const push = rise(-5.4, 0.5, past),
-            back = Math.max(0, past - 2.5) / 9.5;
-          swung += way * SWUNG * push * (back ? Math.cos(back * 7.5) * (1 - back) : 1);
-        }
-        if (Math.abs(x) > GONE) continue;
-        const stride = TAU * 4 * (row.gone - n + WAITS),
-          y = path + HIPS + 0.4 * Math.abs(Math.sin(stride)),
-          lean = way * -0.04 * Math.sin(stride);
-        pose(waiters, x, y, lane, 0, 0, lean);
-        pose(loads, x + way * HELD, y + 7, lane + 1.8, 0, 0, way * 0.07 * Math.sin(stride));
-        legs.forEach((pool, far) => {
-          show(pool, x + way * (far ? 0.3 : -0.3), y - 0.3, lane + (far ? -LEGS : LEGS), way * 0.6 * Math.sin(stride + far * Math.PI)); // prettier-ignore
-        });
+    taken.write(bridge!, (i, n, x) => {
+      const { way, lane, path, rods, waiters, legs, loads } = rows[i],
+        row = bridge!.rows[i];
+      show(rods, x, 0);
+      if (row.isWet(n)) return;
+      // it is pushed as they come to it, and swings back behind them
+      const past = way * x;
+      if (past > -5.4 && past < 12) {
+        const push = rise(-5.4, 0.5, past),
+          back = Math.max(0, past - 2.5) / 9.5;
+        swung += way * SWUNG * push * (back ? Math.cos(back * 7.5) * (1 - back) : 1);
       }
+      if (Math.abs(x) > GONE) return;
+      const stride = TAU * 4 * (row.gone - n + WAITS),
+        y = path + HIPS + 0.4 * Math.abs(Math.sin(stride)),
+        lean = way * -0.04 * Math.sin(stride);
+      pose(waiters, x, y, lane, 0, 0, lean);
+      pose(loads, x + way * HELD, y + 7, lane + 1.8, 0, 0, way * 0.07 * Math.sin(stride));
+      legs.forEach((pool, far) => {
+        show(pool, x + way * (far ? 0.3 : -0.3), y - 0.3, lane + (far ? -LEGS : LEGS), way * 0.6 * Math.sin(stride + far * Math.PI)); // prettier-ignore
+      });
     });
 
     // ---- two that have met ----
