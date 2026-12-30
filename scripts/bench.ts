@@ -70,8 +70,11 @@ const SCENARIOS: Scenario[] = [
     frames: 2_000_000,
     share: [1, 1],
     setup: () => {
-      // the first with the most in its best answer, so that a level added after it moves nothing unless it is fuller
-      const { levels, answers } = new Game(new Progress(memoryStore()));
+      // the first with the most in its best answer, so that a level added after it moves nothing unless it is fuller; and none
+      // whose spring's wheel changes over, for all but that stands while it does, and this is a plate that turns in every frame
+      const all = new Game(new Progress(memoryStore())),
+        levels = all.levels.filter(({ over }) => !over),
+        { answers } = all;
       const full = (id: string) => answers[id]![0].length;
       const game = at(levels.reduce((most, l) => (full(l.id) > full(most.id) ? l : most)).id);
       for (const part of game.answers[game.level.id]?.[0] ?? []) game.place(part);
