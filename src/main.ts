@@ -491,6 +491,7 @@ async function main() {
     wheels: drawn,
     chain: null,
     spring: 0,
+    lift: 0,
     dials: game.motion.dials,
     held: null,
     links: [],

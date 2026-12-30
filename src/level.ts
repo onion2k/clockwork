@@ -214,6 +214,29 @@ export interface Boxed extends Scaled {
   readonly beats: readonly [number, number];
 }
 
+/**
+ * A dog on a band that the last wheel takes along, out for a stick and home with it. At each end he pushes a red gate over,
+ * which is joined under the plate to the spring's own wheel, and that changes tier (`Dial.back`). So the spring runs no
+ * half of it, and there is one chain. Where he is on his way is the game's, since it is he who moves the wheel: `shuttle.ts`.
+ */
+export interface FetchPlan extends Scaled {
+  readonly kind: 'fetch';
+  /** Its place at the foot of the plate, which is the same on every one, as the level's holes are. */
+  readonly at: Point;
+  /** Whether home is on the right, as it is where the last wheel has to turn against the spring to send him out. */
+  readonly flip: boolean;
+  /** The teeth on the two wheels of its chain. */
+  readonly last: readonly [number, number];
+  /** How far over from its middle, in wheel sizes and to the right on the plate, the axle is that the chain comes to, and the end of the rod to the gate. */
+  readonly along: number;
+  readonly rod: number;
+}
+/** How large the wheel is that takes the band along, how far he goes on that, and how far its axle is under what he stands on: by the rig's own measure. */
+export const FETCH = { teeth: 12, wheel: 14.4 / Math.PI, run: 30, down: 1.95 + 14.4 / Math.PI } as const;
+/** How many turns of the last wheel take him from one end to the other. */
+export const fetchTurns = ({ last: [from, to] }: FetchPlan): number =>
+  ((FETCH.run / FETCH.wheel) * to) / (from * 2 * Math.PI);
+
 export const CHALKS = ['white', 'rose', 'lemon', 'sky'] as const;
 export type ChalkDye = (typeof CHALKS)[number];
 
@@ -368,7 +391,7 @@ export interface DraughtsmanPlan extends Scaled, Drawn {
 export type DrawnPlan = CrankedPlan | DraughtsmanPlan;
 
 /** What a level is solved to bring into step: see `rig.ts`. The spring runs half of it, and its last wheel the other half. */
-export type RigPlan = CakesPlan | TrainsPlan | StagePlan | HaltPlan | DrawnPlan;
+export type RigPlan = CakesPlan | TrainsPlan | StagePlan | HaltPlan | FetchPlan | DrawnPlan;
 
 /** What is in a box: a stage, or what has to stop. */
 export const isBoxed = (plan: RigPlan): plan is StagePlan | HaltPlan => 'beats' in plan;
@@ -583,6 +606,11 @@ export const AXLES: Readonly<Record<StageKind | HaltKind, readonly [Point, Point
 export function halves(plan: RigPlan): readonly (readonly Step[])[] {
   if (plan.kind === 'cakes') return [plan.belt, plan.star];
   if (plan.kind === 'trains') return [plan.red, plan.blue];
+  // the spring has no half of this one: it works the spring's wheel
+  if (plan.kind === 'fetch') {
+    const { at, along, last, scale } = plan;
+    return [[], [{ by: 'chain', from: last[0], to: last[1], at: [at[0] + along, at[1] - (FETCH.down * scale) / 10] }]];
+  }
   if (plan.kind === 'draughtsman')
     return ([0, 1] as const).map((which): Step[] => {
       const { chain } = which ? plan.up : plan.across,
@@ -811,7 +839,7 @@ export const reachOf = (teeth: number, scale: number) => (teeth / 16) * scale;
  * opposite ways: a hand's end is under the star's axle and a cake is over the belt's, and two trains that go round
  * opposite ways come to the two crossings alike. A stage's second player will have either, and `way` says which.
  */
-export function rigWants(plan: Exclude<RigPlan, DrawnPlan>, way = 1): Fraction {
+export function rigWants(plan: Exclude<RigPlan, DrawnPlan | FetchPlan>, way = 1): Fraction {
   if (isBoxed(plan)) {
     const { spring, last, beats } = plan;
     return fraction(way * spring[0] * last[1] * beats[0], spring[1] * last[0] * beats[1]);
@@ -1060,6 +1088,34 @@ function readDraughtsman(
   return plan;
 }
 
+/** How far over the foot of the plate he runs. */
+const FETCH_AT = -45.5;
+/** A dog who goes out and comes home, for a level whose spring has a wheel that changes tier. */
+function readFetch(
+  scale: number,
+  { last, along, rod }: Record<string, unknown>,
+  dials: readonly Dial[],
+  middle: Point,
+  refuse: Refuse,
+): FetchPlan {
+  const [from, to] = list(last);
+  if (list(last).length !== 2 || !whole(from) || !whole(to) || from < 6 || to < 6)
+    refuse('its rig is a dog with a wheel of fewer than 6 teeth, or not a whole number');
+  if (typeof along !== 'number' || typeof rod !== 'number' || !Number.isFinite(along) || !Number.isFinite(rod))
+    refuse('its rig is a dog with a chain or a rod that comes from nowhere');
+  if (dials.length !== 1) refuse('its rig is for one wheel to bring right, and there are more');
+  return {
+    kind: 'fetch',
+    scale,
+    at: [middle[0], middle[1] + (FETCH_AT - RAISED) / UNIT],
+    // the top of a wheel that goes round as the spring does goes to the right
+    flip: dials[0].want.n < 0,
+    last: [from, to],
+    along,
+    rod,
+  };
+}
+
 function readRig(raw: unknown, dials: readonly Dial[], middle: Point, refuse: Refuse): RigPlan | null {
   if (raw === undefined || raw === null) return null;
   const { kind, scale, hands, apart, sprocket, long, belt, star, red, blue } = fields(raw);
@@ -1068,7 +1124,8 @@ function readRig(raw: unknown, dials: readonly Dial[], middle: Point, refuse: Re
     const place = readPlace(fields(raw), middle, refuse);
     return (kind === 'draughtsman' ? readDraughtsman : readDrawn)(scale, fields(raw), dials, place, refuse);
   }
-  let plan: Exclude<RigPlan, DrawnPlan>;
+  if (kind === 'fetch') return readFetch(scale, fields(raw), dials, middle, refuse);
+  let plan: Exclude<RigPlan, DrawnPlan | FetchPlan>;
   if (kind === 'cakes') {
     if (!whole(hands) || hands < 3 || !whole(apart) || apart < 1)
       refuse('its rig has too few hands, or cakes no way apart');

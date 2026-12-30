@@ -34,9 +34,11 @@ import {
   type Level,
   type CrankedPlan,
   type DraughtsmanPlan,
+  type FetchPlan,
   type Point,
   type RigPlan,
 } from './level';
+import { FIELD } from './fetch';
 import { CAKE } from './rig';
 import { EASEL_ROOM, fromLine, type Room } from './room';
 import { STAGE } from './stage';
@@ -99,6 +101,8 @@ export interface Seat {
   readonly window: readonly Point[];
   /** The port over each of the chains, in the same order; null where there is no room for one, and none at all for an easel. */
   readonly ports: readonly (Port | null)[];
+  /** The slot over the rod from the spring's wheel to a gate that a dog pushes; null where there is no such rod, or no room for it. */
+  readonly rod: Port | null;
   /** The openings over whatever else of it is under the plate: over the roller at the end of each lever, where it lies on its cam. */
   readonly eyes: readonly Port[];
 }
@@ -192,14 +196,19 @@ export function seat(level: Level): Seat | null {
     boxes: Box[] = [],
     signals: Point[] = [],
     middles: Point[] = [];
-  const under = halves(plan).map(([first], i): Under => {
+  const under = halves(plan).flatMap((run, i): Under[] => {
     const half = i as Under['half'];
-    return {
-      from: holeAt(level, half ? level.dials[half - 1].hole : 0),
-      to: inWell(level, first.at),
-      teeth: [first.from, first.to],
-      half,
-    };
+    // a half that nothing under the plate drives has no steps to it
+    if (!run.length) return [];
+    const [first] = run;
+    return [
+      {
+        from: holeAt(level, half ? level.dials[half - 1].hole : 0),
+        to: inWell(level, first.at),
+        teeth: [first.from, first.to],
+        half,
+      },
+    ];
   });
   let cakes: CakesSeat | null = null;
   if (plan.kind === 'cakes') {
@@ -216,9 +225,9 @@ export function seat(level: Level): Seat | null {
       h: tall + foot,
     });
     rounds.push({ x: star[0], y: star[1], r: reach + CAKE.cherry * 1.4 * scale });
-  } else if (isBoxed(plan)) {
+  } else if (isBoxed(plan) || plan.kind === 'fetch') {
     const [x, y] = inWell(level, plan.at),
-      { w, top, foot } = isHalt(plan) ? WAYS[plan.kind].box : STAGE;
+      { w, top, foot } = plan.kind === 'fetch' ? FIELD : isHalt(plan) ? WAYS[plan.kind].box : STAGE;
     boxes.push({ x, y: y + ((top + foot) / 2) * scale, w: w * scale, h: (top - foot) * scale });
   } else if (isCranked(plan)) {
     const [x, y] = inWell(level, plan.at);
@@ -264,8 +273,14 @@ export function seat(level: Level): Seat | null {
     }
   }
   const window = windowOf(level, plan, rounds, boxes),
+    lines = under.map((chain): Line => ({ runs: strands(chain, scale), to: chain.to })),
     eyes = plan.kind === 'draughtsman' ? eyesOf(plan, middles[0]) : [],
     over = onEasel(level);
+  if (plan.kind === 'fetch') {
+    const rod = rodOf(level, plan);
+    lines.push({ runs: [rod], to: rod[1] });
+  }
+  const ports = over ? [] : portsOf(level, lines, window, eyes);
   return {
     scale,
     cakes,
@@ -276,7 +291,8 @@ export function seat(level: Level): Seat | null {
     under,
     links: over ? GOES_OVER : scale,
     window,
-    ports: over ? [] : portsOf(level, scale, under, window, eyes),
+    ports: ports.slice(0, under.length),
+    rod: ports[under.length] ?? null,
     eyes,
   };
 }
@@ -297,7 +313,7 @@ export const eyesOf = (plan: DraughtsmanPlan, [x0, y0]: Point): Port[] =>
 /** The opening that all of it is seen through: a stage's is its frame, and the others' goes round what there is. */
 function windowOf(level: Level, plan: RigPlan, rounds: readonly Round[], boxes: readonly Box[]): Point[] {
   const { scale } = plan;
-  if (isBoxed(plan)) {
+  if (isBoxed(plan) || plan.kind === 'fetch') {
     const [{ x, y, w, h }] = boxes;
     return roundRect(w - 1.6 * scale, h - 1.6 * scale, 2.2 * scale, 6).map(([u, v]): Point => [x + u, y + v]);
   }
@@ -322,23 +338,38 @@ export function strands({ from, to, teeth, half }: Under, scale: number): (reado
   });
 }
 
+/** The line the rod to a dog's gate goes along, by where it is seen on the plate's face: from the spring's axle to over the gate. */
+export function rodOf(level: Level, plan: FetchPlan): readonly [Point, Point] {
+  const [x, y] = holeAt(level, 0),
+    [u, v] = inWell(level, plan.at),
+    nearer = UNDER_Z[0] * Math.tan(TILT);
+  return [
+    [x, y + nearer],
+    [u + plan.rod * UNIT, v + FIELD.top * plan.scale + nearer],
+  ];
+}
+
+/** What a port is cut over: whatever of it there is to be seen, and where that goes to. */
+interface Line {
+  readonly runs: readonly (readonly [Point, Point])[];
+  readonly to: Point;
+}
 /** How long a port is; nought where there is none. */
 const long = (port: Port | null) => (port ? Math.hypot(port.to[0] - port.from[0], port.to[1] - port.from[1]) : 0);
 
 /**
- * The port over each chain: along one run of it, where nothing can ever be over it, and there as near the rig as it can be.
+ * The port over each chain, or over a rod: along one run of it, where nothing can ever be over it, and there as near the rig as it can be.
  * The one that is cut first has the better of it, so it is tried every way about for which leaves the shortest the longest.
  */
 function portsOf(
   level: Level,
-  scale: number,
-  under: readonly Under[],
+  under: readonly Line[],
   window: readonly Point[],
   eyes: readonly Port[],
 ): (Port | null)[] {
   const room = seen(level, false);
   /** The nearest to the rig that there is room for, and the longest it can be, clear of the others. */
-  const cut = (chain: Under, others: readonly (Port | null)[]): Port | null => {
+  const cut = ({ runs, to }: Line, others: readonly (Port | null)[]): Port | null => {
     const open = (p: Point) =>
       room.round(...p) >= PORT &&
       beyond(window, ...p) >= PORT + BETWEEN &&
@@ -346,13 +377,13 @@ function portsOf(
     let best: Port | null = null,
       least = Infinity;
     for (const length of LONG) {
-      for (const [a, b] of strands(chain, scale)) {
+      for (const [a, b] of runs) {
         const all = Math.hypot(b[0] - a[0], b[1] - a[1]),
           at = (d: number): Point => [a[0] + ((b[0] - a[0]) * d) / all, a[1] + ((b[1] - a[1]) * d) / all];
         for (let d = all; d >= length; d -= ALONG) {
           if (![0, 0.25, 0.5, 0.75, 1].every((t) => open(at(d - t * length)))) continue;
           const [x, y] = at(d - length / 2),
-            off = Math.hypot(x - chain.to[0], y - chain.to[1]);
+            off = Math.hypot(x - to[0], y - to[1]);
           if (off < least) [best, least] = [{ from: at(d - length), to: at(d), r: PORT }, off];
           break;
         }
@@ -451,8 +482,10 @@ export function amiss(level: Level, room: Bare = bareOf(level)): string[] {
       out.push('the hands are not over the belt');
   }
   at.ports.forEach((port, i) => {
-    if (!port) out.push(`the chain from the ${['spring', 'last wheel', 'other last wheel'][i]} is seen nowhere`);
+    if (!port)
+      out.push(`the chain from the ${['spring', 'last wheel', 'other last wheel'][at.under[i].half]} is seen nowhere`);
   });
+  if (level.rig?.kind === 'fetch' && !at.rod) out.push('the rod from the gate is seen nowhere');
   return out;
 }
 

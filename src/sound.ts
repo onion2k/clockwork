@@ -170,6 +170,18 @@ const TOYS = {
 
 /** What a rig is heard to do once it is in step: a cherry set on a cake, a train that has come round, and what is done on a stage. */
 const RIGS = {
+  // a bark: down, and gone
+  fetch: {
+    ...DEFAULT_PATCH,
+    wave: 'saw',
+    frequency: 330,
+    slide: -520,
+    attack: 0.004,
+    sustain: 0.035,
+    release: 0.09,
+    punch: 0.5,
+    volume: 0.05,
+  },
   cakes: {
     ...DEFAULT_PATCH,
     wave: 'sine',
