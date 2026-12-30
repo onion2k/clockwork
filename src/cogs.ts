@@ -192,6 +192,22 @@ export const stepperLine = (): Mesh => finished(wire(stepperOutline(), 0.3, 0, 6
 export const wheelLight = (size: Size): Mesh => finished(wire(toothOutline(size), 0.55, 0, 6), 1, 1, 1);
 export const stepperLight = (): Mesh => finished(wire(stepperOutline(), 0.55, 0, 6), 1, 1, 1);
 
+/**
+ * The empty place of a wheel that the tray has lost: the outline of one that reaches `r`, engraved and no more, with the
+ * round of its axle so that it is read as a wheel. It is made at the size it is drawn, so that its line is as heavy round a
+ * small wheel as round a large one, which a shape drawn smaller would not be.
+ */
+export function emptyPlace(size: Size, r: number): Mesh {
+  const scale = r / (size * UNIT);
+  const teeth = toothOutline(size).map(([x, y]): Vec2 => [x * scale, y * scale]);
+  return mergeMeshes(
+    [teeth, circleOutline(EMPTY_HUB * r, 36)].map((line) => finished(wire(line, EMPTY_LINE, 0, 6), 1, 1, 0)),
+  );
+}
+/** How heavy that line is, which a phone has to show, and how far out the round in the middle of it is, for how far the wheel reaches. */
+const EMPTY_LINE = 0.26,
+  EMPTY_HUB = 0.22;
+
 // ---- the chain ----
 
 /** How far out a link's plate goes round its joint, how narrow it is between, and how thick it is. */

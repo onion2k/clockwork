@@ -1,6 +1,7 @@
 /** The rigs that are a stage with two players on it, one of them the spring's and the other the last wheel's. */
 import { describe, expect, it } from 'vitest';
-import { AXLES, STAGES, TURNED, type StageKind, type StagePlan } from '../src/level';
+import { AXLES, isStage, STAGES, TURNED, type StageKind, type StagePlan } from '../src/level';
+import { LEVELS } from '../src/levels';
 import { KINDS, lift, Stage } from '../src/stage';
 import { level, played, SPRING, told, TURN } from './staging';
 
@@ -209,6 +210,26 @@ describe('what each does right and wrong', () => {
         played(kind, speed, 60, (s) => (jolts += s.jolted ? 1 : 0));
         expect(jolts, `${kind} at ${speed}`).toBeGreaterThan(2);
       }
+    }
+  });
+
+  it('has nothing go wrong and is heard on every level that has one, at the pace it is turned there', () => {
+    // the sweets were once geared to go twice as fast as they can slide, so that the last of each run went on the floor with all of it right
+    const staged = LEVELS.filter((l) => l.rig && isStage(l.rig));
+    expect(new Set(staged.map((l) => l.rig!.kind))).toEqual(new Set(STAGES));
+    for (const at of staged) {
+      const stage = new Stage(at.rig as StagePlan, at),
+        { n, d } = at.dials[0].want;
+      let wrong = 0,
+        rang = 0;
+      for (let t = 0; t < 40; t += 1 / 60) {
+        stage.step(told({ gone: SPRING / 60, speed: n / d, right: true, lit: t > 4 }));
+        if (t <= 4) continue;
+        wrong += stage.jolted ? 1 : 0;
+        rang += stage.rang ? 1 : 0;
+      }
+      expect(wrong, at.id).toBe(0);
+      expect(rang, at.id).toBeGreaterThan(5);
     }
   });
 

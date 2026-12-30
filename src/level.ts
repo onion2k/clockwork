@@ -55,7 +55,11 @@ export interface Rusted {
 }
 
 export type Tray =
-  | { readonly kind: 'parts'; readonly sizes: readonly Size[] }
+  /**
+   * `lost` is a wheel that the obvious way would need and that the tray has not got: it is shown as an empty place, and is
+   * none of `sizes`, so that nothing that asks what there is to place has to know of it.
+   */
+  | { readonly kind: 'parts'; readonly sizes: readonly Size[]; readonly lost?: Size }
   | { readonly kind: 'budget'; readonly par: number; readonly cap: number };
 
 /** What a level sets working when it is solved: see `toy.ts`. */
@@ -750,15 +754,18 @@ function readRusted(raw: unknown, holes: number, dials: readonly Dial[], refuse:
 
 /** A tray may have no wheels in it where it has a chain. */
 function readTray(raw: unknown, chains: 0 | 1, refuse: Refuse): Tray {
-  const { kind, sizes, par, cap } = fields(raw);
+  const { kind, sizes, par, cap, lost } = fields(raw);
   if (kind === 'parts') {
     if (list(sizes).length === 0 && !chains) refuse('its tray is empty');
     return {
       kind,
       sizes: list(sizes).map((size) => (isSize(size) ? size : refuse('a size in its tray is not 1 to 4'))),
+      // left out altogether where there is none, so that a level with nothing lost is read as it always was
+      ...(lost !== undefined && { lost: isSize(lost) ? lost : refuse('the size its tray has lost is not 1 to 4') }),
     };
   }
   if (kind !== 'budget') refuse('its tray is neither parts nor a budget');
+  if (lost !== undefined) refuse('a budget has lost nothing');
   if (!whole(par) || par <= 0) refuse('par is not a whole number above 0');
   if (!whole(cap) || cap <= 0) refuse('cap is not a whole number above 0');
   if (cap < par) refuse('the cap is under par');

@@ -1,10 +1,10 @@
 /** How the tray is laid out. */
 import { describe, expect, it } from 'vitest';
 import { LEVELS } from '../src/levels';
-import type { Level } from '../src/level';
+import type { Level, Size } from '../src/level';
 import { planTray } from '../src/tray';
 import { eyeFor, seenAt, TRAY } from '../src/view';
-import { level as named } from './plates';
+import { LACKING, level as named } from './plates';
 
 /** As much as a tray can have: every size, a full row of cups, and a chain. No level has it yet. */
 const FULLEST: Level = { ...named('two-hands'), id: 'fullest', chains: 1 };
@@ -75,9 +75,56 @@ describe('the tray', () => {
     expect(par!.x).toBeGreaterThan(cups[2].x + 1.6);
   });
 
+  it('gives a lost size a cell of its own, in its place by size, with a cup that is its alone', () => {
+    const plan = planTray({ ...named('twice-the-speed'), tray: { kind: 'parts', sizes: [1, 3], lost: 2 } });
+    expect(plan.cells.map((c) => c.size)).toEqual([1, 2, 3]);
+    expect(plan.cups.map((c) => c.size)).toEqual([1, 2, 3]);
+    const cell = plan.cells[1];
+    expect(plan.lost).toEqual({ size: 2, x: cell.x, y: cell.y, r: cell.r });
+    expect(plan.cups[1].x).toBeCloseTo(cell.x, 9);
+  });
+
+  it('gives a lost size that the tray has some of one cell, one cup more, and the outline behind the wheel', () => {
+    const tray = { kind: 'parts', sizes: [1, 2, 2, 3], lost: 2 } as const;
+    const plain = planTray({ ...named('twice-the-speed'), tray: { kind: 'parts', sizes: tray.sizes } });
+    const { cells, cups, lost } = planTray({ ...named('twice-the-speed'), tray });
+    expect(cells).toEqual(plain.cells);
+    expect(cups.map((c) => c.size)).toEqual([1, 2, 2, 2, 3]);
+    const cell = cells[1];
+    expect(lost).toMatchObject({ size: 2, r: cell.r });
+    // peeping out from behind the wheel that lies there, up and toward the middle of the tray, and not too far off
+    expect(Math.hypot(lost!.x - cell.x, lost!.y - cell.y)).toBeGreaterThan(cell.r / 4);
+    expect(Math.abs(lost!.x - cell.x)).toBeLessThan(cell.r / 2);
+    expect(lost!.y).toBeGreaterThan(cell.y);
+  });
+
+  it('has no empty place where nothing is lost', () => {
+    expect(planTray(named('twice-the-speed')).lost).toBe(null);
+    expect(planTray(named('two-hands')).lost).toBe(null);
+  });
+
+  /** A tray with each size lost, whether it has some of it or not, in the fullest it can be and in an ordinary one. */
+  // with no chain the biggest is at the end of the row, hard by the rim
+  const LOST: Level[] = [FULLEST, LACKING, named('twice-the-speed')].flatMap((level) =>
+    ([1, 2, 3, 4] as const).flatMap((lost) =>
+      [[1, 2, 3, 4], [1, 2, 3, 4].filter((s) => s !== lost)].map((sizes, i): Level => ({
+        ...level,
+        id: `${level.id} lost ${lost}, ${i ? 'none' : 'one'} held`,
+        tray: { kind: 'parts', sizes: sizes as Size[], lost },
+      })),
+    ),
+  );
+
   it('keeps everything inside the tray and off everything else, in every level', () => {
-    for (const level of [...LEVELS, FULLEST]) {
-      const { cells, cups, step, chain } = planTray(level);
+    for (const level of [...LEVELS, FULLEST, ...LOST]) {
+      const { cells, cups, step, chain, lost } = planTray(level);
+      if (lost) {
+        expect(Math.abs(lost.x - TRAY.x) + lost.r, level.id).toBeLessThan(TRAY.w / 2 - 4.5);
+        expect(Math.abs(lost.y - TRAY.y) + lost.r, level.id).toBeLessThan(TRAY.h / 2 - 4.5);
+        for (const c of cells)
+          if (c.size !== lost.size)
+            expect(Math.hypot(lost.x - c.x, lost.y - c.y), level.id).toBeGreaterThan(c.r + lost.r);
+      }
       const wide = TRAY.w / 2 - 4.5,
         tall = TRAY.h / 2 - 4.5;
       for (const { x, y, r } of [...cells, ...(step ? [step] : [])]) {
@@ -99,7 +146,7 @@ describe('the tray', () => {
 
   it('gives a finger 44 pixels to each wheel on a phone', () => {
     const eye = eyeFor(390, 844);
-    for (const level of [...LEVELS, FULLEST]) {
+    for (const level of [...LEVELS, FULLEST, ...LOST]) {
       const { cells, step, chain, cellW } = planTray(level);
       const xs = [...cells, ...(step ? [step] : []), ...(chain ? [chain] : [])].map(
         ({ x, y }) => seenAt(eye, x, y)[0] * 390,

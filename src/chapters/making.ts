@@ -103,6 +103,8 @@ export function level(
 
 export const parts = (...sizes: Size[]): Tray => ({ kind: 'parts', sizes });
 export const budget = (par: number, cap: number): Tray => ({ kind: 'budget', par, cap });
+/** The same tray with a wheel of this size missing from it, which is shown as an empty place. A budget has lost none, as the reader says. */
+export const lacking = (tray: Tray, lost: Size): Tray => ({ ...tray, lost }) as Tray;
 
 /** One that ticks, so many times to a turn of the spring where the last wheel is. */
 export const ticks = (beat: number): More => ({ steps: 1, beat });

@@ -325,6 +325,13 @@ export class PlateScene {
       ),
     ];
     if (tray.par) pools.push(at(bar, FINISH.gold, [[tray.par.x, tray.par.y]], BED_Z + 0.4));
+    if (tray.lost) {
+      // turned as a wheel of its size lies there, and flat on the felt, so that one behind a wheel is under it
+      const { size, x, y, r } = tray.lost,
+        engraved = new Pool(shape.emptyPlace(size, r), FINISH.steel, 1);
+      engraved.add(x, y, BED_Z + 0.3, 0.35 * size);
+      pools.push(engraved);
+    }
     return pools.map((p) => p.group());
   }
 

@@ -209,7 +209,13 @@ export function fuzz(seed: number, frames: number, content?: Content): FuzzResul
     const point = (carried = false): [number, number] => {
       const { width, height, touch } = screen;
       if (random() < 0.15) return [random() * width, random() * height];
-      const { cells, step, chain } = planTray(game.level);
+      const { cells, step, chain, lost } = planTray(game.level);
+      // asked only where there is one, so that a seed plays as it did on a level that has lost nothing
+      if (lost && random() < 0.08) {
+        did('press the empty place');
+        const [u, v] = seenAt(eye, lost.x, TRAY.y);
+        return [u * width + (random() - 0.5) * 16, v * height + (random() - 0.5) * 16];
+      }
       const inTray = random() < (carried ? 0.15 : 0.4);
       const lying = step ? [...cells, step] : cells;
       const cell = pick(chain ? [...lying, chain] : lying);
@@ -225,6 +231,7 @@ export function fuzz(seed: number, frames: number, content?: Content): FuzzResul
     };
     const note = () => {
       if (game.held) count(happened, named(game.held.size, 'taken'));
+      if (hands.said === 'missing') count(happened, 'said missing');
       if (hands.armed) count(happened, named(hands.armed, 'armed'));
       if (hands.peek) count(happened, 'peeked');
     };

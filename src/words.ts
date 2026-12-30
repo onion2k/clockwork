@@ -52,6 +52,7 @@ const REFUSED: Partial<Record<Refused, string>> = {
   rusted: 'Nothing goes under a rusted wheel',
   'rusted on': 'That one is rusted on',
   'none left': 'There are none of those left',
+  missing: 'That wheel is missing',
   'stepper low': 'The ticking wheel sits on another',
   'nothing under': 'The ticking wheel sits on another',
   'no chain on a stepper': 'No chain goes round the ticking wheel',
@@ -246,7 +247,11 @@ export function words(game: Telling, going: Tier | null, over = false): string {
   }
   if (going !== null && game.tiered) return GOES[going];
   if (shown) return (!isChain(shown.part) ? WHEEL : level.crossed ? BELT : CHAIN)[shown.do];
-  if (game.solved) return level.tray.kind === 'budget' && game.spent < level.tray.par ? 'Solved, under par' : 'Solved';
+  if (game.solved) {
+    if (level.tray.kind !== 'budget') return 'Solved';
+    // par is one over the best, which the levels gate holds, so that what is at it or over can be done with fewer
+    return game.spent < level.tray.par ? 'Solved, under par' : 'Solved, but fewer would do it';
+  }
   if (game.told) return GOLD[game.told];
   if (game.locked || game.went === 'locked') return 'Locked';
   if (game.offered) return TAPPED[game.offered.tier];

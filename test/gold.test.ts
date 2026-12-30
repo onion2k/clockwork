@@ -382,7 +382,7 @@ describe('a hint, with something gold', () => {
         if (gold.length) seen++;
       }
     }
-    expect(many).toHaveLength(2);
+    expect(many).toHaveLength(8);
     expect(seen).toBeGreaterThan(1000);
   });
 

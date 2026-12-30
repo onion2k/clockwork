@@ -5,9 +5,11 @@ import { alike, finished } from '../scripts/alike';
 import {
   changes,
   faults,
+  hollow,
   idle,
   misdrawn,
   needless,
+  narrow,
   loopAgainst,
   luck,
   named,
@@ -40,7 +42,7 @@ import { answers } from '../src/solve';
 import { contentOf, type TrialFile } from '../src/trial/content';
 import tried from '../scripts/trial-stamp.json';
 import { allWheels, fits, ROOM_H, ROOM_W, solved, speeds, wheelsOf, type Piece } from '../src/train';
-import { level as plate } from './plates';
+import { LACKING, level as plate, PLENTY } from './plates';
 import { LONG } from './helpers';
 
 // Loaded inside each test and not at the top: a level the reader refuses would otherwise stop this file from loading,
@@ -52,9 +54,9 @@ const file = JSON.parse(readFileSync('src/answers.json', 'utf8')) as Answers;
 /** The odds of solving each by luck, as the levels gate has worked them out and holds them, exactly. */
 const odds = JSON.parse(readFileSync('scripts/levels-baseline.json', 'utf8')) as Randoms;
 
-/** The chapters that bring a thing in, and those of made levels that Chris liked, which bring in nothing, and nor do those that are drawn after the first. */
+/** The chapters that bring a thing in, those that are about the tray (plans/makedo.md), and those that are drawn after the first, which bring in nothing. */
 const TAUGHT = ['Wheels', 'The chain', 'Rusted on', 'All together', 'First drawings', 'Zen garden'],
-  LIKED = ['Small jobs', 'Long evenings'],
+  TRAYED = ['As you like', 'Make do'],
   DRAWN = ['Doodles', 'Clean slate', 'Steady hand', 'Flourishes', 'Fine lines', 'Finishing touches'],
   /** Those with a wheel that ticks, each with every machine that has to stop once (plans/fewer.md). */
   SHIFTS = ['The early shift', 'The day shift', 'The late shift'];
@@ -69,7 +71,7 @@ describe('the levels', LONG, () => {
       ['Up and over', 1, 3],
       ['Low and high', 1, 3],
       ['Which on which', 1, 4],
-      ['Anything goes', 4, 3],
+      ['Anything goes', 10, 2],
       ['Opposite ways', 1, 3],
       ['Left over', 1, 3],
       ['Double time', 1, 4],
@@ -88,7 +90,7 @@ describe('the levels', LONG, () => {
       ['Stuck fast', 1, 2],
       ['On top of it', 1, 2],
       ['Set in its ways', 1, 2],
-      ['Any old how', 2, 3],
+      ['Any old how', 1, 3],
       ['Red dust', 1, 4],
       ['Cold shoulder', 1, 3],
       ['Left out in the rain', 1, 4],
@@ -101,26 +103,26 @@ describe('the levels', LONG, () => {
       ['Tight corner', 1, 3],
       ['The last word', 1, 3],
     ],
-    'Small jobs': [
-      ['Fork in the road', 1, 4],
-      ['Lend a hand', 1, 4],
-      ['This and that', 1, 4],
-      ['Left and right', 1, 4],
-      ['Bit by bit', 1, 4],
-      ['Tried and true', 1, 4],
-      ['Pull together', 1, 4],
+    'As you like': [
+      ['Take your pick', 10, 2],
+      ['The scenic route', 13, 2],
+      ['Less is more', 20, 3],
+      ['Penny wise', 10, 2],
+      ['Waste not', 30, 2],
+      ['Cut a corner', 12, 3],
+      ['As the crow flies', 24, 2],
     ],
-    'Long evenings': [
-      ['Hourglass', 1, 5],
-      ['Corkscrew', 1, 4],
-      ['Two birds', 1, 3],
-      ['Even handed', 1, 4],
-      ['Slow burn', 1, 3],
-      ['Further afield', 1, 4],
-      ['Barn door', 1, 4],
-      ['Near miss', 1, 3],
-      ['Out on a limb', 1, 3],
-      ['Tied in knots', 1, 5],
+    'Make do': [
+      ['Short of one', 1, 3],
+      ['Needs must', 1, 4],
+      ['Next best thing', 1, 4],
+      ['Rough and ready', 1, 4],
+      ['Stopgap', 1, 5],
+      ['By hook or by crook', 1, 5],
+      ['At a pinch', 1, 5],
+      ['Elbow grease', 1, 5],
+      ['Against the grain', 1, 5],
+      ['Nothing for it', 1, 5],
     ],
     'First drawings': [
       ['First flower', 1, 2],
@@ -263,8 +265,7 @@ describe('the levels', LONG, () => {
     for (const level of LEVELS) expect(readLevel(level)).toEqual(level);
     expect(LEVELS.filter((l) => l.tray.kind === 'budget').map((l) => l.name)).toEqual([
       'Anything goes',
-      'Opposite ways',
-      'Any old how',
+      ...TABLE['As you like'].map(([name]) => name),
     ]);
   });
 
@@ -320,12 +321,37 @@ describe('the levels', LONG, () => {
     expect(new Set(together.map((l) => l.crossed))).toEqual(new Set([true, false]));
   });
 
+  it('have a chapter of any wheels, and one with a wheel missing, which says so once, and each is what the gate asks', async () => {
+    const all = await chapters(),
+      [liking, makedo] = TRAYED.map((name) => all.find((c) => c.name === name)!.levels);
+    for (const l of liking) {
+      expect(l.tray.kind, l.id).toBe('budget');
+      expect(narrow(l, answers(l)), l.id).toEqual([]);
+    }
+    for (const l of makedo) {
+      expect(l.tray.kind === 'parts' && l.tray.lost, l.id).toBeTruthy();
+      expect(hollow(l, answers(l)), l.id).toEqual([]);
+      // one of what there is in the tray is no use, or what is missing would be the only thing to find out
+      expect((l.tray as { sizes: readonly Size[] }).sizes.length, l.id).toBe(wheelsOf(answers(l)[0]).length + 1);
+    }
+    // it is a small wheel on some, a middling one on others and a large one on the rest
+    expect(new Set(makedo.map((l) => l.tray.kind === 'parts' && l.tray.lost))).toEqual(new Set([1, 2, 3]));
+    // from few wheels to many, and each chapter says what it is on its first level and no other
+    const wheels = makedo.map((l) => wheelsOf(answers(l)[0]).length);
+    expect(wheels).toEqual([...wheels].sort((a, b) => a - b));
+    for (const levels of [liking, makedo])
+      expect(levels.map((l) => l.tells !== '')).toEqual(levels.map((_, i) => i === 0));
+    // and no other level has lost anything
+    const others = all.flatMap(({ levels }) => levels).filter((l) => !makedo.includes(l));
+    expect(others.filter((l) => l.tray.kind === 'parts' && l.tray.lost).map(({ id }) => id)).toEqual([]);
+  });
+
   it('have chapters that bring in nothing, each level of them with its loop needed and none nearly another', async () => {
     const all = (await chapters()).flatMap(({ name, levels }) =>
         levels.map((l) => ({ l, name, done: finished(l, file[l.id][0]) })),
       ),
-      made = (name: string) => [...LIKED, ...DRAWN].includes(name);
-    expect(all.filter(({ name }) => made(name))).toHaveLength(17 + 63);
+      made = (name: string) => DRAWN.includes(name);
+    expect(all.filter(({ name }) => made(name))).toHaveLength(63);
     all.forEach(({ l, name, done }, i) => {
       if (!made(name)) return;
       expect([l.tray.kind, l.tells], l.id).toEqual(['parts', '']);
@@ -449,7 +475,7 @@ describe('the levels', LONG, () => {
   it('are in three parts, the toys and what is drawn and what stops, each numbered from one by itself', async () => {
     const { PARTS, CHAPTERS, placing } = await import('../src/levels');
     expect(PARTS.map(({ name, chapters }) => [name, chapters.map((c) => c.name)])).toEqual([
-      ['Toys', [...TAUGHT.slice(0, 4), ...LIKED]],
+      ['Toys', [...TAUGHT.slice(0, 4), ...TRAYED]],
       ['Drawings', ['First drawings', ...DRAWN, 'Zen garden']],
       ['Stop and start', SHIFTS],
     ]);
@@ -501,8 +527,9 @@ describe('the levels', LONG, () => {
       'the-long-way',
       'last-of-all',
       'stuck-fast',
-      'any-old-how',
       'crossed-over',
+      'take-your-pick',
+      'short-of-one',
       'first-flower',
       'snowflake',
       'curiosity',
@@ -590,7 +617,7 @@ describe('solving by luck', () => {
   it('stops at the cap of a budget', async () => {
     const LEVELS = await load();
     // three wheels are needed here, so with room for two no run of luck gets it
-    const own = LEVELS.find((l) => l.id === 'anything-goes')!;
+    const own = LEVELS.find((l) => l.id === 'less-is-more')!;
     expect(luck({ ...own, tray: { kind: 'budget', par: 2, cap: 2 } }, 300)).toBe(0);
     expect(luck(own, 300)).toBeGreaterThan(0);
   });
@@ -953,5 +980,69 @@ describe('what the levels set working', LONG, () => {
     expect(idle([readLevel(thick)])).toEqual(wrong);
     // and what draws nothing has nothing to be taken for it
     expect(misdrawn(level())).toEqual([]);
+  });
+});
+
+describe('what a level with something missing has to be', () => {
+  const judge = (level: Level) => hollow(level, answers(level));
+  const tray = (sizes: Size[], lost: Size): Level => ({ ...LACKING, tray: { kind: 'parts', sizes, lost } });
+
+  it('passes one with one answer, where the shortest way with the wheel back takes two fewer', () => {
+    expect(judge(LACKING)).toEqual([]);
+    expect(faults([LACKING], [work(LACKING)])).toEqual([]);
+  });
+
+  it('says nothing of a level that has lost nothing', () => {
+    expect(judge(plate('twice-the-speed'))).toEqual([]);
+  });
+
+  it('fails one with more answers than one, or none', () => {
+    const many = tray([1, 1, 1, 2, 2], 2);
+    expect(judge(many)[0]).toMatch(/^lacking: \d+ answers, and 1 is to$/);
+    expect(judge(tray([1], 2))[0]).toBe('lacking: 0 answers, and 1 is to');
+  });
+
+  it('fails one whose wheel put back does not make it shorter by two, and says by how much it does', () => {
+    // the 1 back, and the shortest way is as long as it was
+    expect(judge(tray([1, 1, 1, 2], 1))).toContain(
+      'lacking: with the 1 back the shortest way takes 4 wheels, and 2 or fewer are wanted',
+    );
+  });
+
+  it('fails one whose shortest way with the wheel back does not use that wheel', () => {
+    expect(judge(tray([1, 1, 1, 2], 4))).toContain('lacking: the shortest way with the 4 back does not use it');
+  });
+});
+
+describe('what a level that may be solved any way has to be', () => {
+  const judge = (level: Level) => narrow(level, answers(level));
+  const budget = (par: number, cap: number): Level => ({ ...PLENTY, tray: { kind: 'budget', par, cap } });
+
+  it('passes one with ten ways, no more than two at the fewest, and par one over the best', () => {
+    expect(judge(PLENTY)).toEqual([]);
+    expect(faults([PLENTY], [work(PLENTY)])).toEqual([]);
+  });
+
+  it('says nothing of a tray of parts', () => {
+    expect(judge(plate('twice-the-speed'))).toEqual([]);
+  });
+
+  it('fails one with fewer ways than ten', () => {
+    expect(judge(budget(3, 4))).toEqual([
+      expect.stringMatching(/^plenty: \d ways within the cap, and 10 are the fewest$/),
+    ]);
+  });
+
+  it('fails one with more than two ways at the fewest wheels', () => {
+    const level = budget(3, 5),
+      found = answers(level),
+      short = found.filter((a) => wheelsOf(a).length === wheelsOf(found[0]).length);
+    // another of the two, so that there are three
+    expect(narrow(level, [short[0], ...found])).toEqual(['plenty: 3 ways with 2 wheels, and 2 are the most']);
+  });
+
+  it('fails a par that is not one over the best, above it or below', () => {
+    expect(judge(budget(4, 5))).toEqual(['plenty: par 4 is not one over the best, 2']);
+    expect(judge(budget(2, 5))).toEqual(['plenty: par 2 is not one over the best, 2']);
   });
 });

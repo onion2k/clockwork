@@ -10,7 +10,8 @@
  * the one answer each came with: `npm run make -- --third` writes those, and
  * `spring.json` beside them is the levels whose spring waits, held as well to
  * what `unfair` asks of them. What `needless` asks is of the game's own, where a
- * wheel that ticks has something to stop for.
+ * wheel that ticks has something to stop for, and so is what `hollow` and `narrow`
+ * ask, of a tray that has lost a wheel and of a budget.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { format } from 'prettier';
@@ -19,7 +20,19 @@ import { contentOf, type TrialFile } from '../src/trial/content';
 import tried from '../src/trial/levels.json';
 import spring from '../src/trial/spring.json';
 import { wheelsOf } from '../src/train';
-import { changes, faults, idle, needless, percent, unfair, work, type Answers, type Randoms } from './levels';
+import {
+  changes,
+  faults,
+  hollow,
+  idle,
+  narrow,
+  needless,
+  percent,
+  unfair,
+  work,
+  type Answers,
+  type Randoms,
+} from './levels';
 
 const ANSWERS = 'src/answers.json';
 const BASELINE = 'scripts/levels-baseline.json';
@@ -71,6 +84,7 @@ async function main() {
     ...idle(LEVELS),
     ...LEVELS.flatMap(unfair),
     ...LEVELS.flatMap(needless),
+    ...LEVELS.flatMap((level, i) => [...hollow(level, figures[i].answers), ...narrow(level, figures[i].answers)]),
     ...worked(tried),
     ...worked(spring),
   ];
