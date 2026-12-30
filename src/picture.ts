@@ -19,6 +19,7 @@ import { jumped } from './phase';
 import { Pool, type Colour } from './pool';
 import { isChain, type Part, type Piece, type Tier } from './train';
 import type { Rig } from './rig';
+import { isPlain } from './room';
 import type { Toy } from './toy';
 import { roundRect } from './window';
 import type { Works } from './works';
@@ -63,6 +64,8 @@ export interface Picture {
   /** The chain on the plate, if there is one. */
   readonly chain: DrawnChain | null;
   readonly spring: number;
+  /** How far up from the lower tier to the upper the spring's own wheel is, from 0 to 1: on nearly every level it stays down. */
+  readonly lift: number;
   /** Each dial's hand, and the frame that goes round at the speed the hand should. */
   readonly dials: readonly { readonly hole: number; readonly hand: number; readonly frame: number }[];
   /** The wheel in the hand: where its middle is on the plate, and the tier it would go to if let go. */
@@ -308,6 +311,7 @@ export class PlateScene {
     const dials = level.rig ? [] : level.dials.map((d) => holes[d.hole]);
     const pools = [
       ...this.fittings.always,
+      ...(isPlain(level) ? this.fittings.plain : this.fittings.scrolled),
       this.fittings.benches[beside ? 2 : level.rig || level.toy ? 1 : 0],
       ...(beside ? [...this.fittings.easel, metal(EASEL, number * 37 + 19, dressed.ports)] : []),
       ...dressed.pools,
@@ -353,10 +357,14 @@ export class PlateScene {
       { angle: other } = wheels[Math.min(1, wheels.length - 1)];
     this.dressing.write(picture.works, picture.toy, picture.rig, picture.spring + picture.shake, last, other);
 
+    // the spring's own wheel is between the tiers while it goes from the one to the other, and its axle comes up with it
     const [sx, sy] = holeAt(level, 0),
-      onSpring = TIER_Z[0] + THICK / 2;
-    this.brass[0].add(sx, sy, TIER_Z[0], picture.spring + picture.shake);
-    this.lowAxles.add(sx, sy, -1, picture.spring);
+      { lift } = picture,
+      at = TIER_Z[0] + (TIER_Z[1] - TIER_Z[0]) * lift,
+      onSpring = at + THICK / 2;
+    this.brass[0].add(sx, sy, at, picture.spring + picture.shake);
+    if (lift) this.highAxles.add(sx, sy, at - TIER_Z[1] - 1, picture.spring);
+    else this.lowAxles.add(sx, sy, -1, picture.spring);
     this.setting.add(sx, sy, onSpring, picture.spring);
     this.ruby.add(sx, sy, onSpring);
     if (level.rig) {
@@ -426,7 +434,7 @@ export class PlateScene {
         at = (beat ? jumped(picture.spring, beat) : picture.spring) * speed;
       this.clue(level, eye, hole, on.tier, on.size, speed, at, bright, dye);
     }
-    this.clue(level, eye, 0, 0, 1, 1, picture.spring, clues.spring, CLUE_RED);
+    this.clue(level, eye, 0, lift < 0.5 ? 0 : 1, 1, 1, picture.spring, clues.spring, CLUE_RED);
 
     const tray = this.plan(level);
     for (const { size, x, y, r } of tray.cells)
@@ -665,7 +673,9 @@ function metal(
 /** The fittings that are the same for every level: those that never move, and the shapes a level stands about. */
 function furniture() {
   const always: Pool[] = [],
-    easel: Pool[] = [];
+    easel: Pool[] = [],
+    scrolled: Pool[] = [],
+    plain: Pool[] = [];
   const put = (
     mesh: Mesh,
     finish: Finish,
@@ -703,12 +713,9 @@ function furniture() {
       each(1.5, (k) => 0.5 + k * 1.1),
       to,
     );
-    put(
-      scrolls,
-      FINISH.gold,
-      each(0, (k) => (k * Math.PI) / 2),
-      to,
-    );
+    // all four, or the two at the head of a plate that has something let into it right across its foot
+    for (const [n, into] of to === always ? [[4, scrolled] as const, [2, plain] as const] : [[4, to] as const])
+      put(scrolls, FINISH.gold, each(0, (k) => (k * Math.PI) / 2).slice(0, n), into);
   }
   put(shape.trayFrame(TRAY.w, TRAY.h), FINISH.plate, [[TRAY.x, TRAY.y, -3]]);
   put(shape.trayBed(TRAY.w, TRAY.h), FINISH.felt, [[TRAY.x, TRAY.y, -5]]);
@@ -726,6 +733,8 @@ function furniture() {
     benches,
     easel,
     always,
+    scrolled,
+    plain,
     bush: shape.bush(),
     dark: shape.dark(),
     face: shape.dialFace(),

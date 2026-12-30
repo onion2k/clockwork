@@ -29,6 +29,7 @@ import type { Motion } from './motion';
 import { TEETH } from './phase';
 import { Draughtsman } from './draughtsman';
 import { Drawing } from './drawing';
+import { Fetch, type Dog } from './fetch';
 import { Halt } from './halts';
 import { Stage } from './stage';
 import { lampLight } from './toy';
@@ -519,12 +520,15 @@ export class Rig {
   trains: TwoTrains | null = null;
   stage: Stage | null = null;
   halt: Halt | null = null;
+  fetch: Fetch | null = null;
   drawing: Drawing | null = null;
   draughtsman: Draughtsman | null = null;
   /** Which it is, or null where the level has none. */
   kind: RigPlan['kind'] | null = null;
   /** How bright its lamps are, from 0 to 1. */
   lamps = 0;
+  /** Where the game has the dog, on a level that has one. */
+  dog: Dog | null = null;
   /** Where the spring was, and the last wheel. */
   private was = NaN;
   private stood = NaN;
@@ -549,6 +553,7 @@ export class Rig {
     this.trains = rig?.kind === 'trains' ? new TwoTrains(rig, level) : null;
     this.stage = rig && isStage(rig) ? new Stage(rig, level) : null;
     this.halt = rig && isHalt(rig) ? new Halt(rig, level.dials[0].want) : null;
+    this.fetch = rig?.kind === 'fetch' ? new Fetch(rig, level.dials[0].want) : null;
     this.drawing = rig && isCranked(rig) ? new Drawing(rig, level) : null;
     this.draughtsman = rig?.kind === 'draughtsman' ? new Draughtsman(rig, level) : null;
     this.kind = rig?.kind ?? null;
@@ -558,7 +563,8 @@ export class Rig {
 
   /** Whether it has just done what it is for, and is to be heard. */
   get rang(): boolean {
-    return !!(this.cakes ?? this.trains ?? this.stage ?? this.halt ?? this.drawing ?? this.draughtsman)?.rang;
+    return !!(this.cakes ?? this.trains ?? this.stage ?? this.halt ?? this.fetch ?? this.drawing ?? this.draughtsman)
+      ?.rang;
   }
 
   /** Its light, so long after the plate came right: -1 where it is not. */
@@ -567,7 +573,8 @@ export class Rig {
   }
 
   /** Goes on as the plate does. */
-  watch(dt: number, motion: Motion, solvedFor: number) {
+  watch(dt: number, motion: Motion, solvedFor: number, dog: Dog | null = null) {
+    this.dog = dog;
     this.step(
       dt,
       motion.spring,
@@ -609,6 +616,7 @@ export class Rig {
     this.trains?.step(told);
     this.stage?.step(told);
     this.halt?.step(told);
+    if (this.dog) this.fetch?.step(told, this.dog);
     this.drawing?.step(told);
     this.draughtsman?.step(told);
   }

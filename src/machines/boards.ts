@@ -71,7 +71,12 @@ export interface Boards {
   readonly shine: (pool: Pool, x: number, y: number, z: number, scale: number, colour: Colour, bright: number) => void;
 }
 /** Them made for one level: all of it stands on the middle of the rig, and is a mirror's picture where that is the other way about. */
-export function boardsOf(level: Level, { at, flip, scale: k }: Boxed, put: Put, pool: Make): Boards {
+export function boardsOf(
+  level: Level,
+  { at, flip, scale: k }: Pick<Boxed, 'at' | 'flip' | 'scale'>,
+  put: Put,
+  pool: Make,
+): Boards {
   const [X, Y] = inWell(level, at),
     s = flip ? -1 : 1,
     about = (mesh: Mesh) => (flip ? mirrored(mesh) : mesh);

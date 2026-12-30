@@ -45,6 +45,7 @@ import { drawBread } from './machines/bread';
 import { drawStation } from './machines/station';
 import { drawTheatre } from './machines/theatre';
 import { drawHoist } from './machines/hoist';
+import { drawFetch } from './machines/fetch';
 import { drawDucks } from './machines/ducks';
 import { drawHeron } from './machines/heron';
 import { drawWheel } from './machines/wheel';
@@ -183,6 +184,8 @@ export class Rigs {
   well: Box | null = null;
   private seat: Seat | null = null;
   private runs: readonly Run[] = [];
+  /** Which half each of them is of. */
+  private halves: readonly number[] = [];
   private thing: Write = () => undefined;
   /** How far round each wheel along each half is, written each frame. */
   private readonly angles: readonly number[][] = [[], [], []];
@@ -224,16 +227,17 @@ export class Rigs {
 
     // ---- the chains under the plate, and the slots they are seen through ----
 
-    this.runs = at.under.map(({ from, to, teeth: [n, m], half }) =>
+    this.halves = at.under.map(({ half }) => half);
+    this.runs = at.under.map(({ from, to, teeth: [n, m], half }, i) =>
       runOf(under, LINKS[half], [from, n], [to, m], {
         z: UNDER_Z[half],
         flat: FLAT,
         scale: at.links,
-        port: at.ports[half],
+        port: at.ports[i],
         gap,
       }),
     );
-    const ports = at.ports.filter((port) => port !== null);
+    const ports = [...at.ports, at.rod].filter((port) => port !== null);
     for (const port of ports) {
       still.push(whole(sleeve(port), POURED));
       // what is this far down is seen that much further up
@@ -252,23 +256,25 @@ export class Rigs {
 
     // round a slate that has levers come up past it the floor is seen, and goes on past the foot of the side
     const open = plan.kind === 'draughtsman';
-    still.push(whole(side(at, isBoxed(plan) ? 'box' : open ? 'open' : 'dish', down), POURED));
-    if (!isBoxed(plan))
-      still.push(whole(dyed(cut(outline(at, open ? 3 : -2.9, down * ALONG), -down, 0.05), LINING), POURED));
+    const boxed = isBoxed(plan) || plan.kind === 'fetch';
+    still.push(whole(side(at, boxed ? 'box' : open ? 'open' : 'dish', down), POURED));
+    if (!boxed) still.push(whole(dyed(cut(outline(at, open ? 3 : -2.9, down * ALONG), -down, 0.05), LINING), POURED));
     still.push(whole(finished(wire(outline(at), 0.85, 0.2, 8), 1, 1), FINISH.bronze));
 
     this.thing =
       plan.kind === 'cakes'
         ? drawCakes(at.cakes!, plan, put, pool)
-        : isHalt(plan)
-          ? HALTING[plan.kind](level, plan, put, pool)
-          : isStage(plan)
-            ? drawStage(level, plan, put, pool)
-            : isCranked(plan)
-              ? (plan.garden ? drawSand : drawDrawing)(at.middles[0], level, plan, put, pool)
-              : plan.kind === 'draughtsman'
-                ? drawDraughtsman(at.middles[0], level, plan, put, pool)
-                : drawTrains(at, plan.red.at(-1)!.to, put, pool);
+        : plan.kind === 'fetch'
+          ? drawFetch(level, plan, at.rod, put, pool, under)
+          : isHalt(plan)
+            ? HALTING[plan.kind](level, plan, put, pool)
+            : isStage(plan)
+              ? drawStage(level, plan, put, pool)
+              : isCranked(plan)
+                ? (plan.garden ? drawSand : drawDrawing)(at.middles[0], level, plan, put, pool)
+                : plan.kind === 'draughtsman'
+                  ? drawDraughtsman(at.middles[0], level, plan, put, pool)
+                  : drawTrains(at, plan.red.at(-1)!.to, put, pool);
     this.pools = moving;
     return { pools: still, openings: [outline(at, UNDER_FRAME), ...[...ports, ...at.eyes].map((port) => slot(port))] };
   }
@@ -282,10 +288,10 @@ export class Rigs {
     from[2] = other;
     for (let half = 0; half < this.steps.length; half++) {
       alongRun(this.starts[half], this.steps[half], from[half], this.angles[half]);
-      this.turned[half] = this.angles[half][this.steps[half].length - 1];
+      this.turned[half] = this.angles[half][this.steps[half].length - 1] ?? 0;
     }
     this.thing(rig, this.turned);
-    for (let i = 0; i < this.runs.length; i++) lay(this.runs[i], from[i]);
+    for (let i = 0; i < this.runs.length; i++) lay(this.runs[i], from[this.halves[i]]);
   }
 }
 

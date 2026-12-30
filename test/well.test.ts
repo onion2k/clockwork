@@ -50,6 +50,7 @@ const EYED = {
   ducks: 5,
   heron: 6,
   theatre: 6,
+  fetch: 6,
 } as const;
 
 describe('the well a rig is in', () => {
