@@ -414,6 +414,8 @@ export const MOST_ON_A_BOARD = 40_000;
 export function standsOnItsBoard(
   level: Level,
   goes: readonly (readonly [speed: number, jumps: number, right: boolean])[],
+  /** What else is told how it goes, each time: what has two wheels to bring right is not told of the other by `Rig.step`. */
+  also: (rig: Rig, which: number, spring: number, dt: number) => void = () => {},
 ) {
   const rigs = new Rigs(),
     { pools: still } = rigs.still(level),
@@ -450,10 +452,11 @@ export function standsOnItsBoard(
   const moving = rigs.pools.filter((pool) => pool.down > 0);
   let drawn = 0,
     fullest = 0;
-  for (const [speed, jumps, right] of goes)
+  for (const [which, [speed, jumps, right]] of goes.entries())
     for (let n = 0; n < 160; n++) {
       const spring = -(drawn / 60) * 0.9 * 8;
       rig.step(8 / 60, spring, speed, right ? n / 10 : -1, 0, speed * spring, jumps, jumps ? ((-spring / (Math.PI * 2)) * jumps) % 1 : 0); // prettier-ignore
+      also(rig, which, spring, 8 / 60);
       drawn++;
       if (n % 8) continue;
       for (const pool of rigs.pools) pool.count = 0;

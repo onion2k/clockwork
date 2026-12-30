@@ -142,6 +142,8 @@ export interface RigState {
   halt: { strokes: number; gone: number; up: number; inStep: boolean; things: Halted[] } | null;
   drawing: { gone: number; done: number; lifted: number; off: number[]; marks: number[]; over: number[] } | null;
   draughtsman: { gone: number; blue: number; done: number; felt: number; off: number; marks: number } | null;
+  /** Two rows of goats: how many of each have come to the middle of the bridge, whether one is on it, and how long ago two fell in, or null. */
+  bridge: { rows: { gone: number; on: boolean }[]; fell: number | null; inStep: boolean; well: boolean } | null;
 }
 
 export interface GameApi {
@@ -381,7 +383,7 @@ export function createApi(host: DebugHost): GameApi {
       return { kind, turned: [...turned], shafts, lamps };
     },
     rig() {
-      const { kind, cakes, trains, stage, halt, drawing, draughtsman, lamps } = host.rig();
+      const { kind, cakes, trains, stage, halt, drawing, draughtsman, bridge, lamps } = host.rig();
       return {
         kind,
         lamps,
@@ -422,6 +424,12 @@ export function createApi(host: DebugHost): GameApi {
           felt: draughtsman.felt,
           off: draughtsman.off,
           marks: draughtsman.marks.ends.filter((_, i) => draughtsman.bright(i) > 0).length,
+        },
+        bridge: bridge && {
+          rows: bridge.rows.map(({ gone, isOn }) => ({ gone, on: isOn })),
+          fell: bridge.fell.since < Infinity ? bridge.fell.since : null,
+          inStep: bridge.inStep,
+          well: bridge.well,
         },
       };
     },

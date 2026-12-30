@@ -128,7 +128,13 @@ it.
   wheel and turns with it, as everything on one axle does. What is in its teeth is turned for a quarter of its turn and stands
   for the next, so that wheel and all beyond it go by jumps: a speed has a `beat`, so many jumps to a turn of the spring, and a dial may
   want one (`Dial.beat`), and is right when both are. It has one wheel in its teeth and no chain round it, nothing turns it by them, and a
-  level has one at most. It is counted by itself, as a chain is: `whole` gives the wheels without it.
+  level has one at most, but for those with two that take turns. It is counted by itself, as a chain is: `whole` gives the wheels without it.
+- Two wheels that tick may be on one plate (`Level.steps` is 2, `plans/shifting.md`), only on levels that are being tried and only for two dials that want one beat.
+  Each has a wheel of its own in its teeth, and `Turning.by` is which of the two a wheel goes by. A wheel in the teeth of both is refused, and one whose axle the other turns is a lock.
+  Which half of the beat one goes in is `Part.faces`, counted from the spring's own angle, so that it is the same whenever the wheel was put on, and is by its hole's number until it is
+  turned (`facesOf`). A tap turns it a quarter round (`Game.face`), which is one thing to undo. Right is two questions: `allRight` is every dial right, which the solver and the gold ask, and `solved` is that and the two
+  taking turns; right and at once is `Game.atOnce`, which the line says and a hint's last step (`turn`) puts right. To tell by looking: each has its teeth in its neighbour, or has not. In the
+  picture it goes up off its axle, round and down (`facing.ts`), and to the game it is there at once.
 - `src/levels.ts` is the levels by the three parts the list shows (`PARTS`), the toys, the drawings and those that stop and start, each numbered
   from one by itself (`placeOf`). There were seventy-two of each (`plans/full.md`), and the machines were too often the same: there are
   forty-eight, seventy-two and thirty-six now (`plans/fewer.md`), where a toy or a machine of the first part is on two levels, six apart at the least, and one that has to stop is on three.
@@ -257,7 +263,12 @@ it.
   from the last wheel, which takes along the band he runs on, and a rod from the gate that he pushes to the spring's wheel, seen in a slot as a chain is (`rodOf` in `seat.ts`).
   It is told where he is, and how high that wheel stands, and is asked nothing. The band has no end, so it goes on under him where he can go no further. Its window is as wide as the
   plate and always at its foot, so a plate with one has no scrolls there (`isPlain` in `room.ts`), and its holes are all over that.
-- What has to stop (`HALTS` in `level.ts`) is the only sort of rig that a wheel which ticks may turn, and has to have one, and `src/halts.ts` is what it is
+- The goats (`bridge.ts`, drawn by `machines/bridge.ts`) are the rig of a level with two wheels that take turns, and of no other: two rows of them, at a bridge that holds one. The spring runs no half of
+  it, as with a slate that has two cranks: each last wheel has a chain, to a wheel in the teeth of the bar that its own row stands on, blue or yellow as its stone is. A jump is one goat over (`HERD.turn`), which the
+  reader asks of the teeth on each chain, and where a wheel waits its row stands on the banks. Two that meet are both in the water, and are gone from their rows. A row that is wrong is brought to where that is
+  seen, and one that is right to where it waits, with nobody to fall in for it. There is never more than one on it once the two are in step (`amiss`, asked by the invariants). It stands on an easel, and both rows go either way
+  (`barsOf` has which bar is where). The levels gate asks that a train of whole wheels can turn each of the two the way it should go (`unshown`), so that one that never waits can be tried on either, and seen not to do.
+- What has to stop (`HALTS` in `level.ts`) is the only other sort of rig that a wheel which ticks may turn, and one of the two it has to have, and `src/halts.ts` is what it is
   doing, whichever it is. A stamp was the first: a sifter of sugar that the spring lets down on a belt of biscuits, which the last wheel takes along, and which has to stand while the sifter is down. It is there because on the first levels
   with that wheel a whole one would have done as well. So a whole one fits there, turns the belt, and smears every star, and the levels gate refuses
   a level where no train of whole ones reaches the belt (`needless`). It is boxed as a stage is (`isBoxed`: a window, a seat, a chain to each half,
@@ -353,7 +364,7 @@ it.
   another date, and the one that is open stays open, whatever the date. What is kept of a day goes with it, four weeks on, and never that of a day still to
   come, which a clock put back would lose. It has no _Next_, counts nothing and says nothing of a day that was missed. It is dressed as the last level of a part is, and is
   numbered by the day of the month. The smoke tests are all on 13 January 2027 (`TEST_DATE`), or the pictures of the list would change by the day.
-- What is being tried is at `?trial=shift` (`src/trial`), which the game fetches only there: five levels with a dog, and a save of their own. It has no days, keeps no tally and
+- What is being tried is at `?trial=shift` (`src/trial`), which the game fetches only there: five levels with a dog and five with goats, and a save of their own. It has no days, keeps no tally and
   asks nothing: what is made of it is said by whoever played it. The levels gate, the fuzzer (`-- --shift`) and `smoke/shift.spec.ts` hold them.
 - What was tried before was at `?trial`, and those pages are closed: the addresses open the game, and a tally that is in a player's storage is left there. The plates of
   every set are kept as `scripts/trial-*.json`, which `tried.ts` there reads, and `scripts/felt.ts` reads the tallies that were sent (`tally.ts` has their shape), which are in `sessions/` as they came: it sets
@@ -439,7 +450,7 @@ What to copy the shape of, when building something new:
   and a save in the new shape in `test/saves/`; the corpus test fails until
   it is there. The save is `at` (the level open), `solved` (the fewest wheels,
   by level), `plates` (by level, `[hole, tier, size]` for a wheel and
-  `['chain', tier, from, to]` for a chain and `['step', hole]` for a stepper, after its wheels), where a day's is by its number (`day-12`), `muted` (false) and
+  `['chain', tier, from, to]` for a chain and `['step', hole]` for a stepper, after its wheels, or `['step', hole, faces]` where there are two), where a day's is by its number (`day-12`), `muted` (false) and
   `volume` (1, from 0 to 1). What is the wrong shape takes its default, and a
   level the game does not know is left alone.
 - **Match the style.** Comments are full sentences in the house voice,
@@ -497,6 +508,10 @@ For anything new on the plate, check what it does:
   undo, clear, a hint and another level while it is up; a slow frame as he comes to an end
 - **the dog:** a plate changed in the middle of a run and with the stick in his mouth; one that takes him only out, or only presses him against an end, where he runs on the spot;
   opened solved, at home; turned about half way by a tap, before he has the stick and after; less motion asked for
+- **two that tick:** turned in the middle of a jump, when nothing turns them, and with only one of them on; the wheel under one lifted, or both; one moved to a hole of the other sort; undo after one is turned;
+  a hint where that is all there is left; two in the tray, one in the hand and one on the plate; a wheel put in the teeth of both; a save with one, and one from before there were two
+- **the goats:** one wheel right and the other bare; one that never waits, beside one that does; both going back; both in the water as the plate comes right; one half way over as the train changes, or as it locks; the
+  button before anybody has been over; opened solved, in step at once and not heard for it; less motion asked for, where a wheel that is turned is there at once
 - **a wheel that is rusted on:** pressed, dragged and tapped, saying so; on either tier, with nothing to be put
   under it; a stack over one, held to be looked into, then dragged; a chain round it; in a train that locks;
   cleared, undone and hinted round; the last thing on a plate that is otherwise bare
@@ -585,7 +600,7 @@ middle of a chain's lane as well. `unchain` and `moveChain` are the chain's own
 gate's; `slow(ms)` tells the ladder of a late, slow frame, and `rung` says where it
 stands. `machine` is what the machine round the puzzle says, `toy` and `rig` what the level's toy or rig is doing and
 `toyBox` the box it fills on the screen, `gaze` how far over to an easel the eye is, `turned` how far round the plate and `turnTo` what puts it there, `clues` how bright the arrows are and what each asks, `gold` what is known to be right and how bright each of it is, and `app` where the worker has got to and
-whether there is an offer to install. `day(n)` puts the page at the day of that number, as if the clock had gone to it. `run` lets the spring of a level that waits go, and `state().waiting` says it is held. `swap` changes the spring's wheel over as a tap does, `state().up` and `changing` say which tier it is on and whether it is on its way, and `state().dog` how far out he is. `state().stepLeft` is whether the tray still has its stepper. `hand`, `inTray`
+whether there is an offer to install. `day(n)` puts the page at the day of that number, as if the clock had gone to it. `run` lets the spring of a level that waits go, and `state().waiting` says it is held. `swap` changes the spring's wheel over as a tap does, `state().up` and `changing` say which tier it is on and whether it is on its way, and `state().dog` how far out he is. `face(hole)` turns a wheel that ticks as a tap does, where there are two. `state().stepLeft` is how many of those the tray still has. `hand`, `inTray`
 and `extent` (the boxes the plate and tray fill on the screen) are for tests
 that press and measure the real page, and `state().shown` is the step a hint is showing. Unit
 tests get a game without a page from `newGame()` in `test/helpers.ts`, and

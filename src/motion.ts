@@ -356,7 +356,8 @@ export class Motion {
   set(pieces: readonly Piece[]): void {
     const turning = speeds(this.level, pieces);
     const placed = [...fixed(this.level).slice(1), ...wheelsOf(pieces)];
-    const { changing } = this;
+    const { changing } = this,
+      before = wheelsOf(this.pieces);
     this.pieces = pieces;
     // nothing is locked by a wheel that is in nobody's teeth, until it is in them
     this.locked = !changing && turning === 'locked';
@@ -367,15 +368,21 @@ export class Motion {
     const stood = placed.map(({ hole, tier }) => this.angle(hole, tier));
     const here = new Set<number>(),
       fresh = new Set<number>();
-    placed.forEach(({ hole, tier, size }, i) => {
-      const k = keyOf(hole, tier);
+    placed.forEach((part, i) => {
+      const { hole, tier, size } = part,
+        k = keyOf(hole, tier);
       here.add(k);
       if (this.size[k] !== size) {
         this.size[k] = size;
-        this.rest(k, 0);
+        this.rest(k, this.two && part.ticks ? facesOf(part) * STRETCH : 0);
         this.inTrain[k] = false;
         fresh.add(k);
-      } else this.rest(k, stood[i]);
+      } else {
+        // one turned to the other half is a quarter round from where it was, though nothing turns it to be told by
+        const faced =
+          this.two && part.ticks && before.some((p) => p.ticks && p.hole === hole && p.faces !== part.faces);
+        this.rest(k, stood[i] + (faced ? STRETCH : 0));
+      }
     });
     // what is put here next is new, whatever its size
     for (let k = 0; k < this.size.length; k++) if (!here.has(k)) this.size[k] = 0;

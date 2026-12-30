@@ -417,6 +417,7 @@ export function checkRig(rig: Rig, { level, solved }: Game): string[] {
   }
   if (rig.halt) out.push(...rig.halt.amiss());
   if (rig.fetch) out.push(...rig.fetch.amiss());
+  if (rig.bridge) out.push(...rig.bridge.amiss());
   if (rig.stage) {
     const { a, b, act, jolt } = rig.stage;
     if (!Number.isFinite(a + b)) out.push(`something on the stage of the ${kind} is nowhere`);

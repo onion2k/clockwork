@@ -1,6 +1,6 @@
 # Clockwork: a red cog that changes over, and cogs that take turns
 
-State: agreed by Chris on 2026-12-30. The dog is being built on `build/shift`; the goats come after it.
+State: agreed by Chris on 2026-12-30. Both are built, the dog on `build/shift` and the goats with it on `build/bridge`, and neither is live: that waits for Chris.
 
 ## Context
 
@@ -146,6 +146,8 @@ sounds beyond the one a machine makes when it comes right.
 **The page:** `src/trial/`, fetched only at its address, as the last one was (`git show 5f7db47:src/trial/index.ts`), without the tally and the asking. Any other `?trial` still opens the game.
 
 **The levels gate** (`scripts/levels.ts`) reads the ten as well. It refuses a dog's level that has a second train going the right way both times, and a goats' level where a whole cog could do for either.
+_As built:_ a whole cog can never do for a goat, since a goat's dial asks for the wait as well as the speed. What the gate asks is the other way about: that a whole cog can be tried on each, so that it is seen not to do. On the
+second level and the fourth it meets the other goat; on the rest there are too few cogs for both to be going, and its goat goes over and over while the other stands.
 
 **Who builds:** the rules of each go to the `builder` agent, tests first. I draw the machines, read the work, check it and commit it.
 

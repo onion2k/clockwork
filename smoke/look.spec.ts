@@ -894,6 +894,47 @@ test.describe('the page round the plate', () => {
       });
   });
 
+  test.describe('two goats at a bridge that holds one, at ?trial=shift', () => {
+    test.use({ viewport: { width: 270, height: 600 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
+
+    // two that go at once, on the plate; and at the easel, both of them in the water, and one going over as the other waits
+    for (const [how, id, turned, over] of [
+      ['at-once', 'goat-1', false, false],
+      ['in-turn', 'goat-1', true, false],
+      ['wet', 'goat-3', false, true],
+      ['over', 'goat-4', true, true],
+    ] as const)
+      test(how, async ({ page }) => {
+        const problems = watch(page);
+        await start(page, { paused: true, trial: 'shift' });
+        const wrong = await page.evaluate(
+          ([level, turned, over]) => {
+            const g = window.game!;
+            g.open(level);
+            const wheels = g.answers()[0].filter((piece) => !('from' in piece)),
+              chains = g.answers()[0].filter((piece) => 'from' in piece),
+              refused = [...wheels, ...chains].map((piece) => g.place(piece)); // prettier-ignore
+            if (g.state().solved !== turned) g.face(g.state().placed.find((p) => p.ticks)!.hole);
+            if (over) document.getElementById('easel')!.click();
+            g.step(150);
+            return [...refused.filter(Boolean), ...g.invariants()];
+          },
+          [id, turned, over] as const,
+        );
+        expect(wrong).toEqual([]);
+        // a frame at a time until somebody is on it, or in it
+        for (let i = 0; over; i++) {
+          expect(i).toBeLessThan(1200);
+          const { rows, fell } = await page.evaluate(() => window.game!.rig().bridge!);
+          if (turned ? rows.some((row) => row.on) : fell !== null) break;
+          await page.evaluate(() => window.game!.step(1));
+        }
+        await page.evaluate((n) => window.game!.step(n), over ? 40 : 1);
+        await expect(page).toHaveScreenshot(`goats-${how}-phone.png`, TOLERANCE);
+        expect(problems).toEqual([]);
+      });
+  });
+
   test('a desktop, with an easel beside the plate', async ({ page }) => {
     const problems = watch(page);
     await start(page, { paused: true });

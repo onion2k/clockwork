@@ -21,13 +21,14 @@ import { Gilding } from './gilding';
 import { Gaze } from './gaze';
 import { Orbit } from './orbit';
 import { Little } from './little';
+import { Facing } from './facing';
 import { CONTENT, Game, type GameEvents } from './game';
 import { InstallOffer, registerWorker, type WorkerState } from './install';
 import { PARTS, placing } from './levels';
 import { guideOf, onEasel, type Size } from './level';
 import { light } from './lighting';
 import { Page, type PageState } from './page';
-import { PlateScene, type DrawnChain, type Picture } from './picture';
+import { MOST_HOLES, PlateScene, type DrawnChain, type Picture } from './picture';
 import { Progress } from './progress';
 import { seeded } from './random';
 import { Rig } from './rig';
@@ -147,6 +148,13 @@ async function main() {
       sound.locked();
       log('sound lock');
     },
+    faced(hole) {
+      log(`faced ${hole}`);
+      facing.faced(hole, game.motion.angle(hole, 1));
+      // it is dropped on its axle again, as any wheel is
+      sound.placed();
+      log('sound place');
+    },
     freed: () => log('freed'),
     turned(up) {
       log(`turned ${up ? 'up' : 'down'}`);
@@ -180,6 +188,7 @@ async function main() {
     orbit = new Orbit(),
     clues = new Clues(),
     gilding = new Gilding(),
+    facing = new Facing(MOST_HOLES),
     right: boolean[] = [];
   /** What the open level is numbered over the plate. */
   let figure = 1;
@@ -201,6 +210,7 @@ async function main() {
     );
     clues.wants(game.half.dials);
     gilding.opened(game.gold);
+    facing.opened();
     right.length = game.level.dials.length;
     gaze.opened(onEasel(game.level));
   }
@@ -321,7 +331,7 @@ async function main() {
     round.muted = sound.muted;
     round.installable = offer.offered;
     round.easel = gaze.apart;
-    round.draws = !rig.halt;
+    round.draws = !rig.halt && !rig.bridge;
     round.away = gaze.away;
     round.over = gaze.over > 0.5;
     page.show(round);
@@ -451,12 +461,13 @@ async function main() {
   // one picture, written into each frame: nothing in it is made again while a level is open
   const wheels = Array.from(
     { length: 18 },
-    (): { hole: number; tier: Tier; size: Size; ticks?: true; angle: number; rusted: boolean } => ({
+    (): { hole: number; tier: Tier; size: Size; ticks?: true; angle: number; up: number; rusted: boolean } => ({
       hole: 0,
       tier: 0,
       size: 1,
       ticks: undefined,
       angle: 0,
+      up: 0,
       rusted: false,
     }),
   );
@@ -470,6 +481,11 @@ async function main() {
     wheel.size = size;
     wheel.ticks = ticks;
     wheel.angle = game.motion.angle(hole, tier);
+    wheel.up = 0;
+    if (ticks) {
+      wheel.angle = facing.angle(hole, wheel.angle);
+      wheel.up = facing.up(hole);
+    }
     wheel.rusted = rusted;
     drawn.push(wheel);
   };
@@ -513,12 +529,13 @@ async function main() {
     gilding,
     rings: [],
     hint: null,
+    hintAngle: 0,
     hintChain: null,
     armed: null,
     peek: null,
     left,
     chainLeft: false,
-    stepLeft: false,
+    stepLeft: 0,
     solvedFor: -1,
     arrivals: [],
     used: 0,
@@ -547,6 +564,9 @@ async function main() {
     picture.dials = motion.dials;
     const hint = game.shown?.part ?? null;
     picture.hint = hint && !isChain(hint) ? hint : null;
+    // one that is to be turned is shown a quarter round from where it is, and goes on as it does
+    picture.hintAngle =
+      game.shown?.do === 'turn' && picture.hint ? motion.angle(picture.hint.hole, 1) + Math.PI / 2 : 0;
     picture.hintChain = hint && isChain(hint) ? drawChain(hinted, hint) : null;
     picture.held = hands.held;
     picture.links = hands.links;
@@ -559,7 +579,7 @@ async function main() {
       slack.on = held.on && drawChain(inHand, held.on);
     }
     picture.chainLeft = game.left('chain') > 0;
-    picture.stepLeft = game.left('step') > 0;
+    picture.stepLeft = game.left('step');
     picture.solvedFor = solvedFor();
     if (game.solved && lit !== game.placed) {
       lit = game.placed;
@@ -626,6 +646,7 @@ async function main() {
     for (let i = 0; i < right.length; i++) right[i] = game.reading(i) === 'right';
     clues.step(dt, right, game.wants);
     gilding.step(dt, game.gold, game.calm);
+    facing.step(dt, game.calm);
     toy.step(game.motion.dials, solvedFor());
     const from = gaze.over;
     // it does not go off by itself with something in the hand, and waits for that to be let go

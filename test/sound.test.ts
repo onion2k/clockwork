@@ -61,6 +61,7 @@ describe('the game sound', () => {
     new GameSound({ context });
     expect(asked.calls.filter((c) => c[0] === 'load').map((c) => c[1])).toEqual([
       ...TOYS,
+      'bridge',
       'fetch',
       'cakes',
       'trains',

@@ -182,7 +182,7 @@ gates hold, and the edge cases a new thing has to meet. `.claude/settings.json` 
     src/level.ts       what a level is
     src/levels.ts      all of them, by part and chapter; src/chapters/ has each, and the words they are written in
     src/days.ts        which day a date is, and which puzzle it has; src/days/days.json has them, with their answers
-    src/trial/         five levels to be tried, at ?trial=shift, and fetched nowhere else
+    src/trial/         ten levels to be tried, at ?trial=shift, and fetched nowhere else
     src/solve.ts       every answer to a level, written to answers.json
     src/hint.ts        the way from any plate to an answer
     src/motion.ts      how far round everything is
@@ -201,6 +201,7 @@ gates hold, and the edge cases a new thing has to meet. `.claude/settings.json` 
     src/stage.ts       the same for those of its kinds that are two players on a stage
     src/drawing.ts     the same for a bed of sand that is raked under a crank, or a slate that is chalked on, and how like the right one a wrong one is
     src/fetch.ts       the same for a dog who runs out for a stick and home; src/shuttle.ts is where he is, for he moves the spring's wheel
+    src/bridge.ts      the same for two rows of goats at a bridge that holds one of them; src/facing.ts is how a wheel that ticks is seen to be turned
     src/draughtsman.ts the same for a chalk between two cams; src/pictures.ts has what it draws
     src/seat.ts        where all of it is under the plate, and what is cut for it to be seen: well and window have how
     src/rigs.ts        the window, the well under it and the chains, as they are drawn; stages.ts has the stages

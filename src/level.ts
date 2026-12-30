@@ -242,6 +242,33 @@ export const FETCH = { teeth: 12, wheel: 14.4 / Math.PI, run: 30, down: 1.95 + 1
 export const fetchTurns = ({ last: [from, to] }: FetchPlan): number =>
   ((FETCH.run / FETCH.wheel) * to) / (from * 2 * Math.PI);
 
+/**
+ * Two rows of goats at a bridge that holds one, on an easel. Each of a level's two last wheels takes a row over by the teeth of
+ * a bar under them, the one to the right and the other to the left, so the spring runs no half of it and there are two chains.
+ */
+export interface BridgePlan extends Scaled {
+  readonly kind: 'bridge';
+  readonly easel: true;
+  readonly at: Point;
+  /** The teeth on the two wheels of each chain, the first last wheel's and then the other's. */
+  readonly last: readonly [readonly [number, number], readonly [number, number]];
+  /** Which way each takes its row, 1 to the right; and whether its wheel is over the bar that it takes along, and not under it. */
+  readonly ways: readonly [1 | -1, 1 | -1];
+  readonly over: readonly [boolean, boolean];
+}
+/** By the rig's own measure: how far it is from one goat to the next, which is three quarters of a turn of the wheel that takes the bar along; how large that is; and how far to either side it stands. */
+export const HERD = { apart: 36, turn: { n: 3, d: 4 }, wheel: 24 / Math.PI, aside: 14 } as const;
+/** How high the middle of the teeth is on each of the two bars, and how high the wheel. Where both have it under them, one bar is a little lower than the other. */
+export function barsOf({
+  ways,
+  over,
+}: Pick<BridgePlan, 'ways' | 'over'>): { readonly bar: number; readonly wheel: number }[] {
+  return over.map((up, i) => {
+    const bar = up ? -21 : !over[1 - i] && ways[i] < 0 ? -8.9 : -6.4;
+    return { bar, wheel: bar + (up ? HERD.wheel : -HERD.wheel) };
+  });
+}
+
 export const CHALKS = ['white', 'rose', 'lemon', 'sky'] as const;
 export type ChalkDye = (typeof CHALKS)[number];
 
@@ -396,7 +423,7 @@ export interface DraughtsmanPlan extends Scaled, Drawn {
 export type DrawnPlan = CrankedPlan | DraughtsmanPlan;
 
 /** What a level is solved to bring into step: see `rig.ts`. The spring runs half of it, and its last wheel the other half. */
-export type RigPlan = CakesPlan | TrainsPlan | StagePlan | HaltPlan | FetchPlan | DrawnPlan;
+export type RigPlan = CakesPlan | TrainsPlan | StagePlan | HaltPlan | FetchPlan | BridgePlan | DrawnPlan;
 
 /** What is in a box: a stage, or what has to stop. */
 export const isBoxed = (plan: RigPlan): plan is StagePlan | HaltPlan => 'beats' in plan;
@@ -615,6 +642,22 @@ export function halves(plan: RigPlan): readonly (readonly Step[])[] {
   if (plan.kind === 'fetch') {
     const { at, along, last, scale } = plan;
     return [[], [{ by: 'chain', from: last[0], to: last[1], at: [at[0] + along, at[1] - (FETCH.down * scale) / 10] }]];
+  }
+  // nor of this, which has a last wheel to each
+  if (plan.kind === 'bridge') {
+    const { at, scale, last, ways } = plan,
+      bars = barsOf(plan);
+    return [
+      [],
+      ...last.map(([from, to], i): Step[] => [
+        {
+          by: 'chain',
+          from,
+          to,
+          at: [at[0] - (ways[i] * HERD.aside * scale) / 10, at[1] + (bars[i].wheel * scale) / 10],
+        },
+      ]),
+    ];
   }
   if (plan.kind === 'draughtsman')
     return ([0, 1] as const).map((which): Step[] => {
@@ -901,7 +944,7 @@ export const reachOf = (teeth: number, scale: number) => (teeth / 16) * scale;
  * opposite ways: a hand's end is under the star's axle and a cake is over the belt's, and two trains that go round
  * opposite ways come to the two crossings alike. A stage's second player will have either, and `way` says which.
  */
-export function rigWants(plan: Exclude<RigPlan, DrawnPlan | FetchPlan>, way = 1): Fraction {
+export function rigWants(plan: Exclude<RigPlan, DrawnPlan | FetchPlan | BridgePlan>, way = 1): Fraction {
   if (isBoxed(plan)) {
     const { spring, last, beats } = plan;
     return fraction(way * spring[0] * last[1] * beats[0], spring[1] * last[0] * beats[1]);
@@ -1178,6 +1221,45 @@ function readFetch(
   };
 }
 
+/** Two rows of goats at a bridge, for a level with two wheels to bring right that both go by jumps. */
+function readBridge(
+  scale: number,
+  { last }: Record<string, unknown>,
+  dials: readonly Dial[],
+  middle: Point,
+  refuse: Refuse,
+): BridgePlan {
+  if (dials.length !== 2) refuse('its rig is a bridge, which is for two wheels to bring right');
+  const teeth = list(last).map((of): readonly [number, number] => {
+    const [from, to] = list(of);
+    if (list(of).length !== 2 || !whole(from) || !whole(to) || from < 6 || to < 6)
+      refuse('its rig is a bridge with a wheel of fewer than 6 teeth, or not a whole number');
+    return [from, to];
+  });
+  if (teeth.length !== 2) refuse('its rig is a bridge without a chain to each row of goats');
+  dials.forEach(({ want, beat }, i) => {
+    if (!beat) refuse('its rig is a bridge, and one of its wheels is never to wait');
+    const [from, to] = teeth[i],
+      { n, d } = HERD.turn,
+      each = fraction(Math.abs(want.n) * beat.d * from, want.d * beat.n * to);
+    if (!sameFraction(each, fraction(n, d)))
+      refuse(`its rig is a bridge that a jump takes ${each.n}/${each.d} of a turn to, and one goat over is ${n}/${d}`);
+  });
+  const goes = dials.map(({ want }) => want.n > 0),
+    // the one that goes as the spring does goes to the right, with its wheel under its bar; where both do, or neither, the first
+    first = goes[0] || !goes[1] ? 1 : -1,
+    ways = [first, first === 1 ? -1 : 1] as const;
+  return {
+    kind: 'bridge',
+    scale,
+    easel: true,
+    at: easelAt(middle),
+    last: [teeth[0], teeth[1]],
+    ways,
+    over: [goes[0] !== ways[0] > 0, goes[1] !== ways[1] > 0],
+  };
+}
+
 function readRig(raw: unknown, dials: readonly Dial[], middle: Point, refuse: Refuse): RigPlan | null {
   if (raw === undefined || raw === null) return null;
   const { kind, scale, hands, apart, sprocket, long, belt, star, red, blue } = fields(raw);
@@ -1187,7 +1269,8 @@ function readRig(raw: unknown, dials: readonly Dial[], middle: Point, refuse: Re
     return (kind === 'draughtsman' ? readDraughtsman : readDrawn)(scale, fields(raw), dials, place, refuse);
   }
   if (kind === 'fetch') return readFetch(scale, fields(raw), dials, middle, refuse);
-  let plan: Exclude<RigPlan, DrawnPlan | FetchPlan>;
+  if (kind === 'bridge') return readBridge(scale, fields(raw), dials, middle, refuse);
+  let plan: Exclude<RigPlan, DrawnPlan | FetchPlan | BridgePlan>;
   if (kind === 'cakes') {
     if (!whole(hands) || hands < 3 || !whole(apart) || apart < 1)
       refuse('its rig has too few hands, or cakes no way apart');
@@ -1265,7 +1348,9 @@ export function readLevel(raw: unknown): Level {
   // a toy goes as its dial goes, jumps and all, and a rig has to run in step with what is steady, but for the one that has to stop
   const has = rig !== undefined && rig !== null,
     kind = has ? HALTS.find((k) => k === fields(rig).kind) : undefined;
-  if (ticks && has && !kind) refuse('it has a stepper, and a rig that has to go steadily');
+  // nor may goats at a bridge, whose two wheels are there to take turns: `readBridge` asks that both wait
+  if (ticks && has && !kind && fields(rig).kind !== 'bridge')
+    refuse('it has a stepper, and a rig that has to go steadily');
   if (kind && !ticks) refuse(`it has a ${kind}, and no stepper for it to be stopped by`);
   const read = readDials(dials, holes.length, ticks, refuse);
   if (ticks === 2) inTurns(read, refuse);

@@ -45,6 +45,7 @@ import { drawBread } from './machines/bread';
 import { drawStation } from './machines/station';
 import { drawTheatre } from './machines/theatre';
 import { drawHoist } from './machines/hoist';
+import { drawBridge } from './machines/bridge';
 import { drawFetch } from './machines/fetch';
 import { drawDucks } from './machines/ducks';
 import { drawHeron } from './machines/heron';
@@ -256,7 +257,7 @@ export class Rigs {
 
     // round a slate that has levers come up past it the floor is seen, and goes on past the foot of the side
     const open = plan.kind === 'draughtsman';
-    const boxed = isBoxed(plan) || plan.kind === 'fetch';
+    const boxed = isBoxed(plan) || plan.kind === 'fetch' || plan.kind === 'bridge';
     still.push(whole(side(at, boxed ? 'box' : open ? 'open' : 'dish', down), POURED));
     if (!boxed) still.push(whole(dyed(cut(outline(at, open ? 3 : -2.9, down * ALONG), -down, 0.05), LINING), POURED));
     still.push(whole(finished(wire(outline(at), 0.85, 0.2, 8), 1, 1), FINISH.bronze));
@@ -266,15 +267,17 @@ export class Rigs {
         ? drawCakes(at.cakes!, plan, put, pool)
         : plan.kind === 'fetch'
           ? drawFetch(level, plan, at.rod, put, pool, under)
-          : isHalt(plan)
-            ? HALTING[plan.kind](level, plan, put, pool)
-            : isStage(plan)
-              ? drawStage(level, plan, put, pool)
-              : isCranked(plan)
-                ? (plan.garden ? drawSand : drawDrawing)(at.middles[0], level, plan, put, pool)
-                : plan.kind === 'draughtsman'
-                  ? drawDraughtsman(at.middles[0], level, plan, put, pool)
-                  : drawTrains(at, plan.red.at(-1)!.to, put, pool);
+          : plan.kind === 'bridge'
+            ? drawBridge(level, plan, put, pool)
+            : isHalt(plan)
+              ? HALTING[plan.kind](level, plan, put, pool)
+              : isStage(plan)
+                ? drawStage(level, plan, put, pool)
+                : isCranked(plan)
+                  ? (plan.garden ? drawSand : drawDrawing)(at.middles[0], level, plan, put, pool)
+                  : plan.kind === 'draughtsman'
+                    ? drawDraughtsman(at.middles[0], level, plan, put, pool)
+                    : drawTrains(at, plan.red.at(-1)!.to, put, pool);
     this.pools = moving;
     return { pools: still, openings: [outline(at, UNDER_FRAME), ...[...ports, ...at.eyes].map((port) => slot(port))] };
   }

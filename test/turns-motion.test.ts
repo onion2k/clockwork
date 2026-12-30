@@ -204,6 +204,38 @@ describe('everything that keeps one stepper keeps both', () => {
   });
 });
 
+describe('a stepper that nothing turns', () => {
+  /** Where it stands by its hole's own half, and by the other; with nothing in its teeth, and with a wheel there that stands too. */
+  const turned = (alone: boolean) => {
+    const level = { ...PLATE, holes: PLATE.holes.map((h, i) => (i === 2 && alone ? ([h[0], 9] as const) : h)) },
+      motion = new Motion(level),
+      under = on(4, 0, 1);
+    motion.set([under, stepper(4, 0)]);
+    const was = motion.angle(4, 1);
+    motion.set([under, stepper(4, 1)]);
+    const now = motion.angle(4, 1);
+    motion.set([under, stepper(4, 0)]);
+    return [now - was, motion.angle(4, 1) - was];
+  };
+  it('is a quarter round when it is turned, with nothing in its teeth, and back where it was by the next', () => {
+    const [by, back] = turned(true);
+    expect(by).toBeCloseTo(TURN / 4, 9);
+    expect(Math.abs(wrap(back, TURN / 2))).toBeLessThan(1e-9);
+  });
+  it('is an eighth round and more where a wheel that stands is in its teeth, which hold it to that', () => {
+    const [by] = turned(false);
+    expect(by).toBeGreaterThan(TURN / 8 - TURN / TEETH / 4);
+  });
+  it('is put on as it faces', () => {
+    const at = ([0, 1] as const).map((faces) => {
+      const motion = new Motion({ ...PLATE, holes: PLATE.holes.map((h, i) => (i === 2 ? ([h[0], 9] as const) : h)) });
+      motion.set([on(4, 0, 1), stepper(4, faces)]);
+      return motion.angle(4, 1);
+    });
+    expect(Math.abs(wrap(at[1] - at[0], TURN / 2))).toBeCloseTo(TURN / 4, 9);
+  });
+});
+
 describe('a stepper that nothing turns, beside one that goes', () => {
   it('is stood by the wheel in its own teeth all the same', () => {
     const half: Part[] = [A, stepper(3, 0), on(4, 0, 1), stepper(4, 1)];

@@ -6,6 +6,7 @@
  *
  * It is drawn in a square from -1 to 1 each way, with up being up.
  */
+import { PLANKS, SITS, type Bridge } from './bridge';
 import type { Dye } from './carve';
 import { PICTURE, pictures } from './films';
 import type { Halt } from './halts';
@@ -262,6 +263,43 @@ const DRAW: Readonly<
     shape(to, WHITE, [[-0.9, -0.62], [-0.6, -0.48], [0.6, -0.48], [0.92, -0.62], [0.8, -0.8], [0.66, -1], [0.5, -0.78], [-0.1, -0.8], [-0.24, -1], [-0.4, -0.78]]); // prettier-ignore
   },
 };
+
+/** A goat's head, with its horns up and out: glad, or cross and wet. */
+const billy = (to: To, x: number, y: number, coat: string, collar: string, cross: boolean) => {
+  for (const s of [-1, 1])
+    line(to, '#8d7248', 0.11, [[x + s * 0.12, y + 0.24], [x + s * 0.26, y + 0.6], [x + s * 0.5, y + 0.66], [x + s * 0.58, y + 0.44]]); // prettier-ignore
+  for (const s of [-1, 1]) oval(to, coat, x + s * 0.4, y + (cross ? -0.06 : 0.12), 0.2, 0.1, s * (cross ? -1 : -0.3));
+  shape(to, collar, box(x, y - 0.42, 0.52, 0.2));
+  oval(to, coat, x, y, 0.31, 0.4);
+  for (const s of [-1, 1]) {
+    oval(to, DARK, x + s * 0.13, y + 0.08, 0.055, 0.075);
+    if (cross) line(to, DARK, 0.06, [[x + s * 0.25, y + 0.28], [x + s * 0.05, y + 0.18]]); // prettier-ignore
+  }
+  oval(to, '#d08a80', x, y - 0.24, 0.13, 0.09);
+};
+/** Two rows of goats at a bridge that holds one: whoever is on it now, or two that have met, in the water under it. */
+export function crossing(to: To, { rows, fell, way }: Bridge) {
+  shape(to, '#9cc6d8', box(0, 0, 2, 2));
+  shape(to, '#5f9a52', [[-1, -1], [-1, -0.12], [-0.62, -0.12], [-0.5, -1]]); // prettier-ignore
+  shape(to, '#5f9a52', [[1, -1], [1, -0.12], [0.62, -0.12], [0.5, -1]]); // prettier-ignore
+  shape(to, '#1f6f70', [[-0.52, -1], [-0.58, -0.6], [0.58, -0.6], [0.52, -1]]); // prettier-ignore
+  shape(to, '#8a5a30', box(0, -0.16, 1.4, 0.12));
+  if (fell.since < SITS) {
+    HERDS.forEach(([coat, collar], i) => billy(to, i ? way * 0.42 : way * -0.42, -0.28, coat, collar, true));
+    shape(to, '#1f6f70', box(0, -0.88, 1.3, 0.3));
+    for (const x of [-0.42, 0.42]) line(to, WHITE, 0.07, [[x - 0.34, -0.74], [x + 0.34, -0.74]]); // prettier-ignore
+    return;
+  }
+  // each is seen for as long as it is on it
+  rows.forEach(({ isOn, past }, i) => {
+    if (isOn) billy(to, ((i ? -way : way) * past * 0.62) / PLANKS, 0.32, ...HERDS[i], false);
+  });
+}
+/** The coat of each row, and what it has round its neck. */
+const HERDS: readonly (readonly [coat: string, collar: string])[] = [
+  [WHITE, BLUE],
+  ['#96602f', BRASS],
+];
 
 export class Latest {
   /** The film's pictures, each of its shapes with its colour as the page says one. */

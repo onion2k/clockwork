@@ -146,9 +146,9 @@ describe('what a rig wants', () => {
     const rigged = LEVELS.filter((l) => l.rig);
     // every kind there is
     expect(new Set(rigged.map((l) => l.rig!.kind)).size).toBe(27);
-    // one that draws has a speed to each of its cranks, which `test/drawing.test.ts` has; and a dog is run at any speed
+    // one that draws has a speed to each of its cranks, which `test/drawing.test.ts` has; and a dog is run at any speed, and goats each at their own
     for (const { rig, dials } of rigged)
-      if (!isDrawn(rig!) && rig!.kind !== 'fetch')
+      if (!isDrawn(rig!) && rig!.kind !== 'fetch' && rig!.kind !== 'bridge')
         expect(sameFraction(rigWants(rig!, Math.sign(dials[0].want.n)), dials[0].want)).toBe(true);
   });
 
