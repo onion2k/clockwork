@@ -9,6 +9,7 @@
  * stage the game's invariants are checked.
  */
 import { expect, test, type Page } from '@playwright/test';
+import type { FetchPlan } from '../src/level';
 import { LEVELS } from '../src/levels';
 import type { Save } from '../src/progress';
 import type { Piece } from '../src/train';
@@ -317,6 +318,11 @@ for (const share of SHARES)
           expect(marks, id).toHaveLength(1);
           expect(marks[0], id).toBeLessThan(0.02);
         }
+      } else if (was.dark.fetch) {
+        // whoever runs is at home until something takes them out, and is brought home by what is right and never stuck
+        const { dark, lit } = { dark: was.dark.fetch, lit: was.lit.fetch! };
+        expect([dark.sat, dark.stuck], id).toEqual([1, 0]);
+        expect([lit.who, lit.stuck], id).toEqual([(rig as FetchPlan).who, 0]);
       } else if (was.dark.trio) {
         // the spring's keeps time from the start by itself, and then both of the others do
         const { dark, lit } = { dark: was.dark.trio, lit: was.lit.trio! };
