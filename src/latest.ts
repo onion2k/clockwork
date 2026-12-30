@@ -13,7 +13,7 @@ import { PLANKS, SITS, type Bridge } from './bridge';
 import type { Dye } from './carve';
 import { PICTURE, pictures } from './films';
 import type { Halt } from './halts';
-import type { HaltKind, HaltPlan, PlayKind, TrioKind } from './level';
+import type { HaltKind, HaltPlan, PlayKind, TrioKind, TurnerKind } from './level';
 import { partOf } from './story';
 import type { Struck } from './trio';
 
@@ -284,7 +284,7 @@ const billy = (to: To, x: number, y: number, coat: string, collar: string, cross
   oval(to, '#d08a80', x, y - 0.24, 0.13, 0.09);
 };
 /** Two rows of goats at a bridge that holds one: whoever is on it now, or two that have met, in the water under it. */
-export function crossing(to: To, { rows, fell, way }: Bridge) {
+function pass(to: To, { rows, fell, way }: Bridge) {
   shape(to, '#9cc6d8', box(0, 0, 2, 2));
   shape(to, '#5f9a52', [[-1, -1], [-1, -0.12], [-0.62, -0.12], [-0.5, -1]]); // prettier-ignore
   shape(to, '#5f9a52', [[1, -1], [1, -0.12], [0.62, -0.12], [0.5, -1]]); // prettier-ignore
@@ -301,6 +301,46 @@ export function crossing(to: To, { rows, fell, way }: Bridge) {
     if (isOn) billy(to, ((i ? -way : way) * past * 0.62) / PLANKS, 0.32, ...HERDS[i], false);
   });
 }
+/** A waiter's head over a bow: a black cat with somebody's dinner, or a pig with a pile of plates; and with that on its head. */
+const waiter = (to: To, x: number, y: number, pig: boolean, wears: boolean, way: number) => {
+  const fur = pig ? '#e9a294' : '#3a3a44';
+  for (const s of [-1, 1]) shape(to, fur, [[x + s * 0.32, y + 0.5], [x + s * 0.34, y + 0.1], [x + s * 0.06, y + 0.3]]); // prettier-ignore
+  oval(to, fur, x, y, 0.36, 0.34);
+  oval(to, pig ? '#d08a80' : WHITE, x, y - 0.13, 0.17, 0.12);
+  for (const s of [-1, 1]) {
+    oval(to, WHITE, x + s * 0.14, y + 0.1, 0.09, 0.11);
+    oval(to, DARK, x + s * 0.13, y + (wears ? 0.06 : 0.1), 0.045, 0.06);
+    shape(to, pig ? BRASS : BLUE, [[x, y - 0.4], [x + s * 0.26, y - 0.3], [x + s * 0.26, y - 0.52]]); // prettier-ignore
+  }
+  const [u, v] = wears ? [x, y + 0.3] : [x + way * 0.44, y + 0.16];
+  if (pig)
+    for (const k of [0, 1, 2]) oval(to, k % 2 ? '#c9c2b2' : WHITE, u + (wears ? 0.05 * (k - 1) : 0), v + 0.12 * k, 0.36, 0.07); // prettier-ignore
+  else {
+    if (!wears) oval(to, WHITE, u, v, 0.4, 0.07);
+    oval(to, PASTA, u, v + 0.1, 0.27, 0.15);
+    if (wears) for (const k of [-3, -2, 2, 3]) line(to, PASTA, 0.08, [[u + k * 0.07, v + 0.1], [u + k * 0.125, v - 0.12], [u + k * 0.125, v - 0.4 + 0.05 * Math.abs(k)]]); // prettier-ignore
+    oval(to, '#b5402a', u, v + 0.21, 0.13, 0.08);
+  }
+};
+const PASTA = '#efc45e';
+/** Two rows of waiters at a swing door: whoever is through it now, or two that have met, on either side of it. */
+function doorway(to: To, { rows, fell, way }: Bridge) {
+  shape(to, '#cfccbd', box(-0.5, 0, 1, 2));
+  shape(to, '#7d3a52', box(0.5, 0, 1, 2));
+  shape(to, '#8a5a30', box(0, -0.86, 2, 0.28));
+  const hit = fell.since < SITS,
+    on = hit ? -1 : rows.findIndex(({ isOn }) => isOn),
+    goes = on ? -way : way;
+  // it is shut, or swung round before whoever it is
+  shape(to, '#2d7d55', on < 0 ? box(0, 0, 0.12, 1.5) : [[0, -0.72], [goes * 0.5, -0.6], [goes * 0.5, 0.64], [0, 0.76]]); // prettier-ignore
+  if (hit) for (const i of [0, 1]) waiter(to, (i ? way : -way) * 0.5, -0.2, i === 1, true, i ? -way : way);
+  else if (on >= 0) waiter(to, (goes * rows[on].past * 0.62) / PLANKS - goes * 0.1, -0.08, on === 1, false, goes);
+}
+/** What there is to see of two that take turns. */
+const CROSSES: Readonly<Record<TurnerKind, (to: To, bridge: Bridge) => void>> = { bridge: pass, door: doorway };
+export const crossing = (to: To, bridge: Bridge) => {
+  CROSSES[bridge.kind](to, bridge);
+};
 /** The coat of each row, and what it has round its neck. */
 const HERDS: readonly (readonly [coat: string, collar: string])[] = [
   [WHITE, BLUE],

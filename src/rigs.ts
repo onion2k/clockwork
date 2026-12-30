@@ -20,6 +20,7 @@ import {
   isHalt,
   isStage,
   isTrio,
+  isTurner,
   onEasel,
   type HaltKind,
   type Level,
@@ -27,6 +28,7 @@ import {
   type Runner,
   type Step,
   type TrioKind,
+  type TurnerKind,
 } from './level';
 import type { Make, Put, Write } from './machines/boards';
 import { drawBand } from './machines/band';
@@ -52,6 +54,7 @@ import { drawSwings } from './machines/swings';
 import { drawTheatre } from './machines/theatre';
 import { drawHoist } from './machines/hoist';
 import { drawBridge } from './machines/bridge';
+import { drawDoor } from './machines/door';
 import { drawBear } from './machines/bear';
 import { drawDog } from './machines/fetch';
 import { drawMole } from './machines/mole';
@@ -189,6 +192,8 @@ const HALTING: Readonly<Record<HaltKind, typeof drawStamp>> = {
 
 /** And each of those who run out and home. */
 const RUNNING: Readonly<Record<Runner, typeof drawDog>> = { dog: drawDog, mole: drawMole, bear: drawBear };
+/** And each of those at which two rows take turns. */
+const CROSSING: Readonly<Record<TurnerKind, typeof drawBridge>> = { bridge: drawBridge, door: drawDoor };
 /** And each of those with a part for each of two last wheels. */
 const KEEPING: Readonly<Record<TrioKind, typeof drawBand>> = { band: drawBand, fry: drawFry, swings: drawSwings };
 
@@ -270,7 +275,7 @@ export class Rigs {
 
     // round a slate that has levers come up past it the floor is seen, and goes on past the foot of the side
     const open = plan.kind === 'draughtsman',
-      box = isBoxed(plan) || isTrio(plan) || plan.kind === 'fetch' || plan.kind === 'bridge';
+      box = isBoxed(plan) || isTrio(plan) || plan.kind === 'fetch' || isTurner(plan);
     still.push(whole(side(at, box ? 'box' : open ? 'open' : 'dish', down), POURED));
     if (!box) still.push(whole(dyed(cut(outline(at, open ? 3 : -2.9, down * ALONG), -down, 0.05), LINING), POURED));
     still.push(whole(finished(wire(outline(at), 0.85, 0.2, 8), 1, 1), FINISH.bronze));
@@ -280,8 +285,8 @@ export class Rigs {
         ? drawCakes(at.cakes!, plan, put, pool)
         : plan.kind === 'fetch'
           ? RUNNING[plan.who](level, plan, at.rod, put, pool, under)
-          : plan.kind === 'bridge'
-            ? drawBridge(level, plan, put, pool)
+          : isTurner(plan)
+            ? CROSSING[plan.kind](level, plan, put, pool)
             : isHalt(plan)
               ? HALTING[plan.kind](level, plan, put, pool)
               : isTrio(plan)

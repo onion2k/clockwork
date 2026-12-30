@@ -12,6 +12,7 @@ import {
   type Step,
   type TrainsPlan,
   isTrio,
+  isTurner,
   trioWants,
 } from '../src/level';
 import type { Stage } from '../src/stage';
@@ -155,7 +156,7 @@ describe('what a rig wants', () => {
         dials.forEach(({ want }, i) => {
           expect(sameFraction(trioWants(rig, i ? 1 : 0, Math.sign(want.n)), want)).toBe(true);
         });
-      else if (!isDrawn(rig!) && rig!.kind !== 'fetch' && rig!.kind !== 'bridge')
+      else if (!isDrawn(rig!) && rig!.kind !== 'fetch' && !isTurner(rig!))
         expect(sameFraction(rigWants(rig!, Math.sign(dials[0].want.n)), dials[0].want)).toBe(true);
   });
 

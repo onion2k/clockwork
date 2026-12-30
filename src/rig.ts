@@ -18,6 +18,7 @@ import {
   isHalt,
   isStage,
   isTrio,
+  isTurner,
   TRACK,
   turnsOf,
   type CakesPlan,
@@ -569,7 +570,7 @@ export class Rig {
     this.trains = rig?.kind === 'trains' ? new TwoTrains(rig, level) : null;
     this.stage = rig && isStage(rig) ? new Stage(rig, level) : null;
     this.halt = rig && isHalt(rig) ? new Halt(rig, level.dials[0].want) : null;
-    this.bridge = rig?.kind === 'bridge' ? new Bridge(level.dials, rig.ways[0]) : null;
+    this.bridge = rig && isTurner(rig) ? new Bridge(level.dials, rig.ways[0], rig.kind) : null;
     this.fetch = rig?.kind === 'fetch' ? new Fetch(rig, level.dials[0].want) : null;
     this.trio = rig && isTrio(rig) ? new Trio(rig, level) : null;
     this.drawing = rig && isCranked(rig) ? new Drawing(rig, level) : null;

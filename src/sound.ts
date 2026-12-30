@@ -186,6 +186,18 @@ const RIGS = {
     punch: 0.4,
     volume: 0.09,
   },
+  // the bell on the kitchen's counter, for a dinner that has gone out
+  door: {
+    ...DEFAULT_PATCH,
+    wave: 'triangle',
+    frequency: 1320,
+    slide: 0,
+    attack: 0.001,
+    sustain: 0.02,
+    release: 0.5,
+    punch: 0.6,
+    volume: 0.08,
+  },
   // a bark: down, and gone
   dog: {
     ...DEFAULT_PATCH,

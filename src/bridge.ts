@@ -1,5 +1,6 @@
 /**
- * What two rows of goats are doing at a bridge that holds one of them. Each of
+ * What two rows are doing at a place that holds one of them: goats at a bridge,
+ * and waiters at a swing door, who are told of here as goats are. Each of
  * a level's two last wheels takes a row over, from its own side to the other,
  * and each goes by jumps: a goat goes over in one, and stands on the bank for
  * the wait. Where the two wheels take turns there is never more than one of
@@ -9,7 +10,7 @@
  * It is told how the two wheels go and nothing of what drives them, and tells
  * the game nothing. The picture of it is `machines/bridge.ts`.
  */
-import type { Dial } from './level';
+import type { Dial, TurnerKind } from './level';
 
 const TURN = Math.PI * 2;
 
@@ -162,10 +163,11 @@ export class Bridge {
   private heard = false;
   private readonly over = [false, false];
 
-  /** `way` is which way the first row goes: 1 to the right. */
+  /** `way` is which way the first row goes, 1 to the right; and `kind` what it is that they take turns at, which is all one to them. */
   constructor(
     dials: readonly Pick<Dial, 'want' | 'beat'>[],
     readonly way: 1 | -1 = 1,
+    readonly kind: TurnerKind = 'bridge',
   ) {
     this.rows = [new Row(dials[0]), new Row(dials[1])];
   }
@@ -253,10 +255,9 @@ export class Bridge {
   /** What is wrong with it that never should be, whatever the two do. */
   amiss(): string[] {
     const out: string[] = [];
-    if (!Number.isFinite(this.rows[0].gone + this.rows[1].gone)) out.push('a row of goats is nowhere');
-    if (this.spoilt) out.push('the two take turns, and there were two goats on the bridge');
-    if (!(Math.abs(this.fell.at) <= PLANKS))
-      out.push(`two goats fell in ${this.fell.at} from the middle of the bridge`);
+    if (!Number.isFinite(this.rows[0].gone + this.rows[1].gone)) out.push('a row of those who take turns is nowhere');
+    if (this.spoilt) out.push('the two take turns, and there were two at once where there is room for one');
+    if (!(Math.abs(this.fell.at) <= PLANKS)) out.push(`two met ${this.fell.at} from the middle`);
     return out;
   }
 }

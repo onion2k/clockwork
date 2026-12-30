@@ -46,6 +46,7 @@ const EYES: Readonly<Record<RigPlan['kind'], number>> = {
   theatre: 6,
   fetch: 6,
   bridge: 6,
+  door: 6,
   band: 6,
   fry: 6,
   swings: 6,

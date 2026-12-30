@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import type { Bridge, Going } from '../src/bridge';
 import type { Game } from '../src/game';
 import { checkInvariants, checkRig } from '../src/invariants';
-import { barsOf, halves, onEasel, readLevel, type BridgePlan, type Level } from '../src/level';
+import { barsOf, halves, onEasel, readLevel, TURNERS, type BridgePlan, type Level } from '../src/level';
 import { Rig } from '../src/rig';
 import { amiss, seat } from '../src/seat';
 import { isChain, wheelsOf, type Piece } from '../src/train';
@@ -77,19 +77,22 @@ describe('a level with goats at a bridge', () => {
       /^level goat-1: its rig is a bridge, which is for two wheels to bring right/,
     );
     bad(raw({}, { dials: [a, { ...b, beat: undefined }], steps: 1 }), /one of its wheels is never to wait/);
-    bad(raw({ last: [[18, 6]] }), /a bridge without a chain to each row of goats/);
+    bad(raw({ last: [[18, 6]] }), /a bridge without a chain to each of its rows/);
     bad(raw({ last: [[18, 6], [18, 5]] }), /a bridge with a wheel of fewer than 6 teeth/); // prettier-ignore
     bad(raw({ last: [[18, 6], [18]] }), /a bridge with a wheel of fewer than 6 teeth/); // prettier-ignore
-    bad(raw({ last: [[18, 6], [12, 6]] }), /that a jump takes 1\/2 of a turn to, and one goat over is 3\/4/); // prettier-ignore
+    bad(raw({ last: [[18, 6], [12, 6]] }), /that a jump takes 1\/2 of a turn to, and one over is 3\/4/); // prettier-ignore
+    bad(raw({ kind: 'door', last: [[18, 6]] }), /a door without a chain to each of its rows/);
   });
 
-  it.each([
-    [1, 1],
-    [1, -1],
-    [-1, 1],
-    [-1, -1],
-  ])('stands on its board whichever way its wheels go, %s and %s, right and wrong', (...signs) => {
-    const level = readLevel(raw({}, { dials: FIRST.dials.map((d, i) => ({ ...d, want: { n: signs[i], d: 4 } })) }));
+  it.each(
+    TURNERS.flatMap(
+      (kind) =>
+      ([[1, 1], [1, -1], [-1, 1], [-1, -1]] as const).map(([a, b]) => [kind, a, b] as const), // prettier-ignore
+    ),
+  )('stands on its board, a %s, whichever way its wheels go, %s and %s, right and wrong', (kind, ...signs) => {
+    const dials = FIRST.dials.map((d, i) => ({ ...d, want: { n: signs[i], d: 4 } })),
+      level = readLevel(raw({ kind }, { dials }));
+    expect(planOf(level).kind).toBe(kind);
     const [first, second] = barsOf(planOf(level));
     expect(Math.abs(first.bar - second.bar)).toBeGreaterThan(2);
     /** Both right, both at once, neither waiting, one that stands, and both going back. */
@@ -167,7 +170,9 @@ describe.each(GOATS.map((level) => [level.id, level] as const))('%s', (_, level)
     const on = open(level);
     expect(checkRig(on.rig, on.game)).toEqual([]);
     on.rig.bridge!.spoilt = true;
-    expect(checkRig(on.rig, on.game)).toEqual(['the two take turns, and there were two goats on the bridge']);
+    expect(checkRig(on.rig, on.game)).toEqual([
+      'the two take turns, and there were two at once where there is room for one',
+    ]);
   });
 
   it('has nobody on the bridge before anything is put on', () => {
