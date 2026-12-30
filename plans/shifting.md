@@ -1,6 +1,6 @@
 # Clockwork: a red cog that changes over, and cogs that take turns
 
-State: agreed by Chris on 2026-12-30. Both are built, the dog on `build/shift` and the goats with it on `build/bridge`, and neither is live: that waits for Chris.
+State: agreed by Chris on 2026-12-30. Both are built, and by Chris's word both have been live at `?trial=shift` since that day. Neither has been played yet, and whether there is to be more of either is asked once it has.
 
 ## Context
 
