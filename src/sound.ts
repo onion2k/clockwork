@@ -18,7 +18,7 @@
 import { Audio } from 'artshape-sound/audio';
 import { DEFAULT_PATCH, type Patch } from 'artshape-sound/patch';
 import { bank } from 'artshape-sound/patches';
-import type { RigPlan, ToyKind } from './level';
+import type { RigPlan, Runner, ToyKind } from './level';
 
 /** A small dry metal click: a wheel put on. */
 const place: Patch = {
@@ -168,9 +168,12 @@ const TOYS = {
   },
 } as const satisfies Readonly<Record<ToyKind, Patch>>;
 
+/** What is heard of a rig: its kind's own sound, or that of whoever runs, where somebody does. */
+export type Heard = Exclude<RigPlan['kind'], 'fetch'> | Runner;
+export const heardOf = (plan: RigPlan): Heard => (plan.kind === 'fetch' ? plan.who : plan.kind);
+
 /** What a rig is heard to do once it is in step: a cherry set on a cake, a train that has come round, and what is done on a stage. */
 const RIGS = {
-  // a bark: down, and gone
   // the bell that a goat has on, as one has been over from either side
   bridge: {
     ...DEFAULT_PATCH,
@@ -183,7 +186,8 @@ const RIGS = {
     punch: 0.4,
     volume: 0.09,
   },
-  fetch: {
+  // a bark: down, and gone
+  dog: {
     ...DEFAULT_PATCH,
     wave: 'saw',
     frequency: 330,
@@ -193,6 +197,31 @@ const RIGS = {
     release: 0.09,
     punch: 0.5,
     volume: 0.05,
+  },
+  // a bite out of a carrot: short, and mostly noise
+  mole: {
+    ...DEFAULT_PATCH,
+    wave: 'triangle',
+    frequency: 820,
+    slide: -900,
+    attack: 0.001,
+    sustain: 0.02,
+    release: 0.07,
+    punch: 0.6,
+    volume: 0.07,
+    noise: 0.55,
+  },
+  // the lid put back on a pot of honey: low, round, and it rings a little
+  bear: {
+    ...DEFAULT_PATCH,
+    wave: 'sine',
+    frequency: 290,
+    slide: 60,
+    attack: 0.003,
+    sustain: 0.04,
+    release: 0.32,
+    punch: 0.45,
+    volume: 0.09,
   },
   cakes: {
     ...DEFAULT_PATCH,
@@ -527,7 +556,7 @@ const RIGS = {
     release: 1,
     volume: 0.09,
   },
-} as const satisfies Readonly<Record<RigPlan['kind'], Patch>>;
+} as const satisfies Readonly<Record<Heard, Patch>>;
 
 export const PATCHES = {
   ...TOYS,
@@ -618,7 +647,7 @@ export class GameSound {
   }
 
   /** The level's rig, in step, at what it is for. */
-  rig(kind: RigPlan['kind']) {
+  rig(kind: Heard) {
     this.audio.play(kind);
   }
 
@@ -717,7 +746,7 @@ export class LazySound {
   toy(kind: ToyKind, note: number) {
     this.sound?.toy(kind, note);
   }
-  rig(kind: RigPlan['kind']) {
+  rig(kind: Heard) {
     this.sound?.rig(kind);
   }
 

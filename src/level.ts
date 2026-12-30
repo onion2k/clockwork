@@ -219,6 +219,9 @@ export interface Boxed extends Scaled {
   readonly beats: readonly [number, number];
 }
 
+/** Who runs out and home, a dog, a mole or a bear. What each is out for is its own (`machines/`), and all the rest of it is the same. */
+export const RUNNERS = ['dog', 'mole', 'bear'] as const;
+export type Runner = (typeof RUNNERS)[number];
 /**
  * A dog on a band that the last wheel takes along, out for a stick and home with it. At each end he pushes a red gate over,
  * which is joined under the plate to the spring's own wheel, and that changes tier (`Dial.back`). So the spring runs no
@@ -226,6 +229,7 @@ export interface Boxed extends Scaled {
  */
 export interface FetchPlan extends Scaled {
   readonly kind: 'fetch';
+  readonly who: Runner;
   /** Its place at the foot of the plate, which is the same on every one, as the level's holes are. */
   readonly at: Point;
   /** Whether home is on the right, as it is where the last wheel has to turn against the spring to send him out. */
@@ -1256,22 +1260,24 @@ function readDraughtsman(
 
 /** How far over the foot of the plate he runs. */
 const FETCH_AT = -45.5;
-/** A dog who goes out and comes home, for a level whose spring has a wheel that changes tier. */
+/** Somebody who goes out and comes home, for a level whose spring has a wheel that changes tier. */
 function readFetch(
   scale: number,
-  { last, along, rod }: Record<string, unknown>,
+  { who: named, last, along, rod }: Record<string, unknown>,
   dials: readonly Dial[],
   middle: Point,
   refuse: Refuse,
 ): FetchPlan {
+  const who = RUNNERS.find((w) => w === named) ?? refuse('its rig is for somebody to run, and says nobody who can');
   const [from, to] = list(last);
   if (list(last).length !== 2 || !whole(from) || !whole(to) || from < 6 || to < 6)
-    refuse('its rig is a dog with a wheel of fewer than 6 teeth, or not a whole number');
+    refuse(`its rig is a ${who} with a wheel of fewer than 6 teeth, or not a whole number`);
   if (typeof along !== 'number' || typeof rod !== 'number' || !Number.isFinite(along) || !Number.isFinite(rod))
-    refuse('its rig is a dog with a chain or a rod that comes from nowhere');
+    refuse(`its rig is a ${who} with a chain or a rod that comes from nowhere`);
   if (dials.length !== 1) refuse('its rig is for one wheel to bring right, and there are more');
   return {
     kind: 'fetch',
+    who,
     scale,
     at: [middle[0], middle[1] + (FETCH_AT - RAISED) / UNIT],
     // the top of a wheel that goes round as the spring does goes to the right

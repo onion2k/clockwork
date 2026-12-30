@@ -11,7 +11,7 @@ import { checkPatch } from 'artshape-sound/patch';
 import { bank } from 'artshape-sound/patches';
 import { render } from 'artshape-sound/synth';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { HALTS, STAGES, TOYS, TRIOS } from '../src/level';
+import { HALTS, RUNNERS, STAGES, TOYS, TRIOS, type RigPlan } from '../src/level';
 import { seeded } from '../src/random';
 
 const asked = vi.hoisted(() => ({ calls: [] as unknown[][] }));
@@ -43,7 +43,7 @@ vi.mock('artshape-sound/audio', () => ({
   },
 }));
 
-const { GameSound, LazySound, PATCHES } = await import('../src/sound');
+const { GameSound, heardOf, LazySound, PATCHES } = await import('../src/sound');
 const context = {} as BaseAudioContext;
 const played = () => asked.calls.filter((c) => c[0] === 'play').map((c) => c.slice(1));
 const made = () => {
@@ -62,7 +62,7 @@ describe('the game sound', () => {
     expect(asked.calls.filter((c) => c[0] === 'load').map((c) => c[1])).toEqual([
       ...TOYS,
       'bridge',
-      'fetch',
+      ...RUNNERS,
       'cakes',
       'trains',
       ...STAGES,
@@ -123,8 +123,17 @@ describe('the game sound', () => {
 
   it('plays a rig as it does what it is for', () => {
     const sound = made();
-    for (const kind of ['cakes', 'trains', ...STAGES, ...HALTS, ...TRIOS] as const) sound.rig(kind);
-    expect(played()).toEqual([['cakes'], ['trains'], ...[...STAGES, ...HALTS, ...TRIOS].map((kind) => [kind])]);
+    for (const kind of ['cakes', 'trains', ...RUNNERS, ...STAGES, ...HALTS, ...TRIOS] as const) sound.rig(kind);
+    expect(played()).toEqual([
+      ['cakes'],
+      ['trains'],
+      ...[...RUNNERS, ...STAGES, ...HALTS, ...TRIOS].map((kind) => [kind]),
+    ]);
+  });
+
+  it('has a sound for whoever runs, and for any other rig the one of its kind', () => {
+    for (const who of RUNNERS) expect(heardOf({ kind: 'fetch', who } as RigPlan)).toBe(who);
+    expect(heardOf({ kind: 'bridge' } as RigPlan)).toBe('bridge');
   });
 
   it('resumes the context, mutes and unmutes, and keeps the volume across it', () => {

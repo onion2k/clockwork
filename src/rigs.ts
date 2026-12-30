@@ -24,6 +24,7 @@ import {
   type HaltKind,
   type Level,
   type Point,
+  type Runner,
   type Step,
   type TrioKind,
 } from './level';
@@ -51,7 +52,9 @@ import { drawSwings } from './machines/swings';
 import { drawTheatre } from './machines/theatre';
 import { drawHoist } from './machines/hoist';
 import { drawBridge } from './machines/bridge';
-import { drawFetch } from './machines/fetch';
+import { drawBear } from './machines/bear';
+import { drawDog } from './machines/fetch';
+import { drawMole } from './machines/mole';
 import { drawDucks } from './machines/ducks';
 import { drawHeron } from './machines/heron';
 import { drawWheel } from './machines/wheel';
@@ -184,6 +187,8 @@ const HALTING: Readonly<Record<HaltKind, typeof drawStamp>> = {
   theatre: drawTheatre,
 };
 
+/** And each of those who run out and home. */
+const RUNNING: Readonly<Record<Runner, typeof drawDog>> = { dog: drawDog, mole: drawMole, bear: drawBear };
 /** And each of those with a part for each of two last wheels. */
 const KEEPING: Readonly<Record<TrioKind, typeof drawBand>> = { band: drawBand, fry: drawFry, swings: drawSwings };
 
@@ -274,7 +279,7 @@ export class Rigs {
       plan.kind === 'cakes'
         ? drawCakes(at.cakes!, plan, put, pool)
         : plan.kind === 'fetch'
-          ? drawFetch(level, plan, at.rod, put, pool, under)
+          ? RUNNING[plan.who](level, plan, at.rod, put, pool, under)
           : plan.kind === 'bridge'
             ? drawBridge(level, plan, put, pool)
             : isHalt(plan)
