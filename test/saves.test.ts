@@ -11,6 +11,7 @@ import { checkInvariants } from '../src/invariants';
 import { readLevel } from '../src/level';
 import { KEY, Progress, browserStore, memoryStore, type Save } from '../src/progress';
 import type { Piece } from '../src/train';
+import { dated } from './dated';
 import { chain, newGame, on, play } from './helpers';
 import { contentOf, PLATES as TEST_PLATES } from './plates';
 
@@ -38,7 +39,8 @@ const TICKING = readLevel({
   tray: { kind: 'parts', sizes: [2, 2, 1] },
   steps: 1,
 });
-const CONTENT = contentOf([...TEST_PLATES, TICKING]);
+/** With days beside the levels, for the save that has some: the third day is the day they are at. */
+const CONTENT = dated(2, contentOf([...TEST_PLATES, TICKING]));
 
 /** What each save was worth when it was written, and what loading it must keep. */
 const KEPT: Record<string, Save> = {
@@ -86,6 +88,20 @@ const KEPT: Record<string, Save> = {
     muted: false,
     volume: 1,
   },
+  '04-days.json': {
+    at: 'day-3',
+    solved: { 'first-turn': 1, 'day-1': 1, 'day-2': 2 },
+    plates: {
+      'day-1': [[1, 0, 2]],
+      'day-3': [[1, 0, 2]],
+      'a-long-reach': [
+        [1, 0, 1],
+        ['chain', 0, 0, 1],
+      ],
+    },
+    muted: false,
+    volume: 1,
+  },
 };
 
 /**
@@ -106,6 +122,7 @@ const PLATES: Record<string, Piece[]> = {
   '01-first.json': [on(2, 0, 2)],
   '02-chain.json': [on(3, 1, 1), chain(1, 3, 1)],
   '03-step.json': [on(1, 0, 2), { ...on(1, 1, 2), ticks: true }],
+  '04-days.json': [on(1, 0, 2)],
 };
 
 const load = (json: string) => new Progress(memoryStore(json)).save;

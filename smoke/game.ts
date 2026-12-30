@@ -27,28 +27,43 @@ export function watch(page: Page): string[] {
   return problems;
 }
 
+/** What day the smoke tests are on, so that no picture of the list changes with the day: a Wednesday, at noon. */
+export const TEST_DATE = new Date(2027, 0, 13, 12);
+
+/**
+ * The date the page has, given to it before its own scripts run: the date alone, and not the browser's clock, which would
+ * take the game's frames and timers and what the perf gate measures with it.
+ */
+export const dateIs = (page: Page, date: Date) =>
+  page.addInitScript((at) => {
+    const Real = Date;
+    class Fixed extends Real {
+      constructor(...args: unknown[]) {
+        super(...((args.length ? args : [at]) as [number]));
+      }
+      static override now() {
+        return at;
+      }
+    }
+    window.Date = Fixed as DateConstructor;
+  }, date.getTime());
+
 /**
  * The game in the page, from a save if given (written before the page's own
  * scripts run, and only on the first load, so a reload keeps what was
  * played), and ready. `paused` stops it before a frame of its own has run,
- * so everything after is the test's own stepping. `trial` opens the levels that are being tried, and not the game's: with a
- * word, the set of them that the word names.
+ * so everything after is the test's own stepping. The date is the tests' own unless another is given.
  */
-export async function start(
-  page: Page,
-  options: { save?: Partial<Save>; paused?: boolean; trial?: boolean | 'spring' } = {},
-) {
-  const { save, paused, trial } = options;
+export async function start(page: Page, options: { save?: Partial<Save>; paused?: boolean; date?: Date } = {}) {
+  const { save, paused, date = TEST_DATE } = options;
+  await dateIs(page, date);
   if (save)
     await page.addInitScript((s) => {
       if (sessionStorage.getItem('game-test-seeded')) return;
       localStorage.setItem('clockwork-save-v1', JSON.stringify(s));
       sessionStorage.setItem('game-test-seeded', '1');
     }, save);
-  const asked = [...(paused ? ['paused=1'] : []), ...(trial ? [trial === true ? 'trial' : `trial=${trial}`] : [])].join(
-    '&',
-  );
-  await page.goto(asked ? `/?${asked}` : '/');
+  await page.goto(paused ? '/?paused=1' : '/');
   await ready(page);
 }
 

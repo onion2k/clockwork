@@ -13,6 +13,7 @@
  * The types are shared with the smoke tests, so a test that calls something
  * that is not here does not compile.
  */
+import { dayOfMonth, numberOfDay } from './days';
 import { isHit } from './halts';
 import type { Clues } from './clue';
 import type { Gilding } from './gilding';
@@ -21,7 +22,7 @@ import type { Game, Kind, Place, Refused } from './game';
 import type { Step } from './hint';
 import { checkClues, checkInvariants, checkMachine, checkRig, checkToy } from './invariants';
 import type { WorkerState } from './install';
-import type { RigPlan, Size, ToyKind } from './level';
+import type { Level, RigPlan, Size, ToyKind } from './level';
 import type { Reading } from './motion';
 import type { Rung } from './rungs';
 import { chainsOf, isChain, wheelsOf, type Chain, type Part, type Piece, type Tier } from './train';
@@ -77,6 +78,11 @@ export interface LevelState {
   name: string;
   /** The fewest wheels it has been solved with, or null. */
   best: number | null;
+}
+
+/** A day's puzzle: as a level is, with the day of the month. */
+export interface DayState extends LevelState {
+  day: number;
 }
 
 /** The sound as the game stands: for a test to read, since what is heard cannot be. */
@@ -145,6 +151,10 @@ export interface GameApi {
 
   state(): GameState;
   levels(): LevelState[];
+  /** The days that are shown, newest first, which are not among the levels. */
+  days(): DayState[];
+  /** The number of the day the page is at, from the first day there was; given one, the page is at that, as if the clock had gone to it. */
+  day(n?: number): number;
   /** Every answer to a level, the open one's unless another is named. */
   answers(id?: string): Piece[][];
   /** What has happened since this was last asked, a line each: "placed 1 0 2". */
@@ -247,6 +257,7 @@ export interface GazeState {
 /** What the page gives the API that is not the game's: time, the screen and the renderer. */
 export interface DebugHost {
   game: Game;
+  day(n?: number): number;
   ready(): boolean;
   bootMs(): number;
   paused(): boolean;
@@ -285,6 +296,11 @@ export function createApi(host: DebugHost): GameApi {
     ticks ? { hole, tier, size, ticks } : { hole, tier, size };
   const link = ({ tier, from, to }: Chain): Chain => ({ tier, from, to });
   const copy = (piece: Piece): Piece => (isChain(piece) ? link(piece) : wheel(piece));
+  const levelState = ({ id, name }: Level): LevelState => ({
+    id,
+    name,
+    best: game.progress.save.solved[id] ?? (null as number | null),
+  });
   return {
     version: 1,
     get ready() {
@@ -328,8 +344,9 @@ export function createApi(host: DebugHost): GameApi {
         shown: game.shown && { do: game.shown.do, part: copy(game.shown.part) },
       };
     },
-    levels: () =>
-      game.levels.map(({ id, name }) => ({ id, name, best: game.progress.save.solved[id] ?? (null as number | null) })),
+    levels: () => game.levels.map(levelState),
+    days: () => game.days.map((level) => ({ ...levelState(level), day: dayOfMonth(numberOfDay(level.id)!) })),
+    day: (n) => host.day(n),
     answers: (id) => (game.answers[id ?? game.level.id] ?? []).map((a) => a.map(copy)),
     events: () => host.events.splice(0),
     invariants: () => [

@@ -49,7 +49,9 @@ export class Autopilot {
   /** Another level, and what will be done to it. */
   private begin() {
     const { game } = this;
-    game.open(this.pick(game.levels).id);
+    // the days as often as the levels, where there are any
+    const from = game.days.length && this.random() < 0.5 ? game.days : game.levels;
+    game.open(this.pick(from).id);
     game.restart();
     const answer = this.pick(game.answers[game.level.id] ?? [[]]);
     const wrong: Part[] = [];

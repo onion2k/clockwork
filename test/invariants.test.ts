@@ -11,6 +11,7 @@ import { SPRING_SPEED } from '../src/motion';
 import { LEVELS } from '../src/levels';
 import { Rig } from '../src/rig';
 import { contentOf, garden, LACKING } from './plates';
+import { dated } from './dated';
 
 /** A game with a train turning on the fourth level, to be broken. */
 function turning() {
@@ -448,5 +449,27 @@ describe('the arrows in a garden that has nothing but its stones', () => {
   it('are none anywhere else', () => {
     for (const level of [garden('arrows'), garden('pressed'), garden()])
       expect(checkClues(lit('each'), level)).toEqual([]);
+  });
+});
+
+describe('what the days must always hold', () => {
+  it('is that nothing is kept of a day from before those shown, but the open one', () => {
+    const { game } = newGame(null, dated(40));
+    expect(checkInvariants(game)).toEqual([]);
+    game.progress.save.solved['day-1'] = 2;
+    expect(checkInvariants(game)).toEqual(['the save keeps day-1, which has gone and is not open']);
+    delete game.progress.save.solved['day-1'];
+    game.progress.save.plates['day-13'] = [[1, 0, 2]];
+    expect(checkInvariants(game)).toEqual(['the save keeps day-13, which has gone and is not open']);
+    delete game.progress.save.plates['day-13'];
+    // one from a day to come is there where the clock has been put back
+    game.progress.save.solved['day-60'] = 2;
+    expect(checkInvariants(game)).toEqual([]);
+  });
+
+  it('is nothing of a game with no days, which leaves them alone', () => {
+    const { game } = newGame();
+    game.progress.save.solved['day-1'] = 2;
+    expect(checkInvariants(game)).toEqual([]);
   });
 });

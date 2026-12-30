@@ -5,7 +5,7 @@
  */
 import type { Level } from '../src/level';
 import { chainsOf, fixed, type Piece } from '../src/train';
-import type { Grade } from '../src/trial/content';
+import type { Grade } from './tried';
 
 export type { Grade };
 

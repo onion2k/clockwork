@@ -9,6 +9,7 @@ import { describe, expect, it } from 'vitest';
 import { WATCH, grew, leakRun, sizes, trouble } from '../scripts/leaks';
 import { LEVELS } from '../src/levels';
 import { answers } from '../src/solve';
+import { dated } from './dated';
 import { newGame, on } from './helpers';
 
 describe('what must stay bounded', () => {
@@ -41,8 +42,20 @@ describe('what must stay bounded', () => {
     const run = leakRun({ seed: 1, minutes: 3 });
     expect(run.problems).toEqual([]);
     expect(Math.max(...run.samples['save bytes'])).toBeGreaterThan(50);
-    expect(Math.max(...run.samples['tally bytes'])).toBeGreaterThan(50);
-    for (const key of Object.keys(run.samples)) expect(Object.keys(WATCH), `a ceiling for ${key}`).toContain(key);
+    // the days are played too, and midnight comes often enough for more of them to go than are ever shown
+    expect(Math.max(...run.samples['days kept'])).toBeGreaterThan(3);
+    expect(run.samples.day.at(-1)).toBeGreaterThan(28);
+    for (const key of Object.keys(run.samples))
+      if (key !== 'day') expect(Object.keys(WATCH), `a ceiling for ${key}`).toContain(key);
+  });
+
+  it('counts the days that are kept, and has a ceiling of those shown and the open one', () => {
+    const { game } = newGame(null, dated(40));
+    expect(sizes(game)['days kept']).toBe(0);
+    game.open('day-41');
+    game.place(game.answers['day-41']![0][0]);
+    expect(sizes(game)['days kept']).toBe(1);
+    expect(trouble({ 'days kept': [30] }).join()).toMatch(/days kept went to 30, over its ceiling of 29/);
   });
 
   it('knows a size that grows from one that wanders', () => {

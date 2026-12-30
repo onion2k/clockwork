@@ -8,8 +8,8 @@
  * stamp to stop for (`plans/stamp.md`).
  */
 import { seeded } from '../src/random';
-import { FEELS, Tally, type Felt, type Went } from '../src/tally';
-import type { TrialFile } from '../src/trial/content';
+import { FEELS, textOf, type Felt, type Went } from './tally';
+import type { TrialFile } from './tried';
 import { freeHoles, ROOMY, type Grade } from './grade';
 
 /**
@@ -119,7 +119,7 @@ const refuse = (line: number, why: string): never => {
   throw new Error(`line ${line}: ${why}`);
 };
 
-/** The text that `Tally.text()` sends, as it comes out of a phone's paste. */
+/** The text that `textOf` sends, as it comes out of a phone's paste. */
 function readText(text: string, known: readonly Known[]): Line[] {
   const places = new Map(known.map(({ id, place }) => [id, place]));
   const lines: Line[] = [];
@@ -194,9 +194,9 @@ function readRecording(text: string, known: readonly Known[]): Line[] {
   const { at, kept } = last;
   const levels = typeof kept === 'string' ? parsed(kept) : undefined;
   if (typeof kept !== 'string' || !isObject(levels)) return refuse(at, 'cannot be read: its tally is not one');
-  // the tally lets go of a level it does not know without a word, so it is asked for here
+  // the text leaves out a level it does not know without a word, so it is asked for here
   for (const id of Object.keys(levels)) if (!ids.includes(id)) refuse(at, `no level ${id}`);
-  return readText(new Tally(ids, { load: () => kept, store: () => {} }).text(), known);
+  return readText(textOf(ids, kept), known);
 }
 
 export const read = (text: string, known: readonly Known[]): Line[] =>

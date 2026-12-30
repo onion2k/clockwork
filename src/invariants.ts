@@ -21,12 +21,13 @@
  * While the spring of a level that waits is held, nothing on it turns or shudders, and it is not solved, locked or gold;
  * what the plate says of those is true only while it runs.
  * The undo list is within its limit. The save has the plate that is on the
- * table, and no record better than can be.
+ * table, and no record better than can be, and nothing of a day that has gone, but the open one.
  *
  * Checked by the fuzzer after everything it does, by the test API on asking,
  * and by the unit tests. Each broken rule is a line saying what and where.
  */
 import { followChain } from './chain';
+import { numberOfDay } from './days';
 import { asItWas, UNDO_LIMIT, whole, type Game } from './game';
 import { deadEnd, holding } from './gold';
 import { has } from './hint';
@@ -241,7 +242,16 @@ export function checkInvariants(game: Game): string[] {
   if (save.at !== level.id) out.push(`the save is at ${save.at}, with ${level.id} on the table`);
   if (saved !== table) out.push(`the save has [${saved}], and the table [${table}]`);
 
-  for (const { id } of game.levels) {
+  // a game with no days leaves alone what its save holds of them, and any leaves alone what is of a day still to come
+  const oldest = game.days.at(-1);
+  if (oldest) {
+    const from = numberOfDay(oldest.id)!;
+    for (const id of new Set([...Object.keys(records), ...Object.keys(plates)]))
+      if ((numberOfDay(id) ?? from) < from && id !== level.id)
+        out.push(`the save keeps ${id}, which has gone and is not open`);
+  }
+
+  for (const { id } of [...game.levels, ...game.days]) {
     const record = records[id],
       best = game.fewest(id);
     if (record !== undefined && best !== undefined && record < best)

@@ -5,17 +5,17 @@
  *   npm run felt -- sessions/phone.txt sessions/2027-01-01.jsonl            in the order they were played
  *   npm run felt -- sessions/phone.txt --levels                             with a line to every level
  *
- * A file is the text the game's Send gives, or a recording made by `npm run record`.
+ * A file is the text that a trial's Send gave, or a recording made by `npm run record`.
  */
 import { readFileSync } from 'node:fs';
-import type { TrialFile } from '../src/trial/content';
-import made from '../src/trial/levels.json';
-import spring from '../src/trial/spring.json';
 import { knownOf, read, report, whose } from './felt';
 import first from './trial-first.json';
+import made from './trial-gold.json';
 import second from './trial-second.json';
+import spring from './trial-spring.json';
 import stamp from './trial-stamp.json';
 import step from './trial-step.json';
+import type { TrialFile } from './tried';
 
 const USAGE = 'usage: npm run felt -- <tally.txt or session.jsonl> [more, in the order played] [--levels]';
 

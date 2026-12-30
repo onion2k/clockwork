@@ -7,7 +7,6 @@
  * hand, over which hole, and on the plate.
  */
 import type { GameApi } from '../src/debug';
-import { SPRING_TALLY_KEY, TALLY_KEY } from '../src/tally';
 
 /** How often what has happened is sent, in milliseconds, and the most lines kept while there is nowhere to send them. */
 const EVERY = 1000;
@@ -40,16 +39,6 @@ export class Lines {
   }
 }
 
-/** What is read, where it is not what it was when it was last asked for, and null where it is. */
-export function changed(read: () => string | null): () => string | null {
-  let was: string | null = null;
-  return () => {
-    const now = read();
-    if (now === was) return null;
-    return (was = now);
-  };
-}
-
 /** What is in the hand, and where the last thing done left the plate. */
 function hand(game: GameApi) {
   const { held, heldChain, over, armed, said, peek } = game.hand();
@@ -63,11 +52,6 @@ function plate(game: GameApi) {
 }
 
 const under = (e: Event, what: string) => (e.target instanceof Element ? e.target.closest(what) : null);
-
-/** Where each set of levels being tried keeps its tally, by what the address calls it. */
-const TALLIES: Partial<Record<string, string>> = {
-  spring: SPRING_TALLY_KEY,
-};
 
 function record(game: GameApi) {
   const id = `${new Date().toISOString().slice(0, 19).replace(/\D/g, '-')}-${Math.random().toString(36).slice(2, 6)}`;
@@ -118,18 +102,8 @@ function record(game: GameApi) {
   };
   requestAnimationFrame(frame);
 
-  // the trial's own count of how each level went, as it keeps it: `npm run felt` reads the last there is
-  const trial = new URLSearchParams(location.search).get('trial');
-  const key = TALLIES[trial ?? ''] ?? TALLY_KEY;
-  const kept = changed(() => (trial === null ? null : localStorage.getItem(key)));
-  const tally = () => {
-    const now = kept();
-    if (now) lines.add('tally', { kept: now });
-  };
-
   const to = `/__session?id=${id}`;
   const send = () => {
-    tally();
     const body = lines.take();
     if (body) void fetch(to, { method: 'POST', body }).catch(() => console.warn('the recording has nowhere to go'));
   };
@@ -138,7 +112,6 @@ function record(game: GameApi) {
     lines.add(document.hidden ? 'hidden' : 'seen', hand(game));
     // a page that is going may not be let finish a request, and a beacon is sent whatever becomes of it
     if (!document.hidden) return;
-    tally();
     navigator.sendBeacon(to, lines.take());
   });
   send();

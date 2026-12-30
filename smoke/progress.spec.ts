@@ -330,3 +330,84 @@ for (const share of SHARES)
     }
     expect(problems).toEqual([]);
   });
+
+test('today’s puzzle solved from the list, and the next day another, with the first among the days before', async ({
+  page,
+}) => {
+  const problems = watch(page);
+  // Wednesday 13 January 2027, which is the seventeenth day
+  await start(page, { paused: true });
+  const list = page.locator('#levels'),
+    today = page.locator('#today'),
+    openList = () => page.getByRole('button', { name: 'Levels', exact: true }).click();
+  expect(await page.evaluate(() => window.game!.day())).toBe(16);
+
+  await openList();
+  await expect(today).toContainText('XIII');
+  await expect(today).toContainText('Today');
+  await expect(list.locator('#days details')).not.toHaveAttribute('open');
+  await expect(list.locator('#days summary .of')).toHaveText('0 of 16');
+  await today.click();
+  await expect(list).toBeHidden();
+
+  const [first] = await page.evaluate(() => window.game!.days());
+  expect([first.id, first.day, first.best]).toEqual(['day-17', 13, null]);
+  expect((await state(page)).level).toBe(first.id);
+  await expect(page.locator('h1')).toContainText(`XIII${first.name}`);
+  for (const part of (await page.evaluate(() => window.game!.answers()))[0]) expect(await place(page, part)).toBe(null);
+  // a Wednesday’s is no budget, so that the line is the day’s
+  await play(page, 90, 'solving today’s');
+  await expect(page.locator('#line')).toHaveText('Solved. Another tomorrow');
+  await page.locator('#next').click();
+  await expect(list).toBeVisible();
+  await expect(today).toHaveAttribute('aria-current', 'true');
+  await expect(today).toBeFocused();
+  await expect(today.locator('.mark.on')).toHaveCount(1);
+  await page.locator('#close').click();
+
+  // midnight: what is open stays open, and is today’s no longer
+  expect(await page.evaluate(() => window.game!.day(17))).toBe(17);
+  await play(page, 1, 'midnight');
+  expect((await state(page)).level).toBe('day-17');
+  await expect(page.locator('#line')).toHaveText('Solved');
+  await openList();
+  await expect(today).toContainText('XIV');
+  await expect(today).not.toHaveAttribute('aria-current');
+  await expect(today.locator('.mark.on')).toHaveCount(0);
+  // the one that is open is among the days before, which are open for it
+  await expect(list.locator('#days details')).toHaveAttribute('open', '');
+  await expect(list.locator('#days summary .of')).toHaveText('1 of 17');
+  const before = list.locator('#days li button').first();
+  await expect(before).toHaveAttribute('aria-current', 'true');
+  await expect(before).toContainText(first.name);
+  await expect(before.locator('.mark.on')).toHaveCount(1);
+  await today.click();
+  const [second] = await page.evaluate(() => window.game!.days());
+  expect((await state(page)).level).toBe('day-18');
+  expect(second.name).not.toBe(first.name);
+  await play(page, 30, 'the next day’s');
+
+  // the clock is read again as the list is opened, and as a page that was hidden is seen again
+  const comes = (to: number) =>
+    page.evaluate((at) => {
+      const Real = window.Date;
+      window.Date = class extends Real {
+        constructor(...given: unknown[]) {
+          if (given.length) super(...(given as [number]));
+          else super(at);
+        }
+        static override now() {
+          return at;
+        }
+      } as DateConstructor;
+    }, to);
+  await comes(new Date(2027, 0, 14, 12).getTime());
+  await openList();
+  await expect(today).toContainText('XV');
+  // with a day open a part of the levels is shown all the same
+  await expect(list.locator('#parts button[aria-pressed="true"]')).toHaveCount(1);
+  await comes(new Date(2027, 0, 15, 12).getTime());
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await expect(today).toContainText('XVI');
+  expect(problems).toEqual([]);
+});

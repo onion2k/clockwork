@@ -1,12 +1,12 @@
 /**
- * The trial's levels, read from the file they were made into (`npm run make -- --twenty`): plates that a script made and
- * chose, in steps. They go through the reader as the game's own do, and are listed, numbered and played by the same page.
+ * The levels that have been tried, read from the files they were made into (`npm run make -- --third`): plates that a script
+ * made and chose, in steps. They go through the reader as the game's own do. There is no page for them any more; the files
+ * are kept so that what players sent of them can still be read.
  */
-import type { Content } from '../game';
-import { readLevel, type Level } from '../level';
-import type { Part } from '../levels';
-import type { Piece } from '../train';
-
+import type { Content } from '../src/game';
+import { readLevel, type Level } from '../src/level';
+import type { Part } from '../src/levels';
+import type { Piece } from '../src/train';
 /** How hard a level is expected to be, by what its answer is made of: `scripts/grade.ts` says which is which. */
 export type Grade = 'wheels' | 'gentle' | 'middling' | 'hard';
 

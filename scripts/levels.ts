@@ -7,6 +7,7 @@
  * Nothing here has a tolerance: the solver and the luck are the same every
  * time, so both are held exactly.
  */
+import { weekdayOf, idOfDay, SHOWN, type Stored } from '../src/days';
 import { resembles } from '../src/draughtsman';
 import { Drawing, likeness } from '../src/drawing';
 import {
@@ -15,6 +16,7 @@ import {
   guideOf,
   isDrawn,
   isHalt,
+  loopsOf,
   pinionR,
   sameFraction,
   type CrankedPlan,
@@ -42,6 +44,7 @@ import {
   type Refusal,
   type Tier,
 } from '../src/train';
+import { alike, finished } from './alike';
 import { ways } from './ways';
 
 /** `src/answers.json`: every answer to every level, by its id. */
@@ -429,6 +432,157 @@ export function narrow(level: Level, found: readonly Piece[][]): string[] {
   if (at > CLEVEREST) fail(`${at} ways with ${best} wheels, and ${CLEVEREST} are the most`);
   if (tray.par !== best + PAR_OVER) fail(`par ${tray.par} is not one over the best, ${best}`);
   return out;
+}
+
+/**
+ * What a level draws, as something to be told from what another does: a picture by its name, and a pattern by how many
+ * loops there are in it and what makes them; null where it draws nothing. No two levels draw the same.
+ */
+export function drawingOf(level: Level): string | null {
+  const { rig } = level;
+  if (!rig || !isDrawn(rig)) return null;
+  if (rig.kind === 'draughtsman') return rig.picture;
+  return JSON.stringify([
+    rig.kind,
+    ...rig.cranks.map((crank, i) => [
+      rig.kind === 'slate'
+        ? loopsOf(rig, crank, level.dials[i].want).n
+        : Math.round(new Drawing(rig, level).cranks[i].again),
+      Math.round(rig.kind === 'slate' ? crank.out : 0),
+      ...crank.pens.map(({ swing, across }) => [Math.round(swing), across]),
+    ]),
+  ]);
+}
+
+/** Whether a level's tray is one for a Saturday: a wheel lost from it, or any wheels at all. */
+const trayed = ({ tray }: Level) => tray.kind === 'budget' || tray.lost !== undefined;
+
+/**
+ * What each day of the week has (`plans/days.md`), from Monday, and how it is said of one that has it not. A wheel lost
+ * and a budget are Saturday's alone, and waiting is Sunday's.
+ */
+const SORTS: readonly [is: (l: Level) => boolean, has: string][] = [
+  [(l) => !l.chains && !l.steps, 'is wheels alone, with no loop and no wheel that ticks'],
+  [(l) => l.chains === 1 && !l.crossed, 'has a chain'],
+  [(l) => l.crossed, 'has a crossed belt'],
+  [(l) => !!l.rig && isDrawn(l.rig), 'draws'],
+  [(l) => !!l.rig && isHalt(l.rig) && !!l.steps, 'has a machine that has to stop, and a wheel that ticks'],
+  [trayed, 'has a tray with a wheel lost, or a budget'],
+  [(l) => l.waits, 'waits to be let go'],
+];
+
+/** What is wrong with the sorts of the store's days, which are in its order, from a Monday. */
+export function weekdays(days: readonly Level[]): string[] {
+  return days.flatMap((level, i) => {
+    const day = weekdayOf(i),
+      [is, has] = SORTS[i % 7];
+    const out = is(level) ? [] : [`${level.id}: a ${day} ${has}`];
+    if (day !== 'Saturday' && trayed(level)) out.push(`${level.id}: only a Saturday has a wheel lost or a budget`);
+    if (day !== 'Sunday' && level.waits) out.push(`${level.id}: only a Sunday waits`);
+    return out;
+  });
+}
+
+/** What is wrong with the days' names: each has one, which is no other day's and no level's. */
+export function titles(days: readonly Level[], levels: readonly Level[]): string[] {
+  const plain = (name: string) => name.trim().toLowerCase(),
+    taken = new Set(levels.map((l) => plain(l.name)));
+  return days.flatMap(({ id, name }, i) => {
+    if (!plain(name)) return [`${id}: it has no name`];
+    const first = days.findIndex((d) => plain(d.name) === plain(name));
+    if (first < i) return [`${id}: its name, ${name}, is ${days[first].id}’s too`];
+    return taken.has(plain(name)) ? [`${id}: its name, ${name}, is a level’s`] : [];
+  });
+}
+
+/** What of a level's is seen to be worked, which is not to be seen twice in the days that are shown. */
+function worked(level: Level): [key: string, said: string] | null {
+  const { toy, rig } = level;
+  if (toy) return [`toy ${toy}`, toy];
+  if (!rig) return null;
+  const drawing = drawingOf(level);
+  return drawing ? [`drawing ${drawing}`, `drawing ${drawing}`] : [`machine ${rig.kind}`, rig.kind];
+}
+
+/**
+ * What is wrong with how the days come round: the store is whole weeks, or a sort would slip off its day, and no toy,
+ * machine or drawing is seen twice within any run of as many days as are shown, going round its end as well.
+ */
+export function repeats(days: readonly Level[]): string[] {
+  const { length } = days,
+    out: string[] = [];
+  if (length % 7) out.push(`the store is ${length} days, which is no whole number of weeks`);
+  if (length < SHOWN) out.push(`the store is ${length} days, and goes round before ${SHOWN} have been`);
+  const seen = days.map(worked);
+  seen.forEach((one, i) => {
+    for (let j = 0; one && j < i; j++) {
+      const apart = Math.min(i - j, length - (i - j));
+      if (seen[j]?.[0] === one[0] && apart < SHOWN)
+        out.push(`${days[i].id}: the ${one[1]} is on ${days[j].id} too, ${apart} days off`);
+    }
+  });
+  return out;
+}
+
+/** The most of one day that may be the same as another, or as a level, when both are done. */
+export const COPY = 0.75;
+
+/**
+ * What is wrong with what the days look like when they are done: none is more than three quarters another, or one of the
+ * game's levels, however it is turned or mirrored. `found` is every answer to each day, and `known` to each level.
+ */
+export function copies(
+  days: readonly Level[],
+  found: readonly (readonly (readonly Piece[])[])[],
+  levels: readonly Level[],
+  known: Readonly<Partial<Record<string, readonly (readonly Piece[])[]>>>,
+): string[] {
+  const done = days.flatMap((level, i) =>
+      found[i].length ? [{ id: level.id, train: finished(level, found[i][0]) }] : [],
+    ),
+    others = levels.flatMap((level) => {
+      const answer = known[level.id]?.[0];
+      return answer ? [{ id: level.id, train: finished(level, answer) }] : [];
+    });
+  return done.flatMap(({ id, train }, i) =>
+    [...done.slice(0, i), ...others].flatMap((other) => {
+      const same = alike(train, other.train, true, COPY);
+      return same > COPY ? [`${id}: ${percent(same)} the same as ${other.id} when it is done`] : [];
+    }),
+  );
+}
+
+/**
+ * All that is wrong with the store of days: each asked what a level of its sort is asked, its answers held exactly to
+ * those it is written with, and the store as a whole held to its own rules. `found` is each day worked out.
+ */
+export function almanac(
+  store: readonly Stored[],
+  found: readonly Figures[],
+  levels: readonly Level[],
+  known: Answers,
+): string[] {
+  const days = store.map(({ level }, i) => ({ ...level, id: idOfDay(i) })),
+    written = Object.fromEntries(days.map(({ id }, i) => [id, store[i].answers as Piece[][]])),
+    // how often luck finds one is not kept for these, and is held to itself
+    lucky = Object.fromEntries(days.map(({ id }, i) => [id, found[i].random]));
+  return [
+    ...faults(days, found),
+    ...idle(days),
+    ...days.flatMap(unfair),
+    ...days.flatMap(needless),
+    ...days.flatMap((level, i) => [...hollow(level, found[i].answers), ...narrow(level, found[i].answers)]),
+    ...changes(days, found, written, lucky),
+    ...weekdays(days),
+    ...titles(days, levels),
+    ...repeats(days),
+    ...copies(
+      days,
+      found.map((f) => f.answers),
+      levels,
+      known,
+    ),
+  ];
 }
 
 export const percent = (share: number | undefined) =>

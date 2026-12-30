@@ -7,20 +7,18 @@ import { SCREEN } from '../src/machines/show';
 import { beside, level as made, parts } from '../src/chapters/making';
 import { FILMS, HALTS, onEasel, PLAYS, readLevel, ROUND, type HaltKind, type HaltPlan, type Level } from '../src/level';
 import { isHit, isWell, WAYS } from '../src/halts';
-import { Pool } from '../src/pool';
 import { Rig } from '../src/rig';
 import { Rigs } from '../src/rigs';
 import { amiss, seat } from '../src/seat';
 import type { Piece } from '../src/train';
 import { EASEL } from '../src/view';
-import { aslant, deep, ROOM } from '../src/well';
+import { aslant } from '../src/well';
 import { words } from '../src/words';
 import { Bench, long, lying, marksOf } from './halting';
 import { newGame } from './helpers';
 import { contentOf } from './plates';
+import { standsOnItsBoard } from './held';
 
-/** The most triangles there may be to one: a plate with all there is round it has the rest of what may be drawn. */
-const MOST = 40_000;
 const KINDS = HALTS.filter((kind) => kind !== 'stamp');
 /** What is on at one that has anything on. */
 const ON = { show: 'train', theatre: 'sausages' } as const;
@@ -244,45 +242,10 @@ describe.each(KINDS)('%s', (kind) => {
     (on) => {
       for (const back of [false, true]) {
         const level = on
-            ? readLevel(raw(plate(kind, back), kind === 'show' ? { film: on } : { play: on }))
-            : plate(kind, back),
-          rigs = new Rigs(),
-          { pools: still } = rigs.still(level),
-          scale = level.rig!.scale,
-          rig = new Rig();
-        rig.opened(level);
-        const down = deep(level.rig!);
-        const high = (pool: Pool) => {
-          const { positions: p } = pool.mesh;
-          let least = Infinity,
-            most = -Infinity,
-            wide = 0;
-          for (let n = 0; n < pool.count; n++) {
-            const m = pool.matrices.subarray(n * 16, n * 16 + 16);
-            for (let v = 0; v < p.length; v += 3) {
-              const z = m[2] * p[v] + m[6] * p[v + 1] + m[10] * p[v + 2] + m[14];
-              least = Math.min(least, z);
-              most = Math.max(most, z);
-              // what is under the bench is hidden by that, and the rest has to be under the board
-              if (z > -11) wide = Math.max(wide, Math.abs(m[0] * p[v] + m[4] * p[v + 1] + m[8] * p[v + 2] + m[12] - EASEL.x)); // prettier-ignore
-            }
-          }
-          return [least, most, wide];
-        };
-        const held = (pool: Pool, what: string) => {
-          if (!pool.count) return;
-          const [least, most, wide] = high(pool);
-          expect(wide, `${what} goes out to`).toBeLessThan(EASEL.w / 2);
-          expect(most, `${what} goes up to`).toBeLessThanOrEqual(ROOM * scale - down + 1e-3);
-          expect(least, `${what} goes down to`).toBeGreaterThan(-down - 2.5);
-        };
-        // the walls of the well itself, and the wire round it, are not the machine's
-        still.filter((pool) => pool.down > 0).forEach((pool, i) => held(pool, `what stands ${i}`));
-        const moving = rigs.pools.filter((pool) => pool.down > 0),
-          way = back ? -1 : 1;
-        let drawn = 0,
-          fullest = 0;
-        for (const [speed, jumps, right] of [
+          ? readLevel(raw(plate(kind, back), kind === 'show' ? { film: on } : { play: on }))
+          : plate(kind, back);
+        const way = back ? -1 : 1;
+        standsOnItsBoard(level, [
           [0, 0, false],
           [way / 2, 0, false],
           [-way, 0, false],
@@ -290,22 +253,7 @@ describe.each(KINDS)('%s', (kind) => {
           [way / 4, 2, false],
           [way / 2, 1, false],
           [way / 2, 2, true],
-        ] as const)
-          for (let n = 0; n < 160; n++) {
-            const spring = -(drawn / 60) * 0.9 * 8;
-            rig.step(8 / 60, spring, speed, right ? n / 10 : -1, 0, speed * spring, jumps, jumps ? ((-spring / (Math.PI * 2)) * jumps) % 1 : 0); // prettier-ignore
-            drawn++;
-            if (n % 8) continue;
-            for (const pool of rigs.pools) pool.count = 0;
-            rigs.write(rig, spring, spring * speed, 0);
-            fullest = Math.max(fullest, [...still, ...rigs.pools].reduce((sum, p) => sum + (p.count * p.mesh.indices.length) / 3, 0)); // prettier-ignore
-            moving.forEach((pool, i) => {
-              expect(pool.count, `what moves ${i}`).toBeLessThanOrEqual(pool.most);
-              held(pool, `what moves ${i}`);
-              expect(pool.most > 7 && pool.count === pool.most, `there may be no room for all of what moves ${i}`).toBe(false); // prettier-ignore
-            });
-          }
-        expect(fullest).toBeLessThan(MOST);
+        ]);
       }
     },
   );

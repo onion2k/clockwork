@@ -8,7 +8,6 @@ import { Clues } from '../src/clue';
 import { checkClues, checkInvariants, turns } from '../src/invariants';
 import { readLevel } from '../src/level';
 import { Progress, memoryStore } from '../src/progress';
-import { Tally } from '../src/tally';
 import { Works } from '../src/works';
 import { words } from '../src/words';
 import { chain, newGame, on, play } from './helpers';
@@ -437,43 +436,6 @@ describe('the arrows of a level that waits', () => {
     step(clues, game, 30);
     expect(clues.each[0]).toBeLessThan(1);
     expect(clues.joined.some((b) => b > 0)).toBe(true);
-  });
-});
-
-describe('the goes of the tally', () => {
-  const counted = () => {
-    const store = memoryStore();
-    const tally = new Tally(['t-1'], store);
-    tally.opened('t-1');
-    return { tally, store };
-  };
-  const text = (tally: Tally) => tally.text().split('\n')[1];
-
-  it('are counted up to and with the one that first solved it, and said after the gold', () => {
-    const { tally } = counted();
-    tally.ran();
-    tally.ran();
-    tally.solved();
-    tally.ran();
-    expect(tally.now.goes).toBe(2);
-    expect(text(tally)).toMatch(/ stuck 0 gold 0 goes 2$/);
-  });
-
-  it('are not said where there were none, so a text of the other trials is as it was', () => {
-    const { tally } = counted();
-    tally.placed(on(1, 0, 1));
-    expect(text(tally)).toBe('1 t-1 open 0s on 1 off 0 clears 0 undos 0 hints 0 stuck 0 gold 0');
-  });
-
-  it('are kept, and a tally kept before there were any has none', () => {
-    const { tally, store } = counted();
-    tally.ran();
-    const back = new Tally(['t-1'], store);
-    back.opened('t-1');
-    expect(back.now.goes).toBe(1);
-    const old = new Tally(['t-1'], memoryStore('{"t-1":{"time":3,"on":1,"solved":true}}'));
-    old.opened('t-1');
-    expect(old.now.goes).toBe(0);
   });
 });
 

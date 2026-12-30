@@ -1,6 +1,6 @@
-/** A chosen level as `src/trial/levels.json` has it, which the page is built to read. */
+/** A chosen level as `scripts/trial-gold.json` has it, which `scripts/tried.ts` reads. */
 import type { Level } from '../src/level';
-import type { Grade } from '../src/trial/content';
+import type { Grade } from './tried';
 import { hashed } from './pool';
 import type { Choice } from './steps';
 import type { Chosen } from './twenty';

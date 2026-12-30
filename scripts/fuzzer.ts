@@ -28,7 +28,7 @@ import { Clues } from '../src/clue';
 import { Hands } from '../src/drag';
 import { Orbit } from '../src/orbit';
 import { deadEnd } from '../src/gold';
-import { Game, type Content, type GameEvents, type Place } from '../src/game';
+import { CONTENT, Game, type Content, type Days, type GameEvents, type Place } from '../src/game';
 import type { Step } from '../src/hint';
 import { guideOf, type Level, type Size } from '../src/level';
 import { checkClues, checkInvariants, checkMachine, checkRig, checkToy, turns } from '../src/invariants';
@@ -99,8 +99,14 @@ export function follow(game: Game): string | null {
   return null;
 }
 
-/** Play `frames` frames of the game at random from `seed`, with other levels than its own where it is given some. */
-export function fuzz(seed: number, frames: number, content?: Content): FuzzResult {
+/**
+ * Play `frames` frames of the game at random from `seed`, with other levels than its own where it is given some; and, where
+ * it is given what days there are on each day's number, with the days, and midnight coming now and then.
+ */
+export function fuzz(seed: number, frames: number, content?: Content, calendar?: (n: number) => Days): FuzzResult {
+  let today = 0;
+  /** What a game made now is handed: the levels, and the days of the day it is. */
+  const made = () => (calendar ? { ...(content ?? CONTENT), days: calendar(today) } : content);
   const random = seeded(seed * 7 + 1);
   const happened: Record<string, number> = {};
   const done: Record<string, number> = {};
@@ -130,7 +136,7 @@ export function fuzz(seed: number, frames: number, content?: Content): FuzzResul
 
   try {
     let store = memoryStore();
-    let game = new Game(new Progress(store), events, content);
+    let game = new Game(new Progress(store), events, made());
     let busy = 0;
     // the finger: where each of its pointers is, on which screen, and what is at work under it
     const SCREENS = [
@@ -168,6 +174,8 @@ export function fuzz(seed: number, frames: number, content?: Content): FuzzResul
       count(done, what);
       log.push(`frame ${frame}: ${game.level.id} ${what} ${about}`);
     };
+    /** Whether the level that is open is a day that is shown no longer. */
+    const gone = () => !game.levels.includes(game.level) && !game.days.includes(game.level);
     const anyPlace = (): Place => ({ hole: int(game.level.holes.length + 1), tier: int(2) as Tier });
     // mostly a size the tray holds, so that wheels go on often enough to get in each other's way
     const anySize = (): Size => {
@@ -360,14 +368,15 @@ export function fuzz(seed: number, frames: number, content?: Content): FuzzResul
         () => {
           if (!game.held) return;
           // the page closed in the middle of a drag: what comes back is the plate from before it
+          const lost = gone();
           game.persist();
           store = memoryStore(store.json);
-          game = new Game(new Progress(store), events, content);
+          game = new Game(new Progress(store), events, made());
           hands = new Hands(game);
           onScreen(screen);
           fingers.length = 0;
           const now = JSON.stringify(game.placed);
-          if (now !== before) return `loaded mid-drag as ${now}, and before it was ${before}`;
+          if (!lost && now !== before) return `loaded mid-drag as ${now}, and before it was ${before}`;
           did('reload mid-drag');
         },
       ],
@@ -397,7 +406,8 @@ export function fuzz(seed: number, frames: number, content?: Content): FuzzResul
       [
         2,
         () => {
-          const id = random() < 0.1 ? 'no-such-level' : pick(game.levels).id;
+          // mostly a day, where there are any
+          const id = random() < 0.1 ? 'no-such-level' : pick(calendar && random() < 0.85 ? game.days : game.levels).id;
           const was = game.level.id;
           const ok = game.open(id);
           if (ok !== (id !== 'no-such-level') || (!ok && game.level.id !== was)) return `opening ${id} gave ${ok}`;
@@ -524,15 +534,17 @@ export function fuzz(seed: number, frames: number, content?: Content): FuzzResul
           // saved, and loaded again into a new game as a reload would: the plate, the level and what is solved.
           // With a wheel in the hand the save has it still and the plate has not: that reload is the finger's own.
           if (game.held) return;
+          const lost = gone();
           game.persist();
           const was = JSON.stringify([game.level.id, game.placed, game.progress.save.solved]);
           store = memoryStore(store.json);
-          game = new Game(new Progress(store), events, content);
+          game = new Game(new Progress(store), events, made());
           hands = new Hands(game);
           onScreen(screen);
           fingers.length = 0;
           const now = JSON.stringify([game.level.id, game.placed, game.progress.save.solved]);
-          if (now !== was) return `loaded as ${now}, and saved as ${was}`;
+          // a day that has gone is not opened again, and nothing of it is kept
+          if (!lost && now !== was) return `loaded as ${now}, and saved as ${was}`;
           did('reload');
         },
       ],
@@ -541,7 +553,7 @@ export function fuzz(seed: number, frames: number, content?: Content): FuzzResul
         () => {
           game.persist();
           did('follow');
-          return follow(new Game(new Progress(memoryStore(store.json)), {}, content)) ?? undefined;
+          return follow(new Game(new Progress(memoryStore(store.json)), {}, made())) ?? undefined;
         },
       ],
     ];
@@ -638,6 +650,18 @@ export function fuzz(seed: number, frames: number, content?: Content): FuzzResul
           },
         ],
       );
+    }
+    if (calendar) {
+      /** Midnight, with whatever is going on: mostly one day on, and now and then as many as a page is left hidden for. */
+      const midnight = () => {
+        today += random() < 0.8 ? 1 : 1 + int(40);
+        game.setDays(calendar(today));
+        did('midnight');
+        if (game.held) count(happened, 'midnight with a wheel in the hand');
+        if (gone()) count(happened, 'open day gone');
+      };
+      actions.push([1, midnight]);
+      handled.push([0.3, midnight]);
     }
     const oneOf = (from: [number, () => string | void][]) => {
       let at = random() * from.reduce((n, [w]) => n + w, 0);

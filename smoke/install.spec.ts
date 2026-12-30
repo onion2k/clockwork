@@ -7,13 +7,13 @@
  * being a private one that nothing can be installed from; what is pressed is
  * an offer of the test's.
  */
-import { readFileSync } from 'node:fs';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { build, preview, type PreviewServer } from 'vite';
 import { offer, ready, start, watch } from './game';
+import { LEVELS } from '../src/levels';
 
 const app = (page: Page) => page.evaluate(() => window.game!.app());
 
@@ -63,7 +63,6 @@ test.describe('as it is built', () => {
     }, names[1]);
     expect(files).toEqual([
       expect.stringMatching(/^\/clockwork\/assets\/index-.*\.js$/),
-      expect.stringMatching(/^\/clockwork\/assets\/index-.*\.js$/),
       '/clockwork/index.html',
       '/clockwork/manifest.webmanifest',
     ]);
@@ -87,21 +86,15 @@ test.describe('as it is built', () => {
     expect(problems).toEqual([]);
   });
 
-  test('the levels being tried are kept with it, and open with no network', async ({ page, context }) => {
+  test('an address where levels were tried opens the game with no network', async ({ page, context }) => {
     const problems = watch(page);
     await page.goto(`${home}?paused=1`);
     await ready(page);
     await keeping(page);
     await context.setOffline(true);
-    await page.goto(`${home}?paused=1&trial`);
-    await ready(page);
-    const { steps } = JSON.parse(readFileSync('src/trial/levels.json', 'utf8')) as { steps: { name: string }[] };
-    await expect(page.locator('h1')).toHaveText(`I${steps[0].name}`);
-    await expect(page.locator('#send')).toHaveCount(1);
-    // and the levels that are tried by themselves are of the same build
     await page.goto(`${home}?paused=1&trial=spring`);
     await ready(page);
-    await expect(page.locator('h1')).toHaveText('IThe spring waits');
+    expect((await page.evaluate(() => window.game!.levels())).length).toBe(LEVELS.length);
     await context.setOffline(false);
     expect(problems).toEqual([]);
   });

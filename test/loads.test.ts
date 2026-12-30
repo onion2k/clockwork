@@ -9,7 +9,7 @@
  * and a fault in reading that stopped the files that read one at their top, and nothing here.
  */
 import { describe, expect, it } from 'vitest';
-import type { TrialFile } from '../src/trial/content';
+import type { TrialFile } from '../scripts/tried';
 
 // main.ts is the page and sw.ts the worker: each begins as it loads, and neither has what it wants here
 const MODULES = import.meta.glob(['../src/*.ts', '../src/chapters/*.ts', '!../src/main.ts', '!../src/sw.ts']);
@@ -26,16 +26,16 @@ describe('a module', () => {
 });
 
 // the module is loaded inside the test as well, since it has the reader at its own top
-const TRIED = import.meta.glob<{ default: unknown }>('../src/trial/*.json');
+const TRIED = import.meta.glob<{ default: unknown }>('../scripts/trial-*.json');
 
-describe('the levels being tried', () => {
+describe('the levels that were tried', () => {
   it.each(Object.keys(TRIED))('are read: %s', async (name) => {
-    const { contentOf } = await import('../src/trial/content');
+    const { contentOf } = await import('../scripts/tried');
     const { content } = contentOf((await TRIED[name]()).default as TrialFile);
     expect(content.levels.length).toBeGreaterThan(0);
   });
 
   it('have the spring that waits among them', () => {
-    expect(Object.keys(TRIED)).toContain('../src/trial/spring.json');
+    expect(Object.keys(TRIED)).toContain('../scripts/trial-spring.json');
   });
 });

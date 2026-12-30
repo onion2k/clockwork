@@ -7,7 +7,7 @@ from [artshape-sound](https://github.com/onion2k/artshape-sound). The README
 says what the game is; this file says how it is made. The house rules in
 `~/.claude/CLAUDE.md` apply too. `plans/clockwork.md` is what is being built,
 part by part, and `plans/chains.md`, `plans/dials.md`, `plans/flourishes.md` and `plans/mechanisms.md` what
-came after. `plans/machines.md`, `plans/more.md`, `plans/under.md`, `plans/carved.md`, `plans/chalk.md`, `plans/drawings.md`, `plans/toys.md`, `plans/trial.md`, `plans/twenty.md`, `plans/gold.md`, `plans/zen.md`, `plans/waits.md`, `plans/liked.md`, `plans/stepper.md`, `plans/stamp.md`, `plans/full.md`, `plans/fewer.md` and `plans/makedo.md` are what is being built now. `plans/differentials.md` is what was built, played and taken out.
+came after. `plans/machines.md`, `plans/more.md`, `plans/under.md`, `plans/carved.md`, `plans/chalk.md`, `plans/drawings.md`, `plans/toys.md`, `plans/trial.md`, `plans/twenty.md`, `plans/gold.md`, `plans/zen.md`, `plans/waits.md`, `plans/liked.md`, `plans/stepper.md`, `plans/stamp.md`, `plans/full.md`, `plans/fewer.md`, `plans/makedo.md` and `plans/days.md` are what is being built now. `plans/differentials.md` is what was built, played and taken out.
 
 ## The factory
 
@@ -65,9 +65,9 @@ which does not load is said by name, and not by every file that has it at its to
     npm run check:quick    formatting, types, lint, unit tests (the pre-commit hook; ~40 s)
     npm run check          all of it: check:quick, fuzz, determinism, leaks, levels, bench, smoke with perf and look (eight minutes, six and a half of them the browser)
     npm test               unit tests (Vitest, test/)
-    npm run fuzz           the game played at random; -- --seed N plays one failure again, -- --trial plays the levels being tried, -- --spring those whose spring waits, and -- --stop the game's own that have a wheel that ticks, which a seed seldom comes to
-    npm run make           plates that a script makes, best first; -- --level <id> for a level there is, and -- --third writes src/trial/levels.json (-- --trial and --twenty those played before it, under scripts/)
-    npm run felt           what the trial's tallies say: -- sessions/phone.txt, or a recording, or both in the order they were played; --levels for every level
+    npm run fuzz           the game played at random; -- --seed N plays one failure again, -- --days plays the days, with midnight coming now and then, and -- --stop the game's own that have a wheel that ticks, which a seed seldom comes to
+    npm run make           plates that a script makes, best first; -- --level <id> for a level there is, and -- --third writes scripts/trial-gold.json (-- --trial and --twenty those played before it)
+    npm run felt           what the tallies of what was tried say: -- sessions/phone.txt, or a recording, or both in the order they were played; --levels for every level
     npm run determinism | leaks | levels | bench | perf | look | smoke
                            each gate on its own, as in Gates; check runs leaks:check
 
@@ -330,23 +330,24 @@ it.
   its screen, so neither is believed alone: by the second, the first phone the game
   was seen on went down to a smear. What made nothing quicker is taken back. The
   sharpness is the last thing given up, and never to one pixel a point.
-- What is being tried is at `?trial`, and nothing in the game leads there: other levels, in steps, that a script made and
-  chose, in the game's own page with a save of its own. `src/trial` is loaded by that address alone, though the worker keeps it with the rest: `levels.json` is what
-  was made, `content.ts` reads it into what `Game` and the list are handed, `asking.ts` is the four buttons that say how a
-  level felt and the one in the list that sends it, and `index.ts` puts them together. `src/tally.ts` is how each level went,
-  told by the game's events and the page's buttons: a line to a level, up to the first time it is solved, and sent by nothing but
-  a press. What an undo, a clear or a hint does to the plate is not the hand's, and a wheel put back where it was is nothing.
-  `main.ts` asks `trial?.` for each of these, and has the game's own where there is none. The levels gate, the fuzzer (`--trial`)
-  and `smoke/trial.spec.ts` hold these levels to what the game's are held to, and to one answer each.
-  `?trial=spring` is the levels whose spring waits (`src/trial/spring.json`), in the same page with a save and a tally of their own,
-  which counts the goes as well; `fuzz -- --spring` and `smoke/waits.spec.ts` hold them. `plans/rough/waits-search.ts` found them.
-  `?trial=step` and `?trial=stamp`, the five with a wheel that ticks and the five where it has a stamp to stop for, are played and settled, and
-  open the game (`SETTLED` in `main.ts`). Their plates are kept as `scripts/trial-step.json` and `trial-stamp.json`, so that their tallies can still be
-  read. Two of the second five are still in the game, which `test/levels.test.ts` holds to be the same plates; `fuzz -- --stop` and `smoke/halts.spec.ts` hold them, with the others that
-  stop. `plans/rough/stamp-search.ts` found them and those, `stamp-place.ts` beside it put the stamp in the five, and `beside-choose.ts` chose the rest.
-  What a player sends is put in `sessions/` as it came, and `scripts/felt.ts` sets the pretend player's rating beside it and says of
-  each thing `plans/trial.md` asked of the sixty, `plans/twenty.md` of the twenty after them, `plans/gold.md` of the twenty that are there now, or `plans/waits.md`, `plans/stepper.md` and `plans/stamp.md` of their five, whether it holds. A text that was cut short is refused, and until all of it is solved there are
-  only the figures so far.
+- There is a puzzle for each day (`plans/days.md`), over the levels in the list and not among them. `src/days.ts` says which day a date is, by the
+  calendar where the player is and from Monday 28 December 2026, and which plate that day has; it keeps no clock, and `main.ts` alone reads one, as the
+  game is made, as the list is opened and as a hidden page is seen again. The plates are `src/days/days.json`, whole weeks from a Monday, with their
+  names and their answers beside them, and go round again when they are done. More are added at its end and by whole weeks, and before it has gone round, or
+  every day after moves to another plate. Each weekday has its sort (`SORTS` in `scripts/levels.ts`): wheels alone, a chain, a crossed belt, a drawing, a
+  machine that has to stop, a wheel lost or a budget, and a spring that waits, which no level of the list does. The levels gate asks of a day all that it asks of a level,
+  and of all of them (`almanac`) that each is its weekday's sort, that no toy, machine or drawing is there twice in the twenty-eight that are shown, that a name is
+  no other's, and that none is three quarters the same as another or as a level.
+  A day is known by its number (`day-12`) and not by its plate, so that one come round again is not solved. `Game.setDays` puts in those of
+  another date, and the one that is open stays open, whatever the date. What is kept of a day goes with it, four weeks on, and never that of a day still to
+  come, which a clock put back would lose. It has no _Next_, counts nothing and says nothing of a day that was missed. It is dressed as the last level of a part is, and is
+  numbered by the day of the month. The smoke tests are all on 13 January 2027 (`TEST_DATE`), or the pictures of the list would change by the day.
+- What was tried was at `?trial`, and those pages are closed: the addresses open the game, and a tally that is in a player's storage is left there. The plates of
+  every set are kept as `scripts/trial-*.json`, which `tried.ts` there reads, and `scripts/felt.ts` reads the tallies that were sent (`tally.ts` has their shape), which are in `sessions/` as they came: it sets
+  the pretend player's rating beside each and says of every thing that `plans/trial.md`, `twenty.md`, `gold.md`, `waits.md`, `stepper.md` and `stamp.md` asked whether it
+  holds. Two of the five with a stamp are still in the game, which `test/levels.test.ts` holds to be the same plates; `fuzz -- --stop` and
+  `smoke/halts.spec.ts` hold them, with the others that stop. In `plans/rough`, `waits-search.ts` found the plates whose spring waits, `stamp-search.ts` those that stop, `stamp-place.ts`
+  put the stamp in the five, and `beside-choose.ts` chose the rest.
 - The page is an app as well. `src/install.ts` asks for the service worker and keeps
   the browser's offer to install, which _Install_ in the list takes: the game never
   asks. `src/offline.ts` is what the worker decides, and `src/sw.ts` the worker, which
@@ -425,7 +426,7 @@ What to copy the shape of, when building something new:
   and a save in the new shape in `test/saves/`; the corpus test fails until
   it is there. The save is `at` (the level open), `solved` (the fewest wheels,
   by level), `plates` (by level, `[hole, tier, size]` for a wheel and
-  `['chain', tier, from, to]` for a chain and `['step', hole]` for a stepper, after its wheels), `muted` (false) and
+  `['chain', tier, from, to]` for a chain and `['step', hole]` for a stepper, after its wheels), where a day's is by its number (`day-12`), `muted` (false) and
   `volume` (1, from 0 to 1). What is the wrong shape takes its default, and a
   level the game does not know is left alone.
 - **Match the style.** Comments are full sentences in the house voice,
@@ -456,7 +457,7 @@ For anything new on the plate, check what it does:
 - **a chain:** round the spring's wheel, a dial's, or the one and the other with
   nothing else on; on either tier, and two wheels with
   another two over them; its wheel lifted, moved, undone, put back and taken
-  by a hint; a wheel put where it is, or in the teeth of one it is on; two
+  by a hint; cleared where it is all there is; a wheel put where it is, or in the teeth of one it is on; two
   lanes near each other under one finger, or crossing, with a
   hint for one; a level that has none
 - **a belt:** all that a chain is asked, and a wheel where its two sides cross; in the hand, where the way
@@ -544,9 +545,10 @@ For anything new on the plate, check what it does:
   that shows both, and back; a level with none after one with; opened solved, where it stays at the plate; less motion asked for
 - **a bed of sand:** a rake over a stone as the train stops, and as it is made right there; changed to another speed while its crank is still
   coming round; two rakes with one of them right; a lock with the rake up; opened solved, raked already; the small one on the button
-- **the trial:** opened and gone back from, which leaves the game's save as it was; a level solved, changed and solved again; a
-  button that shows how a level felt pressed twice; the tray under those buttons, on a tall screen and a wide one; sent by a
-  sheet, by a copy, and where there is neither; no network
+- **the day's puzzle:** midnight with the list open, with a wheel in the hand and with the day half done; the page hidden for a week, or a year;
+  the clock put back, and on again, which loses nothing; before the first day; the clocks changing, New Year and 29 February; the first week,
+  with few days before it or none; the twenty-ninth day, which has the first plate and is not solved; a day that has gone while it is open, and is
+  loaded again; a Sunday that is right, and loaded again; a budget day under its par; no network; an old address, `?trial`
 - **the page as an app:** opened with no network, or with one that has a newer build;
   the worker refused; the offer to install made before the game is ready, while the list is
   open, or never (Safari); installed from the browser's own menu
@@ -558,14 +560,14 @@ For anything new on the plate, check what it does:
 tests, so a call that is not there does not compile. A test sets a scene
 with `pause`, `open`, `place`, `lift`, `move`, `undo`, `restart` and `hint`,
 plays it with `step(frames)`, and reads it back with `state`, `levels`,
-`answers`, `events`, `invariants`, `save` and `where(hole)`, which gives the
+`days`, `answers`, `events`, `invariants`, `save` and `where(hole)`, which gives the
 middle of a chain's lane as well. `unchain` and `moveChain` are the chain's own
 `lift` and `move`, and `onChain` a point of the run it is taken by. `mute` and `wake`
 (the first gesture) work the sound. `measureFrame` and `bootMs` are the perf
 gate's; `slow(ms)` tells the ladder of a late, slow frame, and `rung` says where it
 stands. `machine` is what the machine round the puzzle says, `toy` and `rig` what the level's toy or rig is doing and
 `toyBox` the box it fills on the screen, `gaze` how far over to an easel the eye is, `turned` how far round the plate and `turnTo` what puts it there, `clues` how bright the arrows are and what each asks, `gold` what is known to be right and how bright each of it is, and `app` where the worker has got to and
-whether there is an offer to install. `run` lets the spring of a level that waits go, and `state().waiting` says it is held. `state().stepLeft` is whether the tray still has its stepper. `hand`, `inTray`
+whether there is an offer to install. `day(n)` puts the page at the day of that number, as if the clock had gone to it. `run` lets the spring of a level that waits go, and `state().waiting` says it is held. `state().stepLeft` is whether the tray still has its stepper. `hand`, `inTray`
 and `extent` (the boxes the plate and tray fill on the screen) are for tests
 that press and measure the real page, and `state().shown` is the step a hint is showing. Unit
 tests get a game without a page from `newGame()` in `test/helpers.ts`, and
@@ -578,7 +580,7 @@ this API, and `scripts/sessions.ts` writes what it sends to
 `sessions/<when>.jsonl`: each pointer event, key and press, the focus and the
 frames that came late, with what was in the hand, over which hole, and on the
 plate. It stays on this machine: git leaves it out, and the page that is built
-has none of it. One made at `?trial` has the trial's tally in it as well, whenever that has changed.
+has none of it.
 
 Seen or measured, it is in headless Playwright (`start()` in
 `smoke/game.ts`), never the in-app pane, which pauses when hidden. Time is

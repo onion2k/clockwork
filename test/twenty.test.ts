@@ -14,7 +14,7 @@ import {
   type Chosen,
   type Had,
 } from '../scripts/twenty';
-import type { MadeLevel } from '../src/trial/content';
+import type { MadeLevel } from '../scripts/tried';
 import type { Level, RigPlan } from '../src/level';
 import { STAGES } from '../src/level';
 import type { Piece } from '../src/train';

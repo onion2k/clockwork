@@ -21,9 +21,11 @@ const line = (page: Page) => page.locator('#line');
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const next = (page: Page) => page.locator('#next');
 const list = (page: Page) => page.locator('#levels');
+/** The levels in it, which the days over them are not among. */
+const inChapters = (page: Page) => page.locator('#chapters');
 /** By all of its name, for one level’s may be in another’s. */
 const row = (page: Page, name: string) =>
-  list(page)
+  inChapters(page)
     .locator('li button')
     .filter({ has: page.getByText(name, { exact: true }) });
 /** A chapter's heading in the list, and those of them that are open. */
@@ -104,12 +106,12 @@ test.describe('on a phone', () => {
       }
       // from the last of all, Next is the list
       await expect(list(page)).toBeVisible();
-      await expect(list(page).locator('li button')).toHaveCount(LEVELS.length);
-      await expect(list(page).locator('li .mark.on:not(.par)')).toHaveCount(LEVELS.length);
+      await expect(inChapters(page).locator('li button')).toHaveCount(LEVELS.length);
+      await expect(inChapters(page).locator('li .mark.on:not(.par)')).toHaveCount(LEVELS.length);
       const budgets = LEVELS.filter((l) => l.tray.kind === 'budget').length;
-      await expect(list(page).locator('li .mark.par')).toHaveCount(budgets);
-      await expect(list(page).locator('li .mark.par.on')).toHaveCount(budgets);
-      await expect(list(page).locator('summary .of')).toHaveText(
+      await expect(inChapters(page).locator('li .mark.par')).toHaveCount(budgets);
+      await expect(inChapters(page).locator('li .mark.par.on')).toHaveCount(budgets);
+      await expect(inChapters(page).locator('summary .of')).toHaveText(
         CHAPTERS.map(({ levels }) => `${levels.length} of ${levels.length}`),
       );
       await expect(opened(page)).toHaveText([CHAPTERS.at(-1)!.name]);
@@ -257,8 +259,8 @@ test.describe('on a phone', () => {
     for (const { name: of, chapters } of PARTS)
       for (const { name, levels } of chapters) {
         await turnTo(page, of, name);
-        await expect(list(page).locator('li button:visible')).toHaveCount(levels.length);
-        await expect(list(page).locator('li button:visible').first()).toContainText(levels[0].name);
+        await expect(inChapters(page).locator('li button:visible')).toHaveCount(levels.length);
+        await expect(inChapters(page).locator('li button:visible').first()).toContainText(levels[0].name);
       }
     await part(page, 'Toys').tap();
     // by the keyboard as well, and a second press shuts it
@@ -296,6 +298,24 @@ test.describe('on a phone', () => {
     await expect(button(page, 'Clear the plate')).toBeDisabled();
     await button(page, 'Undo').tap();
     expect((await state(page)).placed).toEqual([wheel(2, 0, 2)]);
+    await sound(page);
+    expect(problems).toEqual([]);
+  });
+
+  test('a chain that is alone on the plate can be cleared', async ({ page }) => {
+    const problems = watch(page);
+    await start(page, { paused: true });
+    await page.evaluate(() => {
+      const g = window.game!;
+      g.open('linked');
+      g.place(g.answers()[0].find((piece) => 'from' in piece)!);
+      g.step(1);
+    });
+    expect((await state(page)).chain).not.toBe(null);
+    expect((await state(page)).placed).toEqual([]);
+    await button(page, 'Clear the plate').tap();
+    expect((await state(page)).chain).toBe(null);
+    await expect(button(page, 'Clear the plate')).toBeDisabled();
     await sound(page);
     expect(problems).toEqual([]);
   });

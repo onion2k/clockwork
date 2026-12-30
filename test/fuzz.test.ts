@@ -1,9 +1,11 @@
 /** The monkey itself: it gets about, and a clean seed is clean. `npm run fuzz` is the long form. */
 import { describe, expect, it } from 'vitest';
 import { fuzz } from '../scripts/fuzzer';
-import { contentOf, type TrialFile } from '../src/trial/content';
-import file from '../src/trial/levels.json';
-import { contentOf as platesOf, LACKING, waitingOn } from './plates';
+import { daysAt } from '../src/days';
+import { contentOf, type TrialFile } from '../scripts/tried';
+import file from '../scripts/trial-gold.json';
+import { contentOf as platesOf, LACKING, PLATE_CONTENT, waitingOn } from './plates';
+import { STORE } from './dated';
 
 describe('the fuzzer', () => {
   it('plays a seed through without breaking a rule, and does everything a player can', () => {
@@ -95,6 +97,15 @@ describe('the fuzzer', () => {
       expect(r.done['press the empty place']).toBeGreaterThan(0);
     }
     expect(said).toBeGreaterThan(0);
+  });
+
+  it('plays the days, with midnight coming now and then, and breaks no rule for it', () => {
+    const r = fuzz(1, 30_000, PLATE_CONTENT, (n) => daysAt(STORE, n));
+    expect(r.failure, JSON.stringify(r.failure)).toBe(null);
+    for (const action of ['open', 'midnight', 'reload', 'follow']) expect(r.done[action], action).toBeGreaterThan(0);
+    expect(r.happened['midnight with a wheel in the hand']).toBeGreaterThan(0);
+    expect(r.happened['open day gone']).toBeGreaterThan(0);
+    expect(r.levels.filter((id) => id.startsWith('day-')).length).toBeGreaterThan(10);
   });
 
   it('plays the same way twice from a seed', () => {

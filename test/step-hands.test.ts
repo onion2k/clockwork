@@ -12,10 +12,9 @@ import type { Game, Refused } from '../src/game';
 import { checkInvariants } from '../src/invariants';
 import { fraction, readLevel, type Level, type Point } from '../src/level';
 import type { Reading } from '../src/motion';
-import { memoryStore } from '../src/progress';
+
 import { seeded } from '../src/random';
 import { everyWheel } from '../src/room';
-import { Tally } from '../src/tally';
 import { fits, wheelsOf, type Part, type Piece } from '../src/train';
 import { planTray } from '../src/tray';
 import { PLATE, TRAY, UNIT, eyeFor, holeAt, seenAt } from '../src/view';
@@ -256,14 +255,6 @@ describe('what may be done with a stepper', () => {
     expect(game.lift(1, 1)).toBe(null);
     expect(game.left('step')).toBe(1);
     sound(game);
-  });
-
-  it('leaves the tally as it was, where it is only looked at', () => {
-    const tally = new Tally(['step'], memoryStore());
-    tally.opened('step');
-    tally.lifted(stepper(1));
-    tally.placed(stepper(1));
-    expect([tally.now.on, tally.now.off]).toEqual([0, 0]);
   });
 });
 

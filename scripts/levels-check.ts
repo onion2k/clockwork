@@ -5,22 +5,20 @@
  *   npm run levels -- --update  src/answers.json and scripts/levels-baseline.json written again
  *
  * A line is printed for each level: how many answers it has, the wheels in the
- * best of them, and how often placing parts at random solves it. The levels
- * being tried (`src/trial`) are worked through after the game's, and held to
- * the one answer each came with: `npm run make -- --third` writes those, and
- * `spring.json` beside them is the levels whose spring waits, held as well to
- * what `unfair` asks of them. What `needless` asks is of the game's own, where a
- * wheel that ticks has something to stop for, and so is what `hollow` and `narrow`
- * ask, of a tray that has lost a wheel and of a budget.
+ * best of them, and how often placing parts at random solves it. What
+ * `needless` asks is of a wheel that ticks, which has something to stop for, and what `hollow` and `narrow` ask is of a
+ * tray that has lost a wheel and of a budget. The store of days (`src/days/days.json`) is worked through last: each is
+ * asked all of that, and the store its own rules, which `almanac` has.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { format } from 'prettier';
+import { readDays, type DaysFile } from '../src/days';
+import days from '../src/days/days.json';
 import { LEVELS } from '../src/levels';
-import { contentOf, type TrialFile } from '../src/trial/content';
-import tried from '../src/trial/levels.json';
-import spring from '../src/trial/spring.json';
+import { answers } from '../src/solve';
 import { wheelsOf } from '../src/train';
 import {
+  almanac,
   changes,
   faults,
   hollow,
@@ -62,22 +60,12 @@ async function main() {
       `${String(i + 1).padStart(2)} ${level.id.padEnd(18)} answers ${String(answers.length).padStart(3)}  best ${best}  random ${percent(random)}`,
     );
   });
-  /** What is wrong with a set of levels being tried, held to the one answer each came with. */
-  const worked = (file: unknown) => {
-    const { levels: trial, answers: came } = contentOf(file as TrialFile).content;
-    const found = trial.map(work);
-    // how often luck finds one is not kept for these, and is held to itself
-    const lucky = Object.fromEntries(trial.map(({ id }, i) => [id, found[i].random]));
-    console.log(`and ${trial.length} being tried`);
-    return [
-      ...faults(trial, found),
-      ...idle(trial),
-      ...trial.flatMap(unfair),
-      ...trial.flatMap(({ id }, i) =>
-        found[i].answers.length > 1 ? [`${id}: ${found[i].answers.length} answers`] : [],
-      ),
-      ...changes(trial, found, came as Answers, lucky),
-    ];
+  /** The store of days, each worked through as a level is, but for the luck of it, which is not kept. */
+  const dated = () => {
+    const store = readDays(days as unknown as DaysFile),
+      found = store.map(({ level }) => ({ answers: answers(level), random: 0 }));
+    console.log(`and ${store.length} days`);
+    return almanac(store, found, LEVELS, Object.fromEntries(LEVELS.map(({ id }, i) => [id, figures[i].answers])));
   };
   const wrong = [
     ...faults(LEVELS, figures),
@@ -85,8 +73,7 @@ async function main() {
     ...LEVELS.flatMap(unfair),
     ...LEVELS.flatMap(needless),
     ...LEVELS.flatMap((level, i) => [...hollow(level, figures[i].answers), ...narrow(level, figures[i].answers)]),
-    ...worked(tried),
-    ...worked(spring),
+    ...dated(),
   ];
   const moved = changes(LEVELS, figures, read<Answers>(ANSWERS), read<Randoms>(BASELINE));
   console.log(`(${((performance.now() - started) / 1000).toFixed(1)} s)`);
