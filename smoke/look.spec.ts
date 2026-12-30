@@ -863,20 +863,20 @@ test.describe('the page round the plate', () => {
         });
   });
 
-  test.describe('a dog who runs out and home, at ?trial=shift', () => {
+  test.describe('a dog who runs out and home', () => {
     test.use({ viewport: { width: 270, height: 600 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
 
     // on his way out on one plate and home on another; the red wheel between the tiers, as he comes about; and a train that
     // only takes him out, where he sits down with the stick
     for (const [how, id, on, when] of [
-      ['out', 'dog-3', 7, (s: DogState) => !s.up && s.dog! > 0.5],
-      ['home', 'dog-5', 8, (s: DogState) => s.up && s.dog! < 0.5],
-      ['turns', 'dog-4', 7, (s: DogState) => s.changing],
-      ['stuck', 'dog-1', 2, (s: DogState) => s.up && !s.changing],
+      ['out', 'fetch', 4, (s: DogState) => !s.up && s.dog! > 0.5],
+      ['home', 'good-dog', 7, (s: DogState) => s.up && s.dog! < 0.5],
+      ['turns', 'good-dog', 7, (s: DogState) => s.changing],
+      ['stuck', 'fetch', 2, (s: DogState) => s.up && !s.changing],
     ] as const)
       test(how, async ({ page }) => {
         const problems = watch(page);
-        await start(page, { paused: true, trial: 'shift' });
+        await start(page, { paused: true });
         const wrong = await page.evaluate(
           ([level, pieces]) => {
             const g = window.game!;
@@ -932,19 +932,26 @@ test.describe('the page round the plate', () => {
         });
   });
 
-  test.describe('two goats at a bridge that holds one, at ?trial=shift', () => {
+  test.describe('two who meet where there is room for one', () => {
     test.use({ viewport: { width: 270, height: 600 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
 
-    // two that go at once, on the plate; and at the easel, both of them in the water, and one going over as the other waits
-    for (const [how, id, turned, over] of [
-      ['at-once', 'goat-1', false, false],
-      ['in-turn', 'goat-1', true, false],
-      ['wet', 'goat-3', false, true],
-      ['over', 'goat-4', true, true],
+    // two that go at once, on the plate, and taking turns; and at the easel, each of the four pairs as they meet, and as one
+    // goes by while the other waits, on one of its two levels and on the other
+    for (const [name, id, turned, over] of [
+      ['turns-at-once', 'after-you', false, false],
+      ['turns-in-turn', 'after-you', true, false],
+      ['goats-met', 'the-high-pass', false, true],
+      ['goats-by', 'after-you', true, true],
+      ['waiters-met', 'no-room-for-two', false, true],
+      ['waiters-by', 'table-for-two', true, true],
+      ['robins-met', 'two-in-the-bush', false, true],
+      ['robins-by', 'early-bird', true, true],
+      ['penguins-met', 'in-at-the-deep-end', false, true],
+      ['penguins-by', 'thin-ice', true, true],
     ] as const)
-      test(how, async ({ page }) => {
+      test(name, async ({ page }) => {
         const problems = watch(page);
-        await start(page, { paused: true, trial: 'shift' });
+        await start(page, { paused: true });
         const wrong = await page.evaluate(
           ([level, turned, over]) => {
             const g = window.game!;
@@ -968,7 +975,7 @@ test.describe('the page round the plate', () => {
           await page.evaluate(() => window.game!.step(1));
         }
         await page.evaluate((n) => window.game!.step(n), over ? 40 : 1);
-        await expect(page).toHaveScreenshot(`goats-${how}-phone.png`, TOLERANCE);
+        await expect(page).toHaveScreenshot(`${name}-phone.png`, TOLERANCE);
         expect(problems).toEqual([]);
       });
   });

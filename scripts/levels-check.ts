@@ -6,7 +6,8 @@
  *
  * A line is printed for each level: how many answers it has, the wheels in the
  * best of them, and how often placing parts at random solves it. What
- * `needless` asks is of a wheel that ticks, which has something to stop for, and what `hollow` and `narrow` ask is of a
+ * `needless` asks is of a wheel that ticks, which has something to stop for, what `unmet` asks is of two that take turns, who are
+ * to be seen to meet, and what `hollow` and `narrow` ask is of a
  * tray that has lost a wheel and of a budget. The store of days (`src/days/days.json`) is worked through last: each is
  * asked all of that, and the store its own rules, which `almanac` has.
  */
@@ -28,6 +29,7 @@ import {
   needless,
   percent,
   unfair,
+  unmet,
   work,
   type Answers,
   type Randoms,
@@ -73,6 +75,7 @@ async function main() {
     ...idle(LEVELS),
     ...LEVELS.flatMap(unfair),
     ...LEVELS.flatMap(needless),
+    ...LEVELS.flatMap(unmet),
     ...homeAgain(LEVELS),
     ...LEVELS.flatMap((level, i) => [...hollow(level, figures[i].answers), ...narrow(level, figures[i].answers)]),
     ...dated(),

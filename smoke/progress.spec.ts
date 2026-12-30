@@ -214,8 +214,11 @@ test('every kind of rig is on some level', () => {
     'bears',
     'boat',
     'bread',
+    'bridge',
     'cakes',
     'cuckoo',
+    'door',
+
     'draughtsman',
     'ducks',
     'fetch',
@@ -225,8 +228,11 @@ test('every kind of rig is on some level', () => {
     'heron',
     'hoist',
     'horse',
+    'icehole',
     'milk',
     'mouse',
+    'nest',
+
     'roll',
     'seals',
     'serpent',
@@ -259,6 +265,9 @@ for (const share of SHARES)
         const dark = g.rig();
         for (const part of g.answers()[0]) g.place(part);
         g.events();
+        // two that go at once are right but for that, and one of them is turned
+        const ticking = g.state().placed.filter((p) => p.ticks);
+        if (ticking.length === 2 && !g.state().solved) g.face(ticking[0].hole);
         const solved = g.state().solved;
         // long enough for the slowest train to have come round, and for the blue one to have caught up with the red
         g.step(1500);
@@ -323,6 +332,15 @@ for (const share of SHARES)
         const { dark, lit } = { dark: was.dark.fetch, lit: was.lit.fetch! };
         expect([dark.sat, dark.stuck], id).toEqual([1, 0]);
         expect([lit.who, lit.stuck], id).toEqual([(rig as FetchPlan).who, 0]);
+      } else if (was.dark.bridge) {
+        // nobody has gone by before there is anything to take them, and then each row does while the other waits, and no two meet
+        const { dark, lit } = { dark: was.dark.bridge, lit: was.lit.bridge! };
+        expect([dark.rows.some((row) => row.on), dark.fell], id).toEqual([false, null]);
+        expect([lit.inStep, lit.well, lit.fell], id).toEqual([true, true, null]);
+        expect(
+          Math.min(...lit.rows.map((row) => row.gone)) - Math.max(...dark.rows.map((row) => row.gone)),
+          id,
+        ).toBeGreaterThan(3);
       } else if (was.dark.trio) {
         // the spring's keeps time from the start by itself, and then both of the others do
         const { dark, lit } = { dark: was.dark.trio, lit: was.lit.trio! };

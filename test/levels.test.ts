@@ -21,15 +21,18 @@ import {
   lopsided,
   type Fits,
   type Randoms,
+  unmet,
 } from '../scripts/levels';
 import {
   FILMS,
+  fetchTurns,
   fraction,
   guideOf,
   HALTS,
   BILLS,
   isDrawn,
   isTrio,
+  isTurner,
   onEasel,
   PLAYS,
   readLevel,
@@ -37,17 +40,21 @@ import {
   STAGES,
   TOYS,
   TRIOS,
+  TURNERS,
   type DrawnPlan,
   type FetchPlan,
   type HaltPlan,
   type Level,
   type Size,
 } from '../src/level';
+import { SPRING_SPEED } from '../src/motion';
 import { seeded } from '../src/random';
+import { runOf } from '../src/shuttle';
+import type { Part } from '../src/levels';
 import { answers } from '../src/solve';
 import { contentOf, type TrialFile } from '../scripts/tried';
 import tried from '../scripts/trial-stamp.json';
-import { allWheels, fits, ROOM_H, ROOM_W, solved, speeds, wheelsOf, type Piece } from '../src/train';
+import { allRight, allWheels, facesOf, fits, ROOM_H, ROOM_W, solved, speeds, wheelsOf, type Piece } from '../src/train';
 import { LACKING, level as plate, PLENTY } from './plates';
 import { LONG } from './helpers';
 
@@ -55,6 +62,9 @@ import { LONG } from './helpers';
 // which fails no test, and the mutation gate would count it as let through.
 const load = async () => (await import('../src/levels')).LEVELS;
 const chapters = async () => (await import('../src/levels')).CHAPTERS;
+/** Those of the last part that have a machine that has to stop, and one wheel that ticks. */
+const shiftsOf = (parts: readonly Part[]): Level[] =>
+  parts[2].chapters.filter(({ name }) => SHIFTS.includes(name)).flatMap(({ levels }) => levels);
 
 const file = JSON.parse(readFileSync('src/answers.json', 'utf8')) as Answers;
 /** The odds of solving each by luck, as the levels gate has worked them out and holds them, exactly. */
@@ -67,9 +77,11 @@ const TAUGHT = ['Wheels', 'The chain', 'Rusted on', 'All together', 'First drawi
   /** The one whose spring's wheel changes over on every plate (plans/chapters.md), and somebody runs out and home by it. */
   ERRANDS = ['There and back'],
   TRAYED = ['As you like', 'Make do'],
-  DRAWN = ['Doodles', 'Clean slate', 'Steady hand', 'Flourishes', 'Fine lines', 'Finishing touches'],
+  DRAWN = ['Doodles', 'Steady hand', 'Flourishes', 'Fine lines', 'Finishing touches'],
   /** Those with a wheel that ticks, each with every machine that has to stop once (plans/fewer.md). */
-  SHIFTS = ['The early shift', 'The day shift', 'The late shift'];
+  SHIFTS = ['The early shift', 'The day shift', 'The late shift'],
+  /** The one with two wheels that tick on every plate, and two rows that take turns by them (plans/chapters.md). */
+  TAKING = ['Taking turns'];
 
 describe('the levels', LONG, () => {
   /** Each level's name, how many answers it has, and the wheels in the best of them. */
@@ -159,25 +171,22 @@ describe('the levels', LONG, () => {
       ['Garland', 1, 4],
     ],
     Doodles: [
-      ['In the way', 1, 3],
       ['Nice and easy', 1, 3],
       ['Stay put', 1, 4],
-      ['Low road', 1, 2],
+
       ['High road', 1, 3],
       ['Close shave', 1, 3],
-      ['Twist', 1, 3],
+
       ['Three to one', 1, 3],
       ['Pass it on', 1, 3],
-    ],
-    'Clean slate': [
+
       ['Cold start', 1, 4],
       ['Stepping up', 1, 4],
       ['Daisy chain', 1, 3],
       ['Slow and steady', 1, 3],
-      ['Change of heart', 1, 3],
+
       ['Long shot', 1, 3],
       ['Small hours', 1, 3],
-      ['Three of a kind', 1, 3],
     ],
     'Steady hand': [
       ['Full house', 1, 4],
@@ -200,7 +209,7 @@ describe('the levels', LONG, () => {
       ['Sleight of hand', 1, 4],
       ['By candlelight', 1, 4],
       ['Next in line', 1, 4],
-      ['Crooked mile', 1, 4],
+
       ['Blank page', 1, 4],
       ['Long haul', 1, 4],
       ['Three times over', 1, 4],
@@ -212,9 +221,8 @@ describe('the levels', LONG, () => {
       ['Idle hands', 1, 4],
       ['Lights out', 1, 4],
       ['Cross country', 1, 4],
-      ['Far and wide', 1, 4],
+
       ['Rough company', 1, 4],
-      ['Night shift', 1, 4],
     ],
     'Finishing touches': [
       ['Turn about', 1, 5],
@@ -274,6 +282,16 @@ describe('the levels', LONG, () => {
       ['Water off a duck', 1, 6],
       ['Big fish', 1, 6],
     ],
+    'Taking turns': [
+      ['After you', 1, 4],
+      ['Table for two', 1, 4],
+      ['Early bird', 1, 6],
+      ['Thin ice', 1, 6],
+      ['The high pass', 1, 7],
+      ['No room for two', 1, 7],
+      ['Two in the bush', 1, 7],
+      ['In at the deep end', 1, 8],
+    ],
   };
   const ROWS = Object.values(TABLE).flat();
 
@@ -281,7 +299,7 @@ describe('the levels', LONG, () => {
     const LEVELS = await load();
     expect(LEVELS.map((l) => l.name)).toEqual(ROWS.map(([name]) => name));
     expect(LEVELS[0].id).toBe('the-gap');
-    expect(LEVELS.at(-1)!.id).toBe('big-fish');
+    expect(LEVELS.at(-1)!.id).toBe('in-at-the-deep-end');
     for (const level of LEVELS) expect(readLevel(level)).toEqual(level);
     expect(LEVELS.filter((l) => l.tray.kind === 'budget').map((l) => l.name)).toEqual([
       'Anything goes',
@@ -297,12 +315,14 @@ describe('the levels', LONG, () => {
     const [wheels, linked, rusted, together] = all.map(({ levels }) => levels),
       its = (...names: string[]) => all.filter(({ name }) => names.includes(name)).flatMap(({ levels }) => levels),
       stopping = its(...SHIFTS),
+      taking = its(...TAKING),
       paired = its(...PAIRED),
       zen = its('Zen garden'),
       // what brings them together begins with the belt on its own, and from `Hand in hand` on there is rust with it as well
       mixed = together.findIndex(({ id }) => id === 'hand-in-hand'),
       crossing = together.slice(0, mixed);
-    for (const l of all.flatMap(({ levels }) => levels)) expect(l.steps, l.id).toBe(stopping.includes(l) ? 1 : 0);
+    for (const l of all.flatMap(({ levels }) => levels))
+      expect(l.steps, l.id).toBe(taking.includes(l) ? 2 : stopping.includes(l) ? 1 : 0);
     for (const l of stopping) {
       expect(l.rusted, l.id).toEqual([]);
       // whole wheels go everywhere the one that ticks does and none of them will do, which was what was wrong with it before it had this to do
@@ -334,7 +354,7 @@ describe('the levels', LONG, () => {
     // every one of the second part draws, on an easel, and no other does; what stops is on one too, but for the stamp; and what loop it has is needed
     const drawn = its('First drawings', ...DRAWN, 'Zen garden');
     for (const l of all.flatMap(({ levels }) => levels))
-      expect([l.rig !== null && isDrawn(l.rig), onEasel(l)], l.id).toEqual([drawn.includes(l), drawn.includes(l) || paired.includes(l) || (stopping.includes(l) && l.rig!.kind !== 'stamp')]); // prettier-ignore
+      expect([l.rig !== null && isDrawn(l.rig), onEasel(l)], l.id).toEqual([drawn.includes(l), drawn.includes(l) || paired.includes(l) || taking.includes(l) || (stopping.includes(l) && l.rig!.kind !== 'stamp')]); // prettier-ignore
     // two wheels to bring right are what a machine with a part for each of them is for, and it is nowhere else; either can be right by itself, and what loop there is is needed
     for (const l of all.flatMap(({ levels }) => levels))
       expect(l.rig !== null && isTrio(l.rig), l.id).toBe(paired.includes(l));
@@ -363,6 +383,14 @@ describe('the levels', LONG, () => {
     expect(errands.map((l) => (l.rig as FetchPlan).who)).toEqual([...RUNNERS, ...RUNNERS]);
     expect(homeAgain(errands)).toEqual([]);
     for (const l of errands) {
+      // whoever it is, they are three to twelve seconds on their way, out and home, and go as far as the picture does
+      const run = runOf(l);
+      expect(run).toBe(fetchTurns(l.rig as FetchPlan));
+      for (const { want } of [l.dials[0], l.over!.dials[0]]) {
+        const seconds = (run * Math.PI * 2 * want.d) / (Math.abs(want.n) * Math.abs(SPRING_SPEED));
+        expect(seconds, l.id).toBeGreaterThan(3);
+        expect(seconds, l.id).toBeLessThan(12);
+      }
       expect([l.dials.length, l.rusted, l.tray.kind], l.id).toEqual([1, [], 'parts']);
       expect(answers({ ...l, chains: 0 }).length, l.id).toBe(l.chains ? 0 : 1);
     }
@@ -372,6 +400,42 @@ describe('the levels', LONG, () => {
     // none of them is to be had by luck, and the first is the likeliest
     expect(Math.max(...errands.map(({ id }) => odds[id]))).toBe(odds[errands[0].id]);
     expect(odds[errands[0].id]).toBeLessThan(0.06);
+  });
+
+  it('have a chapter with two wheels that tick, and each of those who take turns on two levels of it, from few pieces to many', async () => {
+    const all = await chapters(),
+      taking = all.filter(({ name }) => TAKING.includes(name)).flatMap(({ levels }) => levels);
+    // each of them in turn, and the same again; and they are nowhere else, as two such wheels are not
+    expect(taking.map((l) => l.rig!.kind)).toEqual([...TURNERS, ...TURNERS]);
+    for (const l of all.flatMap(({ levels }) => levels))
+      expect(l.rig !== null && isTurner(l.rig), l.id).toBe(taking.includes(l));
+    for (const l of taking) {
+      expect([l.dials.length, l.rusted, l.tray.kind], l.id).toEqual([2, [], 'parts']);
+      // a whole wheel can be tried for either, and seen not to wait; and on all but the first for both at once, who meet
+      expect([...needless(l), ...unmet(l)], l.id).toEqual([]);
+      expect(answers({ ...l, chains: 0 }).length, l.id).toBe(l.chains ? 0 : 1);
+    }
+    expect(taking.map((l) => l.tells !== '')).toEqual(taking.map((_, i) => i === 0));
+    // some have one of the two to be turned at the end, the first among them, and the rest take turns as soon as they are on
+    const atOnce = taking.map((l) => {
+      const [a, b] = wheelsOf(answers(l)[0]).filter((p) => p.ticks);
+      return facesOf(a) === facesOf(b);
+    });
+    expect(atOnce[0]).toBe(true);
+    expect(new Set(atOnce).size).toBe(2);
+    const pieces = taking.map((l) => answers(l)[0].length);
+    expect(pieces).toEqual([...pieces].sort((a, b) => a - b));
+    expect(pieces[0]).toBeLessThan(pieces.at(-1)!);
+    // it is easy where it begins and is not where it ends, and no two of them are two thirds the same
+    expect(Math.max(...taking.map(({ id }) => odds[id]))).toBe(odds[taking[0].id]);
+    expect(odds[taking[0].id]).toBeGreaterThan(0.15);
+    expect(odds[taking.at(-1)!.id]).toBeLessThan(0.02);
+    const done = taking.map((l) => finished(l, file[l.id][0]));
+    done.forEach((one, i) =>
+      done.slice(0, i).forEach((was, j) => {
+        expect(alike(one, was, true), `${taking[i].id} and ${taking[j].id}`).toBeLessThan(2 / 3);
+      }),
+    );
   });
 
   it('have a chapter of any wheels, and one with a wheel missing, which says so once, and each is what the gate asks', async () => {
@@ -404,7 +468,7 @@ describe('the levels', LONG, () => {
         levels.map((l) => ({ l, name, done: finished(l, file[l.id][0]) })),
       ),
       made = (name: string) => DRAWN.includes(name);
-    expect(all.filter(({ name }) => made(name))).toHaveLength(57);
+    expect(all.filter(({ name }) => made(name))).toHaveLength(49);
     all.forEach(({ l, name, done }, i) => {
       if (!made(name)) return;
       expect([l.tray.kind, l.tells], l.id).toEqual(['parts', '']);
@@ -418,7 +482,7 @@ describe('the levels', LONG, () => {
 
   it('have in the shifts those of the five with a stamp that were tried and are still here, the same plates in the same order', async () => {
     const { PARTS } = await import('../src/levels'),
-      stopping = PARTS[2].chapters.flatMap(({ levels }) => levels),
+      stopping = shiftsOf(PARTS),
       { content } = contentOf(tried as unknown as TrialFile);
     const plate = (l: Level) => JSON.stringify({ ...l, id: '', name: '', tells: '' });
     const kept = content.levels.flatMap((was) => stopping.filter((l) => plate(l) === plate(was)).map(({ id }) => id));
@@ -505,7 +569,7 @@ describe('the levels', LONG, () => {
 
   it('have no two that stop more than half alike when they are done', async () => {
     const { PARTS } = await import('../src/levels'),
-      stopping = PARTS[2].chapters.flatMap(({ levels }) => levels),
+      stopping = shiftsOf(PARTS),
       done = stopping.map((l) => finished(l, file[l.id][0]));
     done.forEach((one, i) =>
       done.slice(0, i).forEach((was, j) => {
@@ -538,16 +602,16 @@ describe('the levels', LONG, () => {
     expect(PARTS.map(({ name, chapters }) => [name, chapters.map((c) => c.name)])).toEqual([
       ['Toys', [...TAUGHT.slice(0, 4), ...PAIRED, ...ERRANDS, ...TRAYED]],
       ['Drawings', ['First drawings', ...DRAWN, 'Zen garden']],
-      ['Stop and start', SHIFTS],
+      ['Stop and start', [...SHIFTS, ...TAKING]],
     ]);
     expect(PARTS.flatMap(({ chapters }) => chapters)).toEqual(CHAPTERS);
     const [toys, drawings, stopping] = PARTS.map(({ chapters }) => chapters.flatMap(({ levels }) => levels));
     // as many as there are without a toy or a machine coming round too often, by plans/fewer.md
-    expect([toys.length, drawings.length, stopping.length]).toEqual([60, 66, 36]);
+    expect([toys.length, drawings.length, stopping.length]).toEqual([60, 58, 44]);
     // each sets something working that is not a drawing, or else is one
     for (const l of toys) expect(l.toy !== null || (l.rig !== null && !isDrawn(l.rig)), l.id).toBe(true);
     for (const l of drawings) expect(l.rig !== null && isDrawn(l.rig), l.id).toBe(true);
-    for (const l of stopping) expect(l.steps, l.id).toBe(1);
+    for (const l of stopping) expect(l.steps, l.id).toBeGreaterThan(0);
     for (const its of [toys, drawings, stopping])
       expect(its.map(placing(PARTS))).toEqual(its.map((_, i) => ({ number: i + 1, of: its.length })));
   });
@@ -597,6 +661,7 @@ describe('the levels', LONG, () => {
       'snowflake',
       'curiosity',
       'curtain-up',
+      'after-you',
     ]);
     // as many letters as the longest thing said of two dials, which the page is measured with
     for (const { id, tells } of LEVELS) expect(tells.length, id).toBeLessThanOrEqual(44);
@@ -632,7 +697,9 @@ describe('the levels', LONG, () => {
           expect(fits(level, placed, part), level.id).toBe(null);
           placed.push(part);
         }
-        expect(solved(level, placed), level.id).toBe(true);
+        // two that take turns may both be right and go at once, which is the player's to put right and no part of an answer
+        expect(allRight(level, placed), level.id).toBe(true);
+        if (level.steps !== 2) expect(solved(level, placed), level.id).toBe(true);
       }
     }
   });

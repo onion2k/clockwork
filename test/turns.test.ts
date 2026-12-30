@@ -3,7 +3,7 @@
  * turns, and what solves it. How they turn is held by `turns-motion.test.ts`, and the game's side by `turns-game.test.ts`.
  */
 import { describe, expect, it } from 'vitest';
-import { homeAgain, luck, needless } from '../scripts/levels';
+import { homeAgain, luck, needless, unmet } from '../scripts/levels';
 import { deadEnd, learnt } from '../src/gold';
 import { steps } from '../src/hint';
 import { readLevel, type Level, type Size, type Tier } from '../src/level';
@@ -360,6 +360,17 @@ describe('the levels gate', () => {
       said('4,3'),
       said('4,-3'),
     ]);
+  });
+
+  it('refuses one where whole wheels never have both going at once, but for the one that says how it is played', () => {
+    const [, belt] = TURNS;
+    expect(unmet(belt)).toEqual([]);
+    // two whole wheels are all that this one has, and they are what the steppers go on
+    const why = 'no train of whole wheels has both its dials going at once, so that nobody is seen to meet';
+    expect(unmet({ ...FOUR, tells: '' })).toEqual([`${FOUR.id}: ${why}`]);
+    expect(unmet({ ...FOUR, tells: 'Take turns' })).toEqual([]);
+    // and a level that has nothing to take turns is asked nothing
+    expect(unmet({ ...FOUR, steps: 0, tells: '' })).toEqual([]);
   });
 
   it('puts on up to two at random, and counts every dial right as solved', () => {

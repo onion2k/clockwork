@@ -4,7 +4,7 @@ import { Game } from '../src/game';
 import { fraction, type Dial, type Level, type Point, type Rusted } from '../src/level';
 import { LEVELS } from '../src/levels';
 import answersFile from '../src/answers.json';
-import { chainsOf, isChain, speeds, wanted, type Piece } from '../src/train';
+import { chainsOf, isChain, speeds, wanted, type Piece, type Turning } from '../src/train';
 import { chain, LONG, newGame, on } from './helpers';
 
 const plate = (holes: Point[], dials: Dial[], more: Partial<Level> = {}): Level => ({
@@ -184,7 +184,9 @@ describe('what is asked in the levels there are', () => {
           got.speeds.forEach((s, hole) => {
             if (!s) return;
             asked++;
-            expect(s).toEqual(done[hole]);
+            // which of two that tick it would go by is the plate's to say and not what is asked
+            const { by: _, ...goes } = done[hole] as Turning;
+            expect(s).toEqual(goes);
             expect(turning[hole as never]).toBe(null);
           });
           expect(chainsOf(has).length).toBeLessThanOrEqual(1);

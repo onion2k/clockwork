@@ -4,9 +4,11 @@
  *   npm run fuzz                         seeds 1-12, 60000 frames each
  *   npm run fuzz -- --seeds 1-50 --frames 50000
  *   npm run fuzz -- --seed 17            one seed again, with what was done before it went wrong
- *   npm run fuzz -- --stop               the game's own that have a wheel that ticks
+  *   npm run fuzz -- --stop                the game's own that have one wheel that ticks
+ *   npm run fuzz -- --turns              the game's own with two of those, that take turns
+
  *   npm run fuzz -- --back               the game's own whose spring's wheel changes over
- *   npm run fuzz -- --shift              what is being tried at ?trial=shift
+ 
  *   npm run fuzz -- --days               the puzzles for each day, with midnight coming now and then
  *
  * Fails, and says how to play the failure again, if any seed breaks a rule
@@ -20,7 +22,7 @@ import { daysAt, readDays, type DaysFile } from '../src/days';
 import days from '../src/days/days.json';
 import { CONTENT, type Content, type Days } from '../src/game';
 import { LEVELS } from '../src/levels';
-import { TRIED_CONTENT } from '../src/trial';
+
 import { fuzz, type FuzzResult } from './fuzzer';
 
 /** What days there are on each day's number. */
@@ -38,8 +40,9 @@ const ours = (so: (level: (typeof LEVELS)[number]) => unknown): Content => ({
 /** Which levels a seed plays, by the flag that asks for them; the game's where there is none. */
 const SETS: Readonly<Record<string, () => Content>> = {
   days: () => CONTENT,
-  shift: () => TRIED_CONTENT,
-  stop: () => ours(({ steps }) => steps),
+
+  stop: () => ours(({ steps }) => steps === 1),
+  turns: () => ours(({ steps }) => steps === 2),
   back: () => ours(({ over }) => over),
 };
 

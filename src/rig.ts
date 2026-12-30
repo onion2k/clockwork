@@ -617,7 +617,7 @@ export class Rig {
     if (this.bridge) this.cross(this.bridge, motion);
   }
 
-  /** Two rows of goats go on, each as its own last wheel does. */
+  /** Two rows that take turns go on, each as its own last wheel does. */
   private cross(bridge: Bridge, motion: Motion) {
     const { both, told } = this,
       hand = motion.dials[1].hand,

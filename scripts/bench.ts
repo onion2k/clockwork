@@ -71,9 +71,10 @@ const SCENARIOS: Scenario[] = [
     share: [1, 1],
     setup: () => {
       // the first with the most in its best answer, so that a level added after it moves nothing unless it is fuller; and none
-      // whose spring's wheel changes over, for all but that stands while it does, and this is a plate that turns in every frame
+      // whose spring's wheel changes over, for all but that stands while it does, or that has a wheel that ticks, for its dial
+      // stands between: this is a plate that turns in every frame
       const all = new Game(new Progress(memoryStore())),
-        levels = all.levels.filter(({ over }) => !over),
+        levels = all.levels.filter(({ over, steps }) => !over && !steps),
         { answers } = all;
       const full = (id: string) => answers[id]![0].length;
       const game = at(levels.reduce((most, l) => (full(l.id) > full(most.id) ? l : most)).id);

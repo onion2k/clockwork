@@ -1,21 +1,21 @@
 /**
- * The five levels with two goats at a bridge (`plans/shifting.md`), played by the game itself: what their rig is and where it
- * stands, and that nobody is ever in the water once the two wheels take turns, and always somebody while they do not.
+ * The levels with two rows that take turns (`plans/chapters.md`), goats, waiters, robins and penguins, played by the game itself:
+ * what their rig is and where it stands, and that no two ever meet once the two wheels take turns, and always do while they do not.
  */
 import { describe, expect, it } from 'vitest';
 import type { Bridge, Going } from '../src/bridge';
-import type { Game } from '../src/game';
+import { CONTENT, type Game } from '../src/game';
 import { checkInvariants, checkRig } from '../src/invariants';
-import { barsOf, halves, onEasel, readLevel, TURNERS, type BridgePlan, type Level } from '../src/level';
+import { barsOf, halves, isTurner, onEasel, readLevel, TURNERS, type BridgePlan, type Level } from '../src/level';
 import { Rig } from '../src/rig';
 import { amiss, seat } from '../src/seat';
 import { isChain, wheelsOf, type Piece } from '../src/train';
-import { TRIED_CONTENT } from '../src/trial';
+
 import { EASEL } from '../src/view';
 import { keepsToItsBoard } from './held';
 import { DT, newGame } from './helpers';
 
-const GOATS = TRIED_CONTENT.levels.filter(({ steps }) => steps === 2);
+const GOATS = CONTENT.levels.filter(({ rig }) => rig && isTurner(rig));
 const [FIRST] = GOATS;
 const planOf = (level: Level) => level.rig as BridgePlan;
 const raw = (rig: object, more: object = {}) => ({
@@ -26,11 +26,11 @@ const raw = (rig: object, more: object = {}) => ({
 
 /** A level open with all of its answer on but so many from the end, and a rig that watches it. */
 function open(level: Level, but = 0) {
-  const { game } = newGame(null, TRIED_CONTENT),
+  const { game } = newGame(null, CONTENT),
     rig = new Rig();
   game.open(level.id);
   rig.opened(level);
-  const answer = TRIED_CONTENT.answers[level.id]![0],
+  const answer = CONTENT.answers[level.id]![0],
     pieces: Piece[] = [...answer.filter((p) => !isChain(p)), ...answer.filter(isChain)];
   for (const piece of pieces.slice(0, pieces.length - but)) expect(game.place(piece), JSON.stringify(piece)).toBe(null);
   return { game, rig };
@@ -48,7 +48,7 @@ const steppers = (game: Game) => wheelsOf(game.placed).filter((p) => p.ticks);
 
 describe('a level with goats at a bridge', () => {
   it('has a chain to each row, the first going to the right where its wheel goes as the spring does, on an easel', () => {
-    expect(GOATS).toHaveLength(5);
+    expect(GOATS).toHaveLength(8);
     for (const level of GOATS) {
       const plan = planOf(level);
       expect(onEasel(level)).toBe(true);
@@ -74,7 +74,7 @@ describe('a level with goats at a bridge', () => {
     const [a, b] = FIRST.dials;
     bad(
       raw({}, { dials: [a], steps: 1 }),
-      /^level goat-1: its rig is a bridge, which is for two wheels to bring right/,
+      /^level after-you: its rig is a bridge, which is for two wheels to bring right/,
     );
     bad(raw({}, { dials: [a, { ...b, beat: undefined }], steps: 1 }), /one of its wheels is never to wait/);
     bad(raw({ last: [[18, 6]] }), /a bridge without a chain to each of its rows/);
@@ -176,7 +176,7 @@ describe.each(GOATS.map((level) => [level.id, level] as const))('%s', (_, level)
   });
 
   it('has nobody on the bridge before anything is put on', () => {
-    const on = open(level, TRIED_CONTENT.answers[level.id]![0].length);
+    const on = open(level, CONTENT.answers[level.id]![0].length);
     played(on, 10, (bridge) => {
       expect(bridge.rows.some((row) => row.isOn)).toBe(false);
       expect(bridge.made).toBe(false);

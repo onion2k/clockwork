@@ -65,7 +65,7 @@ which does not load is said by name, and not by every file that has it at its to
     npm run check:quick    formatting, types, lint, unit tests (the pre-commit hook; ~40 s)
     npm run check          all of it: check:quick, fuzz, determinism, leaks, levels, bench, smoke with perf and look (eight minutes, six and a half of them the browser)
     npm test               unit tests (Vitest, test/)
-    npm run fuzz           the game played at random; -- --seed N plays one failure again, -- --days plays the days, with midnight coming now and then, -- --stop and -- --back the game's own that have a wheel that ticks or a spring's that changes over, which a seed seldom comes to, and -- --shift what is at ?trial=shift
+    npm run fuzz           the game played at random; -- --seed N plays one failure again, -- --days plays the days, with midnight coming now and then, -- --stop and -- --back the game's own that have a wheel that ticks or a spring's that changes over, which a seed seldom comes to, and -- --turns those with two that take turns
     npm run make           plates that a script makes, best first; -- --level <id> for a level there is, and -- --third writes scripts/trial-gold.json (-- --trial and --twenty those played before it)
     npm run felt           what the tallies of what was tried say: -- sessions/phone.txt, or a recording, or both in the order they were played; --levels for every level
     npm run determinism | leaks | levels | bench | perf | look | smoke
@@ -129,7 +129,7 @@ it.
   for the next, so that wheel and all beyond it go by jumps: a speed has a `beat`, so many jumps to a turn of the spring, and a dial may
   want one (`Dial.beat`), and is right when both are. It has one wheel in its teeth and no chain round it, nothing turns it by them, and a
   level has one at most, but for those with two that take turns. It is counted by itself, as a chain is: `whole` gives the wheels without it.
-- Two wheels that tick may be on one plate (`Level.steps` is 2, `plans/shifting.md`), only on levels that are being tried and only for two dials that want one beat.
+- Two wheels that tick may be on one plate (`Level.steps` is 2, `plans/shifting.md`), only on the levels of _Taking turns_ and only for two dials that want one beat.
   Each has a wheel of its own in its teeth, and `Turning.by` is which of the two a wheel goes by. A wheel in the teeth of both is refused, and one whose axle the other turns is a lock.
   Which half of the beat one goes in is `Part.faces`, counted from the spring's own angle, so that it is the same whenever the wheel was put on, and is by its hole's number until it is
   turned (`facesOf`). A tap turns it a quarter round (`Game.face`), which is one thing to undo. Right is two questions: `allRight` is every dial right, which the solver and the gold ask, and `solved` is that and the two
@@ -137,14 +137,14 @@ it.
   picture it goes up off its axle, round and down (`facing.ts`), and to the game it is there at once.
 - `src/levels.ts` is the levels by the three parts the list shows (`PARTS`), the toys, the drawings and those that stop and start, each numbered
   from one by itself (`placeOf`). There were seventy-two of each (`plans/full.md`), and the machines were too often the same: there are
-  sixty, sixty-six and thirty-six now (`plans/fewer.md`, six more by `plans/pair.md`, and six for six by `plans/chapters.md`), where a toy or a machine of the first part is on two levels, six apart at the least, and one that has to stop is on three.
+  sixty, fifty-eight and forty-four now (`plans/fewer.md`, six more by `plans/pair.md`, and fourteen for fourteen by `plans/chapters.md`), where a toy or a machine of the first part is on two levels, six apart at the least, and one that has to stop is on three.
   They are in chapters, each a file of data in `src/chapters`, written in the
   words of `making.ts`. A chapter brings in one thing, is easy where it begins and is not where it ends, which
   `test/levels.test.ts` holds. The part that stops and starts is the wheel that ticks, from few pieces to
   many. It is in three shifts, _early_, _day_ and _late_, and each has every one of the twelve machines once: a picture show, a theatre, a hen, a milk round,
   a sewing room, a bread knife, a stamp, a big wheel, a station, a lift, a duck crossing and a heron. Five of the stamp's levels were played by Chris, who had them put in, and two of those are there still. All of the drawings but the first and the gardens bring in nothing: they are the made levels that
   Chris liked, in steps by how long each took (`plans/liked.md`), and are asked the rest and not that. In _Two at once_, after the toys that teach, there are two wheels to bring right on each
-  plate, a blue one and a yellow, and a machine with a part for each (`plans/pair.md`). In _There and back_ the spring's wheel changes over, and somebody runs out and home by it: a dog, a mole and a bear, on two levels each and three apart (`plans/chapters.md`). The last two chapters of the toys are about the tray (`plans/makedo.md`).
+  plate, a blue one and a yellow, and a machine with a part for each (`plans/pair.md`). In _There and back_ the spring's wheel changes over, and somebody runs out and home by it: a dog, a mole and a bear, on two levels each and three apart (`plans/chapters.md`). In _Taking turns_, after the shifts, there are two wheels that tick, and two rows of goats, waiters, robins or penguins that take turns by them, on two levels each and four apart. The last two chapters of the toys are about the tray (`plans/makedo.md`).
   In _As you like_ any wheels may be had, and in _Make do_ the one that would be reached for is missing (`Tray.lost`): the tray has an empty place for it, which is its
   outline and a cup that is never filled, and nothing but the tray, the hands and the line knows of it, for it is not in `sizes`. Most of the drawings were toys: each kept its
   id, its tray and its speed, so that what was solved is solved, and some have a roomier plate for the same puzzle. No two levels draw the same
@@ -266,11 +266,12 @@ it.
   from the last wheel, which takes along the band he runs on, and a rod from the gate that he pushes to the spring's wheel, seen in a slot as a chain is (`rodOf` in `seat.ts`).
   It is told where he is, and how high that wheel stands, and is asked nothing. The band has no end, so it goes on under him where he can go no further. Its window is as wide as the
   plate and always at its foot, so a plate with one has no scrolls there (`isPlain` in `room.ts`), and its holes are all over that.
-- The goats (`bridge.ts`, drawn by `machines/bridge.ts`) are the rig of a level with two wheels that take turns, and of no other: two rows of them, at a bridge that holds one. The spring runs no half of
+- Those who take turns (`TURNERS` in `level.ts`) are the rig of a level with two wheels that tick, and of no other: two rows of them, where there is room for one. They are goats at a bridge, waiters at a swing door, robins at a nest and penguins at a hole in the ice. `bridge.ts` is when each goes and who has met whom, the same for all four, and what is said here of the goats is so of the rest, for
+  they differ in the picture alone and in what is heard: `machines/taken.ts` has the bars, their wheels and the rods that come up from them, and `machines/bridge.ts`, `door.ts`, `nest.ts` and `icehole.ts` each a pair with what they meet at and who is watching. The spring runs no half of
   it, as with a slate that has two cranks: each last wheel has a chain, to a wheel in the teeth of the bar that its own row stands on, blue or yellow as its stone is. A jump is one goat over (`HERD.turn`), which the
   reader asks of the teeth on each chain, and where a wheel waits its row stands on the banks. Two that meet are both in the water, and are gone from their rows. A row that is wrong is brought to where that is
   seen, and one that is right to where it waits, with nobody to fall in for it. There is never more than one on it once the two are in step (`amiss`, asked by the invariants). It stands on an easel, and both rows go either way
-  (`barsOf` has which bar is where). The levels gate asks that a train of whole wheels can turn each of the two the way it should go (`unshown`), so that one that never waits can be tried on either, and seen not to do.
+  (`barsOf` has which bar is where). The levels gate asks that a train of whole wheels can turn each of the two the way it should go (`unshown`), so that one that never waits can be tried on either, and seen not to do; and, on all but the first, that one can have both going at once (`unmet`), so that they are seen to meet.
 - What has to stop (`HALTS` in `level.ts`) is the only other sort of rig that a wheel which ticks may turn, and one of the two it has to have, and `src/halts.ts` is what it is
   doing, whichever it is. A stamp was the first: a sifter of sugar that the spring lets down on a belt of biscuits, which the last wheel takes along, and which has to stand while the sifter is down. It is there because on the first levels
   with that wheel a whole one would have done as well. So a whole one fits there, turns the belt, and smears every star, and the levels gate refuses
@@ -376,13 +377,11 @@ it.
   another date, and the one that is open stays open, whatever the date. What is kept of a day goes with it, four weeks on, and never that of a day still to
   come, which a clock put back would lose. It has no _Next_, counts nothing and says nothing of a day that was missed. It is dressed as the last level of a part is, and is
   numbered by the day of the month. The smoke tests are all on 13 January 2027 (`TEST_DATE`), or the pictures of the list would change by the day.
-- What is being tried is at `?trial=shift` (`src/trial`), which the game fetches only there: five levels with a dog and five with goats, and a save of their own. It has no days, keeps no tally and
-  asks nothing: what is made of it is said by whoever played it. The levels gate, the fuzzer (`-- --shift`) and `smoke/shift.spec.ts` hold them.
-- What was tried before was at `?trial`, and those pages are closed: the addresses open the game, and a tally that is in a player's storage is left there. The plates of
+- Nothing is being tried now. What was tried was at `?trial`, the dog and the goats the last of it (`trial-shift.json`), and those pages are closed: the addresses open the game, and a tally that is in a player's storage is left there. The plates of
   every set are kept as `scripts/trial-*.json`, which `tried.ts` there reads, and `scripts/felt.ts` reads the tallies that were sent (`tally.ts` has their shape), which are in `sessions/` as they came: it sets
   the pretend player's rating beside each and says of every thing that `plans/trial.md`, `twenty.md`, `gold.md`, `waits.md`, `stepper.md` and `stamp.md` asked whether it
   holds. Two of the five with a stamp are still in the game, which `test/levels.test.ts` holds to be the same plates; `fuzz -- --stop` and
-  `smoke/halts.spec.ts` hold them, with the others that stop. In `plans/rough`, `waits-search.ts` found the plates whose spring waits, `stamp-search.ts` those that stop, `stamp-place.ts`
+  `smoke/halts.spec.ts` hold them, with the others that stop. All of the dog's five and four of the goats' are in it too, some with somebody else on them (`fuzz -- --back` and `-- --turns`, `smoke/errands.spec.ts` and `smoke/turns.spec.ts`). In `plans/rough`, `waits-search.ts` found the plates whose spring waits, `stamp-search.ts` those that stop, `stamp-place.ts`
   put the stamp in the five, and `beside-choose.ts` chose the rest.
 - The page is an app as well. `src/install.ts` asks for the service worker and keeps
   the browser's offer to install, which _Install_ in the list takes: the game never
@@ -527,6 +526,7 @@ For anything new on the plate, check what it does:
   a hint where that is all there is left; two in the tray, one in the hand and one on the plate; a wheel put in the teeth of both; a save with one, and one from before there were two
 - **the goats:** one wheel right and the other bare; one that never waits, beside one that does; both going back; both in the water as the plate comes right; one half way over as the train changes, or as it locks; the
   button before anybody has been over; opened solved, in step at once and not heard for it; less motion asked for, where a wheel that is turned is there at once
+- **the waiters, the robins and the penguins:** all that the goats are asked; two that met, and the next of each coming on behind them; what each had in hand or bill as they meet, which is lost; whoever is watching, who is glad of one, sorry for two and neither before anybody has been; the picture a mirror's, where blue goes back
 - **a wheel that is rusted on:** pressed, dragged and tapped, saying so; on either tier, with nothing to be put
   under it; a stack over one, held to be looked into, then dragged; a chain round it; in a train that locks;
   cleared, undone and hinted round; the last thing on a plate that is otherwise bare

@@ -1,6 +1,7 @@
 /** What a level is written in: the words for its tray, its chain or its belt, and what is driven by it. */
 import {
   fraction,
+  HERD,
   readLevel,
   ROUND,
   type Crank,
@@ -25,6 +26,7 @@ import {
   type Bill,
   type FilmKind,
   type TrioKind,
+  type TurnerKind,
   type Worked,
   type PlayKind,
   type HaltKind,
@@ -43,8 +45,8 @@ interface More {
   chains?: 1;
   crossed?: true;
   rusted?: readonly Rusted[];
-  /** A wheel that ticks in the tray, and how many jumps the dial is to go in to a turn of the spring. */
-  steps?: 1;
+  /** The wheels that tick in the tray, one or two that take turns, and how many jumps each dial is to go in to a turn of the spring. */
+  steps?: 1 | 2;
   beat?: number;
   /** How the one dial is to go with the spring's wheel on the upper tier, where that changes over: `dials` has how it is to go before. */
   back?: Pair;
@@ -116,6 +118,8 @@ export const lacking = (tray: Tray, lost: Size): Tray => ({ ...tray, lost }) as 
 
 /** One that ticks, so many times to a turn of the spring where the last wheel is. */
 export const ticks = (beat: number): More => ({ steps: 1, beat });
+/** Two that tick and take turns, each once to a turn of the spring where its last wheel is. */
+export const TURNS: More = { steps: 2, beat: 1 };
 
 /** One to a level, where there is one at all, and never both. */
 export const CHAIN: More = { chains: 1 };
@@ -214,6 +218,15 @@ export const trio =
       parts: [{ chain: chained(beats, lobes[0]), beats: lobes[0] }, last(blue, 1), last(yellow, 2)],
     };
   };
+
+/** Two rows that take turns, on a board beside the plate: which they are, and a chain to each that takes one of it over to a jump. */
+export const turns =
+  (kind: TurnerKind): Driven =>
+  (_, beat, dials) => ({
+    kind,
+    scale: 1.55,
+    last: dials.map(([, n, d]) => chained(HERD.turn.n * d * beat, HERD.turn.d * Math.abs(n))),
+  });
 
 /** Somebody who runs out and home: who, the teeth of the last wheel's chain, and how far over its axle is and the end of the rod to the gate. */
 export const runs =

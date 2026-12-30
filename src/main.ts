@@ -99,12 +99,8 @@ async function main() {
 
   // ---- the game, and what it says has happened ----
 
-  // levels that are being tried, which are not the game's and are not fetched with it: only this address asks for them
-  const tried =
-      new URLSearchParams(location.search).get('trial') === 'shift' ? (await import('./trial')).trial() : null,
-    parts = tried?.parts ?? PARTS,
-    placeOf = tried?.placeOf ?? placing(PARTS),
-    progress = new Progress(tried?.store);
+  const placeOf = placing(PARTS),
+    progress = new Progress();
   /** What has happened, a line each, for the test API. */
   const eventLog: string[] = [];
   const log = (line: string) => {
@@ -175,11 +171,10 @@ async function main() {
   let shift = 0;
   const clock = () => Math.max(0, dayOf(new Date()) + shift);
   let today = clock();
-  const game = new Game(progress, events, tried?.content ?? { ...CONTENT, days: daysAt(store, today) });
+  const game = new Game(progress, events, { ...CONTENT, days: daysAt(store, today) });
   /** The days of the date it now is put in, where that has changed. */
   const turnOver = () => {
-    // what is tried has no days
-    if (!tried && clock() !== today) game.setDays(daysAt(store, (today = clock())));
+    if (clock() !== today) game.setDays(daysAt(store, (today = clock())));
   };
   const works = new Works(),
     toy = new Toy(),
@@ -259,7 +254,7 @@ async function main() {
     turnOver();
     page.list(
       game.marks(),
-      parts.map(({ name, chapters }) => ({
+      PARTS.map(({ name, chapters }) => ({
         name,
         chapters: chapters.map((c) => ({ name: c.name, levels: c.levels.length })),
       })),
