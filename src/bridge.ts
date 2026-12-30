@@ -34,6 +34,9 @@ const BEGINS = 0.25;
 const EASE = 6,
   WORSEN = 0.9,
   NEAR = 0.004;
+/** How long the spring may turn a plate that is right before the two are in step, in seconds: they need less than half of it. */
+const IN_STEP_BY = 2;
+
 /** How far a row may go between one look at the bridge and the next. */
 const STEP = 0.02;
 /** How many goats of a row there is anything to be known of at once: two are to be seen, and one goes on and off at each end. */
@@ -161,6 +164,8 @@ export class Bridge {
   rang = false;
   /** How long they have been at it, for what goes by the clock. */
   clock = 0;
+  /** How long it has been right for, with the spring turning. */
+  private rightFor = 0;
   private heard = false;
   private readonly over = [false, false];
 
@@ -187,6 +192,9 @@ export class Bridge {
     } else fell.since += dt;
     if (!right) this.heard = this.spoilt = this.over[0] = this.over[1] = false;
     for (const i of BOTH) rows[i].sets(how[i], gone / TURN);
+    if (!right) this.rightFor = 0;
+    // a frame that comes late is one look at them, however long it was
+    else if (gone) this.rightFor += Math.min(dt, 0.1);
     if (gone || atOnce) this.settle(how, right, atOnce ? 1 : 1 - Math.exp(-(right ? EASE : WORSEN) * dt));
     else this.inStep &&= right;
 
@@ -258,6 +266,8 @@ export class Bridge {
     const out: string[] = [];
     if (!Number.isFinite(this.rows[0].gone + this.rows[1].gone)) out.push('a row of those who take turns is nowhere');
     if (this.spoilt) out.push('the two take turns, and there were two at once where there is room for one');
+    if (this.rightFor > IN_STEP_BY && !this.inStep)
+      out.push(`the plate has been right for ${this.rightFor} s, and the two do not take turns yet`);
     if (!(Math.abs(this.fell.at) <= PLANKS)) out.push(`two met ${this.fell.at} from the middle`);
     return out;
   }

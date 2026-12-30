@@ -627,7 +627,8 @@ export class Rig {
     first.turned = told.turned;
     first.speed = told.speed;
     first.jumps = told.jumps;
-    first.beat = told.beat;
+    // whichever stepper it is that turns it, which is the second of them where that went on first
+    first.beat = motion.beatOf(0);
     second.turned = Number.isNaN(this.stood2) ? 0 : Math.max(-most, Math.min(most, this.stood2 - hand));
     this.stood2 = hand;
     second.speed = speed;

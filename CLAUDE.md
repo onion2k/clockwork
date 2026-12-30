@@ -522,7 +522,7 @@ For anything new on the plate, check what it does:
 - **the dog:** a plate changed in the middle of a run and with the stick in his mouth; one that takes him only out, or only presses him against an end, where he runs on the spot;
   opened solved, at home; turned about half way by a tap, before he has the stick and after; less motion asked for
 - **the mole and the bear:** all that the dog is asked; stuck out there, and then sat down; the carrot and the pot in the hand as another train is put on; less motion asked for, where no earth falls and no bee flies
-- **two that tick:** turned in the middle of a jump, when nothing turns them, and with only one of them on; the wheel under one lifted, or both; one moved to a hole of the other sort; undo after one is turned;
+- **two that tick:** turned in the middle of a jump, when nothing turns them, and with only one of them on; either of them put on first; the wheel under one lifted, or both; one moved to a hole of the other sort; undo after one is turned;
   a hint where that is all there is left; two in the tray, one in the hand and one on the plate; a wheel put in the teeth of both; a save with one, and one from before there were two
 - **the goats:** one wheel right and the other bare; one that never waits, beside one that does; both going back; both in the water as the plate comes right; one half way over as the train changes, or as it locks; the
   button before anybody has been over; opened solved, in step at once and not heard for it; less motion asked for, where a wheel that is turned is there at once

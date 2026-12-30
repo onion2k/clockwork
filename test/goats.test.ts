@@ -67,6 +67,42 @@ describe('a level with goats at a bridge', () => {
     }
   });
 
+  it('takes turns whichever of the two wheels that tick went on first, or was on the plate first as it was opened', () => {
+    for (const level of GOATS) {
+      const answer = CONTENT.answers[level.id]![0],
+        ticking = answer.filter((p) => !isChain(p) && p.ticks),
+        rest = answer.filter((p) => isChain(p) || !p.ticks);
+      expect(ticking).toHaveLength(2);
+      for (const two of [ticking, [...ticking].reverse()]) {
+        const { game } = newGame(null, CONTENT),
+          rig = new Rig();
+        game.open(level.id);
+        rig.opened(level);
+        for (const piece of [...rest.filter((p) => !isChain(p)), ...rest.filter(isChain), ...two])
+          expect(game.place(piece), JSON.stringify(piece)).toBe(null);
+        if (!game.solved) game.face(steppers(game)[0].hole);
+        expect(game.solved, level.id).toBe(true);
+        const wrong = `${level.id}, ${two[0] === ticking[0] ? 'as answered' : 'the other first'}`,
+          isOut = ({ inStep, rows }: Bridge) => !inStep || (rows[0].isOn && rows[1].isOn);
+        let out = 0;
+        played({ game, rig }, 6);
+        played({ game, rig }, 12, (bridge) => {
+          if (isOut(bridge)) out++;
+        });
+        expect(out, wrong).toBe(0);
+        // and the same plate opened as it stands, which is right from the first
+        const found = new Rig();
+        found.opened(level);
+        for (let i = 0; i < 12 / DT; i++) {
+          game.step(DT);
+          found.watch(DT, game.motion, Infinity);
+          if (isOut(found.bridge!)) out++;
+        }
+        expect([out, found.bridge!.amiss()], `${wrong}, opened so`).toEqual([0, []]);
+      }
+    }
+  });
+
   it('is refused by name where the two do not wait, or a jump does not take one goat over', () => {
     const bad = (from: object, why: RegExp) => {
       expect(() => readLevel(from), String(why)).toThrow(why);
