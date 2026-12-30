@@ -125,7 +125,7 @@ export function steps(level: Level, placed: readonly Piece[], answers: readonly 
     now = without(now, part);
   }
   // all that is left of a plate with two that go at once is to turn one: the one in the higher-numbered hole
-  if (allRight(level, now) && !solved(level, now)) {
+  if (level.steps === 2 && allRight(level, now) && !solved(level, now)) {
     const [part] = wheelsOf(now)
       .filter((p) => p.ticks)
       .sort((a, b) => b.hole - a.hole);
