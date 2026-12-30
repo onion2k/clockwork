@@ -118,8 +118,8 @@ the dial's place, `plans/more.md`, for the rusted wheels, the belt, four more
 machines and the levels as they are now, `plans/under.md`, for how the machines
 went under the plate, `plans/carved.md`, for how they are to look,
 `plans/chalk.md` and `plans/drawings.md`, for the machines that draw,
-`plans/liked.md`, for the levels that a script made and were kept, and `plans/days.md`,
-for the puzzle for each day: their parts are ticked as they land.
+`plans/liked.md`, for the levels that a script made and were kept, `plans/days.md`,
+for the puzzle for each day, and `plans/shifting.md`, for a red wheel that changes over: their parts are ticked as they land.
 `plans/look/` is the approved look, as a page that was rendered, and
 `plans/rough/` the solvers and the search the levels were found with. Both are
 kept to be read, and neither is built or linted.
@@ -182,6 +182,7 @@ gates hold, and the edge cases a new thing has to meet. `.claude/settings.json` 
     src/level.ts       what a level is
     src/levels.ts      all of them, by part and chapter; src/chapters/ has each, and the words they are written in
     src/days.ts        which day a date is, and which puzzle it has; src/days/days.json has them, with their answers
+    src/trial/         five levels to be tried, at ?trial=shift, and fetched nowhere else
     src/solve.ts       every answer to a level, written to answers.json
     src/hint.ts        the way from any plate to an answer
     src/motion.ts      how far round everything is
@@ -199,6 +200,7 @@ gates hold, and the edge cases a new thing has to meet. `.claude/settings.json` 
     src/rig.ts         what a level's rig is doing: the machine that is solved, where there is no dial
     src/stage.ts       the same for those of its kinds that are two players on a stage
     src/drawing.ts     the same for a bed of sand that is raked under a crank, or a slate that is chalked on, and how like the right one a wrong one is
+    src/fetch.ts       the same for a dog who runs out for a stick and home; src/shuttle.ts is where he is, for he moves the spring's wheel
     src/draughtsman.ts the same for a chalk between two cams; src/pictures.ts has what it draws
     src/seat.ts        where all of it is under the plate, and what is cut for it to be seen: well and window have how
     src/rigs.ts        the window, the well under it and the chains, as they are drawn; stages.ts has the stages
