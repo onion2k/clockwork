@@ -294,7 +294,8 @@ async function main() {
     round.name = game.level.name;
     round.line = words(game, hands.going, rig.drawing?.over.includes(true));
     round.canUndo = game.undoDepth > 0;
-    round.canClear = game.spent > 0;
+    // whatever is on it, a chain or a wheel that ticks as well, neither of which is counted as spent
+    round.canClear = game.placed.length > 0;
     round.canHint = !game.solved;
     round.next = game.onward;
     round.run = game.level.waits && !game.solved;

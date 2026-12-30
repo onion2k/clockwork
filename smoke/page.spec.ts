@@ -300,6 +300,24 @@ test.describe('on a phone', () => {
     expect(problems).toEqual([]);
   });
 
+  test('a chain that is alone on the plate can be cleared', async ({ page }) => {
+    const problems = watch(page);
+    await start(page, { paused: true });
+    await page.evaluate(() => {
+      const g = window.game!;
+      g.open('linked');
+      g.place(g.answers()[0].find((piece) => 'from' in piece)!);
+      g.step(1);
+    });
+    expect((await state(page)).chain).not.toBe(null);
+    expect((await state(page)).placed).toEqual([]);
+    await button(page, 'Clear the plate').tap();
+    expect((await state(page)).chain).toBe(null);
+    await expect(button(page, 'Clear the plate')).toBeDisabled();
+    await sound(page);
+    expect(problems).toEqual([]);
+  });
+
   test('a button pressed in the middle of a drag loses no wheel', async ({ page }) => {
     const problems = watch(page);
     await start(page, { paused: true });
