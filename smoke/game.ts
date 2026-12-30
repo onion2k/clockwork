@@ -52,10 +52,14 @@ export const dateIs = (page: Page, date: Date) =>
  * The game in the page, from a save if given (written before the page's own
  * scripts run, and only on the first load, so a reload keeps what was
  * played), and ready. `paused` stops it before a frame of its own has run,
- * so everything after is the test's own stepping. The date is the tests' own unless another is given.
+ * so everything after is the test's own stepping. The date is the tests' own unless another is given, and the levels the
+ * game's own unless a `trial` is, which is by its address.
  */
-export async function start(page: Page, options: { save?: Partial<Save>; paused?: boolean; date?: Date } = {}) {
-  const { save, paused, date = TEST_DATE } = options;
+export async function start(
+  page: Page,
+  options: { save?: Partial<Save>; paused?: boolean; date?: Date; trial?: string } = {},
+) {
+  const { save, paused, date = TEST_DATE, trial } = options;
   await dateIs(page, date);
   if (save)
     await page.addInitScript((s) => {
@@ -63,7 +67,7 @@ export async function start(page: Page, options: { save?: Partial<Save>; paused?
       localStorage.setItem('clockwork-save-v1', JSON.stringify(s));
       sessionStorage.setItem('game-test-seeded', '1');
     }, save);
-  await page.goto(paused ? '/?paused=1' : '/');
+  await page.goto(`/?${[paused && 'paused=1', trial && `trial=${trial}`].filter(Boolean).join('&')}`);
   await ready(page);
 }
 

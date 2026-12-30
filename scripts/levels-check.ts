@@ -22,6 +22,7 @@ import {
   changes,
   faults,
   hollow,
+  homeAgain,
   idle,
   narrow,
   needless,
@@ -72,6 +73,7 @@ async function main() {
     ...idle(LEVELS),
     ...LEVELS.flatMap(unfair),
     ...LEVELS.flatMap(needless),
+    ...homeAgain(LEVELS),
     ...LEVELS.flatMap((level, i) => [...hollow(level, figures[i].answers), ...narrow(level, figures[i].answers)]),
     ...dated(),
   ];

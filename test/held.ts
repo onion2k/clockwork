@@ -449,7 +449,7 @@ export function threeStandOnTheirBoard(level: Level, goes: readonly (readonly [b
 
 /** A step of a rig, with the spring so far round and so many steps after it was driven so; and how fast each last wheel goes for the spring's one. */
 type Drives = (rig: Rig, spring: number, n: number) => readonly [last: number, other: number];
-function keepsToItsBoard(level: Level, goes: readonly Drives[]) {
+export function keepsToItsBoard(level: Level, goes: readonly Drives[]) {
   const rigs = new Rigs(),
     { pools: still } = rigs.still(level),
     scale = level.rig!.scale,

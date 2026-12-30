@@ -25,11 +25,21 @@ export interface Part {
    * is always a 2 on the upper tier.
    */
   readonly ticks?: true;
+  /**
+   * Which half of the beat a stepper goes in, on a level with two, and left off everywhere else. It is the player's to
+   * turn, and no answer has it.
+   */
+  readonly faces?: 0 | 1;
 }
+
+/** Which half a stepper goes in: as it was turned, or where nobody has turned it, as its hole has it. */
+export const facesOf = ({ hole, faces }: Part): 0 | 1 => faces ?? (hole % 2 ? 1 : 0);
 
 /** How an axle goes: its speed, and where it ticks, how many jumps it makes to a turn of the spring. */
 export interface Turning extends Fraction {
   readonly beat?: Fraction;
+  /** The hole of the stepper that it ticks by, on a level with two, where what each turns may never meet. */
+  readonly by?: number;
 }
 
 /**
@@ -89,16 +99,33 @@ export type Refusal =
   | 'stepper low'
   | 'nothing under'
   | 'no chain on a stepper'
-  | 'stepper full';
+  | 'stepper full'
+  | 'two steppers'
+  | 'the spring turns over';
 
 /** The spring's own wheel. It is fixed, so it is never among the parts placed. */
 export const SPRING: Part = { hole: 0, tier: 0, size: 1 };
 
+/** The same wheel where it is on the upper tier, as it is half the time on a level where it changes over. */
+export const SPRING_UP: Part = { hole: 0, tier: 1, size: 1 };
+/** The spring's wheel as it is on this level, or on this half of one. */
+export const springOf = (level: Level): Part => (level.up ? SPRING_UP : SPRING);
+
 /** The wheels that are the level's and not the player's: the spring's, the one under each dial, and those rusted on. */
-export const fixed = (level: Level): Part[] => [SPRING, ...level.dials, ...level.rusted];
+export const fixed = (level: Level): Part[] => [springOf(level), ...level.dials, ...level.rusted];
 
 /** Every wheel there is with these pieces on: the level's own first, and then what was put on, in its order. */
 export const allWheels = (level: Level, placed: readonly Piece[]): Part[] => [...fixed(level), ...wheelsOf(placed)];
+
+/**
+ * Every wheel whose place has to be kept: all of those on the plate, and where the spring's wheel changes over, that wheel
+ * on its other tier too, since it will be there. So what fits is the same whichever half is asked.
+ */
+function standing(level: Level, placed: readonly Piece[]): Part[] {
+  const wheels = allWheels(level, placed);
+  if (level.over) wheels.push(springOf(level.over));
+  return wheels;
+}
 
 /** The distance between two holes, squared, which is a whole number. */
 function apart2(level: Level, a: number, b: number): number {
@@ -187,7 +214,9 @@ function chainFits(level: Level, placed: readonly Piece[], chain: Chain): Refusa
   const { tier, from, to } = chain;
   const there = (hole: number) => Number.isInteger(hole) && hole >= 0 && hole < level.holes.length;
   if (![0, 1].includes(tier) || !there(from) || !there(to) || from >= to) return 'no hole';
-  const wheels = allWheels(level, placed);
+  // a chain holds a wheel to its tier, and this one leaves it
+  if (level.over && from === SPRING.hole) return 'the spring turns over';
+  const wheels = standing(level, placed);
   const a = wheelAt(wheels, from, tier);
   const b = wheelAt(wheels, to, tier);
   if (!a || !b) return 'no wheels';
@@ -237,13 +266,22 @@ function among(level: Level, wheels: readonly Part[], part: Part): Refusal | nul
 }
 
 /**
- * Whether this wheel would make two in the teeth of a stepper, as the second of them or as the stepper itself. One is all
- * it may have: two would swing it to and fro, and nothing on the plate is shown to do what it would not.
+ * Why this wheel would crowd a stepper's teeth, as a wheel in them or as the stepper itself. One wheel is all a stepper
+ * may have in them: two would swing it to and fro, and nothing on the plate is shown to do what it would not. And with two
+ * steppers, no wheel is in the teeth of both, which would be told to stand and to go at once; nor are the two in each
+ * other's, where one would have teeth at it and nothing to turn it by them.
  */
-function crowds(level: Level, wheels: readonly Part[], part: Part): boolean {
+function crowds(level: Level, wheels: readonly Part[], part: Part): Refusal | null {
   const inTeeth = (stepper: Part) => wheels.filter((w) => meshes(level, w, stepper)).length;
-  if (part.ticks) return inTeeth(part) > 1;
-  return wheels.some((s) => s.ticks && meshes(level, part, s) && inTeeth(s) > 0);
+  const steppers = wheels.filter((w) => w.ticks);
+  if (part.ticks) {
+    const shared = wheels.some((w) => meshes(level, w, part) && (w.ticks || steppers.some((s) => meshes(level, w, s))));
+    if (shared) return 'two steppers';
+    return inTeeth(part) > 1 ? 'stepper full' : null;
+  }
+  const holding = steppers.filter((s) => meshes(level, part, s));
+  if (holding.length > 1) return 'two steppers';
+  return holding.some((s) => inTeeth(s) > 0) ? 'stepper full' : null;
 }
 
 /** Why `piece` cannot go on, with `placed` already there; null where it can. */
@@ -255,25 +293,26 @@ export function fits(level: Level, placed: readonly Piece[], piece: Piece): Refu
   if (ticks && tier !== 1) return 'stepper low';
   if (hole === SPRING.hole) return 'the spring';
   if (level.dials.some((d) => d.hole === hole)) return 'the dial';
-  const wheels = allWheels(level, placed);
+  const wheels = standing(level, placed);
   if (wheelAt(wheels, hole, tier)) return 'taken';
   // one that is rusted on does not come off to let a wheel go on under it
   if (level.rusted.some((r) => r.hole === hole && r.tier > tier)) return 'rusted';
   if (!inRoom(level.middle, level.holes[hole], size)) return 'off the plate';
   const why = among(level, wheels, piece) ?? againstChains(level, wheels, placed, piece);
   if (why) return why;
-  if (crowds(level, wheels, piece)) return 'stepper full';
+  const crowded = crowds(level, wheels, piece);
+  if (crowded) return crowded;
   // asked last, so that whatever else is in a stepper's way is said of it before it has its wheel, as a hint needs
   return ticks && !wheelAt(wheels, hole, 0) ? 'nothing under' : null;
 }
 
 /** What is wrong with where a level has put a dial's wheel, or a rusted one, among the rest of its own; null where they all stand. */
 export function stands(level: Level): Refusal | null {
-  const own = fixed(level);
-  for (const wheel of own.slice(1)) {
+  const all = standing(level, []);
+  for (const wheel of fixed(level).slice(1)) {
     const why = among(
       level,
-      own.filter((w) => w !== wheel),
+      all.filter((w) => w !== wheel),
       wheel,
     );
     if (why) return why;
@@ -300,6 +339,9 @@ export function dialRight({ want, beat }: Dial, turning: Turning | null): boolea
   return turning !== null && sameFraction(turning, want) && sameBeat(turning.beat, beat);
 }
 
+/** Whether these are ticking by two different steppers, which what goes steadily, or is only asked for, never is. */
+const apart = (a: number | undefined, b: number | undefined) => a !== undefined && b !== undefined && a !== b;
+
 /**
  * Outward from the holes in `reached`, whose axles have their speeds in `turning`, to all that they turn or that would
  * turn them, which is the same thing: a wheel in another's teeth is as sure of its speed from either side. False where
@@ -321,6 +363,8 @@ function spread(
   // sorted in one pass, and a chain asked about only where there is one: a hint comes here hundreds of times
   const wheels = fixed(level);
   const chains: Chain[] = [];
+  // with two steppers, what ticks is told by whose it is, so that what each turns cannot meet
+  const two = level.steps === 2;
   for (const p of placed)
     if (isChain(p)) chains.push(p);
     else wheels.push(p);
@@ -345,16 +389,18 @@ function spread(
           speed = {
             ...fraction(n * (driver.size / 2), from.d * driven.size),
             beat: fraction(Math.abs(from.n) * 2, from.d),
+            ...(two && { by: driver.hole }),
           };
         } else {
           speed = fraction(n * driver.size, from.d * driven.size);
-          if (from.beat) speed = { ...speed, beat: from.beat };
+          if (from.beat) speed = { ...speed, beat: from.beat, ...(from.by !== undefined && { by: from.by }) };
         }
         const already = turning[driven.hole];
         if (!already) {
           turning[driven.hole] = speed;
           reached.push(driven.hole);
-        } else if (!sameFraction(already, speed) || !sameBeat(already.beat, speed.beat)) return false;
+        } else if (!sameFraction(already, speed) || !sameBeat(already.beat, speed.beat) || apart(already.by, speed.by))
+          return false;
       }
     }
   }
@@ -391,6 +437,11 @@ export function wanted(level: Level, placed: readonly Piece[]): Wants {
   // Without a stepper, what the spring turns is found by the walk back coming to the spring. With one the walk can stop
   // short of it, at a stepper it passes by or a beat that will not do, so the spring's own train is asked for as well.
   const goes = level.steps ? speeds(level, placed) : 'locked';
+  // with two steppers, two dials that one of them turns jump together whatever is tapped or put on
+  if (level.steps === 2 && goes !== 'locked') {
+    const [a, b] = level.dials.map(({ hole }) => goes[hole]?.by);
+    never = a !== undefined && a === b;
+  }
   level.dials.forEach((dial, i) => {
     // joined to one before it, which has asked already
     if (asked[dial.hole]) return;
@@ -411,9 +462,32 @@ export function wanted(level: Level, placed: readonly Piece[]): Wants {
   return { speeds: asked, of, never };
 }
 
-/** Every dial at its speed and its beat, and nothing locked. Wheels that turn nothing are no matter. */
-export function solved(level: Level, placed: readonly Piece[]): boolean {
+/**
+ * Every dial at its speed and its beat, and nothing locked, on this level or this half of one; and on a level with two
+ * steppers, each dial by one of its own, without which no tap would ever have them take turns.
+ */
+function goesRight(level: Level, placed: readonly Piece[]): boolean {
   const turning = speeds(level, placed);
-  if (turning === 'locked') return false;
-  return level.dials.every((dial) => dialRight(dial, turning[dial.hole]));
+  if (turning === 'locked' || !level.dials.every((dial) => dialRight(dial, turning[dial.hole]))) return false;
+  return level.steps !== 2 || turning[level.dials[0].hole]!.by !== turning[level.dials[1].hole]!.by;
+}
+
+/**
+ * That every dial goes as it is asked to. Where the spring's wheel changes over it has to do it both ways, so that either
+ * half says the same. It is what an answer is, which says nothing of which half a stepper goes in.
+ */
+export function allRight(level: Level, placed: readonly Piece[]): boolean {
+  return goesRight(level, placed) && (!level.over || goesRight(level.over, placed));
+}
+
+/**
+ * That the plate does what the level asks. Wheels that turn nothing are no matter. With two steppers the two dials have to
+ * take turns as well, and that is that they go in different halves of the beat: once both are right they beat alike, so
+ * nothing else is needed for one to stand as the other goes.
+ */
+export function solved(level: Level, placed: readonly Piece[]): boolean {
+  if (!allRight(level, placed)) return false;
+  if (level.steps !== 2) return true;
+  const [a, b] = wheelsOf(placed).filter((p) => p.ticks);
+  return facesOf(a) !== facesOf(b);
 }

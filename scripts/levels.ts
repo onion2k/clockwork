@@ -37,7 +37,7 @@ import {
   fits,
   fixed,
   isChain,
-  solved,
+  allRight,
   speeds,
   stands,
   wheelsOf,
@@ -117,12 +117,14 @@ export function luck(level: Level, tries = TRIES, random: Random = seeded(1)): n
       const at = Math.floor(random() * (can.length + links.length + ticking.length));
       const piece = [can[at], links[at - can.length], ticking[at - can.length - links.length]].find(Boolean)!;
       placed.push(piece);
-      if (solved(level, placed)) {
+      // which half of the beat a stepper goes in is a tap away, so every dial right is as good as solved to one who is blind
+      if (allRight(level, placed)) {
         hits++;
         break;
       }
       const wheels = wheelsOf(placed).filter((p) => !p.ticks),
-        stepped = wheels.length < wheelsOf(placed).length;
+        ticked = wheelsOf(placed).length - wheels.length,
+        stepped = ticked > 0;
       // a chain on has its say about every wheel still to come, once: nothing put on later changes what it says. What ticks has
       // it each time, for it will have one wheel in its teeth and no more
       can =
@@ -130,7 +132,7 @@ export function luck(level: Level, tries = TRIES, random: Random = seeded(1)): n
           ? can.filter((p) => held(level, [...wheels, p]) && !fits(level, placed, p))
           : can.filter((p) => goes.get(piece)!.has(p) && held(level, [...wheels, p]));
       links = chainsOf(placed).length < level.chains ? chains.filter((c) => !fits(level, placed, c)) : [];
-      ticking = level.steps && !stepped ? steppers.filter((p) => !fits(level, placed, p)) : [];
+      ticking = level.steps > ticked ? steppers.filter((p) => !fits(level, placed, p)) : [];
     }
   }
   return hits / tries;
@@ -197,8 +199,13 @@ export function faults(levels: readonly Level[], figures: readonly Figures[], go
     const own = stands(level);
     if (own) fail(`one of its own wheels cannot stand where it is: ${own}`);
     // a wheel that is rusted on may turn from the start, and be what there is to begin from
-    const bare = speeds(level, []);
-    if (bare === 'locked' || level.dials.some(({ hole }) => bare[hole])) fail('a dial turns with nothing put on');
+    // and each of the two ways, where the spring's wheel changes over
+    const ways = level.over ? [level, level.over] : [level];
+    const turns = ways.some((way) => {
+      const bare = speeds(way, []);
+      return bare === 'locked' || way.dials.some(({ hole }) => bare[hole]);
+    });
+    if (turns) fail('a dial turns with nothing put on');
     const takes = new Set(everyPart(level, [0, 1], goes).map((p) => p.hole));
     level.holes.forEach((_, hole) => {
       if (hole && !takes.has(hole) && !fixed(level).some((w) => w.hole === hole))
@@ -212,7 +219,7 @@ export function faults(levels: readonly Level[], figures: readonly Figures[], go
       });
       if (under) fail(`the hole at ${x},${y} is under the rim of a wheel that is the level’s`);
     });
-    const loop = loopAgainst(level, goes);
+    const loop = ways.map((way) => loopAgainst(way, goes)).find(Boolean);
     if (loop) fail(`the teeth cannot line up with ${loop.map((p) => named(level, p)).join(', ')}`);
     return out;
   });
@@ -387,8 +394,12 @@ export function lopsided(level: Level): string[] {
  * What is wrong with a level whose rig has to stop: the wheel that stops is only wanted there because a whole one in its place
  * spoils what it makes. So some train of whole ones has to move the row, and the way that it should go, or there is nothing to
  * see that by, and the wheel that ticks is again one that might as well be any other (`plans/stamp.md`).
+ *
+ * With two that take turns it is asked of each dial (`plans/shifting.md`), for each has a goat of its own, and one that never
+ * waits is what falls in. A whole one is never right, at whatever speed, since a dial that ticks is asked for its beat too.
  */
 export function needless(level: Level): string[] {
+  if (level.steps === 2) return unshown(level);
   if (!level.rig || !isHalt(level.rig)) return [];
   const [{ want }] = level.dials,
     all = ways(level);
@@ -397,6 +408,51 @@ export function needless(level: Level): string[] {
   return all.some(({ turns }) => Math.sign(turns.n) === Math.sign(want.n))
     ? []
     : [`${level.id}: whole wheels only ever turn it the wrong way, so that nothing shows why it should stop`];
+}
+
+/** Each dial of a level with two steppers that no train of whole wheels turns the way that it should go. */
+function unshown(level: Level): string[] {
+  const seen = new Set<number>();
+  answers(level, undefined, (turning) =>
+    level.dials.forEach(({ hole, want }, i) => {
+      const at = turning[hole];
+      if (at && !at.beat && Math.sign(at.n) === Math.sign(want.n)) seen.add(i);
+    }),
+  );
+  return level.dials.flatMap(({ hole }, i) =>
+    seen.has(i)
+      ? []
+      : [
+          `${level.id}: no train of whole wheels turns the dial at ${level.holes[hole].join(',')} the way it should go, so that nothing shows why it should wait`,
+        ],
+  );
+}
+
+/**
+ * What is wrong with a level whose spring's wheel changes over (`plans/shifting.md`): it is judged by exact speed both ways, so
+ * no train that is not an answer may turn the blue wheel the right way both times at whatever speeds, for that would look
+ * right and be refused; and it has one answer. Every train of its tray that turns anything is one the solver looks at.
+ */
+export function homeAgain(levels: readonly Level[]): string[] {
+  return levels.flatMap((level) => {
+    const { over } = level;
+    if (!over) return [];
+    const [{ hole, want }] = level.dials,
+      [{ want: back }] = over.dials,
+      wrong = new Set<string>(),
+      said = (at: Fraction) => `${at.n}/${at.d}`;
+    const found = answers(level, undefined, (turning, _on, up) => {
+      const out = turning[hole],
+        home = up![hole];
+      if (!out || !home || Math.sign(out.n) !== Math.sign(want.n) || Math.sign(home.n) !== Math.sign(back.n)) return;
+      if (!sameFraction(out, want) || !sameFraction(home, back)) wrong.add(`${said(out)} and back at ${said(home)}`);
+    }).length;
+    const out = [...wrong].map(
+      (at) => `${level.id}: a train turns the blue wheel the right way both times, out at ${at}, and is not an answer`,
+    );
+    if (found !== 1) out.push(`${level.id}: ${found} answers, and 1 is to`);
+    return out;
+  });
 }
 
 /** The fewest ways there may be of reaching the blue wheel where the spring waits, and the most of them that may be right: one in this many. */

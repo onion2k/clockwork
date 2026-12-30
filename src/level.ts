@@ -45,6 +45,11 @@ export interface Dial {
    * so that a dial with none is read as it always was, and its level is no new one for it.
    */
   readonly beat?: Fraction;
+  /**
+   * How it is to go with the spring's wheel on the upper tier, on a level where that changes over; `want` is then how it is to
+   * go with it down. Left off on every other, as `beat` is.
+   */
+  readonly back?: Fraction;
 }
 
 /** A wheel that is rusted on: there from the start, and there for good. */
@@ -212,6 +217,56 @@ export interface Boxed extends Scaled {
   readonly spring: readonly [number, number];
   readonly last: readonly [number, number];
   readonly beats: readonly [number, number];
+}
+
+/**
+ * A dog on a band that the last wheel takes along, out for a stick and home with it. At each end he pushes a red gate over,
+ * which is joined under the plate to the spring's own wheel, and that changes tier (`Dial.back`). So the spring runs no
+ * half of it, and there is one chain. Where he is on his way is the game's, since it is he who moves the wheel: `shuttle.ts`.
+ */
+export interface FetchPlan extends Scaled {
+  readonly kind: 'fetch';
+  /** Its place at the foot of the plate, which is the same on every one, as the level's holes are. */
+  readonly at: Point;
+  /** Whether home is on the right, as it is where the last wheel has to turn against the spring to send him out. */
+  readonly flip: boolean;
+  /** The teeth on the two wheels of its chain. */
+  readonly last: readonly [number, number];
+  /** How far over from its middle, in wheel sizes and to the right on the plate, the axle is that the chain comes to, and the end of the rod to the gate. */
+  readonly along: number;
+  readonly rod: number;
+}
+/** How large the wheel is that takes the band along, how far he goes on that, and how far its axle is under what he stands on: by the rig's own measure. */
+export const FETCH = { teeth: 12, wheel: 14.4 / Math.PI, run: 30, down: 1.95 + 14.4 / Math.PI } as const;
+/** How many turns of the last wheel take him from one end to the other. */
+export const fetchTurns = ({ last: [from, to] }: FetchPlan): number =>
+  ((FETCH.run / FETCH.wheel) * to) / (from * 2 * Math.PI);
+
+/**
+ * Two rows of goats at a bridge that holds one, on an easel. Each of a level's two last wheels takes a row over by the teeth of
+ * a bar under them, the one to the right and the other to the left, so the spring runs no half of it and there are two chains.
+ */
+export interface BridgePlan extends Scaled {
+  readonly kind: 'bridge';
+  readonly easel: true;
+  readonly at: Point;
+  /** The teeth on the two wheels of each chain, the first last wheel's and then the other's. */
+  readonly last: readonly [readonly [number, number], readonly [number, number]];
+  /** Which way each takes its row, 1 to the right; and whether its wheel is over the bar that it takes along, and not under it. */
+  readonly ways: readonly [1 | -1, 1 | -1];
+  readonly over: readonly [boolean, boolean];
+}
+/** By the rig's own measure: how far it is from one goat to the next, which is three quarters of a turn of the wheel that takes the bar along; how large that is; and how far to either side it stands. */
+export const HERD = { apart: 36, turn: { n: 3, d: 4 }, wheel: 24 / Math.PI, aside: 14 } as const;
+/** How high the middle of the teeth is on each of the two bars, and how high the wheel. Where both have it under them, one bar is a little lower than the other. */
+export function barsOf({
+  ways,
+  over,
+}: Pick<BridgePlan, 'ways' | 'over'>): { readonly bar: number; readonly wheel: number }[] {
+  return over.map((up, i) => {
+    const bar = up ? -21 : !over[1 - i] && ways[i] < 0 ? -8.9 : -6.4;
+    return { bar, wheel: bar + (up ? HERD.wheel : -HERD.wheel) };
+  });
 }
 
 /**
@@ -397,7 +452,7 @@ export interface DraughtsmanPlan extends Scaled, Drawn {
 export type DrawnPlan = CrankedPlan | DraughtsmanPlan;
 
 /** What a level is solved to bring into step: see `rig.ts`. The spring runs half of it, and its last wheel the other half. */
-export type RigPlan = CakesPlan | TrainsPlan | StagePlan | HaltPlan | TrioPlan | DrawnPlan;
+export type RigPlan = CakesPlan | TrainsPlan | StagePlan | HaltPlan | FetchPlan | BridgePlan | TrioPlan | DrawnPlan;
 
 /** What is in a box: a stage, or what has to stop. */
 export const isBoxed = (plan: RigPlan): plan is StagePlan | HaltPlan => 'beats' in plan;
@@ -633,6 +688,27 @@ export const TRIO_AXLES: Readonly<Record<TrioKind, readonly [Point, Point, Point
 export function halves(plan: RigPlan): readonly (readonly Step[])[] {
   if (plan.kind === 'cakes') return [plan.belt, plan.star];
   if (plan.kind === 'trains') return [plan.red, plan.blue];
+  // the spring has no half of this one: it works the spring's wheel
+  if (plan.kind === 'fetch') {
+    const { at, along, last, scale } = plan;
+    return [[], [{ by: 'chain', from: last[0], to: last[1], at: [at[0] + along, at[1] - (FETCH.down * scale) / 10] }]];
+  }
+  // nor of this, which has a last wheel to each
+  if (plan.kind === 'bridge') {
+    const { at, scale, last, ways } = plan,
+      bars = barsOf(plan);
+    return [
+      [],
+      ...last.map(([from, to], i): Step[] => [
+        {
+          by: 'chain',
+          from,
+          to,
+          at: [at[0] - (ways[i] * HERD.aside * scale) / 10, at[1] + (bars[i].wheel * scale) / 10],
+        },
+      ]),
+    ];
+  }
   if (plan.kind === 'draughtsman')
     return ([0, 1] as const).map((which): Step[] => {
       const { chain } = which ? plan.up : plan.across,
@@ -675,6 +751,9 @@ export const stageTurns = ({ spring, last }: Boxed): readonly [number, number] =
 /** How far out a ring's rails are, as a share of the ring. */
 export const TRACK = 0.76;
 
+/** How many wheels that tick a level has to be put on. */
+export type Steps = 0 | 1 | 2;
+
 export interface Level {
   /** Never changes: the save is kept by it. */
   readonly id: string;
@@ -688,7 +767,7 @@ export interface Level {
   /** How many chains the tray has, beside its wheels. */
   readonly chains: 0 | 1;
   /** How many steppers, the wheels that tick, the tray has beside those. */
-  readonly steps: 0 | 1;
+  readonly steps: Steps;
   /** Whether that one is a belt, which crosses over itself between its wheels and turns them opposite ways. */
   readonly crossed: boolean;
   /** The wheels that are rusted on: the level's own, as a dial's is, with no dial to them. None comes off. */
@@ -704,6 +783,14 @@ export interface Level {
    * looked at and not tried. Only a level with one dial may: there is one wheel to watch.
    */
   readonly waits: boolean;
+  /**
+   * On a level whose spring's wheel changes over (`plans/shifting.md`), and on no other: this same level as it is with that
+   * wheel on the other tier. The two have each other here, so that whatever asks how a plate goes can ask either by asking
+   * a level, and is told nothing more.
+   */
+  readonly over?: Level;
+  /** Set on the one of the two that has it on the upper tier, and left off every other. */
+  readonly up?: true;
 }
 
 // The room is here rather than with the other rules in train.ts, which hands it on, because the reader needs it and
@@ -754,7 +841,7 @@ function readHoles(raw: unknown, refuse: Refuse): Point[] {
  * A dial written before there were steppers says nothing of a beat, and goes steadily. Under once to a turn of the
  * spring is more waiting than there is to be asked.
  */
-function readBeat(raw: unknown, hole: number, steps: 0 | 1, refuse: Refuse): Fraction | undefined {
+function readBeat(raw: unknown, hole: number, steps: Steps, refuse: Refuse): Fraction | undefined {
   if (raw === undefined || raw === null) return undefined;
   if (!steps) refuse(`the dial on hole ${hole} has a beat, and the level no stepper`);
   const { n, d } = fields(raw);
@@ -763,11 +850,44 @@ function readBeat(raw: unknown, hole: number, steps: 0 | 1, refuse: Refuse): Fra
   return beat;
 }
 
-function readDials(raw: unknown, holes: number, steps: 0 | 1, refuse: Refuse): Dial[] {
+/**
+ * A dial written before the spring's wheel changed over says nothing of the way back. Where it does, the whole plate turns on
+ * that one wheel, so there is one of it and nothing that goes by jumps; and a way back that is the same way round would bring
+ * nobody home.
+ */
+function readBack(
+  raw: unknown,
+  hole: number,
+  want: Fraction,
+  steps: Steps,
+  dials: number,
+  refuse: Refuse,
+): Fraction | undefined {
+  if (raw === undefined) return undefined;
+  const { n, d } = fields(raw);
+  if (!whole(n) || !whole(d) || n === 0 || d === 0)
+    refuse(`the speed back on hole ${hole} is not a fraction of whole numbers other than 0`);
+  const back = fraction(n, d);
+  if (Math.sign(back.n) === Math.sign(want.n))
+    refuse(`the speed back on hole ${hole} goes the same way as the one out`);
+  if (dials > 1) refuse('it has a speed back, and more than one dial');
+  if (steps) refuse('it has a speed back, and a stepper');
+  return back;
+}
+
+/** The level as it is with the spring's wheel down, given to whoever reads it, with itself turned over beside it. */
+function paired(level: Level): Level {
+  const [dial] = level.dials,
+    down = { ...level },
+    turned: Level = { ...level, dials: [{ ...dial, want: dial.back!, back: dial.want }], up: true, over: down };
+  return Object.assign(down, { over: turned });
+}
+
+function readDials(raw: unknown, holes: number, steps: Steps, refuse: Refuse): Dial[] {
   if (list(raw).length === 0) refuse('it has no dials');
   const taken = new Set<number>();
   return list(raw).map((dial): Dial => {
-    const { hole, want, tier, size, beat: jumps } = fields(dial);
+    const { hole, want, tier, size, beat: jumps, back: home } = fields(dial);
     if (hole === 0) refuse('a dial is on the spring');
     if (!whole(hole) || hole < 0 || hole >= holes) refuse('a dial is on a hole that is not there');
     if (taken.has(hole)) refuse(`two dials are on hole ${hole}`);
@@ -777,8 +897,9 @@ function readDials(raw: unknown, holes: number, steps: 0 | 1, refuse: Refuse): D
       refuse(`the wanted speed on hole ${hole} is not a fraction of whole numbers other than 0`);
     if (tier !== 0 && tier !== 1) refuse(`the dial on hole ${hole} has a wheel on no tier`);
     if (!isSize(size)) refuse(`the dial on hole ${hole} has a wheel that is not 1 to 4`);
-    const beat = readBeat(jumps, hole, steps, refuse);
-    return { hole, want: fraction(n, d), tier, size, ...(beat && { beat }) };
+    const beat = readBeat(jumps, hole, steps, refuse),
+      back = readBack(home, hole, fraction(n, d), steps, list(raw).length, refuse);
+    return { hole, want: fraction(n, d), tier, size, ...(beat && { beat }), ...(back && { back }) };
   });
 }
 
@@ -835,10 +956,22 @@ function readChains(raw: unknown, refuse: Refuse): 0 | 1 {
 }
 
 /** A level written before there were steppers says nothing of them, and has none. */
-function readSteps(raw: unknown, refuse: Refuse): 0 | 1 {
+function readSteps(raw: unknown, refuse: Refuse): Steps {
   if (raw === undefined) return 0;
-  if (raw !== 0 && raw !== 1) refuse('it has steppers other than 0 or 1');
+  if (raw !== 0 && raw !== 1 && raw !== 2) refuse('it has steppers other than 0, 1 or 2');
   return raw;
+}
+
+/**
+ * Two steppers are there to take turns, which takes a dial for each and the two ticking alike: at different beats one
+ * would be going half the time the other was, whichever way round they were put. A spring that waits and a speed back are
+ * refused where they are read, each having its own say about two dials.
+ */
+function inTurns(dials: readonly Dial[], refuse: Refuse): void {
+  if (dials.length !== 2) refuse('it has two steppers, and not two dials to take turns');
+  const [a, b] = dials;
+  if (!a.beat || !b.beat) refuse('it has two steppers, and a dial that does not tick');
+  if (!sameFraction(a.beat, b.beat)) refuse('it has two steppers, and dials that tick at two beats, to take no turns');
 }
 
 /** A plate may set nothing working: the levels gate is what refuses a level that does not. */
@@ -866,7 +999,7 @@ export const reachOf = (teeth: number, scale: number) => (teeth / 16) * scale;
  * opposite ways: a hand's end is under the star's axle and a cake is over the belt's, and two trains that go round
  * opposite ways come to the two crossings alike. A stage's second player will have either, and `way` says which.
  */
-export function rigWants(plan: Exclude<RigPlan, DrawnPlan | TrioPlan>, way = 1): Fraction {
+export function rigWants(plan: Exclude<RigPlan, DrawnPlan | FetchPlan | BridgePlan | TrioPlan>, way = 1): Fraction {
   if (isBoxed(plan)) {
     const { spring, last, beats } = plan;
     return fraction(way * spring[0] * last[1] * beats[0], spring[1] * last[0] * beats[1]);
@@ -1121,6 +1254,73 @@ function readDraughtsman(
   return plan;
 }
 
+/** How far over the foot of the plate he runs. */
+const FETCH_AT = -45.5;
+/** A dog who goes out and comes home, for a level whose spring has a wheel that changes tier. */
+function readFetch(
+  scale: number,
+  { last, along, rod }: Record<string, unknown>,
+  dials: readonly Dial[],
+  middle: Point,
+  refuse: Refuse,
+): FetchPlan {
+  const [from, to] = list(last);
+  if (list(last).length !== 2 || !whole(from) || !whole(to) || from < 6 || to < 6)
+    refuse('its rig is a dog with a wheel of fewer than 6 teeth, or not a whole number');
+  if (typeof along !== 'number' || typeof rod !== 'number' || !Number.isFinite(along) || !Number.isFinite(rod))
+    refuse('its rig is a dog with a chain or a rod that comes from nowhere');
+  if (dials.length !== 1) refuse('its rig is for one wheel to bring right, and there are more');
+  return {
+    kind: 'fetch',
+    scale,
+    at: [middle[0], middle[1] + (FETCH_AT - RAISED) / UNIT],
+    // the top of a wheel that goes round as the spring does goes to the right
+    flip: dials[0].want.n < 0,
+    last: [from, to],
+    along,
+    rod,
+  };
+}
+
+/** Two rows of goats at a bridge, for a level with two wheels to bring right that both go by jumps. */
+function readBridge(
+  scale: number,
+  { last }: Record<string, unknown>,
+  dials: readonly Dial[],
+  middle: Point,
+  refuse: Refuse,
+): BridgePlan {
+  if (dials.length !== 2) refuse('its rig is a bridge, which is for two wheels to bring right');
+  const teeth = list(last).map((of): readonly [number, number] => {
+    const [from, to] = list(of);
+    if (list(of).length !== 2 || !whole(from) || !whole(to) || from < 6 || to < 6)
+      refuse('its rig is a bridge with a wheel of fewer than 6 teeth, or not a whole number');
+    return [from, to];
+  });
+  if (teeth.length !== 2) refuse('its rig is a bridge without a chain to each row of goats');
+  dials.forEach(({ want, beat }, i) => {
+    if (!beat) refuse('its rig is a bridge, and one of its wheels is never to wait');
+    const [from, to] = teeth[i],
+      { n, d } = HERD.turn,
+      each = fraction(Math.abs(want.n) * beat.d * from, want.d * beat.n * to);
+    if (!sameFraction(each, fraction(n, d)))
+      refuse(`its rig is a bridge that a jump takes ${each.n}/${each.d} of a turn to, and one goat over is ${n}/${d}`);
+  });
+  const goes = dials.map(({ want }) => want.n > 0),
+    // the one that goes as the spring does goes to the right, with its wheel under its bar; where both do, or neither, the first
+    first = goes[0] || !goes[1] ? 1 : -1,
+    ways = [first, first === 1 ? -1 : 1] as const;
+  return {
+    kind: 'bridge',
+    scale,
+    easel: true,
+    at: easelAt(middle),
+    last: [teeth[0], teeth[1]],
+    ways,
+    over: [goes[0] !== ways[0] > 0, goes[1] !== ways[1] > 0],
+  };
+}
+
 function readRig(raw: unknown, dials: readonly Dial[], middle: Point, refuse: Refuse): RigPlan | null {
   if (raw === undefined || raw === null) return null;
   const { kind, scale, hands, apart, sprocket, long, belt, star, red, blue } = fields(raw);
@@ -1129,9 +1329,11 @@ function readRig(raw: unknown, dials: readonly Dial[], middle: Point, refuse: Re
     const place = readPlace(fields(raw), middle, refuse);
     return (kind === 'draughtsman' ? readDraughtsman : readDrawn)(scale, fields(raw), dials, place, refuse);
   }
+  if (kind === 'fetch') return readFetch(scale, fields(raw), dials, middle, refuse);
+  if (kind === 'bridge') return readBridge(scale, fields(raw), dials, middle, refuse);
   const three = TRIOS.find((k) => k === kind);
   if (three) return readTrio(three, scale, fields(raw), dials, middle, refuse);
-  let plan: Exclude<RigPlan, DrawnPlan | TrioPlan>;
+  let plan: Exclude<RigPlan, DrawnPlan | FetchPlan | BridgePlan | TrioPlan>;
   if (kind === 'cakes') {
     if (!whole(hands) || hands < 3 || !whole(apart) || apart < 1)
       refuse('its rig has too few hands, or cakes no way apart');
@@ -1253,16 +1455,19 @@ export function readLevel(raw: unknown): Level {
   // a toy goes as its dial goes, jumps and all, and a rig has to run in step with what is steady, but for the one that has to stop
   const has = rig !== undefined && rig !== null,
     kind = has ? HALTS.find((k) => k === fields(rig).kind) : undefined;
-  if (ticks && has && !kind) refuse('it has a stepper, and a rig that has to go steadily');
+  // nor may goats at a bridge, whose two wheels are there to take turns: `readBridge` asks that both wait
+  if (ticks && has && !kind && fields(rig).kind !== 'bridge')
+    refuse('it has a stepper, and a rig that has to go steadily');
   if (kind && !ticks) refuse(`it has a ${kind}, and no stepper for it to be stopped by`);
   const read = readDials(dials, holes.length, ticks, refuse);
+  if (ticks === 2) inTurns(read, refuse);
   const links = readChains(chains, refuse),
     rust = readRusted(rusted, holes.length, read, refuse);
   for (const { hole, size } of rust)
     if (!inRoom(centre, holes[hole], size)) refuse(`the rusted wheel on hole ${hole} is outside the plate's room`);
   for (const { hole, size } of read)
     if (!inRoom(centre, holes[hole], size)) refuse(`the wheel of the dial on hole ${hole} is outside the plate's room`);
-  return {
+  const level: Level = {
     id,
     name,
     holes,
@@ -1278,4 +1483,7 @@ export function readLevel(raw: unknown): Level {
     rig: readRig(rig, read, centre, refuse),
     waits: readWaits(from.waits, read, refuse),
   };
+  if (!read[0].back) return level;
+  if (level.waits) refuse('it has a speed back, and a spring that waits');
+  return paired(level);
 }

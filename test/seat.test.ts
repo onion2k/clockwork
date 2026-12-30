@@ -69,7 +69,7 @@ function slid(level: Level, dx: number, dy: number): Level {
     ...level,
     rig:
       rig!.kind === 'cakes'
-        ? { ...rig!, belt: move(rig!.belt), star: move(rig!.star) }
+        ? { ...rig, belt: move(rig.belt), star: move(rig.star) }
         : rig!.kind === 'trains'
           ? { ...rig!, red: move(rig!.red), blue: move(rig!.blue) }
           : { ...rig!, at: [rig!.at[0] + dx, rig!.at[1] + dy] },

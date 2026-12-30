@@ -50,6 +50,8 @@ const EYED = {
   ducks: 5,
   heron: 6,
   theatre: 6,
+  fetch: 6,
+  bridge: 6,
   band: 6,
   fry: 6,
   swings: 6,

@@ -26,12 +26,17 @@ const SCROLLS: readonly (readonly [number, number, number])[] = [
   [0, -8.4, 4],
 ];
 
+/** Whether a level's plate goes without the scrolls at its foot: a dog's window is as wide as the plate, and has their room. */
+export const isPlain = ({ rig }: Level): boolean => rig?.kind === 'fetch';
+
 /** How far a place on a sheet of metal is from the lines round its border, and from what is at its corners. */
-function within(sheet: typeof PLATE | typeof EASEL, x: number, y: number): number {
+function within(sheet: typeof PLATE | typeof EASEL, x: number, y: number, plain = false): number {
   const fromX = Math.abs(x - sheet.x),
     fromY = Math.abs(y - sheet.y);
   let most = Math.min(sheet.w / 2 - BORDER - fromX, sheet.h / 2 - BORDER - fromY);
-  for (const [dx, dy, r] of SCROLLS) most = Math.min(most, long2(fromX - CORNER.x - dx, fromY - CORNER.y - dy) - r);
+  // the screw is the first of them, and is there whatever is not
+  for (const [dx, dy, r] of plain && y < sheet.y ? SCROLLS.slice(0, 1) : SCROLLS)
+    most = Math.min(most, long2(fromX - CORNER.x - dx, fromY - CORNER.y - dy) - r);
   return most;
 }
 /** The room there is on an easel: all that is within its lines and clear of its corners. Nothing is ever put on it. */
@@ -76,11 +81,12 @@ export class Room {
 
   /** The room on the level's plate: inside its lines, and clear of its corners, its plaque, its holes and these wheels, or every wheel there could be. */
   constructor(level: Level, wheels: readonly Part[] = largest(level)) {
+    const plain = isPlain(level);
     this.over((x, y) => {
       // as far as the plaque's box, which is as wide as the scrolls leave
       const outX = Math.max(0, Math.abs(x - PLATE.x) - PLAQUE.w / 2),
         outY = Math.max(0, y - PLAQUE.y - PLAQUE.h / 2);
-      return Math.min(within(PLATE, x, y), long2(outX, outY) - APART);
+      return Math.min(within(PLATE, x, y, plain), long2(outX, outY) - APART);
     });
     level.holes.forEach((_, hole) => this.keepOff(holeAt(level, hole), BUSH));
     for (const { hole, size } of wheels) this.keepOff(holeAt(level, hole), size * UNIT + APART);

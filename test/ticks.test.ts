@@ -711,7 +711,7 @@ describe('a stepper in the save', () => {
 
   it('is dropped where it is the wrong shape', () => {
     const plates = {
-      a: [['step'], ['step', -1], ['step', 1.5], ['step', '1'], ['step', 1, 1], ['step', 0], ['step', 2]],
+      a: [['step'], ['step', -1], ['step', 1.5], ['step', '1'], ['step', 1, 1, 1], ['step', 0], ['step', 2]],
     };
     expect(new Progress(memoryStore(JSON.stringify({ plates }))).save.plates.a).toEqual([
       // the right shape, and as a wheel there is, for the rules to refuse

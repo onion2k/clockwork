@@ -55,6 +55,13 @@ export interface GameState {
   solved: boolean;
   /** Whether the spring is held, on a level that waits to be let go. */
   waiting: boolean;
+  /**
+   * Of a level whose spring's wheel changes over: whether it is up, or on its way there, whether it is on its way, and
+   * how far out the dog is, from 0 at home to 1. False, false and null on every other.
+   */
+  up: boolean;
+  changing: boolean;
+  dog: number | null;
   /** What each dial reads, in the level's order. */
   readings: Reading[];
   spring: number;
@@ -141,6 +148,8 @@ export interface RigState {
   halt: { strokes: number; gone: number; up: number; inStep: boolean; things: Halted[] } | null;
   drawing: { gone: number; done: number; lifted: number; off: number[]; marks: number[]; over: number[] } | null;
   draughtsman: { gone: number; blue: number; done: number; felt: number; off: number; marks: number } | null;
+  /** Two rows of goats: how many of each have come to the middle of the bridge, whether one is on it, and how long ago two fell in, or null. */
+  bridge: { rows: { gone: number; on: boolean }[]; fell: number | null; inStep: boolean; well: boolean } | null;
 }
 
 export interface GameApi {
@@ -193,6 +202,8 @@ export interface GameApi {
    * hole, how bright each one's is and how fast it is asked to go.
    */
   clues(): { each: number[]; spring: number; joined: Record<number, { bright: number; asked: number }> };
+  /** How fast the arrow round each last wheel says to go, for the spring's one, and backwards where that is under nothing. */
+  goals(): number[];
   /** What is known to be right on the plate, and how brightly each of it is lit, from 0 to 1. */
   gold(): { piece: Piece; bright: number }[];
   /** What is looked at, where a level's drawing is beside its plate. */
@@ -214,6 +225,10 @@ export interface GameApi {
   hint(): Step | null;
   /** The spring of a level that waits let go; false where it could not be. */
   run(): boolean;
+  /** The spring's wheel changed over, as a tap on it does; false where it could not be. */
+  swap(): boolean;
+  /** The stepper in this hole turned to the other half of the beat, as a tap on it does; false where it could not be. */
+  face(hole: number): boolean;
 
   /** The save written now, and what it is. */
   save(): string;
@@ -300,8 +315,8 @@ export interface DebugHost {
 
 export function createApi(host: DebugHost): GameApi {
   const { game } = host;
-  const wheel = ({ hole, tier, size, ticks }: Part): Part =>
-    ticks ? { hole, tier, size, ticks } : { hole, tier, size };
+  const wheel = ({ hole, tier, size, ticks, faces }: Part): Part =>
+    ticks ? { hole, tier, size, ticks, ...(faces !== undefined && { faces }) } : { hole, tier, size };
   const link = ({ tier, from, to }: Chain): Chain => ({ tier, from, to });
   const copy = (piece: Piece): Piece => (isChain(piece) ? link(piece) : wheel(piece));
   const levelState = ({ id, name }: Level): LevelState => ({
@@ -342,6 +357,9 @@ export function createApi(host: DebugHost): GameApi {
         locked: game.locked,
         solved: game.solved,
         waiting: game.waiting,
+        up: game.up,
+        changing: motion.changing,
+        dog: game.shuttle?.at ?? null,
         readings: game.level.dials.map((_, i) => game.reading(i)),
         spring: motion.spring,
         wheels: placed.map((p) => ({ ...wheel(p), angle: motion.angle(p.hole, p.tier) })),
@@ -373,7 +391,7 @@ export function createApi(host: DebugHost): GameApi {
       return { kind, turned: [...turned], shafts, lamps };
     },
     rig() {
-      const { kind, cakes, trains, stage, halt, trio, drawing, draughtsman, lamps } = host.rig();
+      const { kind, cakes, trains, stage, halt, trio, drawing, draughtsman, bridge, lamps } = host.rig();
       return {
         kind,
         lamps,
@@ -416,6 +434,12 @@ export function createApi(host: DebugHost): GameApi {
           off: draughtsman.off,
           marks: draughtsman.marks.ends.filter((_, i) => draughtsman.bright(i) > 0).length,
         },
+        bridge: bridge && {
+          rows: bridge.rows.map(({ gone, isOn }) => ({ gone, on: isOn })),
+          fell: bridge.fell.since < Infinity ? bridge.fell.since : null,
+          inStep: bridge.inStep,
+          well: bridge.well,
+        },
       };
     },
     toyBox: () => host.toyBox(),
@@ -429,6 +453,7 @@ export function createApi(host: DebugHost): GameApi {
         ),
       };
     },
+    goals: () => host.clues().goals.slice(0, game.level.dials.length),
     gold: () => game.gold.map((piece) => ({ piece: copy(piece), bright: host.gilding().of(piece) })),
     gaze: () => host.gaze(),
     turned: () => host.turned(),
@@ -444,6 +469,8 @@ export function createApi(host: DebugHost): GameApi {
     restart: () => game.restart(),
     hint: () => game.hint(),
     run: () => game.run(),
+    swap: () => game.swap(),
+    face: (hole) => game.face(hole),
 
     save() {
       game.persist();

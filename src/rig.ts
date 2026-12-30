@@ -31,6 +31,8 @@ import type { Motion } from './motion';
 import { TEETH } from './phase';
 import { Draughtsman } from './draughtsman';
 import { Drawing } from './drawing';
+import { Bridge, type Going } from './bridge';
+import { Fetch, type Dog } from './fetch';
 import { Halt } from './halts';
 import { Stage } from './stage';
 import { lampLight } from './toy';
@@ -524,6 +526,8 @@ export class Rig {
   trains: TwoTrains | null = null;
   stage: Stage | null = null;
   halt: Halt | null = null;
+  fetch: Fetch | null = null;
+  bridge: Bridge | null = null;
   trio: Trio | null = null;
   drawing: Drawing | null = null;
   draughtsman: Draughtsman | null = null;
@@ -531,9 +535,17 @@ export class Rig {
   kind: RigPlan['kind'] | null = null;
   /** How bright its lamps are, from 0 to 1. */
   lamps = 0;
+  /** Where the game has the dog, on a level that has one. */
+  dog: Dog | null = null;
   /** Where the spring was, and the last wheel. */
   private was = NaN;
   private stood = NaN;
+  /** Where the other last wheel was; and how each of two goes, for what has both to bring right by jumps. */
+  private stood2 = NaN;
+  private readonly both: readonly [Going, Going] = [
+    { turned: 0, speed: 0, jumps: 0, beat: 0 },
+    { turned: 0, speed: 0, jumps: 0, beat: 0 },
+  ];
   private readonly well: [boolean, boolean] = [false, false];
   private readonly told: { -readonly [K in keyof Told]: Told[K] } = {
     gone: 0,
@@ -557,18 +569,29 @@ export class Rig {
     this.trains = rig?.kind === 'trains' ? new TwoTrains(rig, level) : null;
     this.stage = rig && isStage(rig) ? new Stage(rig, level) : null;
     this.halt = rig && isHalt(rig) ? new Halt(rig, level.dials[0].want) : null;
+    this.bridge = rig?.kind === 'bridge' ? new Bridge(level.dials, rig.ways[0]) : null;
+    this.fetch = rig?.kind === 'fetch' ? new Fetch(rig, level.dials[0].want) : null;
     this.trio = rig && isTrio(rig) ? new Trio(rig, level) : null;
     this.drawing = rig && isCranked(rig) ? new Drawing(rig, level) : null;
     this.draughtsman = rig?.kind === 'draughtsman' ? new Draughtsman(rig, level) : null;
     this.kind = rig?.kind ?? null;
     this.lamps = 0;
-    this.was = this.stood = NaN;
+    this.was = this.stood = this.stood2 = NaN;
   }
 
   /** Whether it has just done what it is for, and is to be heard. */
   get rang(): boolean {
-    return !!(this.cakes ?? this.trains ?? this.stage ?? this.halt ?? this.trio ?? this.drawing ?? this.draughtsman)
-      ?.rang;
+    return !!(
+      this.cakes ??
+      this.trains ??
+      this.stage ??
+      this.halt ??
+      this.fetch ??
+      this.bridge ??
+      this.trio ??
+      this.drawing ??
+      this.draughtsman
+    )?.rang;
   }
 
   /** Its light, so long after the plate came right: -1 where it is not. */
@@ -577,7 +600,8 @@ export class Rig {
   }
 
   /** Goes on as the plate does. */
-  watch(dt: number, motion: Motion, solvedFor: number) {
+  watch(dt: number, motion: Motion, solvedFor: number, dog: Dog | null = null) {
+    this.dog = dog;
     for (let i = 0; i < 2; i++) this.well[i] = i < motion.dials.length && motion.reading(i) === 'right';
     this.step(
       dt,
@@ -589,6 +613,26 @@ export class Rig {
       motion.jumpsOf(0),
       motion.beat,
     );
+    if (this.bridge) this.cross(this.bridge, motion);
+  }
+
+  /** Two rows of goats go on, each as its own last wheel does. */
+  private cross(bridge: Bridge, motion: Motion) {
+    const { both, told } = this,
+      hand = motion.dials[1].hand,
+      speed = motion.turning(1),
+      most = 2 * Math.abs(speed) * told.gone,
+      [first, second] = both;
+    first.turned = told.turned;
+    first.speed = told.speed;
+    first.jumps = told.jumps;
+    first.beat = told.beat;
+    second.turned = Number.isNaN(this.stood2) ? 0 : Math.max(-most, Math.min(most, this.stood2 - hand));
+    this.stood2 = hand;
+    second.speed = speed;
+    second.jumps = motion.jumpsOf(1);
+    second.beat = motion.beatOf(1);
+    bridge.step(both, told);
   }
 
   /**
@@ -620,6 +664,7 @@ export class Rig {
     this.trains?.step(told);
     this.stage?.step(told);
     this.halt?.step(told);
+    if (this.dog) this.fetch?.step(told, this.dog);
     this.trio?.step(told);
     this.drawing?.step(told);
     this.draughtsman?.step(told);

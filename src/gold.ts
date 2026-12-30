@@ -8,7 +8,7 @@
  */
 import { has, nearest, room } from './hint';
 import { SIZES, type Level } from './level';
-import { dialRight, fits, solved, speeds, wanted, type Piece } from './train';
+import { allRight, dialRight, fits, solved, speeds, wanted, type Piece } from './train';
 
 /** How long after the last piece is let go it is told, in seconds: what is wrong is seen to go wrong first. */
 export const GOLD_AFTER = 0.5;
@@ -32,10 +32,12 @@ function more(level: Level, placed: readonly Piece[]): boolean {
 
 /**
  * Whether a plate can go no further as it is: it is locked, or a dial goes wrong, or what is on is joined so that it can
- * never come right, or there is nothing left that would go on. Putting more on mends none of them.
+ * never come right, or there is nothing left that would go on. Putting more on mends none of them, nor a plate on which
+ * every dial is right and the two that are to take turns go at once: that wants a tap, and everything on it is kept.
  */
 export function deadEnd(level: Level, placed: readonly Piece[]): boolean {
   if (!placed.length || solved(level, placed)) return false;
+  if (level.steps === 2 && allRight(level, placed)) return true;
   const turning = speeds(level, placed);
   if (turning === 'locked') return true;
   const wrong = level.dials.some((dial) => turning[dial.hole] !== null && !dialRight(dial, turning[dial.hole]));

@@ -34,9 +34,9 @@ const A_DAY = 300;
 export const WATCH: Partial<Record<string, { ceiling: number; steady?: boolean }>> = {
   // two tiers to each of the most holes a level is drawn with
   wheels: { ceiling: 18 },
-  // one to a level that has one, and so with a wheel that ticks
+  // one to a level that has one, and two at the most of wheels that tick
   chains: { ceiling: 1 },
-  steppers: { ceiling: 1 },
+  steppers: { ceiling: 2 },
   // what is known to be right is part of one answer, and is on the plate
   gold: { ceiling: 19 },
   undo: { ceiling: UNDO_LIMIT },

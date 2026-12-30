@@ -116,6 +116,24 @@ describe('the arrows', () => {
     go(1, true);
     expect([clues.each[0], clues.spring]).toEqual([0, 0]);
   });
+  it('are bright again where the spring’s wheel changes over, which asks something else of the same wheels', () => {
+    const { clues, ask } = opened(),
+      wants = asks(fraction(-1, 2));
+    ask(BRIGHT_FOR + DIMS_OVER + 1, wants, false);
+    expect([clues.each[0], clues.spring, clues.joined[2]].map((b) => b.toFixed(3))).toEqual(
+      Array(3).fill(FAINT.toFixed(3)),
+    );
+    clues.wants([{ want: fraction(-1, 2) }]);
+    expect(clues.goals[0]).toBe(-0.5);
+    clues.turned([{ want: fraction(1, 3) }]);
+    expect(clues.goals[0]).toBeCloseTo(1 / 3);
+    // the one that was right one way goes the wrong way now, and comes up from nothing
+    ask(CHANGES_OVER + DT, asks(fraction(1, 2)), false);
+    expect([clues.each[0], clues.spring, clues.joined[2]]).toEqual([1, 1, 1]);
+    ask(BRIGHT_FOR + DIMS_OVER, asks(fraction(1, 2)), false);
+    expect(clues.each[0]).toBeCloseTo(FAINT);
+  });
+
   it('begin again when another level is opened', () => {
     const { clues, go } = opened();
     go(10, false, false);

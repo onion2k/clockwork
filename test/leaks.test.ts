@@ -35,7 +35,9 @@ describe('what must stay bounded', () => {
     for (const piece of answers(level)[0]) game.place(piece);
     expect(game.solved).toBe(true);
     expect(sizes(game)).toMatchObject({ wheels: game.spent, chains: 1, steppers: 1 });
-    expect(trouble({ steppers: [1, 2] }).join()).toMatch(/steppers went to 2/);
+    // two at the most, where a level has two that take turns
+    expect(trouble({ steppers: [1, 2] })).toEqual([]);
+    expect(trouble({ steppers: [2, 3] }).join()).toMatch(/steppers went to 3/);
   });
 
   it('plays the autopilot and finds nothing growing in a few minutes', () => {

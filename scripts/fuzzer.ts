@@ -4,7 +4,7 @@
  * putting wheels on, and a chain round two of them, much of it where they
  * will not go, lifting, moving, undoing, restarting, asking for a hint and
  * doing what it says, by the call and by hand, letting the spring go on a
- * level that waits, saving and loading — and
+ * level that waits, changing the spring's wheel over where it does, saving and loading — and
  * checked after each thing for anything that must always hold
  * and does not (`invariants.ts`), and for anything thrown.
  *
@@ -49,6 +49,7 @@ import {
   type Tier,
 } from '../src/train';
 import { Rig } from '../src/rig';
+import { whereDog } from '../src/fetch';
 import { Toy } from '../src/toy';
 import { planTray } from '../src/tray';
 import { PLATE, TIER_Z, TRAY, UNIT, eyeFor, holeAt, leaned, seenAt } from '../src/view';
@@ -82,7 +83,8 @@ export interface FuzzResult {
 /** Follows the hints on a copy of the game, and says what went wrong, if anything. */
 export function follow(game: Game): string | null {
   const longest = Math.max(0, ...(game.answers[game.level.id] ?? []).map((a) => a.length));
-  const most = game.placed.length + longest;
+  // and on a level with two that tick, one more to turn one
+  const most = game.placed.length + longest + (game.level.steps === 2 ? 1 : 0);
   for (let n = 0; !game.solved; n++) {
     // a plate that is right is solved on a level that waits only once the spring is let go
     if (game.waiting && solved(game.level, game.placed)) {
@@ -93,7 +95,16 @@ export function follow(game: Game): string | null {
     const step = game.hint();
     if (!step) return `no hint on ${game.level.id}, which is not solved`;
     const { part } = step;
-    const why = step.do === 'add' ? game.place(part) : isChain(part) ? game.unchain() : game.lift(part.hole, part.tier);
+    const why =
+      step.do === 'turn'
+        ? !isChain(part) && game.face(part.hole)
+          ? null
+          : 'nothing turned'
+        : step.do === 'add'
+          ? game.place(part)
+          : isChain(part)
+            ? game.unchain()
+            : game.lift(part.hole, part.tier);
     if (why) return `the hint to ${step.do} ${JSON.stringify(step.part)} on ${game.level.id} was refused: ${why}`;
   }
   return null;
@@ -116,7 +127,8 @@ export function fuzz(seed: number, frames: number, content?: Content, calendar?:
     {},
     {
       get: (_, name: string) => () => {
-        count(happened, name);
+        // a finger that turns the scene is counted as `turned`, so the wheel's turning over is told apart
+        count(happened, name === 'turned' ? 'changed over' : name);
         if (name === 'ended') told = true;
       },
     },
@@ -150,6 +162,7 @@ export function fuzz(seed: number, frames: number, content?: Content, calendar?:
     // and the level's toy or rig, which is another's as soon as another is open
     const toy = new Toy(),
       rig = new Rig(),
+      dog = { at: 0, up: false, lift: 0, changing: false },
       clues = new Clues(),
       right: boolean[] = [];
     let toyOf: Level | null = null;
@@ -375,6 +388,8 @@ export function fuzz(seed: number, frames: number, content?: Content, calendar?:
           hands = new Hands(game);
           onScreen(screen);
           fingers.length = 0;
+          // it opens with the spring's wheel down, which may be a dead end that it was not at before
+          if (game.level.over) told ||= deadEnd(game.level, game.placed);
           const now = JSON.stringify(game.placed);
           if (!lost && now !== before) return `loaded mid-drag as ${now}, and before it was ${before}`;
           did('reload mid-drag');
@@ -387,6 +402,11 @@ export function fuzz(seed: number, frames: number, content?: Content, calendar?:
      * where it must land on the tier the hint showed, and a chain round its wheels.
      */
     const followStep = ({ do: what, part }: Step): string | void => {
+      if (what === 'turn') {
+        if (isChain(part) || !game.face(part.hole)) return `the hint to turn ${JSON.stringify(part)} was refused`;
+        count(done, 'stepper hint turned');
+        return;
+      }
       const why = isChain(part)
         ? what === 'lift'
           ? game.unchain()
@@ -439,7 +459,7 @@ export function fuzz(seed: number, frames: number, content?: Content, calendar?:
             .flatMap((_, hole) =>
               ([0, 1] as const).flatMap((tier) => ([1, 2, 3, 4] as const).map((size) => ({ hole, tier, size }))),
             )
-            .filter((p) => !fits(game.level, game.placed, p) && speeds(game.level, [...game.placed, p]) === 'locked');
+            .filter((p) => !fits(game.level, game.placed, p) && speeds(game.half, [...game.placed, p]) === 'locked');
           if (!jams.length) return;
           const part = pick(jams);
           game.place(part);
@@ -542,6 +562,7 @@ export function fuzz(seed: number, frames: number, content?: Content, calendar?:
           hands = new Hands(game);
           onScreen(screen);
           fingers.length = 0;
+          if (game.level.over) told ||= deadEnd(game.level, game.placed);
           const now = JSON.stringify([game.level.id, game.placed, game.progress.save.solved]);
           // a day that has gone is not opened again, and nothing of it is kept
           if (!lost && now !== was) return `loaded as ${now}, and saved as ${was}`;
@@ -602,7 +623,8 @@ export function fuzz(seed: number, frames: number, content?: Content, calendar?:
             if (!part) return;
             const why = game.lift(part.hole, 0);
             did('lift from under');
-            if (!why && on()) return 'a stepper stayed with nothing under it';
+            if (!why && wheelsOf(game.placed).some((p) => p.ticks && p.hole === part.hole))
+              return 'a stepper stayed with nothing under it';
           },
         ],
       );
@@ -651,6 +673,69 @@ export function fuzz(seed: number, frames: number, content?: Content, calendar?:
         ],
       );
     }
+    // added only where some level has two steppers, to take turns
+    if (game.levels.some((l) => l.steps === 2)) {
+      const ticking = () => wheelsOf(game.placed).filter((p) => p.ticks);
+      actions.push([
+        4,
+        () => {
+          if (game.level.steps !== 2 && random() < 0.9) return;
+          const hole = ticking().length && random() < 0.85 ? pick(ticking()).hole : int(game.level.holes.length + 1);
+          if (game.face(hole)) count(happened, 'stepper faced');
+          did('face', String(hole));
+        },
+      ]);
+      handled.push([
+        3,
+        () => {
+          if (game.level.steps !== 2 || !ticking().length) return;
+          // what was in the hand goes back first, and is no doing of the tap's
+          hands.cancel();
+          const part = pick(ticking()),
+            [u, v] = seenAt(eye, ...holeAt(game.level, part.hole), TIER_Z[1]),
+            at = { id: 1, x: u * screen.width, y: v * screen.height },
+            turns = !hands.armed && !orbit.side && !orbit.up,
+            was = JSON.stringify(game.placed);
+          fingers.length = 0;
+          return (
+            finger('tap to turn', part.hole, () => {
+              hands.down(at.id, at.x, at.y, screen.touch);
+              hands.up(at.id, at.x, at.y);
+            }) || (turns && JSON.stringify(game.placed) === was ? 'a tap on a stepper did not turn it' : undefined)
+          );
+        },
+      ]);
+    }
+    // added only where some level's spring wheel changes over, as with the stepper
+    if (game.levels.some((l) => l.over)) {
+      actions.push([
+        3,
+        () => {
+          if (!game.level.over && random() < 0.9) return;
+          game.swap();
+          did('swap');
+        },
+      ]);
+      handled.push([
+        2,
+        () => {
+          if (!game.level.over) return;
+          const [u, v] = seenAt(eye, ...holeAt(game.level, 0), TIER_Z[game.up ? 1 : 0]);
+          const at = { id: 1, x: u * screen.width, y: v * screen.height };
+          fingers.length = 0;
+          // what was in the hand goes back first, and is no doing of the tap's
+          hands.cancel();
+          const goes = !hands.armed && !game.motion.changing && !game.solved && !orbit.side && !orbit.up,
+            was = game.up;
+          return (
+            finger('tap red', null, () => {
+              hands.down(at.id, at.x, at.y, screen.touch);
+              hands.up(at.id, at.x, at.y);
+            }) || (goes && game.up === was ? 'a tap on the red wheel did not change it over' : undefined)
+          );
+        },
+      ]);
+    }
     if (calendar) {
       /** Midnight, with whatever is going on: mostly one day on, and now and then as many as a page is left hidden for. */
       const midnight = () => {
@@ -684,7 +769,10 @@ export function fuzz(seed: number, frames: number, content?: Content, calendar?:
       }
       // a spring that is held turns nothing from one frame to the next
       const stood = game.waiting ? turns(game) : null;
+      const changes = happened['changed over'] ?? 0;
       game.step(DT);
+      // one that begins as time goes on is the dog's own doing
+      if ((happened['changed over'] ?? 0) > changes) count(happened, 'dog');
       if (stood && turns(game).join() !== stood.join()) return fail(['something turned while the spring waited']);
       hands.step(DT);
       works.step(DT, game, game.motion.spring);
@@ -708,7 +796,7 @@ export function fuzz(seed: number, frames: number, content?: Content, calendar?:
       for (let i = 0; i < right.length; i++) right[i] = game.reading(i) === 'right';
       clues.step(DT, right, game.wants);
       toy.step(game.motion.dials, game.solvedFor);
-      rig.watch(DT, game.motion, game.solvedFor);
+      rig.watch(DT, game.motion, game.solvedFor, whereDog(game, dog));
       if (rig.rang) count(happened, 'rig');
       if ((rig.trains?.stopped ?? -1) >= 0) count(happened, 'stopped');
       if (rig.stage?.jolted) count(happened, 'knocked');

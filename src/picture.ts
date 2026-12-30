@@ -19,6 +19,7 @@ import { jumped } from './phase';
 import { Pool, type Colour } from './pool';
 import { isChain, type Part, type Piece, type Tier } from './train';
 import type { Rig } from './rig';
+import { isPlain } from './room';
 import type { Toy } from './toy';
 import { roundRect } from './window';
 import type { Works } from './works';
@@ -42,6 +43,8 @@ import {
 /** A wheel on the plate, and how far round it is. */
 export interface DrawnWheel extends Part {
   readonly angle: number;
+  /** How far off its axle it is, from 0 to 1, as a stepper is while it is turned to the other half of the beat. */
+  readonly up: number;
   readonly rusted: boolean;
 }
 
@@ -63,6 +66,8 @@ export interface Picture {
   /** The chain on the plate, if there is one. */
   readonly chain: DrawnChain | null;
   readonly spring: number;
+  /** How far up from the lower tier to the upper the spring's own wheel is, from 0 to 1: on nearly every level it stays down. */
+  readonly lift: number;
   /** Each dial's hand, and the frame that goes round at the speed the hand should. */
   readonly dials: readonly { readonly hole: number; readonly hand: number; readonly frame: number }[];
   /** The wheel in the hand: where its middle is on the plate, and the tier it would go to if let go. */
@@ -83,6 +88,8 @@ export interface Picture {
   /** The holes what is in the hand would go in. */
   readonly rings: readonly number[];
   readonly hint: Part | null;
+  /** How far round that is shown. */
+  readonly hintAngle: number;
   readonly hintChain: DrawnChain | null;
   /** What in the tray has been tapped, and so stands up out of it. */
   readonly armed: Size | 'chain' | 'step' | null;
@@ -91,7 +98,7 @@ export interface Picture {
   /** How many of each size are left in the tray, 1 to 4; and how many wheels are on the plate. */
   readonly left: readonly number[];
   readonly chainLeft: boolean;
-  readonly stepLeft: boolean;
+  readonly stepLeft: number;
   readonly used: number;
   /** How long the plate has stood solved, or -1; and when the light through it comes to each hole. */
   readonly solvedFor: number;
@@ -117,6 +124,8 @@ const STEPPER = SIZES.length;
 const shapeOf = ({ size, ticks }: { readonly size: Size; readonly ticks?: boolean }) => (ticks ? STEPPER : size - 1);
 
 const BED_Z = -4.4;
+/** How far up a stepper goes to be turned: clear of the teeth that it is among. */
+const FACED_UP = 7;
 /** How far outside its teeth the light round a wheel stands, where a size is `UNIT` of the same. */
 const MEETS_OUT = 0.5;
 /** The light on what is known to be right, which is the gold that goes through a train come right, at its brightest. */
@@ -163,8 +172,8 @@ export class PlateScene {
   private readonly brass = this.wheels.map((m, i) => new Pool(m, turned('brass', SIZES[i]), MOST_HOLES + 2));
   private readonly steel = [
     ...this.wheels.map((m, i) => new Pool(m, turned('steel', SIZES[i]), MOST_HOLES + 1)),
-    // a level has one at the most: on the plate, in the hand or in the tray
-    new Pool(shape.stepper(), turned('steel', 2), 1),
+    // a level has two at the most: on the plate, in the hand or in the tray, where one lies for however many there are
+    new Pool(shape.stepper(), turned('steel', 2), 2),
   ];
   /** Those that do not come off, on either tier, and the nut that each is held by. */
   private readonly rust = this.wheels.map((m) => new Pool(m, FINISH.rust, MOST_RUSTED));
@@ -308,6 +317,7 @@ export class PlateScene {
     const dials = level.rig ? [] : level.dials.map((d) => holes[d.hole]);
     const pools = [
       ...this.fittings.always,
+      ...(isPlain(level) ? this.fittings.plain : this.fittings.scrolled),
       this.fittings.benches[beside ? 2 : level.rig || level.toy ? 1 : 0],
       ...(beside ? [...this.fittings.easel, metal(EASEL, number * 37 + 19, dressed.ports)] : []),
       ...dressed.pools,
@@ -353,10 +363,14 @@ export class PlateScene {
       { angle: other } = wheels[Math.min(1, wheels.length - 1)];
     this.dressing.write(picture.works, picture.toy, picture.rig, picture.spring + picture.shake, last, other);
 
+    // the spring's own wheel is between the tiers while it goes from the one to the other, and its axle comes up with it
     const [sx, sy] = holeAt(level, 0),
-      onSpring = TIER_Z[0] + THICK / 2;
-    this.brass[0].add(sx, sy, TIER_Z[0], picture.spring + picture.shake);
-    this.lowAxles.add(sx, sy, -1, picture.spring);
+      { lift } = picture,
+      at = TIER_Z[0] + (TIER_Z[1] - TIER_Z[0]) * lift,
+      onSpring = at + THICK / 2;
+    this.brass[0].add(sx, sy, at, picture.spring + picture.shake);
+    if (lift) this.highAxles.add(sx, sy, at - TIER_Z[1] - 1, picture.spring);
+    else this.lowAxles.add(sx, sy, -1, picture.spring);
     this.setting.add(sx, sy, onSpring, picture.spring);
     this.ruby.add(sx, sy, onSpring);
     if (level.rig) {
@@ -388,7 +402,7 @@ export class PlateScene {
       } else if (w.rusted) {
         this.rust[w.size - 1].add(x, y, TIER_Z[w.tier], angle);
         this.nuts.add(x, y, TIER_Z[w.tier] + THICK / 2 + 0.6, angle);
-      } else (w.tier ? this.steel : this.brass)[shapeOf(w)].add(x, y, TIER_Z[w.tier], angle);
+      } else (w.tier ? this.steel : this.brass)[shapeOf(w)].add(x, y, TIER_Z[w.tier] + FACED_UP * w.up, angle);
     }
 
     const { chain, heldChain, hintChain, shake } = picture;
@@ -410,8 +424,8 @@ export class PlateScene {
     const { clues } = picture;
     const dyeOf = (dial: number) => (level.rig ? CLUE_STONES[dial] : CLUE_GOLD);
     for (let i = 0; i < level.dials.length; i++) {
-      const { hole, tier, size, want } = level.dials[i];
-      this.clue(level, eye, hole, tier, size, want.n / want.d, picture.dials[i].frame, clues.each[i], dyeOf(i));
+      const { hole, tier, size } = level.dials[i];
+      this.clue(level, eye, hole, tier, size, clues.goals[i], picture.dials[i].frame, clues.each[i], dyeOf(i));
     }
     for (let hole = 1; hole < level.holes.length; hole++) {
       const bright = clues.joined[hole],
@@ -423,15 +437,17 @@ export class PlateScene {
       if (!on) continue;
       const dye = dyeOf(clues.by[hole]),
         beat = clues.beats[hole],
-        at = (beat ? jumped(picture.spring, beat) : picture.spring) * speed;
+        // the second of two that take turns goes half a beat after the first, as its dial's arrow does
+        after = beat && level.steps === 2 && clues.by[hole] ? (Math.PI * beat.d) / beat.n : 0,
+        at = (beat ? jumped(picture.spring + after, beat) : picture.spring) * speed;
       this.clue(level, eye, hole, on.tier, on.size, speed, at, bright, dye);
     }
-    this.clue(level, eye, 0, 0, 1, 1, picture.spring, clues.spring, CLUE_RED);
+    this.clue(level, eye, 0, lift < 0.5 ? 0 : 1, 1, 1, picture.spring, clues.spring, CLUE_RED);
 
     const tray = this.plan(level);
     for (const { size, x, y, r } of tray.cells)
       if (picture.left[size - 1] > 0) this.lie(this.brass[size - 1], size, x, y, r, picture.armed === size, eye);
-    if (tray.step && picture.stepLeft) {
+    if (tray.step && picture.stepLeft > 0) {
       const { x, y, r } = tray.step;
       this.lie(this.steel[STEPPER], 2, x, y, r, picture.armed === 'step', eye);
     }
@@ -449,9 +465,10 @@ export class PlateScene {
     if (tray.par) for (let i = 0; i < Math.min(picture.used, tray.cups.length); i++) this.stud(tray.cups[i]);
     else {
       const seen = [0, 0, 0, 0];
+      let steps = 0;
       for (const cup of tray.cups) {
         const { size } = cup;
-        if (size === 'chain' ? picture.chainLeft : size === 'step' && picture.stepLeft) this.stud(cup);
+        if (size === 'chain' ? picture.chainLeft : size === 'step' && steps++ < picture.stepLeft) this.stud(cup);
         if (typeof size === 'number' && seen[size - 1]++ < picture.left[size - 1]) this.stud(cup);
       }
     }
@@ -479,7 +496,7 @@ export class PlateScene {
     if (hint) {
       const [x, y] = holeAt(level, hint.hole);
       const p = inFront(eye, x, y, TIER_Z[hint.tier], TOP_Z);
-      this.lines[shapeOf(hint)].add(p.x, p.y, TOP_Z, 0, p.k);
+      this.lines[shapeOf(hint)].add(p.x, p.y, TOP_Z, picture.hintAngle, p.k);
     }
     if (held) (held.tier ? this.steel : this.brass)[shapeOf(held)].add(held.x, held.y, HELD_Z);
   }
@@ -665,7 +682,9 @@ function metal(
 /** The fittings that are the same for every level: those that never move, and the shapes a level stands about. */
 function furniture() {
   const always: Pool[] = [],
-    easel: Pool[] = [];
+    easel: Pool[] = [],
+    scrolled: Pool[] = [],
+    plain: Pool[] = [];
   const put = (
     mesh: Mesh,
     finish: Finish,
@@ -703,12 +722,9 @@ function furniture() {
       each(1.5, (k) => 0.5 + k * 1.1),
       to,
     );
-    put(
-      scrolls,
-      FINISH.gold,
-      each(0, (k) => (k * Math.PI) / 2),
-      to,
-    );
+    // all four, or the two at the head of a plate that has something let into it right across its foot
+    for (const [n, into] of to === always ? [[4, scrolled] as const, [2, plain] as const] : [[4, to] as const])
+      put(scrolls, FINISH.gold, each(0, (k) => (k * Math.PI) / 2).slice(0, n), into);
   }
   put(shape.trayFrame(TRAY.w, TRAY.h), FINISH.plate, [[TRAY.x, TRAY.y, -3]]);
   put(shape.trayBed(TRAY.w, TRAY.h), FINISH.felt, [[TRAY.x, TRAY.y, -5]]);
@@ -726,6 +742,8 @@ function furniture() {
     benches,
     easel,
     always,
+    scrolled,
+    plain,
     bush: shape.bush(),
     dark: shape.dark(),
     face: shape.dialFace(),

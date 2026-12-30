@@ -13,7 +13,7 @@ import { KEY, Progress, browserStore, memoryStore, type Save } from '../src/prog
 import type { Piece } from '../src/train';
 import { dated } from './dated';
 import { chain, newGame, on, play } from './helpers';
-import { contentOf, PLATES as TEST_PLATES } from './plates';
+import { contentOf, PLATES as TEST_PLATES, TURNS } from './plates';
 
 const DIR = new URL('saves/', import.meta.url);
 const files = readdirSync(DIR)
@@ -40,7 +40,7 @@ const TICKING = readLevel({
   steps: 1,
 });
 /** With days beside the levels, for the save that has some: the third day is the day they are at. */
-const CONTENT = dated(2, contentOf([...TEST_PLATES, TICKING]));
+const CONTENT = dated(2, contentOf([...TEST_PLATES, TICKING, TURNS[0]]));
 
 /** What each save was worth when it was written, and what loading it must keep. */
 const KEPT: Record<string, Save> = {
@@ -102,6 +102,24 @@ const KEPT: Record<string, Save> = {
     muted: false,
     volume: 1,
   },
+  '05-turns.json': {
+    at: 'turns-four',
+    solved: { 'turns-four': 2 },
+    plates: {
+      'turns-four': [
+        [3, 0, 2],
+        [4, 0, 2],
+        ['step', 3, 1],
+        ['step', 4, 1],
+      ],
+      'a-long-reach': [
+        [1, 0, 1],
+        ['chain', 0, 0, 1],
+      ],
+    },
+    muted: false,
+    volume: 1,
+  },
 };
 
 /**
@@ -123,6 +141,12 @@ const PLATES: Record<string, Piece[]> = {
   '02-chain.json': [on(3, 1, 1), chain(1, 3, 1)],
   '03-step.json': [on(1, 0, 2), { ...on(1, 1, 2), ticks: true }],
   '04-days.json': [on(1, 0, 2)],
+  '05-turns.json': [
+    on(3, 0, 2),
+    on(4, 0, 2),
+    { ...on(3, 1, 2), ticks: true, faces: 1 },
+    { ...on(4, 1, 2), ticks: true, faces: 1 },
+  ],
 };
 
 const load = (json: string) => new Progress(memoryStore(json)).save;

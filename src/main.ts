@@ -16,17 +16,19 @@ import { Hands } from './drag';
 import { reliefs } from './finishes';
 import { frameCost } from './frame-cost';
 import { Clues } from './clue';
+import { whereDog } from './fetch';
 import { Gilding } from './gilding';
 import { Gaze } from './gaze';
 import { Orbit } from './orbit';
 import { Little } from './little';
+import { Facing } from './facing';
 import { CONTENT, Game, type GameEvents } from './game';
 import { InstallOffer, registerWorker, type WorkerState } from './install';
 import { PARTS, placing } from './levels';
 import { guideOf, onEasel, type Size } from './level';
 import { light } from './lighting';
 import { Page, type PageState } from './page';
-import { PlateScene, type DrawnChain, type Picture } from './picture';
+import { MOST_HOLES, PlateScene, type DrawnChain, type Picture } from './picture';
 import { Progress } from './progress';
 import { seeded } from './random';
 import { Rig } from './rig';
@@ -97,8 +99,12 @@ async function main() {
 
   // ---- the game, and what it says has happened ----
 
-  const placeOf = placing(PARTS),
-    progress = new Progress();
+  // levels that are being tried, which are not the game's and are not fetched with it: only this address asks for them
+  const tried =
+      new URLSearchParams(location.search).get('trial') === 'shift' ? (await import('./trial')).trial() : null,
+    parts = tried?.parts ?? PARTS,
+    placeOf = tried?.placeOf ?? placing(PARTS),
+    progress = new Progress(tried?.store);
   /** What has happened, a line each, for the test API. */
   const eventLog: string[] = [];
   const log = (line: string) => {
@@ -142,7 +148,18 @@ async function main() {
       sound.locked();
       log('sound lock');
     },
+    faced(hole) {
+      log(`faced ${hole}`);
+      facing.faced(hole, game.motion.angle(hole, 1));
+      // it is dropped on its axle again, as any wheel is
+      sound.placed();
+      log('sound place');
+    },
     freed: () => log('freed'),
+    turned(up) {
+      log(`turned ${up ? 'up' : 'down'}`);
+      clues.turned(game.half.dials);
+    },
     ran: () => log('ran'),
     ended: (right) => log(`ended ${right}`),
     solved(id, spent, best) {
@@ -158,10 +175,11 @@ async function main() {
   let shift = 0;
   const clock = () => Math.max(0, dayOf(new Date()) + shift);
   let today = clock();
-  const game = new Game(progress, events, { ...CONTENT, days: daysAt(store, today) });
+  const game = new Game(progress, events, tried?.content ?? { ...CONTENT, days: daysAt(store, today) });
   /** The days of the date it now is put in, where that has changed. */
   const turnOver = () => {
-    if (clock() !== today) game.setDays(daysAt(store, (today = clock())));
+    // what is tried has no days
+    if (!tried && clock() !== today) game.setDays(daysAt(store, (today = clock())));
   };
   const works = new Works(),
     toy = new Toy(),
@@ -170,6 +188,7 @@ async function main() {
     orbit = new Orbit(),
     clues = new Clues(),
     gilding = new Gilding(),
+    facing = new Facing(MOST_HOLES),
     right: boolean[] = [];
   /** What the open level is numbered over the plate. */
   let figure = 1;
@@ -189,11 +208,15 @@ async function main() {
       guideOf(game.level),
       game.level.waits,
     );
+    clues.wants(game.half.dials);
     gilding.opened(game.gold);
+    facing.opened();
     right.length = game.level.dials.length;
     gaze.opened(onEasel(game.level));
   }
   laid();
+  /** Where the dog is, on a level that has one: one thing, written over each frame. */
+  const dog = { at: 0, up: false, lift: 0, changing: false };
   const inAir = new Float32Array(MOST * FLOATS);
 
   const hands = new Hands(game);
@@ -236,7 +259,7 @@ async function main() {
     turnOver();
     page.list(
       game.marks(),
-      PARTS.map(({ name, chapters }) => ({
+      parts.map(({ name, chapters }) => ({
         name,
         chapters: chapters.map((c) => ({ name: c.name, levels: c.levels.length })),
       })),
@@ -308,7 +331,7 @@ async function main() {
     round.muted = sound.muted;
     round.installable = offer.offered;
     round.easel = gaze.apart;
-    round.draws = !rig.halt && !rig.trio;
+    round.draws = !rig.halt && !rig.bridge && !rig.trio;
     round.away = gaze.away;
     round.over = gaze.over > 0.5;
     page.show(round);
@@ -438,12 +461,13 @@ async function main() {
   // one picture, written into each frame: nothing in it is made again while a level is open
   const wheels = Array.from(
     { length: 18 },
-    (): { hole: number; tier: Tier; size: Size; ticks?: true; angle: number; rusted: boolean } => ({
+    (): { hole: number; tier: Tier; size: Size; ticks?: true; angle: number; up: number; rusted: boolean } => ({
       hole: 0,
       tier: 0,
       size: 1,
       ticks: undefined,
       angle: 0,
+      up: 0,
       rusted: false,
     }),
   );
@@ -457,6 +481,11 @@ async function main() {
     wheel.size = size;
     wheel.ticks = ticks;
     wheel.angle = game.motion.angle(hole, tier);
+    wheel.up = 0;
+    if (ticks) {
+      wheel.angle = facing.angle(hole, wheel.angle);
+      wheel.up = facing.up(hole);
+    }
     wheel.rusted = rusted;
     drawn.push(wheel);
   };
@@ -491,6 +520,7 @@ async function main() {
     wheels: drawn,
     chain: null,
     spring: 0,
+    lift: 0,
     dials: game.motion.dials,
     held: null,
     links: [],
@@ -499,12 +529,13 @@ async function main() {
     gilding,
     rings: [],
     hint: null,
+    hintAngle: 0,
     hintChain: null,
     armed: null,
     peek: null,
     left,
     chainLeft: false,
-    stepLeft: false,
+    stepLeft: 0,
     solvedFor: -1,
     arrivals: [],
     used: 0,
@@ -529,9 +560,13 @@ async function main() {
     for (let size = 1; size <= 4; size++) left[size - 1] = game.left(size as Size);
     picture.level = game.level;
     picture.spring = motion.spring;
+    picture.lift = motion.lift;
     picture.dials = motion.dials;
     const hint = game.shown?.part ?? null;
     picture.hint = hint && !isChain(hint) ? hint : null;
+    // one that is to be turned is shown a quarter round from where it is, and goes on as it does
+    picture.hintAngle =
+      game.shown?.do === 'turn' && picture.hint ? motion.angle(picture.hint.hole, 1) + Math.PI / 2 : 0;
     picture.hintChain = hint && isChain(hint) ? drawChain(hinted, hint) : null;
     picture.held = hands.held;
     picture.links = hands.links;
@@ -544,7 +579,7 @@ async function main() {
       slack.on = held.on && drawChain(inHand, held.on);
     }
     picture.chainLeft = game.left('chain') > 0;
-    picture.stepLeft = game.left('step') > 0;
+    picture.stepLeft = game.left('step');
     picture.solvedFor = solvedFor();
     if (game.solved && lit !== game.placed) {
       lit = game.placed;
@@ -611,6 +646,7 @@ async function main() {
     for (let i = 0; i < right.length; i++) right[i] = game.reading(i) === 'right';
     clues.step(dt, right, game.wants);
     gilding.step(dt, game.gold, game.calm);
+    facing.step(dt, game.calm);
     toy.step(game.motion.dials, solvedFor());
     const from = gaze.over;
     // it does not go off by itself with something in the hand, and waits for that to be let go
@@ -619,7 +655,7 @@ async function main() {
     const round = !orbit.still || !!hands.turn;
     orbit.step(dt, hands.turn);
     if (gaze.over !== from || round) aim();
-    rig.watch(dt, game.motion, solvedFor());
+    rig.watch(dt, game.motion, solvedFor(), whereDog(game, dog));
     sound.frame();
     for (let i = 0; i < toy.rang.length; i++)
       if (toy.rang[i] && toy.kind) {

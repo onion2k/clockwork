@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clockwork shifting sketches</title>
+<meta name="claude:search" content="Two moving clockwork sketches to watch and touch, with no words. In the first a dog runs out for a stick and comes home, because a red cog rises and drops between two layers of cogs; touching a cog takes it off or puts it back. In the second two goats share a narrow bridge, each worked by a cog with half its teeth gone; touching one gives it a quarter turn, and they take turns or bump heads.">
+<style>
+:root{color-scheme:dark;--bg:#0c0b0a;--gold:#e2bb78;--line:#c9a05a55}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:#efe6d3;font:16px/1.4 Palatino,Georgia,serif;overflow-x:clip}
+main{max-width:1000px;margin:auto;padding:16px;display:grid;gap:20px;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));align-items:start}
+figure{margin:0;position:relative}
+canvas{display:block;width:100%;height:auto}
+button{position:absolute;border:0;border-radius:50%;background:none;padding:0;cursor:pointer;transform:translate(-50%,-50%);-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+button[hidden]{display:none}
+.go{transform:none;right:4%;top:14px;width:44px;height:44px;display:grid;place-items:center}
+.go svg{box-sizing:content-box;width:11px;height:11px;padding:7px;border-radius:50%;border:1px solid var(--line);background:#14110fcc;fill:var(--gold)}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+</style>
+</head>
+<body>
+<h1>Two clockwork sketches</h1>
+<main id="all"></main>
+<script>
+{
+const TAU = Math.PI * 2, PI = Math.PI, W = 360;
+const mod = (v, by) => ((v % by) + by) % by, mix = (a, b, t) => a + (b - a) * t, hold = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), ease = (t) => t * t * (3 - 2 * t);
+
+/* ---- how a plate is looked at: from as far over, and with its wheels as high off it, as in the game (src/view.ts) ---- */
+const TILT = (17 * PI) / 180, K = Math.cos(TILT), RISE = Math.sin(TILT), TIER = [0.52, 1.3], THICK = 0.34;
+
+/* ---- the metal ---- */
+/** The outline of a wheel of this many teeth, a tooth's middle on +x, in its own sizes. With `half`, a partial cog: two stretches of five teeth. */
+function outline(size, half) {
+  const n = size * 16, m = (2 * size) / n, p = TAU / n, root = size - 1.25 * m, out = [], put = (r, a) => out.push([r * Math.cos(a), r * Math.sin(a)]);
+  const tooth = (a) => [[-1.25, -0.3], [-0.4, -0.27], [0, -0.215], [0.5, -0.155], [0.95, -0.085], [0.95, 0.085], [0.5, 0.155], [0, 0.215], [-0.4, 0.27], [-1.25, 0.3]].forEach(([o, w]) => put(size + o * m, a + w * p));
+  if (!half) for (let i = 0; i < n; i++) tooth(i * p);
+  else for (const mid of [0, PI]) { const fan = 2.85 * p; put(root, mid - fan); for (let i = -2; i <= 2; i++) tooth(mid + i * p); put(root, mid + fan); for (let i = 0; i <= 14; i++) put(0.9, mid + fan + 0.12 + ((PI - 2 * fan - 0.24) * i) / 14); }
+  const path = new Path2D(); out.forEach(([x, y], i) => (i ? path.lineTo(x, y) : path.moveTo(x, y))); path.closePath();
+  const hole = (x, y, r) => { path.moveTo(x + r, y); path.arc(x, y, r, 0, TAU); path.closePath(); };
+  if (size === 1) { hole(0.52, 0, 0.13); hole(-0.52, 0, 0.13); }
+  else if (half) for (const mid of [0, PI]) { const inner = 0.8, outer = 1.42, w = 0.24; path.moveTo(outer * Math.cos(mid - w), outer * Math.sin(mid - w)); path.arc(0, 0, outer, mid - w, mid + w); path.arc(0, 0, inner, mid + w * 1.3, mid - w * 1.3, true); path.closePath(); }
+  else { const inner = 0.62, outer = 1.44, k = 5; for (let i = 0; i < k; i++) { const a = (i / k) * TAU, b = a + TAU / k, o = 0.11 / outer, q = 0.11 / inner; path.moveTo(outer * Math.cos(a + o), outer * Math.sin(a + o)); path.arc(0, 0, outer, a + o, b - o); path.arc(0, 0, inner, b - q, a + q, true); path.closePath(); } }
+  return path;
+}
+const SHAPES = { 1: outline(1), 2: outline(2), half: outline(2, true) };
+const METAL = { brass: ['#f6d58c', '#c18f3b', '#7d5520', '#4e330f'], steel: ['#f1f4f8', '#a3abb6', '#646c78', '#343a44'], dark: ['#b08a48', '#7a5a28', '#4a3414', '#2a1c08'] };
+
+/** What draws on one canvas. `at` is where the middle of its plate is, and `U` how many of the canvas's points a size is. */
+function drawer(c, U, at) {
+  const D = {
+    c,
+    /** Where a point of the plate, this high off it, is seen. */
+    see: (x, y, z) => [at[0] + x * U, at[1] + y * U * K - z * U * RISE],
+    path(d, fill, line = 1.5, ink = '#1a1210') { const p = d instanceof Path2D ? d : new Path2D(d); if (fill) { c.fillStyle = fill; c.fill(p); } if (line) { c.strokeStyle = ink; c.lineWidth = line; c.lineJoin = c.lineCap = 'round'; c.stroke(p); } },
+    ball(x, y, r, fill, line = 0, ink = '#1a1210') { c.beginPath(); c.arc(x, y, r, 0, TAU); if (fill) { c.fillStyle = fill; c.fill(); } if (line) { c.strokeStyle = ink; c.lineWidth = line; c.stroke(); } },
+    /** Draws at a place of its own, turned and scaled. */
+    put(x, y, f, { turn = 0, sx = 1, sy = 1 } = {}) { c.save(); c.translate(x, y); c.rotate(turn); c.scale(sx, sy); f(); c.restore(); },
+    shine(x0, y0, x1, y1, list) { const g = c.createLinearGradient(x0, y0, x1, y1); list.forEach((s, i) => g.addColorStop(i / (list.length - 1), s)); return g; },
+    glow(x, y, r, list) { const g = c.createRadialGradient(x, y, 0, x, y, r); list.forEach((s, i) => g.addColorStop(i / (list.length - 1), s)); return g; },
+    /** A wheel at a place on the canvas, `z` high, with its shadow on the plate under it. */
+    wheel(x, y, z, size, a, metal, { shape = SHAPES[size], scale = 1, gem, faint = 1 } = {}) {
+      const u = U * scale * (1 + z * 0.03), tone = METAL[metal], low = z - THICK / 2, high = z + THICK / 2;
+      const lay = (dx, dy, f) => { c.save(); c.translate(x + dx, y + dy); c.scale(u, u * K); c.rotate(a); f(); c.restore(); };
+      c.globalAlpha = faint;
+      c.fillStyle = 'rgb(0 0 0/.42)'; lay(low * U * 0.3, low * U * 0.34, () => c.fill(shape, 'evenodd'));
+      c.fillStyle = tone[3]; for (let i = 0; i < 4; i++) lay(0, -mix(low, high, i / 4) * U * scale * RISE, () => c.fill(shape, 'evenodd'));
+      lay(0, -high * U * scale * RISE, () => {
+        // the lamp stays where it is, however the metal goes round under it
+        const l = -0.75 * PI - a, g = c.createLinearGradient(size * Math.cos(l), size * Math.sin(l), -size * Math.cos(l), -size * Math.sin(l)); g.addColorStop(0, tone[0]); g.addColorStop(0.5, tone[1]); g.addColorStop(1, tone[2]);
+        c.fillStyle = g; c.fill(shape, 'evenodd'); c.strokeStyle = 'rgb(0 0 0/.55)'; c.lineWidth = 0.022; c.stroke(shape);
+        c.strokeStyle = 'rgb(0 0 0/.14)'; c.lineWidth = 0.018; for (const r of shape === SHAPES.half ? [] : size === 1 ? [0.7, 0.76, 0.82] : [1.5, 1.58, 1.66]) { c.beginPath(); c.arc(0, 0, r, 0, TAU); c.stroke(); }
+      });
+      const [hx, hy] = [x, y - high * U * scale * RISE], h = u * (gem ? 0.27 : 0.2);
+      D.ball(hx, hy, h + u * 0.07, tone[2], 0.8, '#0009'); D.ball(hx, hy, h, gem ? D.glow(hx - h * 0.35, hy - h * 0.4, h * 1.5, gem === 'ruby' ? ['#ffb0a8', '#cf1c33', '#5c0512'] : ['#bcd6ff', '#2458d8', '#0a1c66']) : D.shine(hx - h, hy - h, hx + h, hy + h, ['#fff6dd', '#c9a05a', '#6d4c1c']));
+      c.globalAlpha = 1;
+    },
+    /** A post that stands from the plate to a height, and its brass foot. */
+    post(x, y, z) { const [px, py] = D.see(x, y, 0), up = z * U * RISE; D.ball(px, py, U * 0.24, '#7d5520', 1, '#000a'); D.ball(px, py, U * 0.17, '#17120c'); if (z) { c.fillStyle = D.shine(px - 5, 0, px + 5, 0, ['#8b93a0', '#e8edf3', '#59616d']); c.fillRect(px - U * 0.11, py - up, U * 0.22, up); D.ball(px, py - up, U * 0.11, '#dfe5ec', 0.8, '#0009'); } },
+    /** A chain round two sprockets of one size, gone on by `far` along itself, clockwise. */
+    chain(ax, ay, bx, by, r, far) {
+      const long = Math.hypot(bx - ax, by - ay), t = Math.atan2(by - ay, bx - ax), loop = new Path2D(); loop.arc(bx, by, r, t - PI / 2, t + PI / 2); loop.arc(ax, ay, r, t + PI / 2, t + 1.5 * PI); loop.closePath();
+      const all = 2 * long + TAU * r, link = all / Math.round(all / 6.4);
+      for (const [x, y] of [[ax, ay], [bx, by]]) { D.ball(x, y, r + 0.5, D.shine(x - r, y - r, x + r, y + r, ['#c8a058', '#7a5522', '#3f2a0e']), 0.8, '#000a'); for (let i = 0; i < 3; i++) { const a = far / r + (i / 3) * TAU; D.ball(x + r * 0.55 * Math.cos(a), y + r * 0.55 * Math.sin(a), r * 0.2, '#1b130a'); } D.ball(x, y, r * 0.22, '#e8cf96'); }
+      c.lineCap = 'butt'; c.strokeStyle = 'rgb(0 0 0/.5)'; c.lineWidth = 6.4; c.stroke(loop); c.strokeStyle = '#4b525d'; c.lineWidth = 4.6; c.stroke(loop); c.setLineDash([link * 0.56, link * 0.44]); c.lineDashOffset = -far; c.strokeStyle = '#d5dbe3'; c.lineWidth = 3.6; c.stroke(loop); c.setLineDash([]);
+    },
+    plate(H) {
+      const box = (x, y, w, h, r) => { const p = new Path2D(); p.roundRect(x, y, w, h, r); return p; };
+      D.path(box(1, 1, W - 2, H - 2, 18), D.glow(W * 0.35, H * 0.2, H, ['#4a4540', '#292624', '#171514']), 1, '#000'); D.path(box(8, 8, W - 16, H - 16, 12), null, 1, 'rgb(201 160 90/.5)');
+    },
+    /** The window what is worked stands in. */
+    frame(x, y, w, h, inside) { const p = new Path2D(); p.roundRect(x, y, w, h, 12); c.save(); c.clip(p); inside(); c.restore(); c.strokeStyle = '#0009'; c.lineWidth = 6; c.stroke(p); c.strokeStyle = D.shine(x, y, x + w, y + h, ['#ffe39a', '#a8772c', '#e6bf68']); c.lineWidth = 3.4; c.stroke(p); },
+  };
+  return D;
+}
+/** Where a wheel of `nb` teeth stands in the teeth of one of `na` that is at `a`, the way to it being `way`: the nearest such place to where it was. */
+const follow = (a, na, way, b, nb) => { const to = way + PI + (PI - na * (a - way)) / nb, p = TAU / nb; return to + p * Math.round((b - to) / p); };
+
+/* ---- the first: a red wheel that goes up and down between the tiers, and a dog that goes out and comes home ---- */
+function fetch() {
+  const U = 40, Y = 270, H = 578, HOME = 84, AWAY = 260, BOARD = 28, R = 14, TURNS = (AWAY - HOME) / (TAU * R), RATE = TAU / 2.7, SNAP = 0.5, STOP = 8, FLOOR = 148;
+  // a plate that is by the game's rules, with one answer: the row at the top turns blue the way red goes, and the two big ones on top bring it back
+  const PIECES = [{ id: 'low', x: 0, y: 0, tier: 0, size: 1, name: 'the small cog between red and blue' }, { id: 'under', x: 2, y: 3, tier: 0, size: 2, name: 'the big cog underneath, on the right' }, { id: 'over', x: 2, y: 3, tier: 1, size: 2, name: 'the big cog on top, on the right' }, { id: 'far', x: -2, y: 3, tier: 1, size: 2, name: 'the big cog on top, on the left' }];
+  const me = { H, a: { red: 0, low: 0, blue: 0, right: 0, far: 0 }, p: 0, gear: 0, lift: 0, off: {}, out: {}, look: 1, idle: 0, thrown: 0, run: 0, kept: false, clock: 0, askd: 0 };
+  PIECES.forEach(({ id }) => { me.off[id] = 0; me.out[id] = false; });
+  const on = (id) => me.off[id] === 0 && !me.out[id];
+  /** Each wheel from the one that turns it, outward from the red. What is not reached stands. */
+  const mesh = () => {
+    const { a } = me, seat = me.lift === me.gear; let blue = false;
+    if (seat && me.gear === 0 && on('low')) { a.low = follow(a.red, 16, 0, a.low, 16); a.blue = follow(a.low, 16, 0, a.blue, 16); blue = true; if (on('under')) { a.right = follow(a.blue, 16, PI / 2, a.right, 32); if (on('over') && on('far')) a.far = follow(a.right, 32, PI, a.far, 32); } }
+    if (seat && me.gear === 1 && on('far')) { a.far = follow(a.red, 16, PI / 2, a.far, 32); if (on('over')) { a.right = follow(a.far, 32, 0, a.right, 32); if (on('under')) { a.blue = follow(a.right, 32, -PI / 2, a.blue, 16); blue = true; if (on('low')) a.low = follow(a.blue, 16, PI, a.low, 16); } } }
+    return blue;
+  };
+  me.step = (dt) => {
+    me.clock += dt; me.a.red += RATE * dt;
+    for (const { id } of PIECES) me.off[id] = hold(me.off[id] + (me.out[id] ? dt : -dt) / 0.34);
+    if (me.lift !== me.gear) me.lift = hold(me.lift + (me.gear ? dt : -dt) / SNAP);
+    const was = me.a.blue, driven = mesh(), gone = (me.a.blue - was) / (TAU * TURNS);
+    me.p = hold(me.p + gone); me.run += Math.abs(gone); me.idle = driven || me.lift !== me.gear ? 0 : me.idle + dt;
+    me.askd += (((me.idle > 0.5) ? 1 : 0) - me.askd) * Math.min(1, dt * 6);
+    if (driven && me.p >= 1 && !me.gear) { me.gear = 1; me.kept = true; }
+    if (driven && me.p <= 0 && me.gear) { me.gear = 0; me.kept = false; me.thrown = 0; }
+    if (!me.gear && me.lift === 0 && driven) me.thrown = Math.min(1, me.thrown + dt / 0.9);
+    me.look += ((me.gear ? -1 : 1) - me.look) * Math.min(1, dt * 9);
+  };
+  me.pieces = PIECES; me.turned = () => ({ ...me.a });
+  const spot = (D, { id, x, y, tier, size }, i) => { const t = ease(me.off[id]), [px, py] = D.see(x, y, 0), small = size === 1 ? 0.62 : 0.4; return { x: mix(px, [48, 128, 214, 304][i], t), y: mix(py, 532, t) - Math.sin(PI * t) * 26, z: mix(TIER[tier], 0.3, t), scale: mix(1, small, t) }; };
+  const dog = (D, x) => {
+    const { c } = D, go = me.idle > 0.05 || me.lift !== me.gear ? 0 : 1, s = me.run * 60, sad = me.idle > 1.2, wag = Math.sin(me.clock * (sad ? 0 : 16)) * 0.35;
+    D.put(x, FLOOR - Math.abs(Math.sin(s)) * 2.4 * go, () => {
+      const leg = (lx, swing, fill) => D.put(lx, -17, () => { D.path('M-3.4 0L-3 15Q-3 17.500 0 17.500H5Q5 13.500 2.800 13L3.600 0Z', fill); }, { turn: Math.sin(s + swing) * 0.62 * go });
+      leg(-11, PI, '#b9803f'); leg(15, 0.6, '#b9803f');
+      D.put(-20, -28, () => D.path('M2 4Q-9 2 -13 -11Q-11 -16 -8 -11Q-4 -4 5 -4Z', '#e0a75c'), { turn: sad ? -1.1 : wag });
+      leg(-15, 0, '#e0a75c'); leg(11, PI + 0.6, '#e0a75c');
+      D.path('M-23 -21Q-25 -34 -10 -33.500L10 -34Q23 -36 23 -23Q21 -13 9 -14L-12 -12.500Q-21 -12 -23 -21Z', '#e0a75c'); D.path('M-10 -13Q2 -17 13 -14.500Q9 -11.500 -4 -11.800Z', '#fbeccb', 0);
+      D.put(17, -34, () => {
+        if (me.kept) { c.lineCap = 'round'; c.strokeStyle = '#1a1210'; c.lineWidth = 6.4; c.beginPath(); c.moveTo(10, 5.5); c.lineTo(41, 3); c.stroke(); c.strokeStyle = '#8a5a2c'; c.lineWidth = 4; c.stroke(); }
+        D.path('M-7 7Q-11 -11 3 -16Q15 -19 19 -9L29 -6.500Q33 1 26 4L15 6.500Q4 13 -7 7Z', '#e0a75c'); D.path('M19 -8L29 -6.500Q33 1 26 4L15 6.500Q12 0 19 -8Z', '#fbeccb', 0); D.ball(29.500, -5, 2.900, '#1a1210');
+        D.path(me.kept || sad ? 'M26 3.500Q20 6.500 15 4' : 'M26 3Q22 8.500 15 5', me.kept || sad ? null : '#b8483f', 1.4); if (sad) D.path('M10 -11L15 -9.500', null, 1.6); D.ball(12.800, -7.500, 2.200, '#1a1210');
+        D.path('M2 -14Q-10 -13 -9 3Q-3 9 3 0Q6 -9 2 -14Z', '#a8692f'); D.path('M-7.500 8Q1 13 9 9', null, 4.6, '#1a1210'); D.path('M-7 8Q1 12.500 8.500 9', null, 2.8, '#3f9a63');
+      }, { turn: sad ? 0.3 : Math.sin(s * 2) * 0.05 * go });
+    }, { sx: me.look });
+  };
+  const child = (D) => {
+    const { c } = D, sad = me.idle > 1.2, glad = me.gear && !sad, t = me.gear || me.lift > 0 ? 0 : me.thrown, throwing = t > 0 && t < 0.45, arm = throwing ? mix(-2.5, 0.3, ease(t / 0.45)) : glad ? -0.5 + Math.sin(me.clock * 7) * 0.22 : sad ? 1.25 : 0.75;
+    D.put(32, FLOOR + 1, () => {
+      D.path('M-8 -26L-7.500 -3H-1L0 -20L2 -3H8.500L8 -26Z', '#4c5563'); D.path('M-9 -4H0V0H-9ZM1.500 -4H11Q12 0 11 0H1.500Z', '#2b1d12');
+      D.path('M-10 -46Q0 -52 10 -46L11 -22Q0 -18 -11 -22Z', '#e9b93e'); D.path('M0 -47V-20', null, 1.1);
+      D.path('M-10 -62Q-10 -47 1 -47Q12 -48 11.500 -62Q10 -72 0 -72Q-10 -72 -10 -62Z', '#f1c9a1'); D.ball(6, -61, 1.700, '#1a1210'); D.path('M11 -61Q15 -58 10.500 -56.500', '#f1c9a1', 1.2); D.path(sad ? 'M4 -52.500Q7 -55 10 -53' : 'M3 -55Q7 -50.500 10 -54', null, 1.4); D.ball(1.500, -56, 2.300, 'rgb(229 141 120/.7)');
+      D.path('M-12 -64Q-12 -78 1 -78Q12 -77 12.500 -66Z', '#3f9a63'); D.path('M10 -69Q20 -69 20 -65L10 -65.500Z', '#2f7a4c'); D.ball(0.500, -78, 2.500, '#f6e3b0', 1);
+      D.put(-1, -42, () => { if ((t === 0 && !me.gear) || throwing) D.path('M16 -9L21 9', null, 4.6, '#8a5a2c'); D.path('M-3.500 -4L15 -3.500V3.500L-3.500 4Z', '#cf9f2c'); D.ball(17.500, 0, 3.900, '#f1c9a1', 1.4); }, { turn: arm });
+    });
+    // the stick, from the hand to where it lies
+    if (!me.kept && t >= 0.45) { const k = hold((t - 0.45) / 0.55), x = mix(48, 303, k), y = mix(94, FLOOR - 4, k) - Math.sin(PI * k) * 46; D.put(x, y, () => { D.path('M-14 0H14', null, 6, '#1a1210'); D.path('M-14 0H14', null, 3.8, '#a06b35'); }, { turn: k * 9.4248 }); }
+  };
+  me.draw = (D) => {
+    const { c } = D, board = mix(HOME, AWAY, me.p), l = ease(me.lift);
+    // how far along the red bar is: pushed by the board as far as the middle, and the rest of the way by itself
+    const at = me.lift !== me.gear || (me.lift > 0 && me.lift < 1) ? (me.gear ? STOP * ease(me.lift) : -STOP * ease(1 - me.lift)) : me.gear ? Math.min(STOP, board - HOME) : Math.max(-STOP, board - AWAY);
+    D.plate(H);
+    D.frame(14, 14, W - 28, 146, () => {
+      c.fillStyle = D.shine(0, 14, 0, 160, ['#7cc3cf', '#bfe3da', '#f3e9c4']); c.fillRect(0, 0, W, 170); D.ball(286, 46, 15, '#fff2b8');
+      D.path('M14 112Q80 74 150 104T290 96T350 100V170H14Z', '#8cba83', 0); D.path('M14 128Q110 104 200 122T350 116V170H14Z', '#5f9e68', 0);
+      D.path('M326 132L329 92H336L339 132Z', '#6d4524', 1.2); D.ball(332, 72, 25, '#3f8353', 1.4); D.ball(318, 84, 13, '#3f8353'); D.ball(325, 64, 10, 'rgb(255 255 255/.12)');
+      c.strokeStyle = '#f4ead0'; c.lineWidth = 3; for (const x of [112, 132, 152, 172, 192]) { c.beginPath(); c.moveTo(x, 106); c.lineTo(x, 126); c.stroke(); } c.lineWidth = 2; for (const y of [112, 119]) { c.beginPath(); c.moveTo(106, y); c.lineTo(198, y); c.stroke(); }
+      c.fillStyle = '#4c8a55'; c.fillRect(0, FLOOR, W, 20); c.fillStyle = '#3d7447'; for (let x = 18; x < W; x += 9) c.fillRect(x, FLOOR - 2.500, 1.600, 4);
+      child(D);
+    });
+    // the loop that takes the board along, and the chain to it from blue's own axle
+    const [bx, by] = D.see(2, 0, TIER[0] + 0.6), far = me.a.blue * R;
+    D.chain(HOME, 178, AWAY, 178, R, far);
+    c.fillStyle = '#7a5522'; c.fillRect(board - 3, FLOOR + 5, 6, 12); D.path(`M${board - BOARD} ${FLOOR}H${board + BOARD}V${FLOOR + 7}H${board - BOARD}Z`, '#a8743b', 1.3); dog(D, board);
+    // the red bar, its two stops, and the slope on the end of it that goes under the red wheel
+    const red = (x, y, w, h) => { const p = new Path2D(); p.roundRect(x, y, w, h, 3); c.save(); c.translate(1.500, 2.500); c.fillStyle = '#0007'; c.fill(p); c.restore(); D.path(p, D.shine(0, y, 0, y + h, ['#e8545c', '#a81a2b']), 1, '#3a050c'); };
+    red(HOME - BOARD - 8 + at, 201, AWAY - HOME + 2 * BOARD + 16, 7); red(100 - 6 + at, 204, 12, 62);
+    for (const x of [HOME - BOARD - 7, AWAY + BOARD]) { red(x + at, FLOOR - 7, 7, 60); D.ball(x + 3.500 + at, FLOOR - 7, 5, '#ffd9a0', 1, '#3a050c'); }
+    // the plate: what is low, the red wheel where it has got to, and what is over it
+    const list = PIECES.map((p, i) => ({ p, s: spot(D, p, i) })), wheel = ({ p, s }) => D.wheel(s.x, s.y, s.z, p.size, { low: me.a.low, under: me.a.right, over: me.a.right, far: me.a.far }[p.id], p.tier ? 'steel' : 'brass', { scale: s.scale });
+    const tray = new Path2D(); tray.roundRect(16, 494, W - 32, 70, 12); D.path(tray, D.shine(0, 494, 0, 564, ['#16241d', '#22382c']), 2.4, '#c9a05a88');
+    for (const [x, y] of [[0, 0], [2, 3], [-2, 3]]) D.post(x, y, 0);
+    const down = ({ p }) => p.tier === 0, home = ({ p }) => me.off[p.id] === 0, [rx, ry] = D.see(-2, 0, 0), z = mix(TIER[0], TIER[1], l), spring = () => D.wheel(rx, ry, z, 1, me.a.red, 'brass', { gem: 'ruby' });
+    list.filter((w) => down(w) && home(w)).forEach(wheel);
+    const [wx, wy] = D.see(2, 0, 0); D.wheel(wx, wy, TIER[0], 1, me.a.blue, 'brass', { gem: 'sapphire' });
+    if (l < 0.6) spring();
+    if (!me.out.far && home(list[3])) D.post(-2, 3, TIER[1]); if (home(list[2])) D.post(2, 3, TIER[1]);
+    list.filter((w) => !down(w) && home(w)).forEach(wheel);
+    if (l >= 0.6) spring();
+    D.chain(bx, by, AWAY, 178, R, far); D.ball(bx, by, 5.500, D.glow(bx - 2, by - 2, 8, ['#bcd6ff', '#2458d8', '#0a1c66']), 0.8, '#000a');
+    // which way blue is asked to go, for as long as nothing turns it
+    if (me.askd > 0.02) { const way = me.gear ? -1 : 1, turn = me.clock * 1.500 * way; c.globalAlpha = me.askd; D.put(wx, wy - 8, () => { c.scale(1, K); c.rotate(turn); c.strokeStyle = '#7db4ff'; c.lineWidth = 4; c.lineCap = 'round'; for (const k of [0, PI]) { c.beginPath(); c.arc(0, 0, U * 1.300, k, k + 1.900); c.stroke(); const e = way > 0 ? k + 1.900 : k; D.put(U * 1.300 * Math.cos(e), U * 1.300 * Math.sin(e), () => D.path('M-6 -7L7 0L-6 7Z', '#7db4ff', 0), { turn: e + (way * PI) / 2 }); } }); c.globalAlpha = 1; }
+    list.filter((w) => !home(w)).forEach(wheel);
+  };
+  me.U = U; me.at = [180, Y];
+  me.name = 'A dog that runs out for a stick and comes home. The spring’s red cog rises at one end and drops at the other, so that one row of cogs takes the dog out and another brings it back';
+  /** What may be pressed: a wheel, wherever it is; the one underneath only when nothing is on it. */
+  me.keys = PIECES.map((p, i) => ({ label: () => (me.out[p.id] ? 'Put back ' : 'Take off ') + p.name, press: () => { me.out[p.id] = !me.out[p.id]; }, box: (D) => { const s = me.out[p.id] ? { x: [48, 128, 214, 304][i], y: 532, r: 36 } : { x: 180 + p.x * U, y: Y + p.y * U * K, r: p.size === 1 ? 34 : 66 }; return s; }, hidden: () => p.id === 'under' && !me.out.under && !me.out.over }));
+  return me;
+}
+
+/* ---- the second: two partial cogs that take turns, and two goats on a bridge there is room on for one ---- */
+function goats() {
+  const U = 32, Y = 372, H = 452, R = 12, WINDOW = 2, LIFT = 0.45, MIDDLE = [180, 206], SPAN = 113, MEET = 0.41;
+  const me = { H, t: 0.12, face: [0, 0], seen: [0, 0], done: [0, 0], queue: [], lift: null, wet: false, clock: 0 };
+  const f = () => me.t - Math.floor(me.t), has = (i) => (Math.floor(me.t) + me.face[i]) % 2 === 0;
+  me.right = () => (me.face[0] + me.face[1]) % 2 === 1; me.has = has;
+  me.step = (dt) => {
+    me.clock += dt;
+    if (me.lift) { me.lift.t += dt / LIFT; const { i, from } = me.lift, k = Math.min(1, me.lift.t); me.seen[i] = from + ease(k); if (k >= 1) { me.face[i] = from + 1; me.seen[i] = from + 1; me.lift = null; } return; }
+    let on = (dt / WINDOW) * (me.queue.length ? 5 : 1);
+    while (on > 1e-9) {
+      // no further at once than where a stretch of teeth begins or ends, which is where a cog may be turned
+      const left = Math.floor(me.t + 1e-9) + 1 - me.t, by = Math.min(on, left); on -= by;
+      if (by < left - 1e-9) { me.t += by; break; }
+      [0, 1].forEach((i) => { if (has(i)) me.done[i]++; }); me.wet = has(0) && has(1); me.t = Math.round(me.t + by);
+      if (me.queue.length) { const i = me.queue.shift(); me.lift = { i, from: me.face[i], t: 0 }; return; }
+    }
+  };
+  /** How each wheel stands: the spring's, those under the partial cogs, those cogs, and the two that they turn. */
+  me.angles = () => {
+    const spring = PI * me.t, half = [0, 1].map((i) => -PI / 4 - (me.t * PI) / 2 + (me.seen[i] * PI) / 2), under = [PI, 0].map((way) => { const to = follow(0, 16, way, 0, 32); return to - spring / 2; });
+    return { spring, half, under, goal: [0, 1].map((i) => PI / 16 + PI * (me.done[i] + (has(i) && !me.lift ? f() : 0))) };
+  };
+  const goat = (D, x, y, { turn = 0, flip = 1, legs = 0, coat, shade, cross = false, swim = false }) => D.put(x, y, () => {
+    const leg = (lx, k, tone) => D.put(lx, -13, () => { D.path('M-2.600 0L-2.200 10H2.400L2.800 0Z', tone); D.path('M-2.500 9.500H2.700L3.200 13.500H-2.700Z', '#2b2220', 1); }, { turn: Math.sin(legs + k) * 0.55 });
+    if (!swim) { leg(-8, PI, shade); leg(11, 0.6, shade); D.path('M-16 -26Q-23 -30 -21 -35Q-16 -34 -13 -28Z', coat); leg(-12, 0, coat); leg(8, PI + 0.6, coat); D.path('M-18 -17Q-21 -31 -8 -31.500L9 -32Q20 -32 19 -21Q18 -12 14 -14L11 -9L7 -13L2 -8.500L-3 -13L-8 -9L-11 -13Q-17 -11 -18 -17Z', coat); }
+    D.put(17, -32, () => {
+      D.path('M3 -9Q0 -22 -12 -21Q-5 -17 -3 -7Z', '#cdb78b'); D.path('M8 7L8.500 17L14 7Z', coat); D.path('M-6 7Q-9 -8 3 -11Q14 -12 18 1Q19 7 13 8.500Q5 10 -6 7Z', coat); D.path('M-1 -5Q-11 -7 -13 -1Q-7 3 0 0Z', shade); D.ball(17, 2.500, 1.400, '#1a1210'); D.ball(7.500, -3.500, 1.900, '#1a1210'); if (cross) D.path('M3.500 -8.500L10 -6', null, 1.8); D.path(cross ? 'M11 6Q14 3.500 17 5.500' : 'M11 4.500Q14 7.500 17.500 5', null, 1.2);
+    });
+  }, { turn, sx: flip });
+  const COATS = [{ coat: '#fdf6e6', shade: '#d9cdb4' }, { coat: '#9a6236', shade: '#6f4423' }];
+  me.draw = (D) => {
+    const { c } = D, k = f(), clash = has(0) && has(1) && !me.lift, a = me.angles();
+    const over = (i, go) => { const w = PI * (1 - go), s = i ? -1 : 1; return { x: MIDDLE[0] + s * SPAN * Math.cos(w), y: MIDDLE[1] - SPAN * Math.sin(w), turn: s * (PI / 2 - w), flip: s, legs: go * 34, ...COATS[i] }; };
+    D.plate(H);
+    D.frame(14, 14, W - 28, 190, () => {
+      c.fillStyle = D.shine(0, 14, 0, 204, ['#6fb7cf', '#b9e0dc', '#f7edcd']); c.fillRect(0, 0, W, 210); D.path('M60 140L118 58L150 96L188 44L262 130L300 150V204H60Z', '#8fb6b9', 0); D.path('M188 44L172 66L182 72L190 64L200 72L205 64Z', '#f6fbf6', 0); D.path('M118 58L107 74L117 80L125 72L129 71Z', '#f6fbf6', 0);
+      D.path('M92 170H268V206H92Z', D.shine(0, 168, 0, 204, ['#3f8fa8', '#226079']), 0);
+      // on the bridge, or both on it at once and off it
+      const fall = clash && k > MEET ? (k - MEET) / (1 - MEET) : 0;
+      [0, 1].forEach((i) => { if (has(i) && !me.lift && !fall) { const g = over(i, k); goat(D, g.x, g.y, g); } });
+      const arch = new Path2D(); arch.arc(...MIDDLE, SPAN, PI, 0); arch.arc(...MIDDLE, SPAN - 24, 0, PI, true); arch.closePath(); D.path(arch, D.shine(0, 92, 0, 200, ['#d3c3a2', '#8d7c60']), 1.500);
+      c.strokeStyle = 'rgb(60 45 30/.45)'; c.lineWidth = 1.200; for (let i = 1; i < 22; i++) { const w = PI + (i / 22) * PI; c.beginPath(); c.moveTo(MIDDLE[0] + (SPAN - 24) * Math.cos(w), MIDDLE[1] + (SPAN - 24) * Math.sin(w)); c.lineTo(MIDDLE[0] + (SPAN - 1) * Math.cos(w), MIDDLE[1] + (SPAN - 1) * Math.sin(w)); c.stroke(); }
+      if (fall) [0, 1].forEach((i) => {
+        const s = i ? -1 : 1, g = over(i, MEET), t = hold(fall / 0.62), x = g.x - s * 30 * t, y = g.y - 74 * t + 172 * t * t;
+        if (fall < 0.62) goat(D, x, y, { ...g, turn: g.turn - s * t * 3.6, legs: me.clock * 22, cross: true });
+      });
+      if (fall && fall < 0.34) D.put(180, 62, () => { c.strokeStyle = '#ffd34d'; c.lineWidth = 3.600; c.lineCap = 'round'; const r = 9 + fall * 60; for (let i = 0; i < 9; i++) { const w = (i / 9) * TAU + 0.2; c.beginPath(); c.moveTo(r * 0.5 * Math.cos(w), r * 0.5 * Math.sin(w)); c.lineTo(r * Math.cos(w), r * Math.sin(w)); c.stroke(); } });
+      // two wet ones, who swim for the bank
+      const swim = fall >= 0.62 ? (fall - 0.62) / 0.38 * 0.25 : me.wet && !clash ? 0.25 + k * 1.200 : null;
+      if (swim !== null) [0, 1].forEach((i) => { const s = i ? -1 : 1, x = 180 - s * (34 + 80 * Math.max(0, swim - 0.25)), y = 214 + Math.sin(me.clock * 6 + i) * 1.500; goat(D, x + s * 14, y, { flip: -s, swim: true, cross: true, ...COATS[i] }); if (swim < 0.25) for (let j = 0; j < 6; j++) { const w = -PI * (0.12 + (j / 5) * 0.76), q = swim / 0.25; D.ball(x + Math.cos(w) * 34 * q, 184 + Math.sin(w) * 40 * q + 34 * q * q, 3 * (1 - q * 0.6), '#d8f2f5'); } });
+      c.fillStyle = 'rgb(47 120 146/.92)'; c.fillRect(92, 190, 176, 20); c.strokeStyle = '#bfe6ea'; c.lineWidth = 1.600; for (let i = 0; i < 5; i++) { const x = 100 + mod(i * 36 + me.clock * 9, 170); c.beginPath(); c.moveTo(x, 191); c.quadraticCurveTo(x + 6, 187.500, x + 12, 191); c.stroke(); }
+      // the two banks, which the goats come out of and go into
+      for (const s of [1, -1]) D.put(s > 0 ? 0 : W, 0, () => { D.path('M10 116Q58 100 88 132Q106 156 104 210H10Z', D.shine(0, 110, 0, 204, ['#6fae6c', '#3f7a4c']), 1.500); D.path('M40 118Q46 108 52 117M66 122Q70 114 77 125', null, 1.600, '#2f6140'); }, { sx: s });
+    });
+    [0, 1].forEach((i) => { const x = i ? 276 : 84; D.ball(x, 170, 21, '#17110b', 2.600, '#d9ae5c'); });
+    // the plate: the spring and what it turns, then the two partial cogs and the wheel in the teeth of each
+    const holes = [-3, 3], low = (x, y, size, w, opt) => { const [px, py] = D.see(x, y, 0); D.wheel(px, py, TIER[0], size, w, 'dark', opt); };
+    holes.forEach((x, i) => low(x, 0, 2, a.under[i])); { const [px, py] = D.see(0, 0, 0); D.wheel(px, py, TIER[0], 1, a.spring, 'brass', { gem: 'ruby' }); }
+    holes.forEach((x, i) => { const [gx, gy] = D.see(x, -3, 0); D.post(x, -3, TIER[1]); D.wheel(gx, gy, TIER[1], 1, a.goal[i], 'steel', { gem: 'sapphire' }); });
+    holes.forEach((x, i) => {
+      const [px, py] = D.see(x, 0, 0), up = me.lift?.i === i ? Math.sin(PI * Math.min(1, me.lift.t)) : 0; D.post(x, 0, TIER[1]); D.wheel(px, py, TIER[1] + up * 0.7, 2, a.half[i], 'steel', { shape: SHAPES.half });
+      const [hx, hy] = D.see(x, 0, TIER[1] + THICK / 2 + up * 0.7); D.ball(hx, hy, 13, '#14110f', 1.4, '#c9a05a'); D.put(hx, hy, () => { D.path('M-6.200 2.200A6.600 6.600 0 1 1 1.400 6.400', null, 2.3, '#f0c768'); D.path('M-9.800 1.600L-2.400 .600L-6.800 7Z', '#f0c768', 0); }, { sx: -1 });
+    });
+    [0, 1].forEach((i) => { const [gx, gy] = D.see(holes[i], -3, TIER[1] + 0.3), x = i ? 276 : 84; D.chain(gx, gy, x, 170, R, a.goal[i] * R); D.ball(gx, gy, 5, D.glow(gx - 2, gy - 2, 7, ['#bcd6ff', '#2458d8', '#0a1c66']), 0.8, '#000a'); });
+  };
+  me.U = U; me.at = [180, Y];
+  me.name = 'Two goats and a bridge with room for one. Each is worked by a cog with half its teeth gone: turned to take turns the goats cross one after the other, and turned alike they meet in the middle and fall in';
+  me.keys = [0, 1].map((i) => ({ label: () => `Turn the ${i ? 'right' : 'left'} partial cog`, press: () => { if (me.queue.length < 2) me.queue.push(i); }, box: () => ({ x: 180 + (i ? 96 : -96), y: Y - 12, r: 58 }), hidden: () => false }));
+  return me;
+}
+
+/* ---- the page ---- */
+const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const icon = (on) => `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="${on ? 'M3 2h3.6v12H3zM9.4 2H13v12H9.4z' : 'M3.5 1.5l10 6.5-10 6.5z'}"/></svg>`;
+const shown = [fetch(), goats()].map((me, n) => {
+  const fig = document.createElement('figure'), canvas = document.createElement('canvas'), c = canvas.getContext('2d'); canvas.setAttribute('role', 'img'); canvas.setAttribute('aria-label', me.name); fig.append(canvas); document.getElementById('all').append(fig);
+  const D = drawer(c, me.U, me.at); me.on = !still;
+  const size = () => { const w = fig.clientWidth, by = Math.min(3, devicePixelRatio || 1); canvas.width = Math.round(w * by); canvas.height = Math.round((w * by * me.H) / W); me.paint(); };
+  me.paint = () => { const s = canvas.width / W; c.setTransform(s, 0, 0, s, 0, 0); c.clearRect(0, 0, W, me.H); c.save(); const edge = new Path2D(); edge.roundRect(0, 0, W, me.H, 19); c.clip(edge); me.draw(D); c.restore(); };
+  const go = document.createElement('button'), say = () => { go.innerHTML = icon(me.on); go.setAttribute('aria-label', me.on ? 'Stop' : 'Start'); };
+  const keys = me.keys.map((key, i) => { const el = document.createElement('button'); el.id = `key-${n}-${i}`; el.onclick = () => { key.press(); if (!me.on) { me.on = true; say(); } lay(); }; fig.append(el); return el; });
+  const lay = () => me.keys.forEach((key, i) => { const { x, y, r } = key.box(), el = keys[i]; Object.assign(el.style, { left: `${(x / W) * 100}%`, top: `${(y / me.H) * 100}%`, width: `${((2 * r) / W) * 100}%`, height: `${((2 * r) / me.H) * 100}%`, zIndex: key.press && i }); el.setAttribute('aria-label', key.label()); el.hidden = key.hidden(); });
+  go.id = `go-${n}`; go.className = 'go'; go.style.zIndex = 9; go.onclick = () => { me.on = !me.on; say(); }; fig.append(go);
+  say(); lay(); const sized = new ResizeObserver(size); sized.observe(fig); size();
+  return me;
+});
+let last = performance.now();
+const tick = (t) => { const dt = Math.min(0.05, (t - last) / 1000); last = t; for (const me of shown) if (me.on && !window.held) { me.step(dt / 2); me.step(dt / 2); me.paint(); } requestAnimationFrame(tick); };
+requestAnimationFrame(tick);
+window.sketches = shown;
+}
+</script>
+</body>
+</html>

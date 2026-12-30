@@ -5,6 +5,7 @@
  */
 import type { Level } from './level';
 import {
+  allRight,
   chainsOf,
   fits,
   isChain,
@@ -19,7 +20,8 @@ import {
 } from './train';
 
 export interface Step {
-  readonly do: 'add' | 'lift';
+  /** `turn` is of a stepper on a level with two, turned to face the other half of the beat. */
+  readonly do: 'add' | 'lift' | 'turn';
   readonly part: Piece;
 }
 
@@ -80,9 +82,9 @@ export function steps(level: Level, placed: readonly Piece[], answers: readonly 
   const answer = nearest(placed, answers);
   const out: Step[] = [];
   let now = [...placed];
-  // it has one wheel in its teeth in an answer, so any other wheel there is in the way, though no two pieces say so
-  const stepper = wheelsOf(answer).find((p) => p.ticks);
-  while (!solved(level, now)) {
+  // each has one wheel in its teeth in an answer, so any other wheel there is in the way, though no two pieces say so
+  const steppers = wheelsOf(answer).filter((p) => p.ticks);
+  while (!allRight(level, now)) {
     const missing = answer.filter((p) => !has(now, p));
     // a chain waits for the answer's own wheels: round a wrong one it would only come off again with it
     const can = missing.filter((p) => goes(level, now, p) && ownOf(now, p).every((w) => has(answer, w)));
@@ -90,7 +92,10 @@ export function steps(level: Level, placed: readonly Piece[], answers: readonly 
       // one that will turn first, so that the train is built outward from the spring
       const turns = can.find((p) => {
         const turning = speeds(level, [...now, p]);
-        return turning !== 'locked' && (isChain(p) || turning[p.hole] !== null);
+        // where the spring's wheel changes over, turning either way will do
+        const other = level.over ? speeds(level.over, [...now, p]) : null;
+        if (turning === 'locked' || other === 'locked') return false;
+        return isChain(p) || turning[p.hole] !== null || (other !== null && other[p.hole] !== null);
       });
       const part = turns ?? can[0];
       out.push({ do: 'add', part });
@@ -103,7 +108,7 @@ export function steps(level: Level, placed: readonly Piece[], answers: readonly 
     // cap, is short of, which at a full budget is every wheel there is
     const clashes = (w: Piece) =>
       missing.some((m) => clash(level, now, w, m)) ||
-      (!!stepper && !isChain(w) && !w.ticks && meshes(level, w, stepper));
+      (!isChain(w) && !w.ticks && steppers.some((s) => meshes(level, w, s)));
     const holds = (w: Piece) =>
       missing.some(
         (m) =>
@@ -118,6 +123,13 @@ export function steps(level: Level, placed: readonly Piece[], answers: readonly 
     out.push({ do: 'lift', part });
     // a wheel takes its chain with it
     now = without(now, part);
+  }
+  // all that is left of a plate with two that go at once is to turn one: the one in the higher-numbered hole
+  if (level.steps === 2 && allRight(level, now) && !solved(level, now)) {
+    const [part] = wheelsOf(now)
+      .filter((p) => p.ticks)
+      .sort((a, b) => b.hole - a.hole);
+    out.push({ do: 'turn', part });
   }
   return out;
 }
