@@ -23,7 +23,6 @@
 import type { Level } from './level';
 import { linked } from './chapters/chain';
 import { chalk } from './chapters/chalk';
-import { clean } from './chapters/clean';
 import { day } from './chapters/day';
 import { doodles } from './chapters/doodles';
 import { errands } from './chapters/errands';
@@ -38,6 +37,7 @@ import { makedo } from './chapters/makedo';
 import { pair } from './chapters/pair';
 import { rusted } from './chapters/rusted';
 import { together } from './chapters/together';
+import { turns } from './chapters/turns';
 import { wheels } from './chapters/wheels';
 import { zen } from './chapters/zen';
 
@@ -76,7 +76,6 @@ export const PARTS: readonly Part[] = [
     chapters: [
       { name: 'First drawings', levels: chalk },
       { name: 'Doodles', levels: doodles },
-      { name: 'Clean slate', levels: clean },
       { name: 'Steady hand', levels: hand },
       { name: 'Flourishes', levels: flourishes },
       { name: 'Fine lines', levels: fine },
@@ -90,6 +89,7 @@ export const PARTS: readonly Part[] = [
       { name: 'The early shift', levels: early },
       { name: 'The day shift', levels: day },
       { name: 'The late shift', levels: late },
+      { name: 'Taking turns', levels: turns },
     ],
   },
 ];

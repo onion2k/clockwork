@@ -410,6 +410,22 @@ export function needless(level: Level): string[] {
     : [`${level.id}: whole wheels only ever turn it the wrong way, so that nothing shows why it should stop`];
 }
 
+/**
+ * What is wrong with a level whose two wheels take turns, where whole ones never have both dials going at once: two who meet
+ * are what says that there is room for one, and a player should come to it by trying (`plans/chapters.md`). The one that says
+ * how it is played has said so, and has too little in its tray for it.
+ */
+export function unmet(level: Level): string[] {
+  if (level.steps !== 2 || level.tells) return [];
+  let met = 0;
+  answers(level, undefined, (turning) => {
+    if (level.dials.every(({ hole }) => turning[hole] && !turning[hole].beat)) met++;
+  });
+  return met
+    ? []
+    : [`${level.id}: no train of whole wheels has both its dials going at once, so that nobody is seen to meet`];
+}
+
 /** Each dial of a level with two steppers that no train of whole wheels turns the way that it should go. */
 function unshown(level: Level): string[] {
   const seen = new Set<number>();

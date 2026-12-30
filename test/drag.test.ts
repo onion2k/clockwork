@@ -948,7 +948,12 @@ describe('doing by hand what the hints show', () => {
           const { game, hands } = rig(id);
           for (let n = 0; !game.solved; n++) {
             expect(n, `${id}: still not solved`).toBeLessThan(12);
-            const { part } = game.hint()!;
+            const { do: what, part } = game.hint()!;
+            // where both go at once and all else is right, one of the two that tick is turned by a tap
+            if (what === 'turn' && !isChain(part)) {
+              tap(hands, px(...(holeAt(game.level, part.hole) as At)), touch);
+              continue;
+            }
             const chained = isChain(part);
             const from = chained
               ? px(planTray(game.level).chain!.x, TRAY.y)
@@ -962,7 +967,10 @@ describe('doing by hand what the hints show', () => {
             if (halfway) hands.move(1, (from[0] + to[0]) / 2, (from[1] + to[1]) / 2);
             hands.move(1, ...to);
             hands.up(1, ...to);
-            expect(game.placed, `${id}, by ${touch ? 'finger' : 'mouse'}`).toContainEqual(part);
+            expect(
+              game.placed.some((p) => same(p, part)),
+              `${id}, by ${touch ? 'finger' : 'mouse'}`,
+            ).toBe(true);
           }
           sound(game);
         }

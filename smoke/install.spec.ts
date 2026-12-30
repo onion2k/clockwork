@@ -61,9 +61,8 @@ test.describe('as it is built', () => {
       const keys = await (await caches.open(name)).keys();
       return keys.map((key) => new URL(key.url).pathname);
     }, names[1]);
-    // the game, and the levels being tried, which are a file of their own
+    // the game is one file, with nothing that is fetched for an address of its own
     expect(files).toEqual([
-      expect.stringMatching(/^\/clockwork\/assets\/index-.*\.js$/),
       expect.stringMatching(/^\/clockwork\/assets\/index-.*\.js$/),
       '/clockwork/index.html',
       '/clockwork/manifest.webmanifest',
@@ -88,21 +87,18 @@ test.describe('as it is built', () => {
     expect(problems).toEqual([]);
   });
 
-  test('the levels being tried open with no network, and an address where others were opens the game', async ({
-    page,
-    context,
-  }) => {
+  test('an address where levels were tried opens the game with no network', async ({ page, context }) => {
     const problems = watch(page);
     await page.goto(`${home}?paused=1`);
     await ready(page);
     await keeping(page);
     await context.setOffline(true);
-    await page.goto(`${home}?paused=1&trial=spring`);
-    await ready(page);
-    expect((await page.evaluate(() => window.game!.levels())).length).toBe(LEVELS.length);
-    await page.goto(`${home}?paused=1&trial=shift`);
-    await ready(page);
-    expect((await page.evaluate(() => window.game!.levels())).map(({ id }) => id)).toContain('dog-1');
+    for (const which of ['spring', 'shift']) {
+      await page.goto(`${home}?paused=1&trial=${which}`);
+      await ready(page);
+      expect((await page.evaluate(() => window.game!.levels())).length, which).toBe(LEVELS.length);
+    }
+
     await context.setOffline(false);
     expect(problems).toEqual([]);
   });

@@ -1,6 +1,6 @@
 # Clockwork: a red cog that changes over, and cogs that take turns
 
-State: agreed by Chris on 2026-12-30. Both are built, and by Chris's word both have been live at `?trial=shift` since that day. Neither has been played yet, and whether there is to be more of either is asked once it has.
+State: agreed by Chris on 2026-12-30. Both are built, and were live at `?trial=shift`. Chris asked for more of both the same day, and each has a chapter of the game now (`plans/chapters.md`), so the page is closed and its ten levels are kept as `scripts/trial-shift.json`.
 
 ## Context
 

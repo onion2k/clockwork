@@ -1,5 +1,7 @@
 /**
- * What two rows of goats are doing at a bridge that holds one of them. Each of
+ * What two rows are doing at a place that holds one of them: goats at a bridge,
+ * waiters at a swing door, robins at a nest and penguins at a hole in the ice,
+ * who are all told of here as goats are. Each of
  * a level's two last wheels takes a row over, from its own side to the other,
  * and each goes by jumps: a goat goes over in one, and stands on the bank for
  * the wait. Where the two wheels take turns there is never more than one of
@@ -9,7 +11,7 @@
  * It is told how the two wheels go and nothing of what drives them, and tells
  * the game nothing. The picture of it is `machines/bridge.ts`.
  */
-import type { Dial } from './level';
+import type { Dial, TurnerKind } from './level';
 
 const TURN = Math.PI * 2;
 
@@ -32,6 +34,9 @@ const BEGINS = 0.25;
 const EASE = 6,
   WORSEN = 0.9,
   NEAR = 0.004;
+/** How long the spring may turn a plate that is right before the two are in step, in seconds: they need less than half of it. */
+const IN_STEP_BY = 2;
+
 /** How far a row may go between one look at the bridge and the next. */
 const STEP = 0.02;
 /** How many goats of a row there is anything to be known of at once: two are to be seen, and one goes on and off at each end. */
@@ -159,13 +164,16 @@ export class Bridge {
   rang = false;
   /** How long they have been at it, for what goes by the clock. */
   clock = 0;
+  /** How long it has been right for, with the spring turning. */
+  private rightFor = 0;
   private heard = false;
   private readonly over = [false, false];
 
-  /** `way` is which way the first row goes: 1 to the right. */
+  /** `way` is which way the first row goes, 1 to the right; and `kind` what it is that they take turns at, which is all one to them. */
   constructor(
     dials: readonly Pick<Dial, 'want' | 'beat'>[],
     readonly way: 1 | -1 = 1,
+    readonly kind: TurnerKind = 'bridge',
   ) {
     this.rows = [new Row(dials[0]), new Row(dials[1])];
   }
@@ -184,6 +192,9 @@ export class Bridge {
     } else fell.since += dt;
     if (!right) this.heard = this.spoilt = this.over[0] = this.over[1] = false;
     for (const i of BOTH) rows[i].sets(how[i], gone / TURN);
+    if (!right) this.rightFor = 0;
+    // a frame that comes late is one look at them, however long it was
+    else if (gone) this.rightFor += Math.min(dt, 0.1);
     if (gone || atOnce) this.settle(how, right, atOnce ? 1 : 1 - Math.exp(-(right ? EASE : WORSEN) * dt));
     else this.inStep &&= right;
 
@@ -253,10 +264,11 @@ export class Bridge {
   /** What is wrong with it that never should be, whatever the two do. */
   amiss(): string[] {
     const out: string[] = [];
-    if (!Number.isFinite(this.rows[0].gone + this.rows[1].gone)) out.push('a row of goats is nowhere');
-    if (this.spoilt) out.push('the two take turns, and there were two goats on the bridge');
-    if (!(Math.abs(this.fell.at) <= PLANKS))
-      out.push(`two goats fell in ${this.fell.at} from the middle of the bridge`);
+    if (!Number.isFinite(this.rows[0].gone + this.rows[1].gone)) out.push('a row of those who take turns is nowhere');
+    if (this.spoilt) out.push('the two take turns, and there were two at once where there is room for one');
+    if (this.rightFor > IN_STEP_BY && !this.inStep)
+      out.push(`the plate has been right for ${this.rightFor} s, and the two do not take turns yet`);
+    if (!(Math.abs(this.fell.at) <= PLANKS)) out.push(`two met ${this.fell.at} from the middle`);
     return out;
   }
 }

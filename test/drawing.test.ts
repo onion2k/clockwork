@@ -8,6 +8,7 @@ import {
   isDrawn,
   isHalt,
   isTrio,
+  isTurner,
   loopsOf,
   onEasel,
   readLevel,
@@ -222,7 +223,9 @@ describe('the level with a drawing', () => {
     }
     expect(onEasel(made(SLATE, [1, 1]))).toBe(false);
     expect(onEasel({ ...made(SLATE, [1, 1]), rig: null })).toBe(false);
-    expect(LEVELS.filter(({ rig }) => rig && !isDrawn(rig) && !isHalt(rig) && !isTrio(rig)).some(onEasel)).toBe(false);
+    expect(
+      LEVELS.filter(({ rig }) => rig && !isDrawn(rig) && !isHalt(rig) && !isTrio(rig) && !isTurner(rig)).some(onEasel),
+    ).toBe(false);
     refused({ ...nowhere, easel: false }, /its rig is a drawing that is nowhere/);
     refused({ ...SLATE, easel: 'yes' }, /neither on an easel nor off one/);
   });

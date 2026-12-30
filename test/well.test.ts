@@ -52,6 +52,9 @@ const EYED = {
   theatre: 6,
   fetch: 6,
   bridge: 6,
+  door: 6,
+  nest: 6,
+  icehole: 6,
   band: 6,
   fry: 6,
   swings: 6,
@@ -88,7 +91,7 @@ describe('the well a rig is in', () => {
       expect(Math.abs(v - y), level.id).toBeLessThan(1.2);
       kinds.add(plan.kind);
     }
-    expect(kinds.size).toBe(31);
+    expect(kinds.size).toBe(35);
   });
 
   it('is a little up the plate from where its plan has it, and no way to the side', () => {

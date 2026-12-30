@@ -209,6 +209,29 @@ describe('two goats and a bridge that holds one', () => {
     expect(heard).toBe(0);
   });
 
+  it('are said to be amiss where the plate has been right for a while and one of them is told the other one’s beat', () => {
+    // what it was told where the wheel that ticks for the second row had been put on first
+    const bridge = new Bridge([RIGHT, RIGHT]),
+      dt = 1 / 60,
+      by = (0.9 * dt) / TURN;
+    let turns = 0;
+    const said = (seconds: number) => {
+      for (let i = 0; i < seconds / dt; i++) {
+        const was = turns;
+        turns += by;
+        const going = (half: number): Going => ({
+          ...A,
+          turned: A.speed * (jumped(turns + half / 2) - jumped(was + half / 2)) * TURN,
+          beat: (turns + 0.5) % 1,
+        });
+        bridge.step([going(0), going(1)], { gone: by * TURN, dt, right: true, lit: true, atOnce: false });
+      }
+      return bridge.amiss();
+    };
+    expect(said(1.5)).toEqual([]);
+    expect(said(9).join()).toMatch(/the plate has been right for .* and the two do not take turns yet/);
+  });
+
   it('say the same of a frame that comes late, and of a wheel that is to go backwards, or twice to a turn', () => {
     for (const [dial, a] of [
       [RIGHT, A],

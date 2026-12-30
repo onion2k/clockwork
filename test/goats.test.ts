@@ -1,21 +1,21 @@
 /**
- * The five levels with two goats at a bridge (`plans/shifting.md`), played by the game itself: what their rig is and where it
- * stands, and that nobody is ever in the water once the two wheels take turns, and always somebody while they do not.
+ * The levels with two rows that take turns (`plans/chapters.md`), goats, waiters, robins and penguins, played by the game itself:
+ * what their rig is and where it stands, and that no two ever meet once the two wheels take turns, and always do while they do not.
  */
 import { describe, expect, it } from 'vitest';
 import type { Bridge, Going } from '../src/bridge';
-import type { Game } from '../src/game';
+import { CONTENT, type Game } from '../src/game';
 import { checkInvariants, checkRig } from '../src/invariants';
-import { barsOf, halves, onEasel, readLevel, type BridgePlan, type Level } from '../src/level';
+import { barsOf, halves, isTurner, onEasel, readLevel, TURNERS, type BridgePlan, type Level } from '../src/level';
 import { Rig } from '../src/rig';
 import { amiss, seat } from '../src/seat';
 import { isChain, wheelsOf, type Piece } from '../src/train';
-import { TRIED_CONTENT } from '../src/trial';
+
 import { EASEL } from '../src/view';
 import { keepsToItsBoard } from './held';
 import { DT, newGame } from './helpers';
 
-const GOATS = TRIED_CONTENT.levels.filter(({ steps }) => steps === 2);
+const GOATS = CONTENT.levels.filter(({ rig }) => rig && isTurner(rig));
 const [FIRST] = GOATS;
 const planOf = (level: Level) => level.rig as BridgePlan;
 const raw = (rig: object, more: object = {}) => ({
@@ -26,11 +26,11 @@ const raw = (rig: object, more: object = {}) => ({
 
 /** A level open with all of its answer on but so many from the end, and a rig that watches it. */
 function open(level: Level, but = 0) {
-  const { game } = newGame(null, TRIED_CONTENT),
+  const { game } = newGame(null, CONTENT),
     rig = new Rig();
   game.open(level.id);
   rig.opened(level);
-  const answer = TRIED_CONTENT.answers[level.id]![0],
+  const answer = CONTENT.answers[level.id]![0],
     pieces: Piece[] = [...answer.filter((p) => !isChain(p)), ...answer.filter(isChain)];
   for (const piece of pieces.slice(0, pieces.length - but)) expect(game.place(piece), JSON.stringify(piece)).toBe(null);
   return { game, rig };
@@ -48,7 +48,7 @@ const steppers = (game: Game) => wheelsOf(game.placed).filter((p) => p.ticks);
 
 describe('a level with goats at a bridge', () => {
   it('has a chain to each row, the first going to the right where its wheel goes as the spring does, on an easel', () => {
-    expect(GOATS).toHaveLength(5);
+    expect(GOATS).toHaveLength(8);
     for (const level of GOATS) {
       const plan = planOf(level);
       expect(onEasel(level)).toBe(true);
@@ -67,6 +67,42 @@ describe('a level with goats at a bridge', () => {
     }
   });
 
+  it('takes turns whichever of the two wheels that tick went on first, or was on the plate first as it was opened', () => {
+    for (const level of GOATS) {
+      const answer = CONTENT.answers[level.id]![0],
+        ticking = answer.filter((p) => !isChain(p) && p.ticks),
+        rest = answer.filter((p) => isChain(p) || !p.ticks);
+      expect(ticking).toHaveLength(2);
+      for (const two of [ticking, [...ticking].reverse()]) {
+        const { game } = newGame(null, CONTENT),
+          rig = new Rig();
+        game.open(level.id);
+        rig.opened(level);
+        for (const piece of [...rest.filter((p) => !isChain(p)), ...rest.filter(isChain), ...two])
+          expect(game.place(piece), JSON.stringify(piece)).toBe(null);
+        if (!game.solved) game.face(steppers(game)[0].hole);
+        expect(game.solved, level.id).toBe(true);
+        const wrong = `${level.id}, ${two[0] === ticking[0] ? 'as answered' : 'the other first'}`,
+          isOut = ({ inStep, rows }: Bridge) => !inStep || (rows[0].isOn && rows[1].isOn);
+        let out = 0;
+        played({ game, rig }, 6);
+        played({ game, rig }, 12, (bridge) => {
+          if (isOut(bridge)) out++;
+        });
+        expect(out, wrong).toBe(0);
+        // and the same plate opened as it stands, which is right from the first
+        const found = new Rig();
+        found.opened(level);
+        for (let i = 0; i < 12 / DT; i++) {
+          game.step(DT);
+          found.watch(DT, game.motion, Infinity);
+          if (isOut(found.bridge!)) out++;
+        }
+        expect([out, found.bridge!.amiss()], `${wrong}, opened so`).toEqual([0, []]);
+      }
+    }
+  });
+
   it('is refused by name where the two do not wait, or a jump does not take one goat over', () => {
     const bad = (from: object, why: RegExp) => {
       expect(() => readLevel(from), String(why)).toThrow(why);
@@ -74,22 +110,25 @@ describe('a level with goats at a bridge', () => {
     const [a, b] = FIRST.dials;
     bad(
       raw({}, { dials: [a], steps: 1 }),
-      /^level goat-1: its rig is a bridge, which is for two wheels to bring right/,
+      /^level after-you: its rig is a bridge, which is for two wheels to bring right/,
     );
     bad(raw({}, { dials: [a, { ...b, beat: undefined }], steps: 1 }), /one of its wheels is never to wait/);
-    bad(raw({ last: [[18, 6]] }), /a bridge without a chain to each row of goats/);
+    bad(raw({ last: [[18, 6]] }), /a bridge without a chain to each of its rows/);
     bad(raw({ last: [[18, 6], [18, 5]] }), /a bridge with a wheel of fewer than 6 teeth/); // prettier-ignore
     bad(raw({ last: [[18, 6], [18]] }), /a bridge with a wheel of fewer than 6 teeth/); // prettier-ignore
-    bad(raw({ last: [[18, 6], [12, 6]] }), /that a jump takes 1\/2 of a turn to, and one goat over is 3\/4/); // prettier-ignore
+    bad(raw({ last: [[18, 6], [12, 6]] }), /that a jump takes 1\/2 of a turn to, and one over is 3\/4/); // prettier-ignore
+    bad(raw({ kind: 'door', last: [[18, 6]] }), /a door without a chain to each of its rows/);
   });
 
-  it.each([
-    [1, 1],
-    [1, -1],
-    [-1, 1],
-    [-1, -1],
-  ])('stands on its board whichever way its wheels go, %s and %s, right and wrong', (...signs) => {
-    const level = readLevel(raw({}, { dials: FIRST.dials.map((d, i) => ({ ...d, want: { n: signs[i], d: 4 } })) }));
+  it.each(
+    TURNERS.flatMap(
+      (kind) =>
+      ([[1, 1], [1, -1], [-1, 1], [-1, -1]] as const).map(([a, b]) => [kind, a, b] as const), // prettier-ignore
+    ),
+  )('stands on its board, a %s, whichever way its wheels go, %s and %s, right and wrong', (kind, ...signs) => {
+    const dials = FIRST.dials.map((d, i) => ({ ...d, want: { n: signs[i], d: 4 } })),
+      level = readLevel(raw({ kind }, { dials }));
+    expect(planOf(level).kind).toBe(kind);
     const [first, second] = barsOf(planOf(level));
     expect(Math.abs(first.bar - second.bar)).toBeGreaterThan(2);
     /** Both right, both at once, neither waiting, one that stands, and both going back. */
@@ -167,11 +206,13 @@ describe.each(GOATS.map((level) => [level.id, level] as const))('%s', (_, level)
     const on = open(level);
     expect(checkRig(on.rig, on.game)).toEqual([]);
     on.rig.bridge!.spoilt = true;
-    expect(checkRig(on.rig, on.game)).toEqual(['the two take turns, and there were two goats on the bridge']);
+    expect(checkRig(on.rig, on.game)).toEqual([
+      'the two take turns, and there were two at once where there is room for one',
+    ]);
   });
 
   it('has nobody on the bridge before anything is put on', () => {
-    const on = open(level, TRIED_CONTENT.answers[level.id]![0].length);
+    const on = open(level, CONTENT.answers[level.id]![0].length);
     played(on, 10, (bridge) => {
       expect(bridge.rows.some((row) => row.isOn)).toBe(false);
       expect(bridge.made).toBe(false);

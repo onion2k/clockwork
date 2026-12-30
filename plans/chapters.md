@@ -1,6 +1,6 @@
 # Clockwork: a chapter of each, "There and back" and "Taking turns"
 
-State: agreed by Chris, 2026-12-30. The room in the download is made, and _There and back_ is built, with the six chalk drawings out; _Taking turns_ is next.
+State: agreed by Chris, 2026-12-30. The room in the download is made, and _There and back_ is live, with the six chalk drawings out. _Taking turns_ is live too, by Chris's word the same day, with the eight sand drawings out and the trial page closed. _Nanny and Billy_ has penguins on it and is _Thin ice_.
 
 ## Context
 

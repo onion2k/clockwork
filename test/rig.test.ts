@@ -12,6 +12,7 @@ import {
   type Step,
   type TrainsPlan,
   isTrio,
+  isTurner,
   trioWants,
 } from '../src/level';
 import type { Stage } from '../src/stage';
@@ -147,7 +148,7 @@ describe('what a rig wants', () => {
     expect(LEVELS.filter((l) => l.rig).length).toBe(138);
     const rigged = LEVELS.filter((l) => l.rig);
     // every kind there is
-    expect(new Set(rigged.map((l) => l.rig!.kind)).size).toBe(31);
+    expect(new Set(rigged.map((l) => l.rig!.kind)).size).toBe(35);
     // one that draws has a speed to each of its cranks, which `test/drawing.test.ts` has, three who keep time one to each of two, and goats each at
     // their own; and whoever runs out and home is run at any speed
     for (const { rig, dials } of rigged)
@@ -155,7 +156,7 @@ describe('what a rig wants', () => {
         dials.forEach(({ want }, i) => {
           expect(sameFraction(trioWants(rig, i ? 1 : 0, Math.sign(want.n)), want)).toBe(true);
         });
-      else if (!isDrawn(rig!) && rig!.kind !== 'fetch' && rig!.kind !== 'bridge')
+      else if (!isDrawn(rig!) && rig!.kind !== 'fetch' && !isTurner(rig!))
         expect(sameFraction(rigWants(rig!, Math.sign(dials[0].want.n)), dials[0].want)).toBe(true);
   });
 

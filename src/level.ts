@@ -246,12 +246,15 @@ export const FETCH = { teeth: 12, wheel: 14.4 / Math.PI, run: 30, down: 1.95 + 1
 export const fetchTurns = ({ last: [from, to] }: FetchPlan): number =>
   ((FETCH.run / FETCH.wheel) * to) / (from * 2 * Math.PI);
 
+/** Where two rows have to take turns, for it holds one: goats at a bridge, waiters at a swing door, robins at a nest, and penguins at a hole in the ice. */
+export const TURNERS = ['bridge', 'door', 'nest', 'icehole'] as const;
+export type TurnerKind = (typeof TURNERS)[number];
 /**
- * Two rows of goats at a bridge that holds one, on an easel. Each of a level's two last wheels takes a row over by the teeth of
+ * Two rows at a place that holds one, on an easel. Each of a level's two last wheels takes a row over by the teeth of
  * a bar under them, the one to the right and the other to the left, so the spring runs no half of it and there are two chains.
  */
 export interface BridgePlan extends Scaled {
-  readonly kind: 'bridge';
+  readonly kind: TurnerKind;
   readonly easel: true;
   readonly at: Point;
   /** The teeth on the two wheels of each chain, the first last wheel's and then the other's. */
@@ -464,6 +467,8 @@ export const isHalt = (plan: RigPlan): plan is HaltPlan => HALTS.some((kind) => 
 export const isStage = (plan: RigPlan): plan is StagePlan => isBoxed(plan) && !isHalt(plan);
 /** What has a part for each of two last wheels. */
 export const isTrio = (plan: RigPlan): plan is TrioPlan => 'parts' in plan;
+/** What two rows take turns at. */
+export const isTurner = (plan: RigPlan): plan is BridgePlan => TURNERS.some((kind) => kind === plan.kind);
 /** What draws with a crank, and all that draws. */
 export const isCranked = (plan: RigPlan): plan is CrankedPlan => 'cranks' in plan;
 export const isDrawn = (plan: RigPlan): plan is DrawnPlan => isCranked(plan) || plan.kind === 'draughtsman';
@@ -698,7 +703,7 @@ export function halves(plan: RigPlan): readonly (readonly Step[])[] {
     return [[], [{ by: 'chain', from: last[0], to: last[1], at: [at[0] + along, at[1] - (FETCH.down * scale) / 10] }]];
   }
   // nor of this, which has a last wheel to each
-  if (plan.kind === 'bridge') {
+  if (isTurner(plan)) {
     const { at, scale, last, ways } = plan,
       bars = barsOf(plan);
     return [
@@ -1288,36 +1293,37 @@ function readFetch(
   };
 }
 
-/** Two rows of goats at a bridge, for a level with two wheels to bring right that both go by jumps. */
+/** Two rows that take turns, for a level with two wheels to bring right that both go by jumps. */
 function readBridge(
+  kind: TurnerKind,
   scale: number,
   { last }: Record<string, unknown>,
   dials: readonly Dial[],
   middle: Point,
   refuse: Refuse,
 ): BridgePlan {
-  if (dials.length !== 2) refuse('its rig is a bridge, which is for two wheels to bring right');
+  if (dials.length !== 2) refuse(`its rig is a ${kind}, which is for two wheels to bring right`);
   const teeth = list(last).map((of): readonly [number, number] => {
     const [from, to] = list(of);
     if (list(of).length !== 2 || !whole(from) || !whole(to) || from < 6 || to < 6)
-      refuse('its rig is a bridge with a wheel of fewer than 6 teeth, or not a whole number');
+      refuse(`its rig is a ${kind} with a wheel of fewer than 6 teeth, or not a whole number`);
     return [from, to];
   });
-  if (teeth.length !== 2) refuse('its rig is a bridge without a chain to each row of goats');
+  if (teeth.length !== 2) refuse(`its rig is a ${kind} without a chain to each of its rows`);
   dials.forEach(({ want, beat }, i) => {
-    if (!beat) refuse('its rig is a bridge, and one of its wheels is never to wait');
+    if (!beat) refuse(`its rig is a ${kind}, and one of its wheels is never to wait`);
     const [from, to] = teeth[i],
       { n, d } = HERD.turn,
       each = fraction(Math.abs(want.n) * beat.d * from, want.d * beat.n * to);
     if (!sameFraction(each, fraction(n, d)))
-      refuse(`its rig is a bridge that a jump takes ${each.n}/${each.d} of a turn to, and one goat over is ${n}/${d}`);
+      refuse(`its rig is a ${kind} that a jump takes ${each.n}/${each.d} of a turn to, and one over is ${n}/${d}`);
   });
   const goes = dials.map(({ want }) => want.n > 0),
     // the one that goes as the spring does goes to the right, with its wheel under its bar; where both do, or neither, the first
     first = goes[0] || !goes[1] ? 1 : -1,
     ways = [first, first === 1 ? -1 : 1] as const;
   return {
-    kind: 'bridge',
+    kind,
     scale,
     easel: true,
     at: easelAt(middle),
@@ -1336,7 +1342,8 @@ function readRig(raw: unknown, dials: readonly Dial[], middle: Point, refuse: Re
     return (kind === 'draughtsman' ? readDraughtsman : readDrawn)(scale, fields(raw), dials, place, refuse);
   }
   if (kind === 'fetch') return readFetch(scale, fields(raw), dials, middle, refuse);
-  if (kind === 'bridge') return readBridge(scale, fields(raw), dials, middle, refuse);
+  const two = TURNERS.find((k) => k === kind);
+  if (two) return readBridge(two, scale, fields(raw), dials, middle, refuse);
   const three = TRIOS.find((k) => k === kind);
   if (three) return readTrio(three, scale, fields(raw), dials, middle, refuse);
   let plan: Exclude<RigPlan, DrawnPlan | FetchPlan | BridgePlan | TrioPlan>;
@@ -1461,8 +1468,8 @@ export function readLevel(raw: unknown): Level {
   // a toy goes as its dial goes, jumps and all, and a rig has to run in step with what is steady, but for the one that has to stop
   const has = rig !== undefined && rig !== null,
     kind = has ? HALTS.find((k) => k === fields(rig).kind) : undefined;
-  // nor may goats at a bridge, whose two wheels are there to take turns: `readBridge` asks that both wait
-  if (ticks && has && !kind && fields(rig).kind !== 'bridge')
+  // nor may two rows, whose wheels are there to take turns: `readBridge` asks that both wait
+  if (ticks && has && !kind && !TURNERS.some((k) => k === fields(rig).kind))
     refuse('it has a stepper, and a rig that has to go steadily');
   if (kind && !ticks) refuse(`it has a ${kind}, and no stepper for it to be stopped by`);
   const read = readDials(dials, holes.length, ticks, refuse);

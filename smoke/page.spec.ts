@@ -82,11 +82,23 @@ test.describe('on a phone', () => {
         for (let n = 0; !(await state(page)).solved; n++) {
           expect(n, `${level.id}: still not solved`).toBeLessThan(12);
           const { do: what, part } = await hinted(page);
+          // the last there is to do, where two take turns, may be to turn one of them
+          if (what === 'turn') {
+            expect(level.steps, level.id).toBe(2);
+            await expect(line(page)).toHaveText('Both go at once: tap a ticking wheel to turn it');
+            await touch.tap((await page.evaluate((hole) => window.game!.where(hole), (part as Part).hole))!);
+            await sound(page);
+            expect((await state(page)).solved, level.id).toBe(true);
+            continue;
+          }
           expect(what, level.id).toBe('add');
+
           const chain = 'from' in part;
           const loop = level.crossed ? 'belt' : 'chain';
           await expect(line(page)).toHaveText(chain ? `The ${loop} goes round these` : 'This one goes here');
-          expect(await dragged(page, touch, part), `${level.id}: it went where the hint showed`).toContainEqual(part);
+          expect(await dragged(page, touch, part), `${level.id}: it went where the hint showed`).toContainEqual(
+            expect.objectContaining({ ...part }),
+          );
           await sound(page);
         }
         await expect(line(page)).toHaveText(level.tray.kind === 'budget' ? 'Solved, under par' : 'Solved');
@@ -390,6 +402,8 @@ for (const viewport of SCREENS)
           g.open(id);
           g.restart();
           for (const p of g.answers()[0]) g.place(p);
+          const ticking = g.state().placed.filter((p) => p.ticks);
+          if (ticking.length === 2 && !g.state().solved) g.face(ticking[0].hole);
           g.step(90);
           // one with an easel is on its way over to that by now, and is looked at with its plate
           if (g.gaze().away) document.querySelector<HTMLButtonElement>('#easel')!.click();

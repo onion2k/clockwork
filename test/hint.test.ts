@@ -5,7 +5,19 @@ import type { Answers } from '../src/game';
 import { steps, type Step } from '../src/hint';
 import { readLevel, type Level, type Size } from '../src/level';
 import { LEVELS } from '../src/levels';
-import { chainsOf, fits, isChain, same, solved, speeds, wheelsOf, without, type Piece, type Tier } from '../src/train';
+import {
+  chainsOf,
+  facesOf,
+  fits,
+  isChain,
+  same,
+  solved,
+  speeds,
+  wheelsOf,
+  without,
+  type Piece,
+  type Tier,
+} from '../src/train';
 import { checkInvariants } from '../src/invariants';
 import { chain, LONG, newGame, on, small } from './helpers';
 import { contentOf, level, PLATE_CONTENT, PLATES } from './plates';
@@ -24,7 +36,7 @@ function room(l: Level, placed: readonly Piece[], part: Piece): boolean {
   return wheels.filter((p) => p.size === part.size).length < tray.sizes.filter((s) => s === part.size).length;
 }
 
-/** One step done, if the game would allow it; a wheel lifted takes its chain with it. */
+/** One step done, if the game would allow it; a wheel lifted takes its chain with it, and one that ticks is turned a quarter round. */
 function apply(l: Level, placed: Piece[], step: Step): Piece[] {
   if (step.do === 'add') {
     expect(fits(l, placed, step.part), `${l.id}: ${JSON.stringify([placed, step])}`).toBe(null);
@@ -32,7 +44,9 @@ function apply(l: Level, placed: Piece[], step: Step): Piece[] {
     return [...placed, step.part];
   }
   const there = placed.find((p) => same(p, step.part));
-  expect(there, `${l.id}: lifting what is not there`).toBeDefined();
+  expect(there, `${l.id}: ${step.do} of what is not there`).toBeDefined();
+  if (step.do === 'turn' && !isChain(there!))
+    return placed.map((p) => (p === there ? { ...there, faces: facesOf(there) ? 0 : 1 } : p));
   return without(placed, there!);
 }
 
@@ -79,7 +93,8 @@ describe('steps', LONG, () => {
           const next = steps(l, placed, found)[0];
           expect(next, `${l.id} from ${JSON.stringify(start)}`).toBeDefined();
           placed = apply(l, placed, next);
-          expect(++n).toBeLessThanOrEqual(start.length + longest);
+          // and one more, where there are two to take turns and one has to be turned for it
+          expect(++n).toBeLessThanOrEqual(start.length + longest + (l.steps === 2 ? 1 : 0));
         }
       }
     }
@@ -358,11 +373,15 @@ describe('doing only what the hints say', () => {
       for (let n = 0; !game.solved; n++) {
         expect(n, `${l.id}: still not solved`).toBeLessThan(12);
         const step = game.hint()!;
-        expect(step.do, l.id).toBe('add');
         const { part } = step;
+        if (step.do === 'turn' && !isChain(part)) {
+          expect(game.face(part.hole), l.id).toBe(true);
+          continue;
+        }
+        expect(step.do, l.id).toBe('add');
         expect(game.take(isChain(part) ? 'chain' : part.ticks ? 'step' : part.size), l.id).toBe(null);
         expect(game.drop(isChain(part) ? part : part.hole), l.id).toBe(null);
-        expect(game.placed.at(-1), `${l.id}: it went elsewhere`).toEqual(part);
+        expect(same(game.placed.at(-1)!, part), `${l.id}: it went elsewhere`).toBe(true);
       }
       expect(checkInvariants(game)).toEqual([]);
     }

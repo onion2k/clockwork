@@ -149,7 +149,7 @@ export interface RigState {
   halt: { strokes: number; gone: number; up: number; inStep: boolean; things: Halted[] } | null;
   drawing: { gone: number; done: number; lifted: number; off: number[]; marks: number[]; over: number[] } | null;
   draughtsman: { gone: number; blue: number; done: number; felt: number; off: number; marks: number } | null;
-  /** Two rows of goats: how many of each have come to the middle of the bridge, whether one is on it, and how long ago two fell in, or null. */
+  /** Two rows that take turns, as goats do at a bridge: how many of each have come to the middle of it, whether one is on it, and how long ago two fell in, or null. */
   bridge: { rows: { gone: number; on: boolean }[]; fell: number | null; inStep: boolean; well: boolean } | null;
   /** Whoever runs out and home: who, where what they are out for is, and how far they are sat down and how far stuck. How far out they are is the game's to say (`GameState.dog`). */
   fetch: { who: Runner; stick: Fetch['stick']; sat: number; stuck: number } | null;

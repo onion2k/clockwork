@@ -12,8 +12,8 @@ describe('where a level is in its own part', () => {
     const placeOf = placing(PARTS);
     expect(placeOf(LEVELS[0])).toEqual({ number: 1, of: 60 });
     expect(placeOf(LEVELS[44])).toEqual({ number: 45, of: 60 });
-    expect(placeOf(LEVELS[60])).toEqual({ number: 1, of: 66 });
-    expect(placeOf(LEVELS[126])).toEqual({ number: 1, of: 36 });
+    expect(placeOf(LEVELS[60])).toEqual({ number: 1, of: 58 });
+    expect(placeOf(LEVELS[118])).toEqual({ number: 1, of: 44 });
   });
 });
 

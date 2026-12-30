@@ -10,17 +10,15 @@ import { mergeMeshes, type Mesh } from 'artshape-render/mesh/types';
 import { FALLS, GORGE, SITS, WAITS } from '../bridge';
 import { ball, blocked, carved, dabbed, darker, DYE, dyed, faded, limb, MATT, metalled, rise, shifted, tipped, VARNISH, type Dye } from '../carve'; // prettier-ignore
 import { each, mirrored } from '../craft';
-import { barsOf, HERD, type BridgePlan, type Level } from '../level';
+import { HERD, type BridgePlan, type Level } from '../level';
 import type { Pool } from '../pool';
 import { cut } from '../sheet';
 import { plank, spun, trimmed } from './bakery';
 import { boardsOf, type Make, type Put, type Write } from './boards';
-import { along, footing, lampsOf, PITCH, rack, TOOTH, toothed } from './shafts';
+import { footing, lampsOf } from './shafts';
+import { FOOT, post, takes, WIDE } from './taken';
 
-const WIDE = GORGE.w + 1,
-  REACH = GORGE.w / 2,
-  TAU = Math.PI * 2,
-  TEETH = Math.round((TAU * HERD.wheel) / TOOTH);
+const TAU = Math.PI * 2;
 
 // ---- where things are, by the rig's own measure and from the middle of the box ----
 
@@ -33,13 +31,10 @@ const PATH = 4.2,
   MIDDLE = 4.4,
   RAKE = 0.65,
   LANES = [5.9, 2.9] as const;
-/** Half as wide as the water is, and how high that is at the back and at the front; and the foot of the banks, which the bars are under. */
+/** Half as wide as the water is, and how high that is at the back and at the front; and how far off the back the front of the banks is. */
 const GAP = 8.6,
   [BACK, FRONT] = [2.4, -3.3],
-  FOOT = -4.4;
-/** How far off the back the front of the banks is, and of each of the two bars, which their wheels are as far off as. */
-const FACE = 8.2,
-  BARS = [7, 8.6] as const;
+  FACE = 8.2;
 /** How far from the middle one of them is last seen: it is behind the leaves by then. */
 const GONE = 22.6;
 /** How many drops there are to a splash. */
@@ -194,8 +189,7 @@ function planks(): Mesh[] {
 
 export function drawBridge(level: Level, plan: BridgePlan, put: Put, pool: Make): Write {
   const boards = boardsOf(level, { ...plan, flip: false }, put, pool),
-    { set, actor, show, pose, stretch } = boards,
-    bars = barsOf(plan);
+    { set, actor, show, pose, stretch } = boards;
 
   // ---- what stands still ----
 
@@ -219,65 +213,43 @@ export function drawBridge(level: Level, plan: BridgePlan, put: Put, pool: Make)
 
   // ---- what moves ----
 
-  const rows = ROWS.map((row, i) => {
-    const way = plan.ways[i],
-      { bar } = bars[i],
-      z = BARS[i],
-      lane = LANES[i],
-      path = floorAt(lane),
-      about = (mesh: Mesh) => (way > 0 ? mesh : mirrored(mesh)),
-      teeth = rack(z, 1.5, row.has),
-      long = path + 5 - bar;
-    return {
-      way,
-      z,
-      lane,
-      path,
-      bar,
-      axle: bars[i].wheel,
-      over: plan.over[i],
-      teeth: actor(plan.over[i] ? tipped(teeth, 2, Math.PI) : teeth, VARNISH, Math.ceil((2 * REACH) / TOOTH) + 2),
-      wheel: actor(toothed(HERD.wheel, TEETH, row.has, 1.5), VARNISH),
-      // it goes on up into whoever it has, and is made fast to the bar in front of it
-      rods: actor(
-        mergeMeshes([
-          dyed(shifted(spun(1, 12, [0.62, 0, 0.62, long, 0, long]), 0, bar, lane), row.has),
-          dyed(plank(0, bar + (plan.over[i] ? -1.4 : 1.4), 2.6, 1.1, lane - 0.3, z - lane + 0.5), row.has),
-        ]),
-        VARNISH,
-        3,
-      ),
-      goats: actor(about(goat(row)), MATT, 3),
-      legs: [false, true].map((far) => actor(about(leg(row, far)), MATT, 6)),
-      soaked: actor(soaked(row), MATT),
-    };
-  });
+  const taken = takes(
+      boards,
+      plan,
+      ROWS.map(({ has }) => has),
+    ),
+    rows = ROWS.map((row, i) => {
+      const way = plan.ways[i],
+        lane = LANES[i],
+        path = floorAt(lane),
+        about = (mesh: Mesh) => (way > 0 ? mesh : mirrored(mesh));
+      return {
+        way,
+        lane,
+        path,
+        // it goes on up into whoever it has
+        rods: actor(post(taken.rows[i], lane, path + 5, row.has), VARNISH, 3),
+        goats: actor(about(goat(row)), MATT, 3),
+        legs: [false, true].map((far) => actor(about(leg(row, far)), MATT, 6)),
+        soaked: actor(soaked(row), MATT),
+      };
+    });
   const round: Pool = actor(foam(), MATT, 2),
     drops = actor(drop(), MATT, DROPS + 1);
 
   return ({ bridge, lamps, calm }) => {
     const { fell, clock } = bridge!;
-    rows.forEach(({ way, z, lane, path, bar, axle, over, teeth, wheel, rods, goats, legs }, i) => {
-      const row = bridge!.rows[i],
-        gone = way * row.gone * HERD.apart,
-        x0 = -way * HERD.aside,
-        up = over ? -1 : 1;
-      along(REACH, 0, gone / PITCH, (x) => show(teeth, x, bar), TOOTH);
-      // a tooth of the wheel's stands between every two of the bar's
-      show(wheel, x0, axle, z, up * (Math.PI / 2 - (gone - x0) / HERD.wheel) + TAU / (2 * TEETH));
-
-      for (let n = row.first - 1; n <= row.first + 1; n++) {
-        const x = gone - way * n * HERD.apart;
-        if (Math.abs(x) > REACH + 2) continue;
-        show(rods, x, 0);
-        if (row.isWet(n) || Math.abs(x) > GONE) continue;
-        // so many steps to one that goes over, so that it stands on all four for each wait
-        const stride = TAU * 5 * (row.gone - n + WAITS),
-          y = path + 0.45 * Math.abs(Math.sin(stride));
-        pose(goats, x, y, lane, 0, 0, way * 0.05 * Math.sin(stride));
-        for (const [k, far, hip] of [[0, 0, HIND], [1, 0, FORE], [2, 1, HIND], [3, 1, FORE]] as const) // prettier-ignore
+    taken.write(bridge!, (i, n, x) => {
+      const { way, lane, path, rods, goats, legs } = rows[i],
+        row = bridge!.rows[i];
+      show(rods, x, 0);
+      if (row.isWet(n) || Math.abs(x) > GONE) return;
+      // so many steps to one that goes over, so that it stands on all four for each wait
+      const stride = TAU * 5 * (row.gone - n + WAITS),
+        y = path + 0.45 * Math.abs(Math.sin(stride));
+      pose(goats, x, y, lane, 0, 0, way * 0.05 * Math.sin(stride));
+      for (const [k, far, hip] of [[0, 0, HIND], [1, 0, FORE], [2, 1, HIND], [3, 1, FORE]] as const) // prettier-ignore
           show(legs[far], x + way * hip, y + HIP - (far ? 0 : 0.2), lane + (far ? -1.1 : 1.1), way * 0.55 * Math.sin(stride + (k === 0 || k === 3 ? 0 : Math.PI))); // prettier-ignore
-      }
     });
 
     // ---- two that have met ----

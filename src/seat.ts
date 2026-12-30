@@ -27,6 +27,7 @@ import {
   isBoxed,
   isHalt,
   isTrio,
+  isTurner,
   leverOf,
   onEasel,
   PUSHED,
@@ -228,13 +229,13 @@ export function seat(level: Level): Seat | null {
       h: tall + foot,
     });
     rounds.push({ x: star[0], y: star[1], r: reach + CAKE.cherry * 1.4 * scale });
-  } else if (isBoxed(plan) || isTrio(plan) || plan.kind === 'fetch' || plan.kind === 'bridge') {
+  } else if (isBoxed(plan) || isTrio(plan) || plan.kind === 'fetch' || isTurner(plan)) {
     const [x, y] = inWell(level, plan.at),
       { w, top, foot } = isTrio(plan)
         ? TRIO_BOX
         : plan.kind === 'fetch'
           ? FIELD
-          : plan.kind === 'bridge'
+          : isTurner(plan)
             ? GORGE
             : isHalt(plan)
               ? WAYS[plan.kind].box
@@ -324,7 +325,7 @@ export const eyesOf = (plan: DraughtsmanPlan, [x0, y0]: Point): Port[] =>
 /** The opening that all of it is seen through: a stage's is its frame, and the others' goes round what there is. */
 function windowOf(level: Level, plan: RigPlan, rounds: readonly Round[], boxes: readonly Box[]): Point[] {
   const { scale } = plan;
-  if (isBoxed(plan) || isTrio(plan) || plan.kind === 'fetch' || plan.kind === 'bridge') {
+  if (isBoxed(plan) || isTrio(plan) || plan.kind === 'fetch' || isTurner(plan)) {
     const [{ x, y, w, h }] = boxes;
     return roundRect(w - 1.6 * scale, h - 1.6 * scale, 2.2 * scale, 6).map(([u, v]): Point => [x + u, y + v]);
   }

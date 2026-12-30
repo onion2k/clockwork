@@ -66,8 +66,12 @@ leaves the heron with nothing.
 On six of the levels the red wheel changes over at each end of a run, so that the same wheels
 have to take a dog out for a stick and home with it, or a mole for a carrot, or a bear for honey.
 
+On eight there are two wheels that tick, and two rows of somebody that meet where there is room for one:
+goats at a bridge, waiters at a swing door, robins at a nest and penguins at a hole in the ice. Each wheel
+has to wait while the other goes, and a tap turns one to do it.
+
 There are a hundred and sixty-two levels in three parts, sixty with a toy or a
-machine, sixty-six that draw, and thirty-six that stop and start, each part in
+machine, fifty-eight that draw, and forty-four that stop and start, each part in
 chapters and all of it open from the start. Beside those there is a puzzle for each day,
 the same one for everybody, and each day of the week has its own sort. Play them at
 https://onion2k.github.io/clockwork/, on a phone or a desktop with WebGPU, or
@@ -128,7 +132,8 @@ machines and the levels as they are now, `plans/under.md`, for how the machines
 went under the plate, `plans/carved.md`, for how they are to look,
 `plans/chalk.md` and `plans/drawings.md`, for the machines that draw,
 `plans/liked.md`, for the levels that a script made and were kept, `plans/days.md`,
-for the puzzle for each day, `plans/pair.md`, for the levels with two wheels to bring right, and `plans/shifting.md`, for a red wheel that changes over: their parts are ticked as they land.
+for the puzzle for each day, `plans/pair.md`, for the levels with two wheels to bring right, `plans/shifting.md`, for a red wheel that changes over and two wheels that take turns,
+and `plans/chapters.md`, for the chapter there is of each: their parts are ticked as they land.
 `plans/look/` is the approved look, as a page that was rendered, and
 `plans/rough/` the solvers and the search the levels were found with. Both are
 kept to be read, and neither is built or linted.
@@ -191,7 +196,7 @@ gates hold, and the edge cases a new thing has to meet. `.claude/settings.json` 
     src/level.ts       what a level is
     src/levels.ts      all of them, by part and chapter; src/chapters/ has each, and the words they are written in
     src/days.ts        which day a date is, and which puzzle it has; src/days/days.json has them, with their answers
-    src/trial/         ten levels to be tried, at ?trial=shift, and fetched nowhere else
+
     src/solve.ts       every answer to a level, written to answers.json
     src/hint.ts        the way from any plate to an answer
     src/motion.ts      how far round everything is
@@ -210,7 +215,7 @@ gates hold, and the edge cases a new thing has to meet. `.claude/settings.json` 
     src/stage.ts       the same for those of its kinds that are two players on a stage
     src/drawing.ts     the same for a bed of sand that is raked under a crank, or a slate that is chalked on, and how like the right one a wrong one is
     src/fetch.ts       the same for a dog, a mole or a bear who runs out for something and home; src/shuttle.ts is where he is, for he moves the spring's wheel
-    src/bridge.ts      the same for two rows of goats at a bridge that holds one of them; src/facing.ts is how a wheel that ticks is seen to be turned
+    src/bridge.ts      the same for two rows that take turns, goats, waiters, robins or penguins, where there is room for one of them; src/facing.ts is how a wheel that ticks is seen to be turned
     src/draughtsman.ts the same for a chalk between two cams; src/pictures.ts has what it draws
     src/seat.ts        where all of it is under the plate, and what is cut for it to be seen: well and window have how
     src/rigs.ts        the window, the well under it and the chains, as they are drawn; stages.ts has the stages

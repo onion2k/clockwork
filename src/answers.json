@@ -1347,13 +1347,6 @@
       { "tier": 0, "from": 0, "to": 5 }
     ]
   ],
-  "in-the-way": [
-    [
-      { "hole": 3, "tier": 0, "size": 1 },
-      { "hole": 3, "tier": 1, "size": 2 },
-      { "hole": 4, "tier": 0, "size": 2 }
-    ]
-  ],
   "nice-and-easy": [
     [
       { "hole": 2, "tier": 0, "size": 1 },
@@ -1367,13 +1360,6 @@
       { "hole": 3, "tier": 1, "size": 2 },
       { "hole": 4, "tier": 0, "size": 2 },
       { "hole": 4, "tier": 1, "size": 2 }
-    ]
-  ],
-  "low-road": [
-    [
-      { "hole": 3, "tier": 0, "size": 2 },
-      { "hole": 3, "tier": 1, "size": 1 },
-      { "tier": 0, "from": 0, "to": 3 }
     ]
   ],
   "high-road": [
@@ -1390,14 +1376,6 @@
       { "hole": 3, "tier": 0, "size": 1 },
       { "hole": 3, "tier": 1, "size": 2 },
       { "tier": 1, "from": 1, "to": 3 }
-    ]
-  ],
-  "twist": [
-    [
-      { "hole": 2, "tier": 0, "size": 1 },
-      { "hole": 2, "tier": 1, "size": 2 },
-      { "hole": 3, "tier": 1, "size": 2 },
-      { "tier": 0, "from": 0, "to": 2 }
     ]
   ],
   "three-to-one": [
@@ -1448,14 +1426,6 @@
       { "tier": 1, "from": 1, "to": 3 }
     ]
   ],
-  "change-of-heart": [
-    [
-      { "hole": 2, "tier": 0, "size": 1 },
-      { "hole": 2, "tier": 1, "size": 2 },
-      { "hole": 3, "tier": 1, "size": 1 },
-      { "tier": 0, "from": 0, "to": 2 }
-    ]
-  ],
   "long-shot": [
     [
       { "hole": 2, "tier": 0, "size": 1 },
@@ -1470,14 +1440,6 @@
       { "hole": 2, "tier": 1, "size": 3 },
       { "hole": 3, "tier": 1, "size": 1 },
       { "tier": 0, "from": 0, "to": 2 }
-    ]
-  ],
-  "three-of-a-kind": [
-    [
-      { "hole": 5, "tier": 1, "size": 1 },
-      { "hole": 6, "tier": 0, "size": 1 },
-      { "hole": 6, "tier": 1, "size": 2 },
-      { "tier": 0, "from": 0, "to": 6 }
     ]
   ],
   "full-house": [
@@ -1642,15 +1604,6 @@
       { "tier": 1, "from": 1, "to": 4 }
     ]
   ],
-  "crooked-mile": [
-    [
-      { "hole": 2, "tier": 0, "size": 1 },
-      { "hole": 3, "tier": 0, "size": 1 },
-      { "hole": 4, "tier": 0, "size": 1 },
-      { "hole": 4, "tier": 1, "size": 2 },
-      { "tier": 1, "from": 1, "to": 4 }
-    ]
-  ],
   "blank-page": [
     [
       { "hole": 2, "tier": 0, "size": 1 },
@@ -1732,15 +1685,6 @@
       { "tier": 1, "from": 2, "to": 4 }
     ]
   ],
-  "far-and-wide": [
-    [
-      { "hole": 2, "tier": 1, "size": 2 },
-      { "hole": 4, "tier": 0, "size": 1 },
-      { "hole": 4, "tier": 1, "size": 1 },
-      { "hole": 5, "tier": 1, "size": 1 },
-      { "tier": 0, "from": 0, "to": 4 }
-    ]
-  ],
   "rough-company": [
     [
       { "hole": 3, "tier": 0, "size": 1 },
@@ -1748,15 +1692,6 @@
       { "hole": 4, "tier": 0, "size": 2 },
       { "hole": 4, "tier": 1, "size": 2 },
       { "tier": 1, "from": 3, "to": 4 }
-    ]
-  ],
-  "night-shift": [
-    [
-      { "hole": 2, "tier": 0, "size": 1 },
-      { "hole": 3, "tier": 0, "size": 1 },
-      { "hole": 4, "tier": 0, "size": 1 },
-      { "hole": 4, "tier": 1, "size": 2 },
-      { "tier": 1, "from": 1, "to": 4 }
     ]
   ],
   "turn-about": [
@@ -2190,6 +2125,92 @@
       { "hole": 4, "tier": 1, "size": 1 },
       { "hole": 2, "tier": 1, "size": 2, "ticks": true },
       { "tier": 0, "from": 3, "to": 4 }
+    ]
+  ],
+  "after-you": [
+    [
+      { "hole": 1, "tier": 0, "size": 2 },
+      { "hole": 3, "tier": 0, "size": 2 },
+      { "hole": 1, "tier": 1, "size": 2, "ticks": true },
+      { "hole": 3, "tier": 1, "size": 2, "ticks": true }
+    ]
+  ],
+  "table-for-two": [
+    [
+      { "hole": 3, "tier": 0, "size": 2 },
+      { "hole": 4, "tier": 0, "size": 2 },
+      { "hole": 3, "tier": 1, "size": 2, "ticks": true },
+      { "hole": 4, "tier": 1, "size": 2, "ticks": true }
+    ]
+  ],
+  "early-bird": [
+    [
+      { "hole": 3, "tier": 0, "size": 1 },
+      { "hole": 4, "tier": 0, "size": 2 },
+      { "hole": 5, "tier": 0, "size": 1 },
+      { "hole": 6, "tier": 0, "size": 2 },
+      { "hole": 4, "tier": 1, "size": 2, "ticks": true },
+      { "hole": 6, "tier": 1, "size": 2, "ticks": true }
+    ]
+  ],
+  "thin-ice": [
+    [
+      { "hole": 3, "tier": 0, "size": 2 },
+      { "hole": 4, "tier": 0, "size": 2 },
+      { "hole": 5, "tier": 0, "size": 1 },
+      { "hole": 5, "tier": 1, "size": 2 },
+      { "hole": 3, "tier": 1, "size": 2, "ticks": true },
+      { "hole": 4, "tier": 1, "size": 2, "ticks": true },
+      { "tier": 0, "from": 1, "to": 5 }
+    ]
+  ],
+  "the-high-pass": [
+    [
+      { "hole": 3, "tier": 0, "size": 1 },
+      { "hole": 4, "tier": 0, "size": 2 },
+      { "hole": 5, "tier": 0, "size": 2 },
+      { "hole": 6, "tier": 0, "size": 1 },
+      { "hole": 6, "tier": 1, "size": 2 },
+      { "hole": 4, "tier": 1, "size": 2, "ticks": true },
+      { "hole": 5, "tier": 1, "size": 2, "ticks": true },
+      { "tier": 0, "from": 1, "to": 6 }
+    ]
+  ],
+  "no-room-for-two": [
+    [
+      { "hole": 3, "tier": 0, "size": 2 },
+      { "hole": 4, "tier": 1, "size": 1 },
+      { "hole": 5, "tier": 0, "size": 2 },
+      { "hole": 6, "tier": 0, "size": 1 },
+      { "hole": 6, "tier": 1, "size": 1 },
+      { "hole": 3, "tier": 1, "size": 2, "ticks": true },
+      { "hole": 5, "tier": 1, "size": 2, "ticks": true },
+      { "tier": 0, "from": 2, "to": 6 }
+    ]
+  ],
+  "two-in-the-bush": [
+    [
+      { "hole": 3, "tier": 0, "size": 2 },
+      { "hole": 4, "tier": 0, "size": 2 },
+      { "hole": 5, "tier": 1, "size": 1 },
+      { "hole": 6, "tier": 0, "size": 1 },
+      { "hole": 6, "tier": 1, "size": 1 },
+      { "hole": 3, "tier": 1, "size": 2, "ticks": true },
+      { "hole": 4, "tier": 1, "size": 2, "ticks": true },
+      { "tier": 0, "from": 1, "to": 6 }
+    ]
+  ],
+  "in-at-the-deep-end": [
+    [
+      { "hole": 3, "tier": 0, "size": 2 },
+      { "hole": 4, "tier": 0, "size": 2 },
+      { "hole": 5, "tier": 1, "size": 1 },
+      { "hole": 6, "tier": 1, "size": 1 },
+      { "hole": 7, "tier": 0, "size": 1 },
+      { "hole": 7, "tier": 1, "size": 2 },
+      { "hole": 3, "tier": 1, "size": 2, "ticks": true },
+      { "hole": 4, "tier": 1, "size": 2, "ticks": true },
+      { "tier": 0, "from": 2, "to": 7 }
     ]
   ]
 }
