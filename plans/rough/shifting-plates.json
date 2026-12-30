@@ -1,0 +1,273 @@
+{
+  "dog": [
+    {
+      "tray": "1,1,1,3",
+      "out": ["-1/1", "1/3"],
+      "wrong": 4,
+      "tall": 8,
+      "pieces": 4,
+      "holes": [
+        [0, 0],
+        [-4, -2],
+        [0, -2],
+        [-2, -2],
+        [0, -4],
+        [-2, -4]
+      ],
+      "dials": [{ "hole": 1, "tier": 0, "size": 1 }],
+      "answer": [
+        { "hole": 2, "tier": 0, "size": 1 },
+        { "hole": 3, "tier": 0, "size": 1 },
+        { "hole": 4, "tier": 1, "size": 3 },
+        { "hole": 4, "tier": 0, "size": 1 }
+      ]
+    },
+    {
+      "tray": "1,1,2,2,2",
+      "out": ["-1/1", "1/1"],
+      "wrong": 6,
+      "tall": 8,
+      "pieces": 5,
+      "holes": [
+        [0, 0],
+        [6, -4],
+        [3, 0],
+        [3, -4],
+        [0, -2],
+        [0, -4]
+      ],
+      "dials": [{ "hole": 1, "tier": 0, "size": 1 }],
+      "answer": [
+        { "hole": 2, "tier": 0, "size": 2 },
+        { "hole": 3, "tier": 0, "size": 2 },
+        { "hole": 4, "tier": 1, "size": 1 },
+        { "hole": 5, "tier": 1, "size": 1 },
+        { "hole": 3, "tier": 1, "size": 2 }
+      ]
+    },
+    {
+      "tray": "1,1,1,1,2,2+belt",
+      "out": ["-1/2", "1/2"],
+      "wrong": 8,
+      "tall": 8,
+      "pieces": 7,
+      "holes": [
+        [0, 0],
+        [6, -1],
+        [3, 0],
+        [3, 4],
+        [0, 2],
+        [0, 4]
+      ],
+      "dials": [{ "hole": 1, "tier": 1, "size": 1 }],
+      "answer": [
+        { "hole": 2, "tier": 0, "size": 2 },
+        { "hole": 3, "tier": 0, "size": 2 },
+        { "hole": 3, "tier": 1, "size": 1 },
+        { "hole": 4, "tier": 1, "size": 1 },
+        { "hole": 5, "tier": 1, "size": 1 },
+        { "hole": 5, "tier": 0, "size": 1 },
+        { "tier": 1, "from": 1, "to": 3 }
+      ]
+    },
+    {
+      "tray": "1,1,1,2,2,2+chain",
+      "out": ["-1/2", "1/2"],
+      "wrong": 6,
+      "tall": 8,
+      "pieces": 7,
+      "holes": [
+        [0, 0],
+        [-6, 2],
+        [-3, 0],
+        [0, 2],
+        [0, 4],
+        [-3, 4]
+      ],
+      "dials": [{ "hole": 1, "tier": 1, "size": 1 }],
+      "answer": [
+        { "hole": 2, "tier": 0, "size": 2 },
+        { "hole": 2, "tier": 1, "size": 1 },
+        { "hole": 3, "tier": 1, "size": 1 },
+        { "hole": 4, "tier": 1, "size": 1 },
+        { "hole": 5, "tier": 1, "size": 2 },
+        { "hole": 5, "tier": 0, "size": 2 },
+        { "tier": 1, "from": 1, "to": 2 }
+      ]
+    },
+    {
+      "tray": "1,1,1,1,2,2,2+chain",
+      "out": ["-1/1", "1/2"],
+      "wrong": 5,
+      "tall": 8,
+      "pieces": 8,
+      "holes": [
+        [0, 0],
+        [-2, -4],
+        [-2, 0],
+        [-2, -2],
+        [3, 0],
+        [1, -4]
+      ],
+      "dials": [{ "hole": 1, "tier": 1, "size": 1 }],
+      "answer": [
+        { "hole": 2, "tier": 0, "size": 1 },
+        { "hole": 3, "tier": 0, "size": 1 },
+        { "hole": 3, "tier": 1, "size": 1 },
+        { "hole": 4, "tier": 1, "size": 2 },
+        { "hole": 4, "tier": 0, "size": 1 },
+        { "hole": 5, "tier": 0, "size": 2 },
+        { "hole": 5, "tier": 1, "size": 2 },
+        { "tier": 0, "from": 4, "to": 5 }
+      ]
+    }
+  ],
+  "goats": [
+    {
+      "tray": "2,2",
+      "out": ["1/4b1/1", "1/4b1/1"],
+      "wrong": 4,
+      "tall": 10,
+      "pieces": 4,
+      "holes": [
+        [0, 0],
+        [4, 3],
+        [4, -3],
+        [0, 3],
+        [0, -3]
+      ],
+      "dials": [
+        { "hole": 1, "tier": 1, "size": 2 },
+        { "hole": 2, "tier": 1, "size": 2 }
+      ],
+      "answer": [
+        { "hole": 3, "tier": 0, "size": 2 },
+        { "hole": 4, "tier": 0, "size": 2 },
+        { "hole": 3, "tier": 1, "size": 2, "ticks": true },
+        { "hole": 4, "tier": 1, "size": 2, "ticks": true }
+      ]
+    },
+    {
+      "tray": "1,2,2,2+belt",
+      "out": ["-1/4b1/1", "1/2b1/1"],
+      "wrong": 17,
+      "tall": 10,
+      "pieces": 7,
+      "holes": [
+        [0, 0],
+        [-4, 0],
+        [-3, 3],
+        [0, -3],
+        [0, 3],
+        [-4, -3],
+        [-2, 0]
+      ],
+      "dials": [
+        { "hole": 1, "tier": 0, "size": 1 },
+        { "hole": 2, "tier": 1, "size": 1 }
+      ],
+      "answer": [
+        { "hole": 3, "tier": 0, "size": 2 },
+        { "hole": 4, "tier": 0, "size": 2 },
+        { "hole": 5, "tier": 1, "size": 2 },
+        { "hole": 5, "tier": 0, "size": 1 },
+        { "hole": 3, "tier": 1, "size": 2, "ticks": true },
+        { "hole": 4, "tier": 1, "size": 2, "ticks": true },
+        { "tier": 0, "from": 1, "to": 5 }
+      ]
+    },
+    {
+      "tray": "1,1,1,2,2+belt",
+      "out": ["1/4b1/1", "1/2b1/1"],
+      "wrong": 15,
+      "tall": 10,
+      "pieces": 8,
+      "holes": [
+        [0, 0],
+        [-4, 3],
+        [-3, -1],
+        [0, 3],
+        [0, -3],
+        [-3, -3],
+        [-5, -3]
+      ],
+      "dials": [
+        { "hole": 1, "tier": 1, "size": 2 },
+        { "hole": 2, "tier": 0, "size": 1 }
+      ],
+      "answer": [
+        { "hole": 3, "tier": 0, "size": 2 },
+        { "hole": 4, "tier": 0, "size": 2 },
+        { "hole": 5, "tier": 1, "size": 1 },
+        { "hole": 6, "tier": 1, "size": 1 },
+        { "hole": 6, "tier": 0, "size": 1 },
+        { "hole": 3, "tier": 1, "size": 2, "ticks": true },
+        { "hole": 4, "tier": 1, "size": 2, "ticks": true },
+        { "tier": 0, "from": 2, "to": 6 }
+      ]
+    },
+    {
+      "tray": "1,1,2,2,2+chain",
+      "out": ["-1/4b1/1", "1/2b1/1"],
+      "wrong": 14,
+      "tall": 10,
+      "pieces": 8,
+      "holes": [
+        [0, 0],
+        [3, 1],
+        [-3, 3],
+        [-2, 0],
+        [-2, -3],
+        [0, 3],
+        [2, -3],
+        [3, 3]
+      ],
+      "dials": [
+        { "hole": 1, "tier": 0, "size": 1 },
+        { "hole": 2, "tier": 1, "size": 1 }
+      ],
+      "answer": [
+        { "hole": 3, "tier": 0, "size": 1 },
+        { "hole": 4, "tier": 0, "size": 2 },
+        { "hole": 5, "tier": 0, "size": 2 },
+        { "hole": 6, "tier": 1, "size": 2 },
+        { "hole": 6, "tier": 0, "size": 1 },
+        { "hole": 4, "tier": 1, "size": 2, "ticks": true },
+        { "hole": 5, "tier": 1, "size": 2, "ticks": true },
+        { "tier": 0, "from": 1, "to": 6 }
+      ]
+    },
+    {
+      "tray": "1,1,1,1,1,2+belt",
+      "out": ["-1/1b2/1", "1/1b2/1"],
+      "wrong": 13,
+      "tall": 10,
+      "pieces": 9,
+      "holes": [
+        [0, 0],
+        [3, -6],
+        [5, -7],
+        [0, -3],
+        [0, -6],
+        [2, 0],
+        [4, 0],
+        [4, -3]
+      ],
+      "dials": [
+        { "hole": 1, "tier": 1, "size": 1 },
+        { "hole": 2, "tier": 0, "size": 1 }
+      ],
+      "answer": [
+        { "hole": 3, "tier": 0, "size": 2 },
+        { "hole": 4, "tier": 0, "size": 1 },
+        { "hole": 5, "tier": 0, "size": 1 },
+        { "hole": 6, "tier": 0, "size": 1 },
+        { "hole": 7, "tier": 1, "size": 1 },
+        { "hole": 7, "tier": 0, "size": 1 },
+        { "hole": 4, "tier": 1, "size": 2, "ticks": true },
+        { "hole": 6, "tier": 1, "size": 2, "ticks": true },
+        { "tier": 0, "from": 2, "to": 7 }
+      ]
+    }
+  ]
+}

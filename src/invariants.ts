@@ -20,6 +20,9 @@
  * left that is wrong. No hint is to take a gold one off.
  * While the spring of a level that waits is held, nothing on it turns or shudders, and it is not solved, locked or gold;
  * what the plate says of those is true only while it runs.
+ * Where the spring's wheel changes over, the plate says how it goes with that wheel as it stands; while it is between the
+ * tiers nothing else turns, and nothing is locked; the dog is somewhere between home and the far end; one that is solved
+ * reads right in either half; and what fits is the same in both.
  * The undo list is within its limit. The save has the plate that is on the
  * table, and no record better than can be, and nothing of a day that has gone, but the open one.
  *
@@ -62,7 +65,8 @@ const CLOSE = 0.01;
 
 export function checkInvariants(game: Game): string[] {
   const out: string[] = [];
-  const { level, motion, progress } = game;
+  const { level, motion, progress, half } = game;
+  const { changing } = motion;
   const placed = wheelsOf(game.placed),
     chains = chainsOf(game.placed);
   const name = (p: Piece) =>
@@ -128,9 +132,9 @@ export function checkInvariants(game: Game): string[] {
   if (from && !isChain(from) && placed.some((p) => p.hole === from.hole && p.tier === from.tier))
     out.push(`the wheel from hole ${from.hole} tier ${from.tier} is in the hand and on the plate`);
 
-  const turning = speeds(level, game.placed),
+  const turning = speeds(half, game.placed),
     { waiting } = game;
-  if (game.locked !== (!waiting && turning === 'locked'))
+  if (game.locked !== (!waiting && !changing && turning === 'locked'))
     out.push(`locked is ${game.locked}, and the plate says otherwise`);
   if (game.solved !== (!waiting && solved(level, game.placed)))
     out.push(`solved is ${game.solved}, and the plate says otherwise`);
@@ -142,8 +146,31 @@ export function checkInvariants(game: Game): string[] {
   }
   if (level.waits && game.gold.length) out.push('something is gold on a level that waits');
 
+  const { shuttle } = game;
+  if (!level.over !== !shuttle) out.push(`the dog is ${shuttle ? 'there' : 'not there'}, and the level says otherwise`);
+  if (shuttle && !(shuttle.at >= 0 && shuttle.at <= 1)) out.push(`the dog is ${shuttle.at} of the way out`);
+  if (level.over) {
+    if (game.solved)
+      level.dials.forEach((_, i) => {
+        if (game.reading(i) !== 'right') out.push(`the plate is solved, and dial ${i} reads ${game.reading(i)}`);
+      });
+    for (const piece of game.placed) {
+      const others = placed.filter((p) => p !== piece);
+      if (fits(level, others, piece) !== fits(level.over, others, piece))
+        out.push(`${name(piece)} fits one way with the spring’s wheel down, and another with it up`);
+    }
+  }
+
   const angle = (p: Part) => (p.hole === SPRING.hole ? motion.spring : motion.angle(p.hole, p.tier));
-  const wheels = allWheels(level, game.placed);
+  // the spring's wheel is in nobody's teeth while it is between the tiers
+  const wheels = allWheels(half, game.placed).filter((p) => !changing || p.hole !== SPRING.hole);
+  if (changing) {
+    for (const p of wheels)
+      if (motion.turningAt(p.hole, p.tier)) out.push(`${name(p)} turns while the spring’s wheel changes over`);
+    level.dials.forEach((_, i) => {
+      if (motion.turning(i)) out.push(`dial ${i} goes while the spring’s wheel changes over`);
+    });
+  }
   /**
    * What is wrong with how a stepper stands to the wheel in its teeth: that one is out of them, or, where that one turns and
    * the stepper does not, the stepper has not got its gap toward it.
@@ -195,7 +222,7 @@ export function checkInvariants(game: Game): string[] {
   for (const answer of game.answers[level.id] ?? []) {
     if (!game.placed.every((p) => answer.some((q) => same(p, q)))) continue;
     if (wants.never) out.push('the plate is part of an answer, and is said never to come right');
-    const does = speeds(level, answer);
+    const does = speeds(half, answer);
     wants.speeds.forEach((want, hole) => {
       const goes = does === 'locked' ? null : does[hole];
       if (want && !(goes && sameFraction(want, goes)))
@@ -209,8 +236,10 @@ export function checkInvariants(game: Game): string[] {
   if (gold.length && game.solved) out.push('something is gold on a plate that is solved');
   const agree = holding(answers, gold);
   if (answers.length && !agree.length) out.push('no one answer has all that is gold');
-  // one that waits tells of no dead end
-  if (!level.waits && agree.length && deadEnd(level, game.placed)) {
+  // one that waits tells of no dead end, and one whose spring's wheel is changing over, or has with something in the hand,
+  // has not been asked yet
+  const unasked = !!level.over && (changing || !!game.held);
+  if (!level.waits && !unasked && agree.length && deadEnd(half, game.placed)) {
     if (gold.length === game.placed.length) out.push('a dead end is all of it gold');
     const missed = agree.map((answer) => game.placed.find((p) => has(answer, p) && !has(gold, p)));
     if (missed.every(Boolean)) out.push(`at a dead end, ${name(missed[0]!)} is right and is not gold`);

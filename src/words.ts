@@ -23,6 +23,8 @@ import { isChain, type Part } from './train';
 /** What the line is read off: a `Game` is one. */
 export interface Telling {
   readonly level: Level;
+  /** The level as the spring's wheel stands, where that changes over; a game has it, and one with no such wheel may leave it out. */
+  readonly half?: Level;
   readonly said: Refused | null;
   readonly shown: Step | null;
   readonly solved: boolean;
@@ -59,6 +61,7 @@ const REFUSED: Partial<Record<Refused, string>> = {
   'nothing under': 'The ticking wheel sits on another',
   'no chain on a stepper': 'No chain goes round the ticking wheel',
   'stepper full': 'The ticking wheel turns only one',
+  'the spring turns over': 'No chain goes round the red wheel',
   // each is said of a chain that would not go on, and of a wheel that would not for a chain that is
   'no wheels': 'A chain goes round two wheels',
   'in the teeth': 'A chained wheel can touch no other',
@@ -73,6 +76,7 @@ const BELTED: typeof REFUSED = {
   'in the teeth': 'A belted wheel can touch no other',
   'in the way': 'The belt needs a clear way',
   'no chain on a stepper': 'No belt goes round the ticking wheel',
+  'the spring turns over': 'No belt goes round the red wheel',
 };
 /** A budget gives any size, so what has run out is room for wheels and not wheels of a size. */
 const FULL = 'The plate takes no more wheels';
@@ -176,6 +180,7 @@ const PACES = [
   [1, 1, 'the same speed'],
   [1, 2, 'half as fast'],
   [1, 4, 'a quarter as fast'],
+  [1, 3, 'a third as fast'],
   [2, 3, 'two thirds as fast'],
   [2, 1, 'twice as fast'],
   [3, 1, 'three times as fast'],
@@ -193,8 +198,8 @@ const BLUE_GOALS = goals('Blue wheel'),
   DIAL_GOALS = goals('Dial');
 
 /** What the one wheel that has to come right should do, said while it stands still, for there is nothing wrong with it yet. */
-function goal({ level }: Telling): string | null {
-  const { want, beat } = level.dials[0],
+function goal({ level, half = level }: Telling): string | null {
+  const { want, beat } = half.dials[0],
     { n, d } = want,
     at = PACES.findIndex((p) => p[0] === Math.abs(n) && p[1] === d);
   if (at < 0) return null;

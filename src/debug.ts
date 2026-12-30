@@ -55,6 +55,13 @@ export interface GameState {
   solved: boolean;
   /** Whether the spring is held, on a level that waits to be let go. */
   waiting: boolean;
+  /**
+   * Of a level whose spring's wheel changes over: whether it is up, or on its way there, whether it is on its way, and
+   * how far out the dog is, from 0 at home to 1. False, false and null on every other.
+   */
+  up: boolean;
+  changing: boolean;
+  dog: number | null;
   /** What each dial reads, in the level's order. */
   readings: Reading[];
   spring: number;
@@ -206,6 +213,8 @@ export interface GameApi {
   hint(): Step | null;
   /** The spring of a level that waits let go; false where it could not be. */
   run(): boolean;
+  /** The spring's wheel changed over, as a tap on it does; false where it could not be. */
+  swap(): boolean;
 
   /** The save written now, and what it is. */
   save(): string;
@@ -334,6 +343,9 @@ export function createApi(host: DebugHost): GameApi {
         locked: game.locked,
         solved: game.solved,
         waiting: game.waiting,
+        up: game.up,
+        changing: motion.changing,
+        dog: game.shuttle?.at ?? null,
         readings: game.level.dials.map((_, i) => game.reading(i)),
         spring: motion.spring,
         wheels: placed.map((p) => ({ ...wheel(p), angle: motion.angle(p.hole, p.tier) })),
@@ -435,6 +447,7 @@ export function createApi(host: DebugHost): GameApi {
     restart: () => game.restart(),
     hint: () => game.hint(),
     run: () => game.run(),
+    swap: () => game.swap(),
 
     save() {
       game.persist();

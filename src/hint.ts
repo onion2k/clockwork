@@ -90,7 +90,10 @@ export function steps(level: Level, placed: readonly Piece[], answers: readonly 
       // one that will turn first, so that the train is built outward from the spring
       const turns = can.find((p) => {
         const turning = speeds(level, [...now, p]);
-        return turning !== 'locked' && (isChain(p) || turning[p.hole] !== null);
+        // where the spring's wheel changes over, turning either way will do
+        const other = level.over ? speeds(level.over, [...now, p]) : null;
+        if (turning === 'locked' || other === 'locked') return false;
+        return isChain(p) || turning[p.hole] !== null || (other !== null && other[p.hole] !== null);
       });
       const part = turns ?? can[0];
       out.push({ do: 'add', part });

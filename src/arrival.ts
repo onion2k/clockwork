@@ -4,7 +4,7 @@
  * where it stays. Here is only when it is where; the picture draws it.
  */
 import type { Level } from './level';
-import { allWheels, chained, chainsOf, meshes, SPRING, type Piece } from './train';
+import { allWheels, chained, chainsOf, meshes, SPRING, springOf, type Piece } from './train';
 
 /** How long the light takes to come to the last of the dials, how long a wheel has it, and how long a dial's takes to settle. */
 export const ARRIVE = 0.7;
@@ -20,6 +20,9 @@ const WIDE = 0.4;
 export function arrivals(level: Level, placed: readonly Piece[]): number[] {
   const wheels = allWheels(level, placed),
     chains = chainsOf(placed);
+  // where the spring's wheel changes over the light goes out from it on both tiers, or what turns only in the other half
+  // would never be come to
+  if (level.over) wheels.push(springOf(level.over));
   const far = level.holes.map(() => Infinity);
   far[SPRING.hole] = 0;
   // over and over until nothing is nearer: a train has a handful of wheels, and this is done once when it is solved

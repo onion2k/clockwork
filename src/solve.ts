@@ -26,9 +26,27 @@
  * chain. It goes on the empty plate's list as the plain 2 it is the size of, and is not counted against the tray's wheels.
  * The order of the answers needs no minding of it: a level's answers all have a stepper where a dial of it has a beat,
  * and none where none has.
+ *
+ * Where the spring's wheel changes over, an answer has to be right both ways, and a train that locks either way is dropped,
+ * for it locks still whatever is added. Every wheel of an answer is turned in one half or the other, so there is an order in
+ * which each goes on in the teeth of a wheel that is turned in either, the spring's being there on both tiers for that. A
+ * chain needs nothing more: in that order it goes on with whichever of its two ends is come to last, as it does anywhere,
+ * or round one of the level's own while that stands still in both.
  */
 import type { Fraction, Level, Size } from './level';
-import { allWheels, fits, fixed, meshes, solved, speeds, type Chain, type Part, type Piece, type Tier } from './train';
+import {
+  allWheels,
+  fits,
+  fixed,
+  meshes,
+  solved,
+  speeds,
+  springOf,
+  type Chain,
+  type Part,
+  type Piece,
+  type Tier,
+} from './train';
 
 /** How many of each size there are to place; a budget has a slot for any size, so its only limit is the total. */
 function stock({ tray }: Level): Record<Size, number> {
@@ -46,12 +64,12 @@ interface Train {
  * Every train of at most `most` wheels from the level's tray that solves it, with no piece in it that is not needed.
  * An answer lists its wheels and then its chain, and so goes on in the order it is listed. `told` is given how fast every
  * hole goes with each train that is looked at on the way, which is every one that turns and solves nothing yet, and each
- * that does solve it.
+ * that does solve it; and where the spring's wheel changes over, how fast they go with it on the upper tier as well.
  */
 export function answers(
   level: Level,
   most?: number,
-  told?: (turning: readonly (Fraction | null)[]) => void,
+  told?: (turning: readonly (Fraction | null)[], up?: readonly (Fraction | null)[]) => void,
 ): Piece[][] {
   const whole = level.tray.kind === 'budget' ? level.tray.cap : level.tray.sizes.length;
   const limit = Math.min(most ?? whole, whole);
@@ -91,7 +109,12 @@ export function answers(
     const turning = speeds(level, pieces);
     // a locked train stays locked, whatever is added to it
     if (turning === 'locked') return;
-    told?.(turning);
+    // how it goes the other way, where there is one: a level is listed with the spring's wheel down, so that is up
+    const other = level.over ? speeds(level.over, pieces) : null;
+    if (other === 'locked') return;
+    const turns = (hole: number) => !!(turning[hole] || other?.[hole]);
+    if (other) told?.(turning, other);
+    else told?.(turning);
     if (solved(level, pieces)) {
       // Taking a piece out can stop a dial but cannot give it another speed, so a piece is needed where the level is
       // no longer solved without it. Whatever is added to a solved train is not needed, so it is grown no further.
@@ -108,10 +131,12 @@ export function answers(
     };
     const link = (tier: Tier, a: number, b: number): Chain => ({ tier, from: Math.min(a, b), to: Math.max(a, b) });
     // the wheels that turn, the level's own among them once they do: what goes on next is turned by one of these
-    const on = allWheels(level, pieces).filter((w) => turning[w.hole]);
+    const wheels = allWheels(level, pieces);
+    if (level.over) wheels.push(springOf(level.over));
+    const on = wheels.filter((w) => turns(w.hole));
     if (!chain && level.chains)
       for (const { hole, tier } of fixed(level))
-        if (!turning[hole])
+        if (!turns(hole))
           for (const w of on) {
             const to = link(tier, w.hole, hole);
             if (!fits(level, placed, to)) go(chosen, to);
@@ -122,7 +147,7 @@ export function answers(
     candidates.forEach((part, i) => {
       if (part.ticks) {
         // there is one to a level, and it does nothing on an axle that stands
-        if (stepped || !turning[part.hole]) return;
+        if (stepped || !turns(part.hole)) return;
       } else if (full || placed.filter((p) => p.size === part.size && !p.ticks).length >= left[part.size]) return;
       if (chosen.some((j) => clash[j][i])) return;
       const add = (along: Chain | null) =>
@@ -133,7 +158,7 @@ export function answers(
       // the matrix has settled the wheels, so only a chain or a stepper already on is left to ask about, and whether a
       // stepper has what it needs
       const refused = (chain || stepped || part.ticks) && fits(level, pieces, part);
-      if (!refused && (turning[part.hole] || on.some((w) => meshes(level, w, part)))) add(chain);
+      if (!refused && (turns(part.hole) || on.some((w) => meshes(level, w, part)))) add(chain);
       if (chain || !level.chains || part.ticks || (stepped && refused)) return;
       for (const { hole } of on) {
         const to = link(part.tier, hole, part.hole);

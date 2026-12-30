@@ -4,7 +4,7 @@ import { fuzz } from '../scripts/fuzzer';
 import { daysAt } from '../src/days';
 import { contentOf, type TrialFile } from '../scripts/tried';
 import file from '../scripts/trial-gold.json';
-import { contentOf as platesOf, LACKING, PLATE_CONTENT, waitingOn } from './plates';
+import { contentOf as platesOf, LACKING, PLATE_CONTENT, SHIFT_CONTENT, waitingOn } from './plates';
 import { STORE } from './dated';
 
 describe('the fuzzer', () => {
@@ -106,6 +106,20 @@ describe('the fuzzer', () => {
     expect(r.happened['midnight with a wheel in the hand']).toBeGreaterThan(0);
     expect(r.happened['open day gone']).toBeGreaterThan(0);
     expect(r.levels.filter((id) => id.startsWith('day-')).length).toBeGreaterThan(10);
+  });
+
+  it('changes the spring’s wheel over on plates where it does, by the dog and by the finger, and breaks no rule', () => {
+    const done: Record<string, number> = {},
+      happened: Record<string, number> = {};
+    for (const seed of [1, 2, 3, 4]) {
+      const r = fuzz(seed, 20_000, SHIFT_CONTENT);
+      expect(r.failure, JSON.stringify(r.failure)).toBe(null);
+      for (const [what, n] of Object.entries(r.done)) done[what] = (done[what] ?? 0) + n;
+      for (const [event, n] of Object.entries(r.happened)) happened[event] = (happened[event] ?? 0) + n;
+    }
+    for (const what of ['swap', 'tap red', 'follow', 'reload']) expect(done[what], what).toBeGreaterThan(0);
+    for (const event of ['changed over', 'dog', 'locked', 'freed', 'solved', 'ended'])
+      expect(happened[event], event).toBeGreaterThan(0);
   });
 
   it('plays the same way twice from a seed', () => {

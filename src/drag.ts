@@ -18,7 +18,7 @@
 import type { Game, HeldStep, HeldWheel, Kind, Refused } from './game';
 import type { Point, Size } from './level';
 import { planTray, type TrayPlan } from './tray';
-import { allWheels, chainsOf, fixed, runs, same, type Chain, type Part, type Tier } from './train';
+import { allWheels, chainsOf, fixed, runs, same, SPRING, type Chain, type Part, type Tier } from './train';
 import { DIAL_Z, HELD_Z, PLATE, TIER_Z, TRAY, UNIT, eyeFor, holeAt, inFront, pointAt, seenAt, type Eye } from './view';
 
 /** How far a pointer may move, in pixels, and still be a tap or a hold. */
@@ -53,8 +53,11 @@ type On =
     }
   /** The empty place of a wheel that the tray has lost. */
   | { readonly kind: 'lost' }
-  /** A wheel that is the level's own, the spring's, a dial's or one rusted on, which does not come up. */
-  | { readonly kind: 'fixed'; readonly why: 'stays' | 'rusted on' };
+  /**
+   * A wheel that is the level's own, the spring's, a dial's or one rusted on, which does not come up. `over` is the spring's
+   * where it changes over, which a tap does.
+   */
+  | { readonly kind: 'fixed'; readonly why: 'stays' | 'rusted on'; readonly over?: true };
 
 interface Press {
   readonly id: number;
@@ -136,11 +139,13 @@ export class Hands {
   private lift = 0;
   private seen: Game['placed'];
   private level: Game['level'];
+  private half: Game['half'];
   private tray: TrayPlan;
 
   constructor(private readonly game: Game) {
     this.seen = game.placed;
     this.level = game.level;
+    this.half = game.half;
     this.tray = planTray(game.level);
   }
 
@@ -346,9 +351,15 @@ export class Hands {
   /** Whatever the game has done by itself since it was last looked at. */
   private sync() {
     const { game } = this;
+    const turned = game.half !== this.half;
+    this.half = game.half;
     // something else has put back what was being carried
     if (this.press?.carrying && !game.held) this.press = null;
-    else if (game.placed === this.seen && game.level === this.level) return;
+    else if (game.placed === this.seen && game.level === this.level) {
+      // the spring's wheel has changed over under a finger that is still, and what is carried may now go elsewhere
+      if (turned && this.press?.carrying) this.carry(this.press);
+      return;
+    }
     if (game.level !== this.level) {
       this.level = game.level;
       this.tray = planTray(game.level);
@@ -509,8 +520,10 @@ export class Hands {
     } else if (on?.kind === 'chain') {
       const { tier, from, to } = on.chain;
       this.said = game.moveChain({ tier: tier ? 0 : 1, from, to });
-    } else if (on?.kind === 'fixed') this.said = game.refuse(on.why);
-    else if (on) {
+    } else if (on?.kind === 'fixed') {
+      // a spring's wheel that changes over does so for a tap, and says why not only where it will not
+      if (!on.over || (!game.swap() && game.solved)) this.said = game.refuse(on.why);
+    } else if (on) {
       const { hole, tier } = on;
       this.said = game.move({ hole, tier }, { hole, tier: tier ? 0 : 1 });
     }
@@ -544,7 +557,7 @@ export class Hands {
   /** The tier of the highest wheel in a hole, or null where there is none. */
   private top(hole: number): Tier | null {
     let top: Tier | null = null;
-    for (const p of allWheels(this.game.level, this.game.placed))
+    for (const p of allWheels(this.game.half, this.game.placed))
       if (p.hole === hole && (top === null || p.tier > top)) top = p.tier;
     return top;
   }
@@ -555,7 +568,7 @@ export class Hands {
 
   /** The size of the wheel in a hole, on a tier, of one that a chain is or would be round. */
   private sizeAt(hole: number, tier: Tier): Size {
-    return allWheels(this.game.level, this.game.placed).find((p) => p.hole === hole && p.tier === tier)?.size ?? 1;
+    return allWheels(this.game.half, this.game.placed).find((p) => p.hole === hole && p.tier === tier)?.size ?? 1;
   }
 
   /**
@@ -681,13 +694,17 @@ export class Hands {
     // once any there are of that size have gone, the cell is that of the one that never was
     if (lost && cells.some((cell) => cell.size === lost.size && inCell(cell))) return { kind: 'lost' };
 
-    const own = fixed(game.level),
-      wheels = allWheels(game.level, game.placed);
+    const own = fixed(game.half),
+      wheels = allWheels(game.half, game.placed);
     const { rusted } = game.level;
     // the player's may be over one that is rusted on, and is the only thing there to be lifted
     const wheel = (hole: number, tier: Tier): On =>
       own.some((w) => w.hole === hole && w.tier === tier)
-        ? { kind: 'fixed', why: rusted.some((w) => w.hole === hole) ? 'rusted on' : 'stays' }
+        ? {
+            kind: 'fixed',
+            why: rusted.some((w) => w.hole === hole) ? 'rusted on' : 'stays',
+            ...(game.level.over && hole === SPRING.hole && { over: true }),
+          }
         : { kind: 'wheel', hole, tier, stack: wheels.filter((p) => p.hole === hole).length > 1 };
     const near = this.holeNear(x, y, TOUCH);
     const top = near === null ? null : this.top(near);

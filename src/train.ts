@@ -89,16 +89,32 @@ export type Refusal =
   | 'stepper low'
   | 'nothing under'
   | 'no chain on a stepper'
-  | 'stepper full';
+  | 'stepper full'
+  | 'the spring turns over';
 
 /** The spring's own wheel. It is fixed, so it is never among the parts placed. */
 export const SPRING: Part = { hole: 0, tier: 0, size: 1 };
 
+/** The same wheel where it is on the upper tier, as it is half the time on a level where it changes over. */
+export const SPRING_UP: Part = { hole: 0, tier: 1, size: 1 };
+/** The spring's wheel as it is on this level, or on this half of one. */
+export const springOf = (level: Level): Part => (level.up ? SPRING_UP : SPRING);
+
 /** The wheels that are the level's and not the player's: the spring's, the one under each dial, and those rusted on. */
-export const fixed = (level: Level): Part[] => [SPRING, ...level.dials, ...level.rusted];
+export const fixed = (level: Level): Part[] => [springOf(level), ...level.dials, ...level.rusted];
 
 /** Every wheel there is with these pieces on: the level's own first, and then what was put on, in its order. */
 export const allWheels = (level: Level, placed: readonly Piece[]): Part[] => [...fixed(level), ...wheelsOf(placed)];
+
+/**
+ * Every wheel whose place has to be kept: all of those on the plate, and where the spring's wheel changes over, that wheel
+ * on its other tier too, since it will be there. So what fits is the same whichever half is asked.
+ */
+function standing(level: Level, placed: readonly Piece[]): Part[] {
+  const wheels = allWheels(level, placed);
+  if (level.over) wheels.push(springOf(level.over));
+  return wheels;
+}
 
 /** The distance between two holes, squared, which is a whole number. */
 function apart2(level: Level, a: number, b: number): number {
@@ -187,7 +203,9 @@ function chainFits(level: Level, placed: readonly Piece[], chain: Chain): Refusa
   const { tier, from, to } = chain;
   const there = (hole: number) => Number.isInteger(hole) && hole >= 0 && hole < level.holes.length;
   if (![0, 1].includes(tier) || !there(from) || !there(to) || from >= to) return 'no hole';
-  const wheels = allWheels(level, placed);
+  // a chain holds a wheel to its tier, and this one leaves it
+  if (level.over && from === SPRING.hole) return 'the spring turns over';
+  const wheels = standing(level, placed);
   const a = wheelAt(wheels, from, tier);
   const b = wheelAt(wheels, to, tier);
   if (!a || !b) return 'no wheels';
@@ -255,7 +273,7 @@ export function fits(level: Level, placed: readonly Piece[], piece: Piece): Refu
   if (ticks && tier !== 1) return 'stepper low';
   if (hole === SPRING.hole) return 'the spring';
   if (level.dials.some((d) => d.hole === hole)) return 'the dial';
-  const wheels = allWheels(level, placed);
+  const wheels = standing(level, placed);
   if (wheelAt(wheels, hole, tier)) return 'taken';
   // one that is rusted on does not come off to let a wheel go on under it
   if (level.rusted.some((r) => r.hole === hole && r.tier > tier)) return 'rusted';
@@ -269,11 +287,11 @@ export function fits(level: Level, placed: readonly Piece[], piece: Piece): Refu
 
 /** What is wrong with where a level has put a dial's wheel, or a rusted one, among the rest of its own; null where they all stand. */
 export function stands(level: Level): Refusal | null {
-  const own = fixed(level);
-  for (const wheel of own.slice(1)) {
+  const all = standing(level, []);
+  for (const wheel of fixed(level).slice(1)) {
     const why = among(
       level,
-      own.filter((w) => w !== wheel),
+      all.filter((w) => w !== wheel),
       wheel,
     );
     if (why) return why;
@@ -411,9 +429,17 @@ export function wanted(level: Level, placed: readonly Piece[]): Wants {
   return { speeds: asked, of, never };
 }
 
-/** Every dial at its speed and its beat, and nothing locked. Wheels that turn nothing are no matter. */
-export function solved(level: Level, placed: readonly Piece[]): boolean {
+/** Every dial at its speed and its beat, and nothing locked, on this level or this half of one. */
+function goesRight(level: Level, placed: readonly Piece[]): boolean {
   const turning = speeds(level, placed);
   if (turning === 'locked') return false;
   return level.dials.every((dial) => dialRight(dial, turning[dial.hole]));
+}
+
+/**
+ * That the plate does what the level asks. Wheels that turn nothing are no matter. Where the spring's wheel changes over it
+ * has to do it both ways, so that either half says the same.
+ */
+export function solved(level: Level, placed: readonly Piece[]): boolean {
+  return goesRight(level, placed) && (!level.over || goesRight(level.over, placed));
 }

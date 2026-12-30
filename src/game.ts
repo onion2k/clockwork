@@ -8,6 +8,10 @@
  * it into sound and a picture; the fuzzer and the tests leave it out, or
  * keep a note of it. Nothing here waits on anything there, so the same game
  * runs in the page and in Node, and what the tests try is what is played.
+ *
+ * On a level whose spring's wheel changes over (`plans/shifting.md`) the plate goes one way with that wheel down and another
+ * with it up. `level` is the level as it is listed, and `half` is it as the wheel now stands: what asks how the plate goes
+ * now asks the half, and what asks what may go on, or what the answers are, may ask either.
  */
 import answersFile from './answers.json';
 import { numberOfDay } from './days';
@@ -15,8 +19,9 @@ import { deadEnd, GOLD_AFTER, holding, learnt } from './gold';
 import { has, steps, type Step } from './hint';
 import type { Level, Size } from './level';
 import { LEVELS } from './levels';
-import { Motion, type Reading, type Snapshot } from './motion';
+import { Motion, SPRING_SPEED, type Reading, type Snapshot } from './motion';
 import { asSaved, fromSaved, type Progress, type SavedPiece } from './progress';
+import { runOf, Shuttle } from './shuttle';
 import {
   allWheels,
   chainsOf,
@@ -93,6 +98,8 @@ export interface GameEvents {
   /** `gold` where it was known to be right, and did not go only because its wheel did. */
   lifted?(piece: Piece, gold: boolean): void;
   refused?(why: Refused): void;
+  /** The spring's wheel has begun to change over, to the upper tier or back to the lower. */
+  turned?(up: boolean): void;
   locked?(): void;
   freed?(): void;
   /** Something has been put on, and the plate can go no further: with how many on it are right (`gold.ts`). */
@@ -109,6 +116,8 @@ export const SAID_FOR = 2.5,
   NEXT_AFTER = 1.2;
 /** How long the spring of a level that waits runs for a plate that is not right, in seconds of game time. */
 export const RUNS_FOR = 3;
+/** Which way the spring goes, as the sign of an angle: what turns is told as so much of a turn that way. */
+const WAY = Math.sign(SPRING_SPEED);
 /** A hair of slack, so that a time added up in sixtieths has arrived when it should. */
 const HAIR = 1e-9;
 
@@ -162,8 +171,24 @@ export class Game {
   motion: Motion;
   /** What is in the hand, which is off the plate and out of the tray until it is let go. */
   held: Held | null = null;
-  /** The plate as it was before what is held was taken off it. */
-  private before: { placed: readonly Piece[]; motion: Snapshot; solved: boolean } | null = null;
+  /** The plate as it was before what is held was taken off it, and how the spring's wheel then stood. */
+  private before: {
+    placed: readonly Piece[];
+    motion: Snapshot;
+    solved: boolean;
+    changes: number;
+    changing: boolean;
+  } | null = null;
+  /** Whether the spring's wheel is on the upper tier, or on its way there; on every level it is down as the level is opened. */
+  up = false;
+  /** Where the dog is, on a level that has one to run; null on every other. */
+  shuttle: Shuttle | null = null;
+  /** How many change-overs there have been, so that a plate kept from before one is known to be from before it. */
+  private changes = 0;
+  /** Whether the plate was locked as the change-over began, which is what is told against once it lands. */
+  private jammed = false;
+  /** A change-over has landed with something in the hand, and the plate is to be asked about once that is let go. */
+  private due = false;
   /** The step a hint is showing, until the plate changes. */
   shown: Step | null = null;
   private asked = 0;
@@ -219,8 +244,19 @@ export class Game {
       this.levels[0];
     this.forgetDays();
     this.motion = new Motion(this.level);
+    this.shuttle = this.homed();
     // nothing is written yet: loading alone never writes
     this.restore();
+  }
+
+  /** The level that is open as the spring's wheel now stands: itself, or itself turned over. */
+  get half(): Level {
+    return this.up ? this.level.over! : this.level;
+  }
+
+  /** A dog at home, for the level that is open, if it has one. */
+  private homed(): Shuttle | null {
+    return this.level.over ? new Shuttle(this.level, runOf(this.level)) : null;
   }
 
   /** A record lower than any answer is of a level that has since changed. */
@@ -336,8 +372,9 @@ export class Game {
 
   /** How the wheels joined to a dial would have to turn for it to come right, until the spring turns them. */
   get wants(): Wants {
-    // it is asked every frame, and every plate is a list of its own
-    if (this.asks?.placed !== this.placed) this.asks = { placed: this.placed, wants: wanted(this.level, this.placed) };
+    // it is asked every frame, and every plate is a list of its own; a change-over, which asks other things of the same
+    // plate, throws away what was worked out
+    if (this.asks?.placed !== this.placed) this.asks = { placed: this.placed, wants: wanted(this.half, this.placed) };
     return this.asks.wants;
   }
 
@@ -467,7 +504,13 @@ export class Game {
     this.halt();
     const was = this.locked,
       gold = has(this.gold, there);
-    this.before = { placed: this.placed, motion: this.motion.snapshot(), solved: this.solved };
+    this.before = {
+      placed: this.placed,
+      motion: this.motion.snapshot(),
+      solved: this.solved,
+      changes: this.changes,
+      changing: this.motion.changing,
+    };
     this.held = held;
     this.table(without(this.placed, there));
     this.events.lifted?.(there, gold);
@@ -503,6 +546,7 @@ export class Game {
     if (before) this.commit(next, before.placed, before.solved);
     else if (next !== this.placed) this.commit(next);
     if (put && !isChain(put)) this.letGo(put);
+    if (this.due) this.ask();
     return why;
   }
 
@@ -519,15 +563,20 @@ export class Game {
   putBack() {
     const { held, before } = this;
     this.held = this.before = null;
-    if (!held?.from || !before) return;
-    const was = this.locked;
-    this.lay(before.placed);
-    this.motion.restore(before.motion);
-    this.locked = !this.waiting && this.motion.locked;
-    this.solved = !this.waiting && before.solved;
-    this.gild();
-    this.events.placed?.(asItWas(held)!);
-    this.tellTrain(was);
+    if (held?.from && before) {
+      const was = this.locked;
+      // what was kept of how far round everything was is of no use where the spring's wheel has moved since, or was moving
+      if (before.changes === this.changes && !before.changing && !this.motion.changing) {
+        this.lay(before.placed);
+        this.motion.restore(before.motion);
+        this.locked = !this.waiting && this.motion.locked;
+        this.solved = !this.waiting && before.solved;
+        this.gild();
+      } else this.table(before.placed);
+      this.events.placed?.(asItWas(held)!);
+      this.tellTrain(was);
+    }
+    if (this.due) this.ask();
   }
 
   /**
@@ -559,7 +608,7 @@ export class Game {
 
   /** The wheels on the plate, the level's own among them, that this one would turn or be turned by if it were there. */
   links(part: Part): Part[] {
-    return allWheels(this.level, this.placed).filter((w) => meshes(this.level, part, w));
+    return allWheels(this.half, this.placed).filter((w) => meshes(this.level, part, w));
   }
 
   /** The fewest wheels any answer to a level has, which is what a record is held to: a chain is not counted. */
@@ -573,7 +622,7 @@ export class Game {
    * two holes, the lower tier's first.
    */
   pairs(): Chain[] {
-    const wheels = allWheels(this.level, this.placed).sort((a, b) => a.hole - b.hole || a.tier - b.tier);
+    const wheels = allWheels(this.half, this.placed).sort((a, b) => a.hole - b.hole || a.tier - b.tier);
     return wheels.flatMap((a) =>
       wheels
         .filter((b) => b.hole > a.hole && b.tier === a.tier)
@@ -603,6 +652,8 @@ export class Game {
     this.hush();
     if (level !== this.level) {
       this.level = level;
+      this.up = this.due = false;
+      this.shuttle = this.homed();
       this.motion = new Motion(level);
       this.motion.calm = this.reduced;
       this.history.length = 0;
@@ -719,9 +770,62 @@ export class Game {
     return this.shown;
   }
 
+  /**
+   * The spring's wheel changed over, as a tap on it does. False, and nothing changed, where the level has none that does,
+   * where it is on its way already, or where the plate is solved, which the dog then sees to by himself.
+   */
+  swap(): boolean {
+    if (!this.level.over || this.motion.changing) return false;
+    this.putBack();
+    if (this.solved) return false;
+    this.hush();
+    this.changeOver();
+    return true;
+  }
+
+  private changeOver() {
+    this.jammed = this.locked;
+    this.up = !this.up;
+    this.changes++;
+    this.motion.turnOver(this.half);
+    this.asks = null;
+    this.locked = false;
+    // what was said of the plate was said of the other half
+    this.end = null;
+    this.events.turned?.(this.up);
+  }
+
+  /** The change-over is done, and the plate is now what it is in this half: as though something had just been put on. */
+  private settled() {
+    this.locked = this.motion.locked;
+    this.tellTrain(this.jammed);
+    this.due = true;
+    if (!this.held) this.ask();
+  }
+
+  /** The plate asked whether it has come to a dead end, without anything having been put on it, and told of if it has. */
+  private ask() {
+    this.due = false;
+    if (!this.learn()) return;
+    this.tellGold();
+    this.events.ended?.(this.gold.length);
+  }
+
+  /** What is to be said of the gold on a plate that has just come to a dead end. */
+  private tellGold() {
+    this.end = !this.gold.length ? 'none' : this.gold.length > 1 ? 'some' : 'one';
+    this.endAt = this.t;
+  }
+
   step(dt: number) {
     this.t += dt;
+    // read off the first dial's hand, which is the blue wheel's on a level with a dog, before and after it moves
+    const dial = this.motion.dials[0],
+      stood = dial.hand,
+      { changing } = this.motion;
     this.motion.step(dt);
+    if (changing && !this.motion.changing) this.settled();
+    if (this.shuttle?.step((WAY * (dial.hand - stood)) / (Math.PI * 2), this.up, this.solved)) this.changeOver();
     // a right plate goes on for ever
     if (this.goAt !== null && !this.solved && this.t - this.goAt >= RUNS_FOR - HAIR) this.stop();
   }
@@ -774,10 +878,11 @@ export class Game {
       { gold } = this;
     this.apply(next);
     if (this.solved && !wasSolved) this.solvedAt = this.t;
-    // only something put on can bring a plate to a dead end, or have anything new to tell of one
-    const ended = next.some((p) => !has(was, p)) && this.learn();
-    this.end = !ended ? null : !this.gold.length ? 'none' : this.gold.length > 1 ? 'some' : 'one';
-    this.endAt = this.t;
+    // only something put on, or a change-over, can bring a plate to a dead end or have anything new to tell of one
+    const ended = (this.due || next.some((p) => !has(was, p))) && this.learn();
+    this.due = false;
+    if (ended) this.tellGold();
+    else this.end = null;
     // what would not go on before is no longer what there is to say
     this.why = null;
     const best = this.solved && this.record();
@@ -795,6 +900,8 @@ export class Game {
   }
 
   private tellTrain(wasLocked: boolean) {
+    // in the middle of a change-over it is not yet known, and is told as it lands
+    if (this.motion.changing) return;
     if (this.locked && !wasLocked) this.events.locked?.();
     if (!this.locked && wasLocked) this.events.freed?.();
   }
@@ -824,7 +931,8 @@ export class Game {
    * that waits tells of none, and nothing on it is gold: what was wrong is said as the spring stops.
    */
   private learn(): boolean {
-    if (this.level.waits || !deadEnd(this.level, this.placed)) return false;
+    // of a plate whose spring's wheel is between the tiers there is nothing to say until it is there
+    if (this.level.waits || this.motion.changing || !deadEnd(this.half, this.placed)) return false;
     this.known = learnt(this.placed, this.known, this.found);
     this.gild();
     return true;

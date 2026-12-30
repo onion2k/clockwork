@@ -45,6 +45,11 @@ export interface Dial {
    * so that a dial with none is read as it always was, and its level is no new one for it.
    */
   readonly beat?: Fraction;
+  /**
+   * How it is to go with the spring's wheel on the upper tier, on a level where that changes over; `want` is then how it is to
+   * go with it down. Left off on every other, as `beat` is.
+   */
+  readonly back?: Fraction;
 }
 
 /** A wheel that is rusted on: there from the start, and there for good. */
@@ -649,6 +654,14 @@ export interface Level {
    * looked at and not tried. Only a level with one dial may: there is one wheel to watch.
    */
   readonly waits: boolean;
+  /**
+   * On a level whose spring's wheel changes over (`plans/shifting.md`), and on no other: this same level as it is with that
+   * wheel on the other tier. The two have each other here, so that whatever asks how a plate goes can ask either by asking
+   * a level, and is told nothing more.
+   */
+  readonly over?: Level;
+  /** Set on the one of the two that has it on the upper tier, and left off every other. */
+  readonly up?: true;
 }
 
 // The room is here rather than with the other rules in train.ts, which hands it on, because the reader needs it and
@@ -708,11 +721,44 @@ function readBeat(raw: unknown, hole: number, steps: 0 | 1, refuse: Refuse): Fra
   return beat;
 }
 
+/**
+ * A dial written before the spring's wheel changed over says nothing of the way back. Where it does, the whole plate turns on
+ * that one wheel, so there is one of it and nothing that goes by jumps; and a way back that is the same way round would bring
+ * nobody home.
+ */
+function readBack(
+  raw: unknown,
+  hole: number,
+  want: Fraction,
+  steps: 0 | 1,
+  dials: number,
+  refuse: Refuse,
+): Fraction | undefined {
+  if (raw === undefined) return undefined;
+  const { n, d } = fields(raw);
+  if (!whole(n) || !whole(d) || n === 0 || d === 0)
+    refuse(`the speed back on hole ${hole} is not a fraction of whole numbers other than 0`);
+  const back = fraction(n, d);
+  if (Math.sign(back.n) === Math.sign(want.n))
+    refuse(`the speed back on hole ${hole} goes the same way as the one out`);
+  if (dials > 1) refuse('it has a speed back, and more than one dial');
+  if (steps) refuse('it has a speed back, and a stepper');
+  return back;
+}
+
+/** The level as it is with the spring's wheel down, given to whoever reads it, with itself turned over beside it. */
+function paired(level: Level): Level {
+  const [dial] = level.dials,
+    down = { ...level },
+    turned: Level = { ...level, dials: [{ ...dial, want: dial.back!, back: dial.want }], up: true, over: down };
+  return Object.assign(down, { over: turned });
+}
+
 function readDials(raw: unknown, holes: number, steps: 0 | 1, refuse: Refuse): Dial[] {
   if (list(raw).length === 0) refuse('it has no dials');
   const taken = new Set<number>();
   return list(raw).map((dial): Dial => {
-    const { hole, want, tier, size, beat: jumps } = fields(dial);
+    const { hole, want, tier, size, beat: jumps, back: home } = fields(dial);
     if (hole === 0) refuse('a dial is on the spring');
     if (!whole(hole) || hole < 0 || hole >= holes) refuse('a dial is on a hole that is not there');
     if (taken.has(hole)) refuse(`two dials are on hole ${hole}`);
@@ -722,8 +768,9 @@ function readDials(raw: unknown, holes: number, steps: 0 | 1, refuse: Refuse): D
       refuse(`the wanted speed on hole ${hole} is not a fraction of whole numbers other than 0`);
     if (tier !== 0 && tier !== 1) refuse(`the dial on hole ${hole} has a wheel on no tier`);
     if (!isSize(size)) refuse(`the dial on hole ${hole} has a wheel that is not 1 to 4`);
-    const beat = readBeat(jumps, hole, steps, refuse);
-    return { hole, want: fraction(n, d), tier, size, ...(beat && { beat }) };
+    const beat = readBeat(jumps, hole, steps, refuse),
+      back = readBack(home, hole, fraction(n, d), steps, list(raw).length, refuse);
+    return { hole, want: fraction(n, d), tier, size, ...(beat && { beat }), ...(back && { back }) };
   });
 }
 
@@ -1155,7 +1202,7 @@ export function readLevel(raw: unknown): Level {
     if (!inRoom(centre, holes[hole], size)) refuse(`the rusted wheel on hole ${hole} is outside the plate's room`);
   for (const { hole, size } of read)
     if (!inRoom(centre, holes[hole], size)) refuse(`the wheel of the dial on hole ${hole} is outside the plate's room`);
-  return {
+  const level: Level = {
     id,
     name,
     holes,
@@ -1171,4 +1218,7 @@ export function readLevel(raw: unknown): Level {
     rig: readRig(rig, read, centre, refuse),
     waits: readWaits(from.waits, read, refuse),
   };
+  if (!read[0].back) return level;
+  if (level.waits) refuse('it has a speed back, and a spring that waits');
+  return paired(level);
 }
