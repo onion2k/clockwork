@@ -1,6 +1,6 @@
 /** A wheel that ticks: what it is, what fits, what turns and how it beats, and the way to an answer with one. */
 import { describe, expect, it } from 'vitest';
-import { deadEnd } from '../src/gold';
+
 import { room, steps, type Step } from '../src/hint';
 import { fraction, readLevel, type Level, type Point, type Size } from '../src/level';
 import { asSaved, fromSaved, memoryStore, Progress } from '../src/progress';
@@ -297,7 +297,7 @@ describe('what is asked of a wheel', () => {
     expect(asks.speeds[1]).toEqual(fraction(1, 1));
     expect(asks.speeds[3]).toBe(null);
     // the chain that would do it is still in the tray, and would go on
-    expect(deadEnd(aside, placed)).toBe(false);
+
     expect(fits(aside, placed, chain(0, 1))).toBe(null);
     expect(solved(aside, [...placed, chain(0, 1)])).toBe(true);
   });
@@ -374,32 +374,6 @@ const two = (sizes: Size[]) =>
     middle: [2, 4],
     tray: { kind: 'parts', sizes },
   });
-
-describe('a dead end', () => {
-  it('is a dial at its speed with the wrong beat', () => {
-    const level = plate({ dials: [dial(2, 1, 2, [2, 1])], tray: { kind: 'parts', sizes: [2, 1] } });
-    expect(deadEnd(level, [UNDER, STEPPER])).toBe(true);
-  });
-
-  it('is not come to while the stepper would still go on', () => {
-    expect(deadEnd(DIRECT, [UNDER])).toBe(false);
-    expect(deadEnd(plate({ steps: 0, dials: [dial(2, 1, 2)] }), [UNDER])).toBe(true);
-  });
-
-  it('is come to with the stepper left, where there is no wheel for it to go on', () => {
-    // the only 2 there is is on top, where nothing goes on it
-    expect(fits(two([2]), [on(3, 1, 2)], STEPPER)).toBe('nothing under');
-    expect(deadEnd(two([2]), [on(3, 1, 2)])).toBe(true);
-  });
-
-  it('is come to with the stepper on, though another would have gone on elsewhere', () => {
-    const level = two([2, 2]),
-      placed = [UNDER, on(3, 0, 2), stepper(3)];
-    expect(fits(level, placed, STEPPER)).toBe(null);
-    expect(deadEnd(level, placed)).toBe(true);
-    expect(deadEnd(level, placed.slice(0, 2))).toBe(false);
-  });
-});
 
 /** Whether the tray holds these, of which a stepper is not one of the wheels. */
 function held(level: Level, pieces: readonly Piece[]): boolean {

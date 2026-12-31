@@ -157,7 +157,7 @@ async function main() {
       clues.turned(game.half.dials);
     },
     ran: () => log('ran'),
-    ended: (right) => log(`ended ${right}`),
+    gilded: (right) => log(`gilded ${right}`),
     solved(id, spent, best) {
       log(`solved ${id} ${spent}${best ? ' best' : ''}`);
       sound.solved();
@@ -204,7 +204,7 @@ async function main() {
       game.level.waits,
     );
     clues.wants(game.half.dials);
-    gilding.opened(game.gold);
+    gilding.opened();
     facing.opened();
     right.length = game.level.dials.length;
     gaze.opened(onEasel(game.level));
@@ -269,7 +269,7 @@ async function main() {
       gaze.back();
       does();
     };
-  const hint = toPlate(() => void game.hint()),
+  const hint = toPlate(() => void game.ask()),
     undo = toPlate(() => void game.undo());
   const page = new Page({
     levels: openList,

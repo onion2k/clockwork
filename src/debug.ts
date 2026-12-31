@@ -226,6 +226,8 @@ export interface GameApi {
   undo(): boolean;
   restart(): boolean;
   hint(): Step | null;
+  /** Hint as its button has it: what is right turns gold first, which it is true for, and the step is shown when it is asked again. */
+  ask(): boolean;
   /** The spring of a level that waits let go; false where it could not be. */
   run(): boolean;
   /** The spring's wheel changed over, as a tap on it does; false where it could not be. */
@@ -472,6 +474,7 @@ export function createApi(host: DebugHost): GameApi {
     undo: () => game.undo(),
     restart: () => game.restart(),
     hint: () => game.hint(),
+    ask: () => game.ask(),
     run: () => game.run(),
     swap: () => game.swap(),
     face: (hole) => game.face(hole),

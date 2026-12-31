@@ -10,7 +10,7 @@ import { STORE } from './dated';
 describe('the fuzzer', () => {
   it('plays a seed through without breaking a rule, and does everything a player can', () => {
     // a seed that comes to a jam, a lock and a toy that is heard, which not every one does in so short a time over so many levels
-    const r = fuzz(35, 40_000);
+    const r = fuzz(115, 40_000);
     expect(r.failure, JSON.stringify(r.failure)).toBe(null);
     for (const action of [
       'open',
@@ -29,9 +29,11 @@ describe('the fuzzer', () => {
       'chain hint by hand',
       'reload',
       'follow',
+      'ask',
+      'hint',
     ])
       expect(r.done[action], action).toBeGreaterThan(0);
-    for (const event of ['opened', 'placed', 'lifted', 'refused', 'locked', 'freed', 'ended', 'solved'])
+    for (const event of ['opened', 'placed', 'lifted', 'refused', 'locked', 'freed', 'gilded', 'solved'])
       expect(r.happened[event], event).toBeGreaterThan(0);
     // the hand: everything a finger can do, and what came of it
     for (const action of [
@@ -122,7 +124,7 @@ describe('the fuzzer', () => {
       for (const [event, n] of Object.entries(r.happened)) happened[event] = (happened[event] ?? 0) + n;
     }
     for (const what of ['swap', 'tap red', 'follow', 'reload']) expect(done[what], what).toBeGreaterThan(0);
-    for (const event of ['changed over', 'dog', 'locked', 'freed', 'solved', 'ended'])
+    for (const event of ['changed over', 'dog', 'locked', 'freed', 'solved', 'gilded'])
       expect(happened[event], event).toBeGreaterThan(0);
   });
 

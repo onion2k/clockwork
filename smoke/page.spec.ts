@@ -531,6 +531,11 @@ test('the keys undo, ask for a hint, mute and put back, and only m works with th
   const problems = watch(page);
   await start(page, { paused: true });
   await set(page, 'piggyback', [wheel(2, 0, 2)]);
+  // what is right of the wheel that is on, and then the next step
+  await page.keyboard.press('h');
+  expect((await state(page)).shown).toBe(null);
+  await sound(page);
+  await expect(line(page)).toContainText('Hint again for more');
   await page.keyboard.press('h');
   expect((await state(page)).shown).not.toBe(null);
   await page.keyboard.press('Control+z');

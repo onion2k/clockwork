@@ -18,7 +18,7 @@
  */
 import answersFile from './answers.json';
 import { numberOfDay } from './days';
-import { deadEnd, GOLD_AFTER, holding, learnt } from './gold';
+import { holding, learnt } from './gold';
 import { has, steps, type Step } from './hint';
 import type { Level, Size } from './level';
 import { LEVELS } from './levels';
@@ -109,8 +109,8 @@ export interface GameEvents {
   turned?(up: boolean): void;
   locked?(): void;
   freed?(): void;
-  /** Something has been put on, and the plate can go no further: with how many on it are right (`gold.ts`). */
-  ended?(right: number): void;
+  /** What is right has been asked, and has turned gold: with how many on the plate are (`gold.ts`). */
+  gilded?(right: number): void;
   /** `best` where it is fewer wheels than ever before on the level, the first time among them. */
   solved?(id: string, spent: number, best: boolean): void;
 }
@@ -128,7 +128,7 @@ const WAY = Math.sign(SPRING_SPEED);
 /** A hair of slack, so that a time added up in sixtieths has arrived when it should. */
 const HAIR = 1e-9;
 
-/** How many are gold on a plate that has come to a dead end, as it is said. */
+/** How many are gold on a plate that has been asked about, as it is said. */
 export type Told = 'none' | 'one' | 'some';
 
 /** What the last time the spring was let go came to, where it did not solve the plate. */
@@ -196,8 +196,6 @@ export class Game {
   private changes = 0;
   /** Whether the plate was locked as the change-over began, which is what is told against once it lands. */
   private jammed = false;
-  /** A change-over has landed with something in the hand, and the plate is to be asked about once that is let go. */
-  private due = false;
   /** The step a hint is showing, until the plate changes. */
   shown: Step | null = null;
   private asked = 0;
@@ -209,9 +207,11 @@ export class Game {
   private offerAt = 0;
   /** What is known to be right on the level that is open, on the plate or off it: all of it part of one answer. */
   private known: readonly Piece[] = [];
+  /** What was on when that was last asked and is not right, which there is no need to ask of again. */
+  private wrong: readonly Piece[] = [];
   /** Those of them that are on the plate, which are gold; none on one that is solved, where all of it is right. */
   gold: readonly Piece[] = [];
-  /** What is to be said of the dead end just come to, and when it was. */
+  /** What is to be said of what has just been asked, and when it was. */
   private end: Told | null = null;
   private endAt = 0;
   /** When the plate that is on was solved: long ago, for one opened that way. */
@@ -375,8 +375,12 @@ export class Game {
 
   /** How many are gold, said for as long as anything is, from when they turn; null the rest of the time. */
   get told(): Told | null {
-    const since = this.t - this.endAt - (this.reduced ? 0 : GOLD_AFTER) + HAIR;
-    return since >= 0 && since < SAID_FOR ? this.end : null;
+    return this.t - this.endAt < SAID_FOR - HAIR ? this.end : null;
+  }
+
+  /** What is on the plate that nothing has been said of yet: whether it is right is there to be asked. */
+  get untold(): readonly Piece[] {
+    return this.placed.filter((p) => !has(this.known, p) && !has(this.wrong, p));
   }
 
   /** How the wheels joined to a dial would have to turn for it to come right, until the spring turns them. */
@@ -555,7 +559,6 @@ export class Game {
     if (before) this.commit(next, before.placed, before.solved);
     else if (next !== this.placed) this.commit(next);
     if (put && !isChain(put)) this.letGo(put);
-    if (this.due) this.ask();
     return why;
   }
 
@@ -597,7 +600,6 @@ export class Game {
       this.events.placed?.(asItWas(held)!);
       this.tellTrain(was);
     }
-    if (this.due) this.ask();
   }
 
   /**
@@ -673,7 +675,7 @@ export class Game {
     this.hush();
     if (level !== this.level) {
       this.level = level;
-      this.up = this.due = false;
+      this.up = false;
       this.shuttle = this.homed();
       this.motion = new Motion(level);
       this.motion.calm = this.reduced;
@@ -793,6 +795,40 @@ export class Game {
     return this.answers[this.level.id] ?? [];
   }
 
+  /**
+   * Hint pressed. What is right turns gold first, where anything is on that nothing has been said of; and where there is
+   * nothing to tell it is the next step that is shown. True where it was the gold.
+   */
+  ask(): boolean {
+    this.putBack();
+    if (this.tell()) return true;
+    this.hint();
+    return false;
+  }
+
+  /**
+   * What is right on the plate told, and what is not; false, and nothing changed, where there is nothing to tell. A level
+   * that waits tells of none: that would be to say whether it is right before its spring is let go.
+   */
+  private tell(): boolean {
+    if (this.solved || this.level.waits || !this.untold.length) return false;
+    this.hush();
+    this.shown = null;
+    this.asked = 0;
+    this.known = learnt(this.placed, this.known, this.found);
+    this.wrong = this.placed.filter((p) => !has(this.known, p));
+    this.gild();
+    this.end = !this.gold.length ? 'none' : this.gold.length > 1 ? 'some' : 'one';
+    this.endAt = this.t;
+    this.events.gilded?.(this.gold.length);
+    return true;
+  }
+
+  /** What a hint had put on is right, and is known to be without being asked about: it is of an answer with all that is. */
+  private follow(part: Piece) {
+    if (!this.level.waits && !has(this.known, part)) this.known = [...this.known, part];
+  }
+
   /** The next step to show: the first, then the one after for each ask, and round again. Null when solved. */
   hint(): Step | null {
     this.putBack();
@@ -825,8 +861,6 @@ export class Game {
     this.motion.turnOver(this.half);
     this.asks = null;
     this.locked = false;
-    // what was said of the plate was said of the other half
-    this.end = null;
     this.events.turned?.(this.up);
   }
 
@@ -834,22 +868,6 @@ export class Game {
   private settled() {
     this.locked = this.motion.locked;
     this.tellTrain(this.jammed);
-    this.due = true;
-    if (!this.held) this.ask();
-  }
-
-  /** The plate asked whether it has come to a dead end, without anything having been put on it, and told of if it has. */
-  private ask() {
-    this.due = false;
-    if (!this.learn()) return;
-    this.tellGold();
-    this.events.ended?.(this.gold.length);
-  }
-
-  /** What is to be said of the gold on a plate that has just come to a dead end. */
-  private tellGold() {
-    this.end = !this.gold.length ? 'none' : this.gold.length > 1 ? 'some' : 'one';
-    this.endAt = this.t;
   }
 
   step(dt: number) {
@@ -910,18 +928,14 @@ export class Game {
     this.halt();
     const was = this.placed,
       wasLocked = this.locked,
-      { gold } = this;
+      { gold, shown } = this;
+    if (shown?.do === 'add' && has(next, shown.part) && !has(was, shown.part)) this.follow(shown.part);
     this.apply(next);
     if (this.solved && !wasSolved) this.solvedAt = this.t;
     // the steppers that face the other way than they did, which is all that a turn changes
     const faced = wheelsOf(next).filter((p) => p.ticks && was.some((q) => same(p, q) && (q as Part).faces !== p.faces));
-    // only something put on or turned, or a change-over, can bring a plate to a dead end or have anything new to tell of one
-    const ended = (this.due || faced.length > 0 || next.some((p) => !has(was, p))) && this.learn();
-    this.due = false;
-    if (ended) this.tellGold();
-    else this.end = null;
-    // what would not go on before is no longer what there is to say
-    this.why = null;
+    // what would not go on before is no longer what there is to say, nor what was right
+    this.why = this.end = null;
     const best = this.solved && this.record();
     this.asked = 0;
     this.shown = null;
@@ -933,7 +947,6 @@ export class Game {
     for (const p of next) if (!was.some((q) => same(p, q))) this.events.placed?.(p);
     for (const { hole } of faced) this.events.faced?.(hole);
     this.tellTrain(wasLocked);
-    if (ended) this.events.ended?.(this.gold.length);
     if (this.solved && !wasSolved) this.events.solved?.(this.level.id, this.spent, best);
   }
 
@@ -970,18 +983,6 @@ export class Game {
     this.gold = this.solved ? [] : this.placed.filter((p) => has(this.known, p));
   }
 
-  /**
-   * What there is to be learnt from the plate as it stands; false, and nothing changed, where it is no dead end. A level
-   * that waits tells of none, and nothing on it is gold: what was wrong is said as the spring stops.
-   */
-  private learn(): boolean {
-    // of a plate whose spring's wheel is between the tiers there is nothing to say until it is there
-    if (this.level.waits || this.motion.changing || !deadEnd(this.half, this.placed)) return false;
-    this.known = learnt(this.placed, this.known, this.found);
-    this.gild();
-    return true;
-  }
-
   /** The plate set and the save's copy of it, in memory. */
   private apply(next: readonly Piece[]) {
     this.table(next);
@@ -1008,10 +1009,8 @@ export class Game {
       const piece = this.fitted(fromSaved(saved));
       if (!this.refusal(plate, piece)) plate.push(piece);
     }
-    this.known = [];
+    this.known = this.wrong = [];
     this.apply(plate);
-    // one left at a dead end has its gold at once, and nothing is said of it
-    this.learn();
     if (this.solved) this.record();
   }
 }

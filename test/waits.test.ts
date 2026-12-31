@@ -77,7 +77,7 @@ describe('a spring that is held', () => {
       expect(game.progress.save.solved[WAITS.id]).toBeUndefined();
       expect(checkInvariants(game)).toEqual([]);
     }
-    expect(told.filter((t) => /solved|locked|ran|ended/.test(t))).toEqual([]);
+    expect(told.filter((t) => /solved|locked|ran|gilded/.test(t))).toEqual([]);
   });
 
   it('keeps wheels in their teeth as they are put on while it waits', () => {
@@ -297,13 +297,29 @@ describe('a save of a level that waits', () => {
 });
 
 describe('what is gold, and told', () => {
-  it('is nothing: a dead end is not said, and nothing turns gold', () => {
+  it('is nothing, however it is asked: the first press of Hint is the next step, and nothing turns gold', () => {
     const { game, told } = begun();
     put(game, WRONG);
     game.run();
     play(game, 600);
+    expect(game.ask()).toBe(false);
+    expect(game.shown).toEqual({ do: 'lift', part: chain(0, 3) });
     expect([game.gold, game.told]).toEqual([[], null]);
-    expect(told.filter((t) => t.startsWith('ended'))).toEqual([]);
+    expect(told.filter((t) => t.startsWith('gilded'))).toEqual([]);
+  });
+
+  it('is nothing of a plate that a hint built, or that is right and is not let go yet', () => {
+    const { game, told } = begun();
+    for (let n = 0; n < 9 && !game.ask() && game.shown; n++) {
+      const { do: what, part } = game.shown;
+      expect(what).toBe('add');
+      expect(game.place(part)).toBe(null);
+      expect(game.gold).toEqual([]);
+    }
+    expect([game.ask(), game.shown, game.gold, game.told]).toEqual([false, null, [], null]);
+    expect(told.filter((t) => /gilded|solved/.test(t))).toEqual([]);
+    game.run();
+    expect(game.solved).toBe(true);
   });
 
   it('still has a hint, which is what it always was', () => {
